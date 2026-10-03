@@ -1,0 +1,26 @@
+# Local operating-system and editor files.
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+
+# Build, test, and profiling output from either Go module.
+*.test
+*.out
+*.exe
+*.coverprofile
+*.prof
+*.log
+*.trace
+*.debug
+__debug_bin
+
+# Locally generated benchmark metrics and reports.
+metrics.csv
+*.sqlite3-journal
+
+# Python cache from documentation helpers.
+__pycache__/
+*.pyc
