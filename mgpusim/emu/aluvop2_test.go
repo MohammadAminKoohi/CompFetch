@@ -22,6 +22,19 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should mask the shift count and result of a 16-bit shift", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP2
+		state.inst.Opcode = 42
+		sp := state.Scratchpad().AsVOP2()
+		sp.EXEC = 1
+		sp.SRC0[0], sp.SRC1[0] = 20, 0x1f234
+		sp.DST[1] = 99
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0x2340)))
+		Expect(sp.DST[1]).To(Equal(uint64(99)))
+	})
+
 	It("should run V_CNDMASK_B32", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.VOP2

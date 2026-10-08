@@ -34,6 +34,38 @@ var _ = Describe("ALU", func() {
 		Expect(state.scratchpad[24]).To(Equal(byte(1)))
 	})
 
+	It("should OR only 32 bits and update SCC for both results", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.SOP2
+		state.inst.Opcode = 14
+		sp := state.Scratchpad().AsSOP2()
+		sp.SRC0, sp.SRC1 = 0x100000000, 0x80000001
+		alu.Run(state)
+		Expect(sp.DST).To(Equal(uint64(0x80000001)))
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.SRC1 = 0
+		alu.Run(state)
+		Expect(sp.DST).To(Equal(uint64(0)))
+		Expect(sp.SCC).To(Equal(uint8(0)))
+	})
+
+	It("should OR with the inverted 64-bit operand and update SCC", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.SOP2
+		state.inst.Opcode = 21
+		sp := state.Scratchpad().AsSOP2()
+		sp.SRC0 = 0x10
+		sp.SRC1 = ^uint64(1)
+		alu.Run(state)
+		Expect(sp.DST).To(Equal(uint64(17)))
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.SRC0 = 0
+		sp.SRC1 = ^uint64(0)
+		alu.Run(state)
+		Expect(sp.DST).To(Equal(uint64(0)))
+		Expect(sp.SCC).To(Equal(uint8(0)))
+	})
+
 	It("should run S_SUB_U32", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.SOP2

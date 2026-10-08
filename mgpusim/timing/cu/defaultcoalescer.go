@@ -88,8 +88,12 @@ func (c defaultCoalescer) generateWriteReqs(
 		regCount := uint(c.instRegCount(wf.Inst()))
 		for j := uint(0); j < regCount; j++ {
 			reqData := data[i*4+j]
+			bytes := insts.Uint32ToBytes(reqData)
+			if wf.Inst().Opcode == 24 {
+				bytes = bytes[:1]
+			}
 			c.findOrCreateWriteReq(&reqs, addr+uint64(j*4),
-				insts.Uint32ToBytes(reqData))
+				bytes)
 		}
 	}
 

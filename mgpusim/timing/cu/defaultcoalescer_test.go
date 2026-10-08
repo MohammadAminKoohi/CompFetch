@@ -20,6 +20,25 @@ var _ = Describe("Default Coalescer", func() {
 		}
 	})
 
+	It("should write one byte at a cache-line boundary without dirtying neighbors", func() {
+		inst := insts.NewInst()
+		inst.FormatType = insts.FLAT
+		inst.Opcode = 24
+		wf.SetDynamicInst(wavefront.NewInst(inst))
+		sp := wf.Scratchpad().AsFlat()
+		sp.EXEC = 3
+		sp.ADDR[0], sp.DATA[0] = 63, 0xaabbccdd
+		sp.ADDR[1], sp.DATA[4] = 64, 0x11223344
+		reqs := c.generateWriteReqs(wf)
+		Expect(reqs).To(HaveLen(2))
+		Expect(reqs[0].Data[63]).To(Equal(byte(0xdd)))
+		Expect(reqs[1].Data[0]).To(Equal(byte(0x44)))
+		for i := 0; i < 64; i++ {
+			Expect(reqs[0].DirtyMask[i]).To(Equal(i == 63))
+			Expect(reqs[1].DirtyMask[i]).To(Equal(i == 0))
+		}
+	})
+
 	It("should coalesce to a single cacheline", func() {
 		inst := insts.NewInst()
 		inst.FormatType = insts.FLAT

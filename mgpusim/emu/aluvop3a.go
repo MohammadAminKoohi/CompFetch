@@ -54,6 +54,8 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		u.runVMADI32I24(state)
 	case 451, 488:
 		u.runVMADU64U32(state)
+	case 456:
+		u.runVBFEU32(state)
 	case 460:
 		u.runVFMAF64(state)
 	case 464:
@@ -88,12 +90,33 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		u.runVMULHIU32(state)
 	case 655:
 		u.runVLSHLREVB64(state)
+	case 656:
+		u.runVLSHRREVB64(state)
 	case 657:
 		u.runVASHRREVI64(state)
 	default:
 		log.Panicf("Opcode %d for VOP3a format is not implemented", inst.Opcode)
 	}
 	u.vop3aPostprocess(state)
+}
+
+func (u *ALUImpl) runVBFEU32(state InstEmuState) {
+	sp := state.Scratchpad().AsVOP3A()
+	for lane := uint(0); lane < 64; lane++ {
+		if laneMasked(sp.EXEC, lane) {
+			offset, width := uint32(sp.SRC1[lane])&31, uint32(sp.SRC2[lane])&31
+			sp.DST[lane] = uint64((uint32(sp.SRC0[lane]) >> offset) & ((uint32(1) << width) - 1))
+		}
+	}
+}
+
+func (u *ALUImpl) runVLSHRREVB64(state InstEmuState) {
+	sp := state.Scratchpad().AsVOP3A()
+	for lane := uint(0); lane < 64; lane++ {
+		if laneMasked(sp.EXEC, lane) {
+			sp.DST[lane] = sp.SRC1[lane] >> (sp.SRC0[lane] & 63)
+		}
+	}
 }
 
 func (u *ALUImpl) vop3aPreprocess(state InstEmuState) {
@@ -617,7 +640,7 @@ func (u *ALUImpl) runVLSHLREVB64(state InstEmuState) {
 			continue
 		}
 
-		sp.DST[i] = sp.SRC1[i] << sp.SRC0[i]
+		sp.DST[i] = sp.SRC1[i] << (sp.SRC0[i] & 63)
 	}
 }
 
@@ -630,7 +653,7 @@ func (u *ALUImpl) runVASHRREVI64(state InstEmuState) {
 			continue
 		}
 
-		sp.DST[i] = int64ToBits(asInt64(sp.SRC1[i]) >> sp.SRC0[i])
+		sp.DST[i] = int64ToBits(asInt64(sp.SRC1[i]) >> (sp.SRC0[i] & 63))
 	}
 }
 

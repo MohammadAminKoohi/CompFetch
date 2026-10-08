@@ -38,12 +38,21 @@ func (u *ALUImpl) runSOP2(state InstEmuState) {
 		u.runSANDB32(state)
 	case 13:
 		u.runSANDB64(state)
+	case 14:
+		u.runSORB32(state)
 	case 15:
 		u.runSORB64(state)
 	case 16, 17:
 		u.runSXORB64(state)
 	case 19:
 		u.runSANDN2B64(state)
+	case 21:
+		sp := state.Scratchpad().AsSOP2()
+		sp.DST = sp.SRC0 | ^sp.SRC1
+		sp.SCC = 0
+		if sp.DST != 0 {
+			sp.SCC = 1
+		}
 	case 28:
 		u.runSLSHLB32(state)
 	case 29:
@@ -238,6 +247,15 @@ func (u *ALUImpl) runSANDB64(state InstEmuState) {
 		sp.SCC = 1
 	} else {
 		sp.SCC = 0
+	}
+}
+
+func (u *ALUImpl) runSORB32(state InstEmuState) {
+	sp := state.Scratchpad().AsSOP2()
+	sp.DST = uint64(uint32(sp.SRC0) | uint32(sp.SRC1))
+	sp.SCC = 0
+	if sp.DST != 0 {
+		sp.SCC = 1
 	}
 }
 

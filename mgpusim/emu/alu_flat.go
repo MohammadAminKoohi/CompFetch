@@ -21,6 +21,8 @@ func (u *ALUImpl) runFlat(state InstEmuState) {
 		u.runFlatLoadDWordX2(state)
 	case 23:
 		u.runFlatLoadDWordX4(state)
+	case 24:
+		u.runFlatStoreByte(state)
 	case 28:
 		u.runFlatStoreDWord(state)
 	case 29:
@@ -110,6 +112,15 @@ func (u *ALUImpl) runFlatLoadDWordX4(state InstEmuState) {
 		sp.DST[i*4+1] = insts.BytesToUint32(buf[4:8])
 		sp.DST[i*4+2] = insts.BytesToUint32(buf[8:12])
 		sp.DST[i*4+3] = insts.BytesToUint32(buf[12:16])
+	}
+}
+
+func (u *ALUImpl) runFlatStoreByte(state InstEmuState) {
+	sp := state.Scratchpad().AsFlat()
+	for i := uint(0); i < 64; i++ {
+		if laneMasked(sp.EXEC, i) {
+			u.storageAccessor.Write(state.PID(), sp.ADDR[i], []byte{byte(sp.DATA[i*4])})
+		}
 	}
 }
 

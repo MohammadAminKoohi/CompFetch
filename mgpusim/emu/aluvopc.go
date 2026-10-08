@@ -9,6 +9,14 @@ import (
 func (u *ALUImpl) runVOPC(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 0xAD: // v_cmp_lg_u16
+		sp := state.Scratchpad().AsVOPC()
+		sp.VCC = 0
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) && uint16(sp.SRC0[lane]) != uint16(sp.SRC1[lane]) {
+				sp.VCC |= uint64(1) << lane
+			}
+		}
 	case 0x41: // v_cmp_lt_f32
 		u.runVCmpLtF32(state)
 	case 0x42: // v_cmp_eq_f32

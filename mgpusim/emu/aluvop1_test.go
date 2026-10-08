@@ -22,6 +22,21 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should count leading zeros with the ISA zero sentinel", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP1
+		state.inst.Opcode = 45
+		sp := state.Scratchpad().AsVOP1()
+		sp.EXEC = 7
+		sp.SRC0[0], sp.SRC0[1], sp.SRC0[2] = 0, 1, 0x80000000
+		sp.DST[3] = 99
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0xffffffff)))
+		Expect(sp.DST[1]).To(Equal(uint64(31)))
+		Expect(sp.DST[2]).To(Equal(uint64(0)))
+		Expect(sp.DST[3]).To(Equal(uint64(99)))
+	})
+
 	It("should run V_MOV_B32", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.VOP1

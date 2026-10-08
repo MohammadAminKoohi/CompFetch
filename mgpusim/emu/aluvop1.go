@@ -4,12 +4,24 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"math/bits"
 )
 
 //nolint:gocyclo,funlen
 func (u *ALUImpl) runVOP1(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 45: // v_ffbh_u32: count leading zero bits, or -1 for zero.
+		sp := state.Scratchpad().AsVOP1()
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				x := uint32(sp.SRC0[lane])
+				sp.DST[lane] = 0xffffffff
+				if x != 0 {
+					sp.DST[lane] = uint64(bits.LeadingZeros32(x))
+				}
+			}
+		}
 	case 1:
 		u.runVMOVB32(state)
 	case 2:

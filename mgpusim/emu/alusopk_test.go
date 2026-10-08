@@ -20,6 +20,23 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should sign-extend addk immediates and detect signed overflow", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.SOPK
+		state.inst.Opcode = 14
+		sp := state.Scratchpad().AsSOPK()
+		sp.DST = 0x7fffffff
+		sp.IMM = 1
+		alu.Run(state)
+		Expect(sp.DST).To(Equal(uint64(0x80000000)))
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.DST = 10
+		sp.IMM = 0xfffe
+		alu.Run(state)
+		Expect(sp.DST).To(Equal(uint64(8)))
+		Expect(sp.SCC).To(Equal(uint8(0)))
+	})
+
 	It("should run s_movk_i32", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.SOPK

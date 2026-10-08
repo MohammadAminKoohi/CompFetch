@@ -11,6 +11,15 @@ func (u *ALUImpl) runSOPK(state InstEmuState) {
 		u.runSMOVKI32(state)
 	case 3:
 		u.runSCMPKLGI32(state)
+	case 14: // s_addk_i32, SCC reports signed overflow.
+		sp := state.Scratchpad().AsSOPK()
+		a, b := int64(int32(sp.DST)), int64(int16(sp.IMM))
+		sum := a + b
+		sp.DST = uint64(uint32(sum))
+		sp.SCC = 0
+		if sum > 2147483647 || sum < -2147483648 {
+			sp.SCC = 1
+		}
 	case 15:
 		u.runSMULKI32(state)
 	default:

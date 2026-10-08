@@ -22,6 +22,53 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should extract unsigned fields with masked width and offset", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP3a
+		state.inst.Opcode = 456
+		sp := state.Scratchpad().AsVOP3A()
+		sp.EXEC = 7
+		sp.SRC0[0], sp.SRC1[0], sp.SRC2[0] = 0xdeadbeef, 36, 40
+		sp.SRC0[1], sp.SRC1[1], sp.SRC2[1] = 0xffffffff, 28, 12
+		sp.SRC0[2], sp.SRC2[2] = 0xffffffff, 32
+		sp.DST[3] = 99
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0xee)))
+		Expect(sp.DST[1]).To(Equal(uint64(15)))
+		Expect(sp.DST[2]).To(Equal(uint64(0)))
+		Expect(sp.DST[3]).To(Equal(uint64(99)))
+	})
+
+	It("should logically shift 64-bit values with a six-bit shift count", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP3a
+		state.inst.Opcode = 656
+		sp := state.Scratchpad().AsVOP3A()
+		sp.EXEC = 3
+		sp.SRC0[0], sp.SRC1[0] = 65, 0x8000000000000000
+		sp.SRC0[1], sp.SRC1[1] = 63, 0x8000000000000000
+		sp.DST[2] = 99
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0x4000000000000000)))
+		Expect(sp.DST[1]).To(Equal(uint64(1)))
+		Expect(sp.DST[2]).To(Equal(uint64(99)))
+	})
+
+	It("should ignore upper shift-count bits for left and arithmetic 64-bit shifts", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP3a
+		sp := state.Scratchpad().AsVOP3A()
+		sp.EXEC = 1
+		sp.SRC0[0], sp.SRC1[0] = 0x800000041, 3
+		state.inst.Opcode = 655
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(6)))
+		sp.SRC1[0] = 0x8000000000000000
+		state.inst.Opcode = 657
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0xc000000000000000)))
+	})
+
 	It("should run v_cmp_lt_f32 VOP3a", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.VOP3a

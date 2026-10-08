@@ -22,6 +22,19 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should compare low 16 bits and clear masked lane results", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOPC
+		state.inst.Opcode = 0xad
+		sp := state.Scratchpad().AsVOPC()
+		sp.EXEC = 3
+		sp.VCC = ^uint64(0)
+		sp.SRC0[0], sp.SRC1[0] = 0x10001, 1
+		sp.SRC0[1], sp.SRC1[1] = 0xffff, 0
+		alu.Run(state)
+		Expect(sp.VCC).To(Equal(uint64(2)))
+	})
+
 	It("should run v_cmp_lt_f32", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.VOPC

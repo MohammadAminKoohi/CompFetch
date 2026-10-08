@@ -44,6 +44,21 @@ var _ = Describe("ALU", func() {
 		mockCtrl.Finish()
 	})
 
+	It("should store only the low byte for active lanes", func() {
+		pageTable.EXPECT().Find(vm.PID(1), uint64(63)).Return(vm.Page{PAddr: 0}, true)
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.FLAT
+		state.inst.Opcode = 24
+		sp := state.Scratchpad().AsFlat()
+		sp.EXEC = 1
+		sp.ADDR[0], sp.DATA[0] = 63, 0xaabbccdd
+		storage.Write(62, []byte{0x12, 0x34, 0x56})
+		alu.Run(state)
+		got, err := storage.Read(62, 3)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(got).To(Equal([]byte{0x12, 0xdd, 0x56}))
+	})
+
 	It("should run FLAT_LOAD_UBYTE", func() {
 		for i := 0; i < 64; i++ {
 			pageTable.EXPECT().Find(vm.PID(1), uint64(i*4)).
