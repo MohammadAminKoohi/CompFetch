@@ -1,0 +1,95 @@
+// CompFetch lossless codec kernels. See ../README.md for the ABI and formats.
+#ifndef COMPFETCH_COMMON
+#define COMPFETCH_COMMON
+#define CF_MAX_CHUNK 65536u
+#define CF_OK 0u
+#define CF_CAPACITY 1u
+#define CF_CORRUPT 2u
+#define CF_ARGUMENT 3u
+#define CF_INLINE static inline __attribute__((always_inline))
+#define CF_MIN(a,b) ((a)<(b)?(a):(b))
+
+typedef struct {
+    __global uchar *data;
+    uint cap, bit, error;
+} cf_writer;
+typedef struct {
+    const __global uchar *data;
+    uint cap, bit, error;
+} cf_reader;
+
+// Volatile byte accesses keep the compiler from widening stores to unsupported
+// halfword variants. No dword RMW or artificial memory traffic is introduced.
+CF_INLINE void cf_byte_store(__global uchar *p, uint pos, uint value) {
+    ((volatile __global uchar *)p)[pos]=(uchar)value;
+}
+
+CF_INLINE void cf_put(cf_writer *w, ulong value, uint bits) {
+    if (w->error || bits > 64 || w->bit > w->cap*8 || bits > w->cap*8-w->bit) {
+        w->error = CF_CAPACITY; return;
+    }
+    while (bits) {
+        uint shift = w->bit & 7, take = CF_MIN(bits, 8-shift);
+        uint byte = (uint)(value & ((1u<<take)-1)) << shift;
+        if (shift) byte |= w->data[w->bit>>3];
+        cf_byte_store(w->data,w->bit>>3,byte);
+        value >>= take; bits -= take; w->bit += take;
+    }
+}
+CF_INLINE ulong cf_get(cf_reader *r, uint bits) {
+    if (r->error || bits > 64 || r->bit > r->cap*8 || bits > r->cap*8-r->bit) {
+        r->error = CF_CORRUPT; return 0;
+    }
+    ulong value = 0; uint used = 0;
+    while (bits) {
+        uint shift = r->bit & 7, take = CF_MIN(bits, 8-shift);
+        value |= (ulong)((r->data[r->bit>>3]>>shift)&((1u<<take)-1))<<used;
+        bits -= take; used += take; r->bit += take;
+    }
+    return value;
+}
+CF_INLINE uint cf_width(uint x) { uint n=0; while(x) {n++; x>>=1;} return n; }
+CF_INLINE ulong cf_load(const __global uchar *p, uint pos, uint n, uint bytes) {
+    ulong x=0; for(uint j=0;j<bytes;j++) if(pos+j<n) x|=(ulong)p[pos+j]<<(8*j);
+    return x;
+}
+CF_INLINE void cf_store(__global uchar *p, uint pos, uint n, ulong x, uint bytes) {
+    for(uint j=0;j<bytes;j++) if(pos+j<n) cf_byte_store(p,pos+j,(uint)(x>>(8*j)));
+}
+CF_INLINE ulong cf_sext(ulong x, uint bits) {
+    if(bits==64) return x;
+    ulong sign=(ulong)1<<(bits-1); return (x^sign)-sign;
+}
+CF_INLINE uint cf_zigzag(uint x) { return (x<<1) ^ (0u-(x>>31)); }
+CF_INLINE uint cf_unzigzag(uint x) { return (x>>1) ^ (0u-(x&1)); }
+CF_INLINE void cf_varput(cf_writer *w, uint x) {
+    do {uint b=x&127; x>>=7; cf_put(w,b|(x?128:0),8);} while(x);
+}
+CF_INLINE uint cf_varget(cf_reader *r) {
+    uint x=0;
+    for(uint j=0;j<5;j++) {
+        uint b=(uint)cf_get(r,8);
+        if(j==4 && (b&240)) {r->error=CF_CORRUPT; return 0;}
+        x|=(b&127)<<(7*j); if(!(b&128)) return x;
+    }
+    r->error=CF_CORRUPT; return 0;
+}
+
+// All large state lives in caller-owned global scratch, never private arrays.
+// n/cap are bytes; return the number of produced bytes, report failure in err.
+#define CF_CODEC_ARGS const __global uchar *src, uint n, __global uchar *dst, uint cap, __global uint *scratch, uint *err
+#define CF_KERNEL(name,fn) \
+__kernel void name(const __global uchar *input, __global uchar *output, \
+ const __global uint *input_sizes, __global uint *output_sizes, \
+ __global uint *status, __global uint *workspace, uint src_stride, \
+ uint dst_stride, uint scratch_stride, uint chunks) { \
+ uint id=(uint)get_global_id(0); if(id>=chunks) return; \
+ uint n=input_sizes[id], error=CF_OK, size=0; \
+ if(n>src_stride || n>2*CF_MAX_CHUNK+1024 || !dst_stride || \
+    (src_stride&3) || (dst_stride&3) || (scratch_stride&3) || \
+    dst_stride>2*CF_MAX_CHUNK+1024 || scratch_stride<65536+8*CF_MAX_CHUNK) error=CF_ARGUMENT; \
+ else size=fn(input+id*src_stride,n,output+id*dst_stride,dst_stride, \
+    workspace+id*(scratch_stride/4),&error); \
+ output_sizes[id]=error?0:size; status[id]=error; \
+}
+#endif
