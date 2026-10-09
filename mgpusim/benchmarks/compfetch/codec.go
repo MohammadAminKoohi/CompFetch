@@ -17,13 +17,13 @@ const MaxChunk = 65536
 const ScratchBytes = 65536 + 8*MaxChunk
 
 // Names are stable kernel prefixes, not aliases for external container formats.
-var Names = []string{"raw", "bdi", "bpc", "fpc", "cpackz", "rle", "delta", "cascaded", "lz4", "snappy", "bitshuffle_lz4"}
+var Names = []string{"raw", "bdi", "bpc", "fpc", "cpackz", "rle", "delta", "cascaded", "lz4", "snappy", "gdeflate", "bitshuffle_lz4"}
 
 //go:embed kernels.hsaco
 var code []byte
 
 // Args is the common OpenCL ABI, including legacy HSA hidden global offsets.
-// ScratchStride is bytes, divisible by 4, and at least ScratchBytes per chunk.
+// ScratchStride is bytes and must equal ScratchBytes per chunk.
 // Each work-item owns a chunk; status is 0 OK, 1 capacity, 2 bad stream, 3 bad ABI.
 type Args struct {
 	Input, Output, InputSizes, OutputSizes, Status, Workspace     driver.Ptr
@@ -70,8 +70,8 @@ type Result struct {
 // by a future runtime to retain buffers on device and enqueue asynchronous work.
 func RoundTrip(d *driver.Driver, ctx *driver.Context, engine sim.Engine, codec string, chunks [][]byte) (Result, error) {
 	var result Result
-	if len(chunks) == 0 {
-		return result, fmt.Errorf("need at least one chunk")
+	if len(chunks) == 0 || len(chunks) > 256 {
+		return result, fmt.Errorf("need between 1 and 256 chunks")
 	}
 	c, err := Kernel(codec, false)
 	if err != nil {

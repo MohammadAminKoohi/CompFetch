@@ -1,100 +1,179 @@
 #include "common.clh"
 
 CF_INLINE uint cf_raw(CF_CODEC_ARGS) {
-    if(n>cap || n>CF_MAX_CHUNK) {*err=CF_CAPACITY; return 0;}
-    for(uint i=0;i<n;i++) cf_byte_store(dst,i,src[i]);
+    if (n > cap || n > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
+    }
+    for (uint i = 0; i < n; i++)
+        cf_byte_store(dst, i, src[i]);
     return n;
 }
 
 // Byte RLE: u32 original size, then (unsigned LEB128 run, byte) pairs.
 CF_INLINE uint cf_rle_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT; return 0;}
-    cf_writer w={dst,cap,0,0}; cf_put(&w,n,32);
-    for(uint i=0;i<n;) {
-        uint end=i+1; while(end<n && src[end]==src[i]) end++;
-        cf_varput(&w,end-i); cf_put(&w,src[i],8); i=end;
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
     }
-    *err=w.error; return (w.bit+7)/8;
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    for (uint i = 0; i < n;) {
+        uint end = i + 1;
+        while (end < n && src[end] == src[i])
+            end++;
+        cf_varput(&w, end - i);
+        cf_put(&w, src[i], 8);
+        i = end;
+    }
+    *err = w.error;
+    return (w.bit + 7) / 8;
 }
 CF_INLINE uint cf_rle_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0}; uint size=(uint)cf_get(&r,32), pos=0;
-    if(size>cap || size>CF_MAX_CHUNK) {*err=CF_CAPACITY; return 0;}
-    while(pos<size && !r.error) {
-        uint count=cf_varget(&r), b=(uint)cf_get(&r,8);
-        if(!count || count>size-pos) {r.error=CF_CORRUPT; break;}
-        for(uint j=0;j<count;j++) cf_byte_store(dst,pos++,b);
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32), pos = 0;
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
     }
-    if(r.bit!=n*8) r.error=CF_CORRUPT;
-    *err=r.error; return size;
+    while (pos < size && !r.error) {
+        uint count = cf_varget(&r), b = (uint)cf_get(&r, 8);
+        if (!count || count > size - pos) {
+            r.error = CF_CORRUPT;
+            break;
+        }
+        for (uint j = 0; j < count; j++)
+            cf_byte_store(dst, pos++, b);
+    }
+    if (r.bit != n * 8)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }
 
 // Adjacent modulo-2^32 deltas, zigzag, one bit width per 32-word group.
 // The final partial word is zero-padded for transformation, then truncated.
 CF_INLINE uint cf_delta_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT; return 0;}
-    cf_writer w={dst,cap,0,0}; cf_put(&w,n,32);
-    uint count=(n+3)/4, previous=0;
-    for(uint start=0;start<count;start+=32) {
-        uint end=CF_MIN(start+32,count), bits=0, prev=previous;
-        for(uint i=start;i<end;i++) {
-            uint x=(uint)cf_load(src,i*4,n,4), z=cf_zigzag(x-prev);
-            bits=CF_MIN(32, bits>cf_width(z)?bits:cf_width(z)); prev=x;
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
+    }
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    uint count = (n + 3) / 4, previous = 0;
+    for (uint start = 0; start < count; start += 32) {
+        uint end = CF_MIN(start + 32, count), bits = 0, prev = previous;
+        for (uint i = start; i < end; i++) {
+            uint x = (uint)cf_load(src, i * 4, n, 4), z = cf_zigzag(x - prev);
+            bits = CF_MIN(32, bits > cf_width(z) ? bits : cf_width(z));
+            prev = x;
         }
-        cf_put(&w,bits,6);
-        for(uint i=start;i<end;i++) {
-            uint x=(uint)cf_load(src,i*4,n,4); cf_put(&w,cf_zigzag(x-previous),bits); previous=x;
+        cf_put(&w, bits, 6);
+        for (uint i = start; i < end; i++) {
+            uint x = (uint)cf_load(src, i * 4, n, 4);
+            cf_put(&w, cf_zigzag(x - previous), bits);
+            previous = x;
         }
     }
-    *err=w.error; return (w.bit+7)/8;
+    *err = w.error;
+    return (w.bit + 7) / 8;
 }
 CF_INLINE uint cf_delta_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0}; uint size=(uint)cf_get(&r,32), previous=0;
-    if(size>cap || size>CF_MAX_CHUNK) {*err=CF_CAPACITY; return 0;}
-    uint count=(size+3)/4;
-    for(uint start=0;start<count && !r.error;start+=32) {
-        uint bits=(uint)cf_get(&r,6); if(bits>32) {r.error=CF_CORRUPT; break;}
-        for(uint i=start;i<CF_MIN(start+32,count);i++) {
-            previous+=cf_unzigzag((uint)cf_get(&r,bits)); cf_store(dst,i*4,size,previous,4);
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32), previous = 0;
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
+    }
+    uint count = (size + 3) / 4;
+    for (uint start = 0; start < count && !r.error; start += 32) {
+        uint bits = (uint)cf_get(&r, 6);
+        if (bits > 32) {
+            r.error = CF_CORRUPT;
+            break;
+        }
+        for (uint i = start; i < CF_MIN(start + 32, count); i++) {
+            previous += cf_unzigzag((uint)cf_get(&r, bits));
+            cf_store(dst, i * 4, size, previous, 4);
         }
     }
-    if((r.bit+7)/8!=n) r.error=CF_CORRUPT;
-    *err=r.error; return size;
+    if ((r.bit + 7) / 8 != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }
 
 // One RLE pass over u32 values, delta+zigzag the run values, bitpack both
 // values and run lengths in groups of 32. This is a specified Cascaded profile.
 CF_INLINE uint cf_cascaded_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT; return 0;}
-    uint count=(n+3)/4, runs=0, prev=0;
-    __global uint *values=scratch, *lengths=scratch+CF_MAX_CHUNK/4;
-    for(uint i=0;i<count;) {
-        uint x=(uint)cf_load(src,i*4,n,4), end=i+1;
-        while(end<count && (uint)cf_load(src,end*4,n,4)==x) end++;
-        values[runs]=cf_zigzag(x-prev); lengths[runs]=end-i; runs++; prev=x; i=end;
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
     }
-    cf_writer w={dst,cap,0,0}; cf_put(&w,n,32); cf_put(&w,runs,32);
-    for(uint start=0;start<runs;start+=32) {
-        uint end=CF_MIN(start+32,runs), vb=0, lb=0;
-        for(uint i=start;i<end;i++) {vb|=values[i]; lb|=lengths[i]-1;}
-        vb=cf_width(vb); lb=cf_width(lb); cf_put(&w,vb,6); cf_put(&w,lb,6);
-        for(uint i=start;i<end;i++) {cf_put(&w,values[i],vb); cf_put(&w,lengths[i]-1,lb);}
+    uint count = (n + 3) / 4, runs = 0, prev = 0;
+    __global uint *values = scratch, *lengths = scratch + CF_MAX_CHUNK / 4;
+    for (uint i = 0; i < count;) {
+        uint x = (uint)cf_load(src, i * 4, n, 4), end = i + 1;
+        while (end < count && (uint)cf_load(src, end * 4, n, 4) == x)
+            end++;
+        values[runs] = cf_zigzag(x - prev);
+        lengths[runs] = end - i;
+        runs++;
+        prev = x;
+        i = end;
     }
-    *err=w.error; return (w.bit+7)/8;
-}
-CF_INLINE uint cf_cascaded_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0}; uint size=(uint)cf_get(&r,32), runs=(uint)cf_get(&r,32);
-    if(size>cap || size>CF_MAX_CHUNK) {*err=CF_CAPACITY; return 0;}
-    uint words=(size+3)/4, pos=0, prev=0;
-    if(runs>words || (words && !runs)) {*err=CF_CORRUPT; return 0;}
-    for(uint start=0;start<runs && !r.error;start+=32) {
-        uint vb=(uint)cf_get(&r,6), lb=(uint)cf_get(&r,6);
-        if(vb>32 || lb>16) {r.error=CF_CORRUPT; break;}
-        for(uint i=start;i<CF_MIN(start+32,runs) && !r.error;i++) {
-            prev+=cf_unzigzag((uint)cf_get(&r,vb)); uint count=(uint)cf_get(&r,lb)+1;
-            if(count>words-pos) {r.error=CF_CORRUPT; break;}
-            for(uint j=0;j<count;j++,pos++) cf_store(dst,pos*4,size,prev,4);
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    cf_put(&w, runs, 32);
+    for (uint start = 0; start < runs; start += 32) {
+        uint end = CF_MIN(start + 32, runs), vb = 0, lb = 0;
+        for (uint i = start; i < end; i++) {
+            vb |= values[i];
+            lb |= lengths[i] - 1;
+        }
+        vb = cf_width(vb);
+        lb = cf_width(lb);
+        cf_put(&w, vb, 6);
+        cf_put(&w, lb, 6);
+        for (uint i = start; i < end; i++) {
+            cf_put(&w, values[i], vb);
+            cf_put(&w, lengths[i] - 1, lb);
         }
     }
-    if(pos!=words || (r.bit+7)/8!=n) r.error=CF_CORRUPT;
-    *err=r.error; return size;
+    *err = w.error;
+    return (w.bit + 7) / 8;
+}
+CF_INLINE uint cf_cascaded_decompress(CF_CODEC_ARGS) {
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32), runs = (uint)cf_get(&r, 32);
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
+    }
+    uint words = (size + 3) / 4, pos = 0, prev = 0;
+    if (runs > words || (words && !runs)) {
+        *err = CF_CORRUPT;
+        return 0;
+    }
+    for (uint start = 0; start < runs && !r.error; start += 32) {
+        uint vb = (uint)cf_get(&r, 6), lb = (uint)cf_get(&r, 6);
+        if (vb > 32 || lb > 16) {
+            r.error = CF_CORRUPT;
+            break;
+        }
+        for (uint i = start; i < CF_MIN(start + 32, runs) && !r.error; i++) {
+            prev += cf_unzigzag((uint)cf_get(&r, vb));
+            uint count = (uint)cf_get(&r, lb) + 1;
+            if (count > words - pos) {
+                r.error = CF_CORRUPT;
+                break;
+            }
+            for (uint j = 0; j < count; j++, pos++)
+                cf_store(dst, pos * 4, size, prev, 4);
+        }
+    }
+    if (pos != words || (r.bit + 7) / 8 != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }

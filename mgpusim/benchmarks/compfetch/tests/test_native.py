@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ["raw", "bdi", "bpc", "fpc", "cpackz", "rle", "delta", "cascaded", "lz4", "snappy", "bitshuffle_lz4"]
+NAMES = ["raw", "bdi", "bpc", "fpc", "cpackz", "rle", "delta", "cascaded", "lz4", "snappy", "gdeflate", "bitshuffle_lz4"]
 SCRATCH = 65536 + 8*65536
 
 class Native:
@@ -46,7 +46,7 @@ class Codecs(unittest.TestCase):
 
     def test_roundtrips(self):
         rng=random.Random(314159)
-        for size in [0,1,2,3,4,7,8,15,16,31,32,63,64,65,127,128,129,255,256,511,1024,4096]:
+        for size in [0,1,2,3,4,7,8,15,16,31,32,63,64,65,127,128,129,255,256,511,1024,4096,65535,65536]:
             cases=[bytes(size),b"\xff"*size,rng.randbytes(size),
                    (b"CompFetch lossless GPU compression. "*((size+34)//35))[:size],
                    b"".join(struct.pack("<I",(i*3)&0xffffffff) for i in range((size+3)//4))[:size],

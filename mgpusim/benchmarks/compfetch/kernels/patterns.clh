@@ -2,222 +2,452 @@
 
 // BDI, independently on 64-byte blocks. Modes: raw, zero, repeated u64,
 // B8D1, B8D2, B8D4, B4D1, B4D2, B2D1. A bit selects zero-base immediates.
-CF_INLINE uint cf_bdi_w(uint mode) {return mode<=5?8:(mode<=7?4:2);}
-CF_INLINE uint cf_bdi_d(uint mode) {return mode==4||mode==7?2:(mode==5?4:1);}
-CF_INLINE ulong cf_wordmask(uint bytes) {return bytes==8?~(ulong)0:(((ulong)1<<(8*bytes))-1);}
-CF_INLINE uint cf_bdi_fits(ulong x,uint width,uint delta) {
-    ulong mask=cf_wordmask(width), dm=cf_wordmask(delta);
-    return (cf_sext(x&dm,8*delta)&mask)==(x&mask);
+CF_INLINE uint cf_bdi_w(uint mode) { return mode <= 5 ? 8 : (mode <= 7 ? 4 : 2); }
+CF_INLINE uint cf_bdi_d(uint mode) { return mode == 4 || mode == 7 ? 2 : (mode == 5 ? 4 : 1); }
+CF_INLINE ulong cf_wordmask(uint bytes) {
+    return bytes == 8 ? ~(ulong)0 : (((ulong)1 << (8 * bytes)) - 1);
+}
+CF_INLINE uint cf_bdi_fits(ulong x, uint width, uint delta) {
+    ulong mask = cf_wordmask(width), dm = cf_wordmask(delta);
+    return (cf_sext(x & dm, 8 * delta) & mask) == (x & mask);
 }
 CF_INLINE uint cf_bdi_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
-    cf_writer w={dst,cap,0,0};cf_put(&w,n,32);
-    for(uint start=0;start<n;start+=64) {
-        uint end=CF_MIN(n,start+64), bytes=end-start, best=0, bestsize=1+bytes;
-        ulong base=cf_load(src,start,end,8), chosen=base;uint zero=1,repeat=1;
-        for(uint i=start;i<end;i++) if(src[i]) zero=0;
-        for(uint i=start;i<end;i+=8) if(cf_load(src,i,end,8)!=base) repeat=0;
-        if(zero) {best=1;bestsize=1;} else if(repeat && bestsize>9) {best=2;bestsize=9;}
-        for(uint mode=3;mode<=8;mode++) {
-            uint width=cf_bdi_w(mode),delta=cf_bdi_d(mode),count=(bytes+width-1)/width;
-            uint size=1+width+(count+7)/8+count*delta,valid=1;ulong b=0;uint have=0;
-            for(uint j=0;j<count;j++) {
-                ulong x=cf_load(src,start+j*width,end,width);
-                if(!cf_bdi_fits(x,width,delta) && !have) {b=x;have=1;}
-                if(!cf_bdi_fits(x,width,delta) && !cf_bdi_fits(x-b,width,delta)) valid=0;
-            }
-            if(valid && size<bestsize) {best=mode;bestsize=size;chosen=b;}
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
+    }
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    for (uint start = 0; start < n; start += 64) {
+        uint end = CF_MIN(n, start + 64), bytes = end - start, best = 0, bestsize = 1 + bytes;
+        ulong base = cf_load(src, start, end, 8), chosen = base;
+        uint zero = 1, repeat = 1;
+        for (uint i = start; i < end; i++)
+            if (src[i])
+                zero = 0;
+        for (uint i = start; i < end; i += 8)
+            if (cf_load(src, i, end, 8) != base)
+                repeat = 0;
+        if (zero) {
+            best = 1;
+            bestsize = 1;
+        } else if (repeat && bestsize > 9) {
+            best = 2;
+            bestsize = 9;
         }
-        cf_put(&w,best,8);
-        if(best==0) {for(uint i=start;i<end;i++) cf_put(&w,src[i],8);}
-        else if(best==2) cf_put(&w,base,64);
-        else if(best>=3) {
-            uint width=cf_bdi_w(best),delta=cf_bdi_d(best),count=(bytes+width-1)/width,bitmap=0;
-            cf_put(&w,chosen,width*8);
-            for(uint j=0;j<count;j++) if(cf_bdi_fits(cf_load(src,start+j*width,end,width),width,delta)) bitmap|=1u<<j;
-            cf_put(&w,bitmap,((count+7)/8)*8);
-            for(uint j=0;j<count;j++) {
-                ulong x=cf_load(src,start+j*width,end,width);
-                cf_put(&w,x-((bitmap&(1u<<j))?0:chosen),delta*8);
+        for (uint mode = 3; mode <= 8; mode++) {
+            uint width = cf_bdi_w(mode), delta = cf_bdi_d(mode),
+                 count = (bytes + width - 1) / width;
+            uint size = 1 + width + (count + 7) / 8 + count * delta, valid = 1;
+            ulong b = 0;
+            uint have = 0;
+            for (uint j = 0; j < count; j++) {
+                ulong x = cf_load(src, start + j * width, end, width);
+                if (!cf_bdi_fits(x, width, delta) && !have) {
+                    b = x;
+                    have = 1;
+                }
+                if (!cf_bdi_fits(x, width, delta) && !cf_bdi_fits(x - b, width, delta))
+                    valid = 0;
+            }
+            if (valid && size < bestsize) {
+                best = mode;
+                bestsize = size;
+                chosen = b;
+            }
+        }
+        cf_put(&w, best, 8);
+        if (best == 0) {
+            for (uint i = start; i < end; i++)
+                cf_put(&w, src[i], 8);
+        } else if (best == 2)
+            cf_put(&w, base, 64);
+        else if (best >= 3) {
+            uint width = cf_bdi_w(best), delta = cf_bdi_d(best),
+                 count = (bytes + width - 1) / width, bitmap = 0;
+            cf_put(&w, chosen, width * 8);
+            for (uint j = 0; j < count; j++)
+                if (cf_bdi_fits(cf_load(src, start + j * width, end, width), width, delta))
+                    bitmap |= 1u << j;
+            cf_put(&w, bitmap, ((count + 7) / 8) * 8);
+            for (uint j = 0; j < count; j++) {
+                ulong x = cf_load(src, start + j * width, end, width);
+                cf_put(&w, x - ((bitmap & (1u << j)) ? 0 : chosen), delta * 8);
             }
         }
     }
-    *err=w.error;return (w.bit+7)/8;
+    *err = w.error;
+    return (w.bit + 7) / 8;
 }
 CF_INLINE uint cf_bdi_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0};uint size=(uint)cf_get(&r,32);
-    if(size>cap||size>CF_MAX_CHUNK) {*err=CF_CAPACITY;return 0;}
-    for(uint start=0;start<size&&!r.error;start+=64) {
-        uint end=CF_MIN(size,start+64),mode=(uint)cf_get(&r,8);
-        if(mode>8) {r.error=CF_CORRUPT;break;}
-        if(mode==0||mode==1) {for(uint i=start;i<end;i++) cf_byte_store(dst,i,mode?(uint)0:(uint)cf_get(&r,8));}
-        else if(mode==2) {ulong b=cf_get(&r,64);for(uint i=start;i<end;i+=8) cf_store(dst,i,end,b,8);}
-        else {
-            uint width=cf_bdi_w(mode),delta=cf_bdi_d(mode),count=(end-start+width-1)/width;
-            ulong b=cf_get(&r,width*8);uint bitmap=(uint)cf_get(&r,((count+7)/8)*8);
-            for(uint j=0;j<count;j++) {
-                ulong x=cf_sext(cf_get(&r,delta*8),delta*8)+((bitmap&(1u<<j))?0:b);
-                cf_store(dst,start+j*width,end,x,width);
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32);
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
+    }
+    for (uint start = 0; start < size && !r.error; start += 64) {
+        uint end = CF_MIN(size, start + 64), mode = (uint)cf_get(&r, 8);
+        if (mode > 8) {
+            r.error = CF_CORRUPT;
+            break;
+        }
+        if (mode == 0 || mode == 1) {
+            for (uint i = start; i < end; i++)
+                cf_byte_store(dst, i, mode ? (uint)0 : (uint)cf_get(&r, 8));
+        } else if (mode == 2) {
+            ulong b = cf_get(&r, 64);
+            for (uint i = start; i < end; i += 8)
+                cf_store(dst, i, end, b, 8);
+        } else {
+            uint width = cf_bdi_w(mode), delta = cf_bdi_d(mode),
+                 count = (end - start + width - 1) / width;
+            ulong b = cf_get(&r, width * 8);
+            uint bitmap = (uint)cf_get(&r, ((count + 7) / 8) * 8);
+            for (uint j = 0; j < count; j++) {
+                ulong x =
+                    cf_sext(cf_get(&r, delta * 8), delta * 8) + ((bitmap & (1u << j)) ? 0 : b);
+                cf_store(dst, start + j * width, end, x, width);
             }
         }
     }
-    if((r.bit+7)/8!=n) r.error=CF_CORRUPT;
-    *err=r.error;return size;
+    if ((r.bit + 7) / 8 != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }
 
 // FPC's eight 3-bit tags. Tag 4 stores the upper halfword (low half zero).
 CF_INLINE uint cf_fpc_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
-    cf_writer w={dst,cap,0,0};cf_put(&w,n,32);uint words=(n+3)/4;
-    for(uint i=0;i<words;) {
-        uint x=(uint)cf_load(src,i*4,n,4),tag=7,bits=32,payload=x;
-        if(!x) {
-            uint count=1;while(count<8 && i+count<words && !cf_load(src,(i+count)*4,n,4)) count++;
-            cf_put(&w,0,3);cf_put(&w,count-1,3);i+=count;continue;
-        }
-        if((uint)cf_sext(x&15,4)==x) {tag=1;bits=4;}
-        else if((uint)cf_sext(x&255,8)==x) {tag=2;bits=8;}
-        else if((uint)cf_sext(x&65535,16)==x) {tag=3;bits=16;}
-        else if(!(x&65535)) {tag=4;bits=16;payload=x>>16;}
-        else if(((uint)cf_sext(x&255,8)&65535)==(x&65535) && ((uint)cf_sext((x>>16)&255,8)&65535)==(x>>16)) {
-            tag=5;bits=16;payload=(x&255)|((x>>8)&0xff00);
-        } else if(x==(x&255)*0x01010101u) {tag=6;bits=8;}
-        cf_put(&w,tag,3);cf_put(&w,payload,bits);i++;
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
     }
-    *err=w.error;return (w.bit+7)/8;
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    uint words = (n + 3) / 4;
+    for (uint i = 0; i < words;) {
+        uint x = (uint)cf_load(src, i * 4, n, 4), tag = 7, bits = 32, payload = x;
+        if (!x) {
+            uint count = 1;
+            while (count < 8 && i + count < words && !cf_load(src, (i + count) * 4, n, 4))
+                count++;
+            cf_put(&w, 0, 3);
+            cf_put(&w, count - 1, 3);
+            i += count;
+            continue;
+        }
+        if ((uint)cf_sext(x & 15, 4) == x) {
+            tag = 1;
+            bits = 4;
+        } else if ((uint)cf_sext(x & 255, 8) == x) {
+            tag = 2;
+            bits = 8;
+        } else if ((uint)cf_sext(x & 65535, 16) == x) {
+            tag = 3;
+            bits = 16;
+        } else if (!(x & 65535)) {
+            tag = 4;
+            bits = 16;
+            payload = x >> 16;
+        } else if (((uint)cf_sext(x & 255, 8) & 65535) == (x & 65535) &&
+                   ((uint)cf_sext((x >> 16) & 255, 8) & 65535) == (x >> 16)) {
+            tag = 5;
+            bits = 16;
+            payload = (x & 255) | ((x >> 8) & 0xff00);
+        } else if (x == (x & 255) * 0x01010101u) {
+            tag = 6;
+            bits = 8;
+        }
+        cf_put(&w, tag, 3);
+        cf_put(&w, payload, bits);
+        i++;
+    }
+    *err = w.error;
+    return (w.bit + 7) / 8;
 }
 CF_INLINE uint cf_fpc_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0};uint size=(uint)cf_get(&r,32),pos=0,words=(size+3)/4;
-    if(size>cap||size>CF_MAX_CHUNK) {*err=CF_CAPACITY;return 0;}
-    while(pos<words&&!r.error) {
-        uint tag=(uint)cf_get(&r,3),x=0,count=1;
-        if(!tag) count=(uint)cf_get(&r,3)+1;
-        else if(tag<=3) x=(uint)cf_sext(cf_get(&r,1u<<(tag+1)),1u<<(tag+1));
-        else if(tag==4) x=(uint)cf_get(&r,16)<<16;
-        else if(tag==5) {uint lo=(uint)cf_get(&r,8),hi=(uint)cf_get(&r,8);x=((uint)cf_sext(lo,8)&65535)|((uint)cf_sext(hi,8)<<16);}
-        else if(tag==6) x=(uint)cf_get(&r,8)*0x01010101u;
-        else x=(uint)cf_get(&r,32);
-        if(count>words-pos) {r.error=CF_CORRUPT;break;}
-        for(uint j=0;j<count;j++,pos++) cf_store(dst,pos*4,size,x,4);
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32), pos = 0, words = (size + 3) / 4;
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
     }
-    if((r.bit+7)/8!=n) r.error=CF_CORRUPT;
-    *err=r.error;return size;
+    while (pos < words && !r.error) {
+        uint tag = (uint)cf_get(&r, 3), x = 0, count = 1;
+        if (!tag)
+            count = (uint)cf_get(&r, 3) + 1;
+        else if (tag <= 3)
+            x = (uint)cf_sext(cf_get(&r, 1u << (tag + 1)), 1u << (tag + 1));
+        else if (tag == 4)
+            x = (uint)cf_get(&r, 16) << 16;
+        else if (tag == 5) {
+            uint lo = (uint)cf_get(&r, 8), hi = (uint)cf_get(&r, 8);
+            x = ((uint)cf_sext(lo, 8) & 65535) | ((uint)cf_sext(hi, 8) << 16);
+        } else if (tag == 6)
+            x = (uint)cf_get(&r, 8) * 0x01010101u;
+        else
+            x = (uint)cf_get(&r, 32);
+        if (count > words - pos) {
+            r.error = CF_CORRUPT;
+            break;
+        }
+        for (uint j = 0; j < count; j++, pos++)
+            cf_store(dst, pos * 4, size, x, 4);
+    }
+    if ((r.bit + 7) / 8 != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }
 
 // C-Pack patterns plus an explicit zero-word-run extension. The dictionary
 // resets every 16 words, holds literal misses, and has no eviction ambiguity.
 CF_INLINE uint cf_cpackz_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
-    cf_writer w={dst,cap,0,0};cf_put(&w,n,32);uint words=(n+3)/4;
-    for(uint start=0;start<words;start+=16) {
-        uint end=CF_MIN(start+16,words),entries=0;
-        for(uint i=start;i<end;) {
-            uint x=(uint)cf_load(src,i*4,n,4),match=16,p8=16,p16=16;
-            if(!x) {
-                uint run=1;while(i+run<end&&!cf_load(src,(i+run)*4,n,4)) run++;
-                if(run==1) cf_put(&w,0,2);else {cf_put(&w,15,4);cf_put(&w,run-2,4);}
-                i+=run;continue;
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
+    }
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    uint words = (n + 3) / 4;
+    for (uint start = 0; start < words; start += 16) {
+        uint end = CF_MIN(start + 16, words), entries = 0;
+        for (uint i = start; i < end;) {
+            uint x = (uint)cf_load(src, i * 4, n, 4), match = 16, p8 = 16, p16 = 16;
+            if (!x) {
+                uint run = 1;
+                while (i + run < end && !cf_load(src, (i + run) * 4, n, 4))
+                    run++;
+                if (run == 1)
+                    cf_put(&w, 0, 2);
+                else {
+                    cf_put(&w, 15, 4);
+                    cf_put(&w, run - 2, 4);
+                }
+                i += run;
+                continue;
             }
-            for(uint d=0;d<entries;d++) {
-                uint y=scratch[d];if(x==y) {match=d;break;}
-                if((x>>8)==(y>>8)) p8=d;if((x>>16)==(y>>16)) p16=d;
+            for (uint d = 0; d < entries; d++) {
+                uint y = scratch[d];
+                if (x == y) {
+                    match = d;
+                    break;
+                }
+                if ((x >> 8) == (y >> 8))
+                    p8 = d;
+                if ((x >> 16) == (y >> 16))
+                    p16 = d;
             }
-            if(match<16) {cf_put(&w,1,2);cf_put(&w,match,4);}
-            else if(x<256) {cf_put(&w,11,4);cf_put(&w,x,8);}
-            else if(p8<16) {cf_put(&w,7,4);cf_put(&w,p8,4);cf_put(&w,x,8);}
-            else if(p16<16) {cf_put(&w,3,4);cf_put(&w,p16,4);cf_put(&w,x,16);}
-            else {cf_put(&w,2,2);cf_put(&w,x,32);scratch[entries++]=x;}
+            if (match < 16) {
+                cf_put(&w, 1, 2);
+                cf_put(&w, match, 4);
+            } else if (x < 256) {
+                cf_put(&w, 11, 4);
+                cf_put(&w, x, 8);
+            } else if (p8 < 16) {
+                cf_put(&w, 7, 4);
+                cf_put(&w, p8, 4);
+                cf_put(&w, x, 8);
+            } else if (p16 < 16) {
+                cf_put(&w, 3, 4);
+                cf_put(&w, p16, 4);
+                cf_put(&w, x, 16);
+            } else {
+                cf_put(&w, 2, 2);
+                cf_put(&w, x, 32);
+                scratch[entries++] = x;
+            }
             i++;
         }
     }
-    *err=w.error;return (w.bit+7)/8;
+    *err = w.error;
+    return (w.bit + 7) / 8;
 }
 CF_INLINE uint cf_cpackz_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0};uint size=(uint)cf_get(&r,32),words=(size+3)/4;
-    if(size>cap||size>CF_MAX_CHUNK) {*err=CF_CAPACITY;return 0;}
-    for(uint start=0;start<words&&!r.error;start+=16) {
-        uint end=CF_MIN(start+16,words),entries=0;
-        for(uint i=start;i<end&&!r.error;) {
-            uint tag=(uint)cf_get(&r,2),x=0,count=1;
-            if(tag==2) {x=(uint)cf_get(&r,32);scratch[entries++]=x;}
-            else if(tag==1) {uint d=(uint)cf_get(&r,4);if(d>=entries) {r.error=CF_CORRUPT;break;}x=scratch[d];}
-            else if(tag==3) {
-                uint sub=(uint)cf_get(&r,2);
-                if(sub==3) count=(uint)cf_get(&r,4)+2;
-                else if(sub==2) x=(uint)cf_get(&r,8);
-                else {uint d=(uint)cf_get(&r,4),bits=sub==1?8:16;
-                    if(d>=entries) {r.error=CF_CORRUPT;break;}
-                    uint mask=(1u<<bits)-1;x=(scratch[d]&~mask)|(uint)cf_get(&r,bits);
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32), words = (size + 3) / 4;
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
+    }
+    for (uint start = 0; start < words && !r.error; start += 16) {
+        uint end = CF_MIN(start + 16, words), entries = 0;
+        for (uint i = start; i < end && !r.error;) {
+            uint tag = (uint)cf_get(&r, 2), x = 0, count = 1;
+            if (tag == 2) {
+                x = (uint)cf_get(&r, 32);
+                scratch[entries++] = x;
+            } else if (tag == 1) {
+                uint d = (uint)cf_get(&r, 4);
+                if (d >= entries) {
+                    r.error = CF_CORRUPT;
+                    break;
+                }
+                x = scratch[d];
+            } else if (tag == 3) {
+                uint sub = (uint)cf_get(&r, 2);
+                if (sub == 3)
+                    count = (uint)cf_get(&r, 4) + 2;
+                else if (sub == 2)
+                    x = (uint)cf_get(&r, 8);
+                else {
+                    uint d = (uint)cf_get(&r, 4), bits = sub == 1 ? 8 : 16;
+                    if (d >= entries) {
+                        r.error = CF_CORRUPT;
+                        break;
+                    }
+                    uint mask = (1u << bits) - 1;
+                    x = (scratch[d] & ~mask) | (uint)cf_get(&r, bits);
                 }
             }
-            if(count>end-i) {r.error=CF_CORRUPT;break;}
-            for(uint j=0;j<count;j++,i++) cf_store(dst,i*4,size,x,4);
+            if (count > end - i) {
+                r.error = CF_CORRUPT;
+                break;
+            }
+            for (uint j = 0; j < count; j++, i++)
+                cf_store(dst, i * 4, size, x, 4);
         }
     }
-    if((r.bit+7)/8!=n) r.error=CF_CORRUPT;
-    *err=r.error;return size;
+    if ((r.bit + 7) / 8 != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }
 
 // BPC: 32 x u32 block, 33-bit adjacent differences, bit transpose and XOR.
 // Prefixes follow Kim et al. Fig. 3, written first-bit-first into LSB bytes.
 CF_INLINE uint cf_bpc_compress(CF_CODEC_ARGS) {
-    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
-    cf_writer w={dst,cap,0,0};cf_put(&w,n,32);
-    for(uint start=0;start<n;start+=128) {
-        uint base=(uint)cf_load(src,start,n,4),prev=base;
-        if(!base) cf_put(&w,0,3);
-        else if((uint)cf_sext(base&15,4)==base) {cf_put(&w,4,3);cf_put(&w,base,4);}
-        else if((uint)cf_sext(base&255,8)==base) {cf_put(&w,2,3);cf_put(&w,base,8);}
-        else if((uint)cf_sext(base&65535,16)==base) {cf_put(&w,6,3);cf_put(&w,base,16);}
-        else {cf_put(&w,1,1);cf_put(&w,base,32);}
-        for(uint p=0;p<33;p++) scratch[p]=0;
-        for(uint j=0;j<31;j++) {
-            uint x=(uint)cf_load(src,start+4*(j+1),n,4);ulong delta=(ulong)x-(ulong)prev;prev=x;
-            for(uint p=0;p<33;p++) scratch[p]|=(uint)((delta>>p)&1)<<j;
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
+    }
+    cf_writer w = {dst, cap, 0, 0};
+    cf_put(&w, n, 32);
+    for (uint start = 0; start < n; start += 128) {
+        uint base = (uint)cf_load(src, start, n, 4), prev = base;
+        if (!base)
+            cf_put(&w, 0, 3);
+        else if ((uint)cf_sext(base & 15, 4) == base) {
+            cf_put(&w, 4, 3);
+            cf_put(&w, base, 4);
+        } else if ((uint)cf_sext(base & 255, 8) == base) {
+            cf_put(&w, 2, 3);
+            cf_put(&w, base, 8);
+        } else if ((uint)cf_sext(base & 65535, 16) == base) {
+            cf_put(&w, 6, 3);
+            cf_put(&w, base, 16);
+        } else {
+            cf_put(&w, 1, 1);
+            cf_put(&w, base, 32);
         }
-        for(uint p=0;p<33;p++) scratch[33+p]=scratch[p]^(p==32?0:scratch[p+1]);
-        for(int p=32;p>=0;) {
-            uint x=scratch[33+p];
-            if(!x) {
-                uint run=1;while((int)run<=p&&!scratch[33+p-run]) run++;
-                if(run==1) cf_put(&w,4,3);else {cf_put(&w,2,2);cf_put(&w,run-2,5);}
-                p-=(int)run;continue;
+        for (uint p = 0; p < 33; p++)
+            scratch[p] = 0;
+        for (uint j = 0; j < 31; j++) {
+            uint x = (uint)cf_load(src, start + 4 * (j + 1), n, 4);
+            ulong delta = (ulong)x - (ulong)prev;
+            prev = x;
+            for (uint p = 0; p < 33; p++)
+                scratch[p] |= (uint)((delta >> p) & 1) << j;
+        }
+        for (uint p = 0; p < 33; p++)
+            scratch[33 + p] = scratch[p] ^ (p == 32 ? 0 : scratch[p + 1]);
+        for (int p = 32; p >= 0;) {
+            uint x = scratch[33 + p];
+            if (!x) {
+                uint run = 1;
+                while ((int)run <= p && !scratch[33 + p - run])
+                    run++;
+                if (run == 1)
+                    cf_put(&w, 4, 3);
+                else {
+                    cf_put(&w, 2, 2);
+                    cf_put(&w, run - 2, 5);
+                }
+                p -= (int)run;
+                continue;
             }
-            uint first=0;while(first<31 && !(x&(1u<<first))) first++;
-            if(x==0x7fffffffu) cf_put(&w,0,5);
-            else if(!scratch[p]) cf_put(&w,16,5);
-            else if(first<30 && x==(3u<<first)) {cf_put(&w,8,5);cf_put(&w,first,5);}
-            else if(x==(1u<<first)) {cf_put(&w,24,5);cf_put(&w,first,5);}
-            else {cf_put(&w,1,1);cf_put(&w,x,31);}
+            uint first = 0;
+            while (first < 31 && !(x & (1u << first)))
+                first++;
+            if (x == 0x7fffffffu)
+                cf_put(&w, 0, 5);
+            else if (!scratch[p])
+                cf_put(&w, 16, 5);
+            else if (first < 30 && x == (3u << first)) {
+                cf_put(&w, 8, 5);
+                cf_put(&w, first, 5);
+            } else if (x == (1u << first)) {
+                cf_put(&w, 24, 5);
+                cf_put(&w, first, 5);
+            } else {
+                cf_put(&w, 1, 1);
+                cf_put(&w, x, 31);
+            }
             p--;
         }
     }
-    *err=w.error;return (w.bit+7)/8;
+    *err = w.error;
+    return (w.bit + 7) / 8;
 }
 CF_INLINE uint cf_bpc_decompress(CF_CODEC_ARGS) {
-    cf_reader r={src,n,0,0};uint size=(uint)cf_get(&r,32);
-    if(size>cap||size>CF_MAX_CHUNK) {*err=CF_CAPACITY;return 0;}
-    for(uint start=0;start<size&&!r.error;start+=128) {
-        uint base;
-        if(cf_get(&r,1)) base=(uint)cf_get(&r,32);
-        else {uint tag=(uint)cf_get(&r,2);uint bits=tag==0?0:(tag==2?4:(tag==1?8:16));base=bits?(uint)cf_sext(cf_get(&r,bits),bits):0;}
-        uint prevplane=0;
-        for(int p=32;p>=0&&!r.error;) {
-            uint x=0,run=1;
-            if(cf_get(&r,1)) x=(uint)cf_get(&r,31);
-            else if(cf_get(&r,1)) run=(uint)cf_get(&r,5)+2;
-            else if(!cf_get(&r,1)) {
-                uint tag=(uint)cf_get(&r,2);
-                if(tag==0) x=0x7fffffff;
-                else if(tag==2) x=prevplane;
-                else {uint bit=(uint)cf_get(&r,5);if(bit>30 || (tag==1 && bit>29)) {r.error=CF_CORRUPT;break;}x=(tag==1?3u:1u)<<bit;}
-            }
-            if(run>(uint)(p+1)) {r.error=CF_CORRUPT;break;}
-            for(uint j=0;j<run;j++) {prevplane^=x;scratch[p--]=prevplane;}
-        }
-        cf_store(dst,start,size,base,4);
-        for(uint j=0;j<31;j++) {uint delta=0;for(uint p=0;p<32;p++) delta|=((scratch[p]>>j)&1)<<p;base+=delta;cf_store(dst,start+4*(j+1),size,base,4);}
+    cf_reader r = {src, n, 0, 0};
+    uint size = (uint)cf_get(&r, 32);
+    if (size > cap || size > CF_MAX_CHUNK) {
+        *err = CF_CAPACITY;
+        return 0;
     }
-    if((r.bit+7)/8!=n) r.error=CF_CORRUPT;
-    *err=r.error;return size;
+    for (uint start = 0; start < size && !r.error; start += 128) {
+        uint base;
+        if (cf_get(&r, 1))
+            base = (uint)cf_get(&r, 32);
+        else {
+            uint tag = (uint)cf_get(&r, 2);
+            uint bits = tag == 0 ? 0 : (tag == 2 ? 4 : (tag == 1 ? 8 : 16));
+            base = bits ? (uint)cf_sext(cf_get(&r, bits), bits) : 0;
+        }
+        uint prevplane = 0;
+        for (int p = 32; p >= 0 && !r.error;) {
+            uint x = 0, run = 1;
+            if (cf_get(&r, 1))
+                x = (uint)cf_get(&r, 31);
+            else if (cf_get(&r, 1))
+                run = (uint)cf_get(&r, 5) + 2;
+            else if (!cf_get(&r, 1)) {
+                uint tag = (uint)cf_get(&r, 2);
+                if (tag == 0)
+                    x = 0x7fffffff;
+                else if (tag == 2)
+                    x = prevplane;
+                else {
+                    uint bit = (uint)cf_get(&r, 5);
+                    if (bit > 30 || (tag == 1 && bit > 29)) {
+                        r.error = CF_CORRUPT;
+                        break;
+                    }
+                    x = (tag == 1 ? 3u : 1u) << bit;
+                }
+            }
+            if (run > (uint)(p + 1)) {
+                r.error = CF_CORRUPT;
+                break;
+            }
+            for (uint j = 0; j < run; j++) {
+                prevplane ^= x;
+                scratch[p--] = prevplane;
+            }
+        }
+        cf_store(dst, start, size, base, 4);
+        for (uint j = 0; j < 31; j++) {
+            uint delta = 0;
+            for (uint p = 0; p < 32; p++)
+                delta |= ((scratch[p] >> j) & 1) << p;
+            base += delta;
+            cf_store(dst, start + 4 * (j + 1), size, base, 4);
+        }
+    }
+    if ((r.bit + 7) / 8 != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return size;
 }

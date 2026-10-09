@@ -1,0 +1,390 @@
+#include "common.clh"
+
+// Raw GDeflate page (32 interleaved bit streams), not a Deflate stream or
+// DirectStorage container. Fixed-Huffman encoder; stored/fixed/dynamic decoder.
+// Each work item emulates the format's 32 lanes in caller-owned global scratch.
+typedef struct {
+    __global uint *s;
+    __global uchar *out;
+    uint cap, next, error;
+} cf_gwriter;
+typedef struct {
+    __global uint *s;
+    const __global uchar *in;
+    uint n, next, error;
+} cf_greader;
+CF_INLINE uint cf_reverse(uint x, uint n) {
+    uint v = 0;
+    while (n--) {
+        v = (v << 1) | (x & 1);
+        x >>= 1;
+    }
+    return v;
+}
+CF_INLINE void cf_gput(cf_gwriter *w, uint lane, uint x, uint bits) {
+    if (w->error)
+        return;
+    __global uint *s = w->s + lane * 8;
+    ulong buf = (ulong)s[0] | ((ulong)s[1] << 32);
+    buf |= (ulong)x << s[2];
+    s[2] += bits;
+    s[3] -= bits;
+    if (s[2] >= 32) {
+        cf_store(w->out, s[4], w->cap, buf, 4);
+        buf >>= 32;
+        s[2] -= 32;
+        s[4] = s[5];
+        s[5] = 0xffffffffu;
+    }
+    s[0] = (uint)buf;
+    s[1] = (uint)(buf >> 32);
+    if (s[3] < 32 && s[5] == 0xffffffffu) {
+        if (w->next > w->cap || w->cap - w->next < 4) {
+            w->error = CF_CAPACITY;
+            return;
+        }
+        s[5] = w->next;
+        cf_store(w->out, w->next, w->cap, 0, 4);
+        w->next += 4;
+        s[3] += 32;
+    }
+}
+CF_INLINE void cf_gsymbol(cf_gwriter *w, uint lane, uint symbol) {
+    uint code, bits;
+    if (symbol < 144) {
+        code = 48 + symbol;
+        bits = 8;
+    } else if (symbol < 256) {
+        code = 400 + symbol - 144;
+        bits = 9;
+    } else if (symbol < 280) {
+        code = symbol - 256;
+        bits = 7;
+    } else {
+        code = 192 + symbol - 280;
+        bits = 8;
+    }
+    cf_gput(w, lane, cf_reverse(code, bits), bits);
+}
+CF_INLINE uint cf_glength_base(uint symbol) {
+    uint slot = symbol - 257;
+    if (slot < 8)
+        return slot + 3;
+    if (slot == 28)
+        return 3;
+    uint bits = slot / 4 - 1;
+    return (1u << (bits + 2)) + 3 + ((slot & 3) << bits);
+}
+CF_INLINE uint cf_glength_bits(uint symbol) {
+    uint slot = symbol - 257;
+    return slot < 8 ? 0 : (slot == 28 ? 16 : slot / 4 - 1);
+}
+CF_INLINE uint cf_gdistance_base(uint symbol) {
+    return symbol < 4 ? symbol + 1 : ((2 + (symbol & 1)) << (symbol / 2 - 1)) + 1;
+}
+CF_INLINE uint cf_gdistance_bits(uint symbol) { return symbol < 4 ? 0 : symbol / 2 - 1; }
+CF_INLINE void cf_gdistance(cf_gwriter *w, uint lane, uint distance) {
+    uint code = 0;
+    while (code < 31 && cf_gdistance_base(code + 1) <= distance)
+        code++;
+    cf_gput(w, lane, cf_reverse(code, 5), 5);
+    cf_gput(w, lane, distance - cf_gdistance_base(code), cf_gdistance_bits(code));
+    w->s[lane * 8 + 6] = 0;
+}
+CF_INLINE uint cf_gdeflate_compress(CF_CODEC_ARGS) {
+    if (n > CF_MAX_CHUNK) {
+        *err = CF_ARGUMENT;
+        return 0;
+    }
+    if (cap < 128) {
+        *err = CF_CAPACITY;
+        return 0;
+    }
+    cf_gwriter w = {scratch, dst, cap, 128, 0};
+    for (uint lane = 0; lane < 32; lane++) {
+        for (uint j = 0; j < 8; j++)
+            scratch[lane * 8 + j] = 0;
+        scratch[lane * 8 + 3] = 32;
+        scratch[lane * 8 + 4] = lane * 4;
+        scratch[lane * 8 + 5] = 0xffffffffu;
+        cf_store(dst, lane * 4, cap, 0, 4);
+    }
+    __global uint *hash = scratch + 256;
+    for (uint j = 0; j < CF_HASH_SIZE; j++)
+        hash[j] = 0;
+    cf_gput(&w, 0, 3, 3); // BFINAL=1, BTYPE=01 (fixed Huffman).
+    uint p = 0, lane = 0;
+    while (p < n && !w.error) {
+        uint distance = scratch[lane * 8 + 6];
+        if (distance)
+            cf_gdistance(&w, lane, distance);
+        else {
+            uint length = 0, q = 0;
+            if (p + 4 <= n) {
+                uint h = cf_hash(src, p, n), candidate = hash[h];
+                mem_fence(CLK_GLOBAL_MEM_FENCE);
+                hash[h] = p + 1;
+                if (candidate && cf_load(src, candidate - 1, n, 4) == cf_load(src, p, n, 4)) {
+                    q = candidate - 1;
+                    length = 4;
+                    while (p + length < n && src[q + length] == src[p + length])
+                        length++;
+                }
+            }
+            if (length) {
+                uint code = 257;
+                if (length >= 258)
+                    code = 285;
+                else
+                    while (code < 284 && cf_glength_base(code + 1) <= length)
+                        code++;
+                cf_gsymbol(&w, lane, code);
+                cf_gput(&w, lane, length - cf_glength_base(code), cf_glength_bits(code));
+                scratch[lane * 8 + 6] = p - q;
+                p += length;
+            } else
+                cf_gsymbol(&w, lane, src[p++]);
+        }
+        lane = (lane + 1) & 31;
+    }
+    // A pending distance consumes a lane turn; EOB needs a free lane.
+    while (scratch[lane * 8 + 6] && !w.error) {
+        cf_gdistance(&w, lane, scratch[lane * 8 + 6]);
+        lane = (lane + 1) & 31;
+    }
+    cf_gsymbol(&w, lane, 256);
+    for (uint j = 0; j < 32; j++, lane = (lane + 1) & 31)
+        if (scratch[lane * 8 + 6])
+            cf_gdistance(&w, lane, scratch[lane * 8 + 6]);
+    if (!w.error)
+        for (uint j = 0; j < 32; j++)
+            cf_store(dst, scratch[j * 8 + 4], cap, scratch[j * 8], 4);
+    *err = w.error;
+    return w.next;
+}
+
+CF_INLINE uint cf_gget(cf_greader *r, uint lane, uint bits) {
+    __global uint *s = r->s + lane * 5;
+    if (r->error || bits > s[2]) {
+        r->error = CF_CORRUPT;
+        return 0;
+    }
+    ulong buf = (ulong)s[0] | ((ulong)s[1] << 32);
+    uint v = (uint)buf & ((1u << bits) - 1);
+    buf >>= bits;
+    s[0] = (uint)buf;
+    s[1] = (uint)(buf >> 32);
+    s[2] -= bits;
+    return v;
+}
+CF_INLINE void cf_grefill(cf_greader *r, uint lane) {
+    __global uint *s = r->s + lane * 5;
+    if (r->error || s[2] >= 32)
+        return;
+    if (r->next > r->n || r->n - r->next < 4) {
+        r->error = CF_CORRUPT;
+        return;
+    }
+    ulong buf = (ulong)s[0] | ((ulong)s[1] << 32);
+    buf |= cf_load(r->in, r->next, r->n, 4) << s[2];
+    r->next += 4;
+    s[2] += 32;
+    s[0] = (uint)buf;
+    s[1] = (uint)(buf >> 32);
+}
+// Canonical Huffman table: counts[16], first codes[16], offsets[16], symbols[].
+CF_INLINE uint cf_ghuffman(__global uint *table, const __global uint *lens, uint count) {
+    for (uint i = 0; i < 48; i++)
+        table[i] = 0;
+    for (uint i = 0; i < count; i++) {
+        if (lens[i] > 15)
+            return CF_CORRUPT;
+        if (lens[i])
+            table[lens[i]]++;
+    }
+    uint code = 0, offset = 0;
+    for (uint bits = 1; bits <= 15; bits++) {
+        code = (code + table[bits - 1]) << 1;
+        if (code + table[bits] > (1u << bits))
+            return CF_CORRUPT;
+        table[16 + bits] = code;
+        table[32 + bits] = offset;
+        for (uint i = 0; i < count; i++)
+            if (lens[i] == bits)
+                table[48 + offset++] = i;
+    }
+    return offset ? CF_OK : CF_CORRUPT;
+}
+CF_INLINE uint cf_gdecode(cf_greader *r, uint lane, const __global uint *table) {
+    uint code = 0;
+    for (uint bits = 1; bits <= 15 && !r->error; bits++) {
+        code = (code << 1) | cf_gget(r, lane, 1);
+        uint first = table[16 + bits];
+        if (code >= first && code - first < table[bits])
+            return table[48 + table[32 + bits] + code - first];
+    }
+    r->error = CF_CORRUPT;
+    return 0;
+}
+CF_INLINE void cf_gcopy(cf_greader *r, uint lane, const __global uint *table, __global uchar *dst,
+                        uint cap) {
+    __global uint *s = r->s + lane * 5;
+    uint code = cf_gdecode(r, lane, table);
+    if (code > 31) {
+        r->error = CF_CORRUPT;
+        return;
+    }
+    uint distance = cf_gdistance_base(code) + cf_gget(r, lane, cf_gdistance_bits(code));
+    uint length = s[3], pos = s[4];
+    if (r->error || distance > pos || length > cap - pos) {
+        r->error = CF_CORRUPT;
+        return;
+    }
+    for (uint i = 0; i < length; i++)
+        cf_byte_store(dst, pos + i, dst[pos + i - distance]);
+    s[3] = 0;
+}
+CF_INLINE uint cf_gpreorder(uint i) {
+    if (i < 3)
+        return 16 + i;
+    if (i == 3)
+        return 0;
+    return (i & 1) ? (19 - i) / 2 : (12 + i) / 2;
+}
+CF_INLINE uint cf_gdeflate_decompress(CF_CODEC_ARGS) {
+    if (n < 128 || (n & 3)) {
+        *err = CF_CORRUPT;
+        return 0;
+    }
+    cf_greader r = {scratch, src, n, 128, 0};
+    uint pos = 0, final = 0;
+    __global uint *lens = scratch + 160, *lit = scratch + 512, *dist = scratch + 848,
+                  *pre = scratch + 928;
+    for (uint lane = 0; lane < 32; lane++) {
+        scratch[lane * 5] = (uint)cf_load(src, lane * 4, n, 4);
+        scratch[lane * 5 + 1] = 0;
+        scratch[lane * 5 + 2] = 32;
+        scratch[lane * 5 + 3] = 0;
+        scratch[lane * 5 + 4] = 0;
+    }
+    while (!final && !r.error) {
+        final = cf_gget(&r, 0, 1);
+        uint type = cf_gget(&r, 0, 2);
+        cf_grefill(&r, 0);
+        uint lane = 0;
+        if (type == 0) {
+            uint length = cf_gget(&r, 0, 16);
+            if (length > cap - pos || length > CF_MAX_CHUNK - pos) {
+                r.error = CF_CAPACITY;
+                break;
+            }
+            for (uint i = 0; i < length && !r.error; i++, lane = (lane + 1) & 31) {
+                cf_byte_store(dst, pos++, cf_gget(&r, lane, 8));
+                cf_grefill(&r, lane);
+            }
+        } else if (type == 1 || type == 2) {
+            uint nl = 288, nd = 32;
+            if (type == 1) {
+                for (uint i = 0; i < 288; i++)
+                    lens[i] = i < 144 ? 8 : (i < 256 ? 9 : (i < 280 ? 7 : 8));
+                for (uint i = 0; i < 32; i++)
+                    lens[288 + i] = 5;
+            } else {
+                nl = 257 + cf_gget(&r, 0, 5);
+                nd = 1 + cf_gget(&r, 0, 5);
+                uint np = 4 + cf_gget(&r, 0, 4);
+                cf_grefill(&r, 0);
+                for (uint i = 0; i < 19; i++)
+                    lens[i] = 0;
+                for (uint i = 0; i < np; i++) {
+                    lens[cf_gpreorder(i)] = cf_gget(&r, i, 3);
+                    cf_grefill(&r, i);
+                }
+                r.error |= cf_ghuffman(pre, lens, 19);
+                uint i = 0;
+                while (i < nl + nd && !r.error) {
+                    uint symbol = cf_gdecode(&r, lane, pre), value = symbol, repeat = 1;
+                    if (symbol == 16) {
+                        if (!i) {
+                            r.error = CF_CORRUPT;
+                            break;
+                        }
+                        value = lens[i - 1];
+                        repeat = 3 + cf_gget(&r, lane, 2);
+                    } else if (symbol == 17) {
+                        value = 0;
+                        repeat = 3 + cf_gget(&r, lane, 3);
+                    } else if (symbol == 18) {
+                        value = 0;
+                        repeat = 11 + cf_gget(&r, lane, 7);
+                    }
+                    if (repeat > nl + nd - i) {
+                        r.error = CF_CORRUPT;
+                        break;
+                    }
+                    while (repeat--)
+                        lens[i++] = value;
+                    cf_grefill(&r, lane);
+                    lane = (lane + 1) & 31;
+                }
+            }
+            if (r.error)
+                break;
+            if (!lens[256]) {
+                r.error = CF_CORRUPT;
+                break;
+            }
+            r.error |= cf_ghuffman(lit, lens, nl);
+            uint distance_error = cf_ghuffman(dist, lens + nl, nd);
+            // A literal-only dynamic block may advertise no distance codes.
+            // The empty table still rejects any attempted match in cf_gdecode.
+            if (!(nd == 1 && lens[nl] == 0))
+                r.error |= distance_error;
+            lane = 0;
+            while (!r.error) {
+                if (scratch[lane * 5 + 3])
+                    cf_gcopy(&r, lane, dist, dst, cap);
+                else {
+                    uint symbol = cf_gdecode(&r, lane, lit);
+                    if (symbol == 256)
+                        break;
+                    if (symbol < 256) {
+                        if (pos >= cap || pos >= CF_MAX_CHUNK) {
+                            r.error = CF_CAPACITY;
+                            break;
+                        }
+                        cf_byte_store(dst, pos++, symbol);
+                    } else {
+                        if (symbol > 285) {
+                            r.error = CF_CORRUPT;
+                            break;
+                        }
+                        uint length =
+                            cf_glength_base(symbol) + cf_gget(&r, lane, cf_glength_bits(symbol));
+                        if (length > cap - pos || length > CF_MAX_CHUNK - pos) {
+                            r.error = CF_CAPACITY;
+                            break;
+                        }
+                        scratch[lane * 5 + 3] = length;
+                        scratch[lane * 5 + 4] = pos;
+                        pos += length;
+                    }
+                }
+                cf_grefill(&r, lane);
+                lane = (lane + 1) & 31;
+            }
+        } else {
+            r.error = CF_CORRUPT;
+            break;
+        }
+        for (uint j = 0; j < 32 && !r.error; j++, lane = (lane + 1) & 31) {
+            if (scratch[lane * 5 + 3])
+                cf_gcopy(&r, lane, dist, dst, cap);
+            cf_grefill(&r, lane);
+        }
+    }
+    if (r.next != n)
+        r.error = CF_CORRUPT;
+    *err = r.error;
+    return pos;
+}
