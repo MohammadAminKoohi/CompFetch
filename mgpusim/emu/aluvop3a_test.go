@@ -54,6 +54,19 @@ var _ = Describe("ALU", func() {
 		Expect(sp.DST[0]).To(Equal(uint64(2)))
 	})
 
+	It("should align bits from a pair of 32-bit registers", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP3a
+		state.inst.Opcode = 462
+		sp := state.Scratchpad().AsVOP3A()
+		sp.EXEC = 1
+		sp.SRC0[0], sp.SRC1[0], sp.SRC2[0] = 0x12345678, 0xabcdef01, 36
+		sp.DST[1] = 99
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0x8abcdef0)))
+		Expect(sp.DST[1]).To(Equal(uint64(99)))
+	})
+
 	It("should extract unsigned fields with masked width and offset", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.VOP3a

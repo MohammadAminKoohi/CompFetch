@@ -90,6 +90,14 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		}
 	case 460:
 		u.runVFMAF64(state)
+	case 462: // v_alignbit_b32: concatenate SRC0:SRC1, shift by SRC2[4:0].
+		sp := state.Scratchpad().AsVOP3A()
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				pair := uint64(uint32(sp.SRC0[lane]))<<32 | uint64(uint32(sp.SRC1[lane]))
+				sp.DST[lane] = uint64(uint32(pair >> (sp.SRC2[lane] & 31)))
+			}
+		}
 	case 464:
 		u.runVMIN3F32(state)
 	case 465:
@@ -120,6 +128,12 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		u.runVMULLOU32(state)
 	case 646:
 		u.runVMULHIU32(state)
+	case 649: // v_readlane_b32 ignores EXEC.
+		sp := state.Scratchpad().AsVOP3A()
+		sp.DST[0] = uint64(uint32(sp.SRC0[sp.SRC1[0]&63]))
+	case 650: // v_writelane_b32 ignores EXEC and changes only the selected lane.
+		sp := state.Scratchpad().AsVOP3A()
+		sp.DST[sp.SRC1[0]&63] = uint64(uint32(sp.SRC0[0]))
 	case 655:
 		u.runVLSHLREVB64(state)
 	case 656:

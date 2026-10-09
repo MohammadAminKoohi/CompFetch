@@ -541,7 +541,7 @@ func (d *Disassembler) decodeVOP3a(inst *Inst, buf []byte) error {
 	bytesHi := binary.LittleEndian.Uint32(buf[4:])
 
 	bits := int(extractBits(bytesLo, 0, 7))
-	if inst.Opcode <= 255 {
+	if inst.Opcode <= 255 || inst.Opcode == 649 {
 		inst.Dst, _ = getOperand(uint16(bits))
 	} else {
 		inst.Dst = NewVRegOperand(bits, bits, 0)

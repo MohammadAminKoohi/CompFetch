@@ -360,6 +360,18 @@ var _ = Describe("ComputeUnit", func() {
 			toVectorMem.EXPECT().Retrieve(gomock.Any()).Return(dataReady)
 		})
 
+		It("should zero-extend both bytes of an unsigned halfword load", func() {
+			inst.Opcode = 18
+			dataReady := mem.DataReadyRspBuilder{}.WithRspTo(read.ID).
+				WithData([]byte{0x34, 0x92, 0xaa, 0xbb, 0xff, 0x80, 0xaa, 0xbb, 0, 0, 0, 0, 1, 2, 3, 4}).Build()
+			cu.handleVectorDataLoadReturn(10, dataReady)
+			access := RegisterAccess{RegCount: 1, Reg: insts.VReg(0), Data: make([]byte, 4)}
+			cu.VRegFile[0].Read(access)
+			Expect(insts.BytesToUint32(access.Data)).To(Equal(uint32(0x9234)))
+			// Consume the response expected by the shared setup after the direct assertion.
+			cu.processInputFromVectorMem(10)
+		})
+
 		It("should handle vector data load return, and the return is not the last one for an instruction", func() {
 			cu.processInputFromVectorMem(10)
 

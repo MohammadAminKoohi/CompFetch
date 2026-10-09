@@ -20,6 +20,19 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should compare unsigned greater-or-equal with high bits set", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.SOPC
+		state.inst.Opcode = 9
+		sp := state.Scratchpad().AsSOPC()
+		sp.SRC0, sp.SRC1 = 0xffffffff, 0xffffffff
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.SRC0 = 1
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(0)))
+	})
+
 	It("should run S_CMP_EQ_I32 when input is not equal", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.SOPC

@@ -26,6 +26,12 @@ func (u *ALUImpl) runSOPC(state InstEmuState) {
 		u.runSCMPLGU32(state)
 	case 8:
 		u.runSCMPGTU32(state)
+	case 9: // s_cmp_ge_u32
+		sp := state.Scratchpad().AsSOPC()
+		sp.SCC = 0
+		if uint32(sp.SRC0) >= uint32(sp.SRC1) {
+			sp.SCC = 1
+		}
 	case 10:
 		u.runSCMPLTU32(state)
 	default:

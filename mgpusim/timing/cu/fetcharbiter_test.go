@@ -23,6 +23,18 @@ var _ = Describe("FetchArbiter", func() {
 		arbiter.InstBufByteSize = 256
 	})
 
+	It("should release the read lock when skipping a wavefront", func() {
+		wf := wavefront.NewWavefront(nil)
+		wf.IsFetching = true
+		wfPools[0].AddWf(wf)
+		Expect(arbiter.Arbitrate(wfPools)).To(BeEmpty())
+		locked := wf.TryLock()
+		Expect(locked).To(BeTrue())
+		if locked {
+			wf.Unlock()
+		}
+	})
+
 	It("should find the oldest wf to dispatch", func() {
 		wfLastFetchTime := []sim.VTimeInSec{
 			10.2, 10.3, 9.8, 9.7, 9.4,

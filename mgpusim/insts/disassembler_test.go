@@ -23,6 +23,13 @@ var _ = Describe("Disassembler", func() {
 		disassembler = insts.NewDisassembler()
 	})
 
+	It("should decode lane read with a scalar destination and two sources", func() {
+		inst, err := disassembler.Decode([]byte{0x4e, 0, 0x89, 0xd2, 0x49, 1, 1, 0})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(inst.Dst.Register).To(Equal(insts.SReg(78)))
+		Expect(inst.Src2).To(BeNil())
+	})
+
 	It("should decode BF8C0F70", func() {
 		buf := []byte{0x70, 0x0f, 0x8c, 0xbf}
 

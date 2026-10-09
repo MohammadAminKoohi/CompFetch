@@ -61,6 +61,26 @@ var _ = Describe("ALU", func() {
 		sp.DST = 0xffff
 		alu.Run(state)
 		Expect(sp.SCC).To(Equal(uint8(0)))
+		state.inst.Opcode = 12
+		sp.DST = 0xfffe
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.DST = 0x10000
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(0)))
+	})
+
+	It("should compare unsigned registers with zero-extended unsigned immediates", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.SOPK
+		state.inst.Opcode = 10
+		sp := state.Scratchpad().AsSOPK()
+		sp.IMM, sp.DST = 0xffff, 0x10000
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.DST = 0xffff
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(0)))
 	})
 
 	It("should run s_cmpk_lg_i32", func() {

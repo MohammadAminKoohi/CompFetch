@@ -232,6 +232,23 @@ var _ = Describe("Scheduler", func() {
 		Expect(wf.InstToIssue).To(BeNil())
 	})
 
+	It("should advance past a NOP after the immediate-specified delay", func() {
+		wf := wavefront.NewWavefront(nil)
+		inst, err := insts.NewDisassembler().Decode([]byte{2, 0, 0x80, 0xbf})
+		Expect(err).NotTo(HaveOccurred())
+		wf.SetDynamicInst(wavefront.NewInst(inst))
+		wf.PC, wf.State = 128, wavefront.WfRunning
+		scheduler.internalExecuting = []*wavefront.Wavefront{wf}
+		scheduler.EvaluateInternalInst(10)
+		scheduler.EvaluateInternalInst(11)
+		Expect(wf.PC).To(Equal(uint64(128)))
+		Expect(scheduler.internalExecuting).To(HaveLen(1))
+		scheduler.EvaluateInternalInst(12)
+		Expect(wf.PC).To(Equal(uint64(132)))
+		Expect(wf.State).To(Equal(wavefront.WfReady))
+		Expect(scheduler.internalExecuting).To(BeEmpty())
+	})
+
 	It("should wait for memory access when running wait_cnt", func() {
 		wf := new(wavefront.Wavefront)
 		wf.SetDynamicInst(wavefront.NewInst(insts.NewInst()))

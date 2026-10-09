@@ -17,6 +17,18 @@ func (u *ALUImpl) runSOPK(state InstEmuState) {
 		}
 	case 3:
 		u.runSCMPKLGI32(state)
+	case 10: // s_cmpk_gt_u32: unsigned 16-bit immediate
+		sp := state.Scratchpad().AsSOPK()
+		sp.SCC = 0
+		if uint32(sp.DST) > uint32(uint16(sp.IMM)) {
+			sp.SCC = 1
+		}
+	case 12: // s_cmpk_lt_u32
+		sp := state.Scratchpad().AsSOPK()
+		sp.SCC = 0
+		if uint32(sp.DST) < uint32(uint16(sp.IMM)) {
+			sp.SCC = 1
+		}
 	case 14: // s_addk_i32, SCC reports signed overflow.
 		sp := state.Scratchpad().AsSOPK()
 		a, b := int64(int32(sp.DST)), int64(int16(sp.IMM))

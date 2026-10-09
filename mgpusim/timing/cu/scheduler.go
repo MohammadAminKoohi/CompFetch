@@ -27,6 +27,7 @@ type SchedulerImpl struct {
 	fetchArbiter      WfArbiter
 	issueArbiter      WfArbiter
 	internalExecuting []*wavefront.Wavefront
+	nopCyclesLeft     map[*wavefront.Wavefront]int
 
 	barrierBuffer     []*wavefront.Wavefront
 	barrierBufferSize int
@@ -236,6 +237,23 @@ func (s *SchedulerImpl) EvaluateInternalInst(now sim.VTimeInSec) bool {
 		instCompleted := false
 
 		switch executing.Inst().Opcode {
+		case 0: // S_NOP. The compiler emits this for register hazard spacing.
+			if s.nopCyclesLeft == nil {
+				s.nopCyclesLeft = make(map[*wavefront.Wavefront]int)
+			}
+			left, found := s.nopCyclesLeft[executing]
+			if !found {
+				left = int(executing.Inst().SImm16.IntValue&15) + 1
+			}
+			left--
+			instProgress = true
+			if left == 0 {
+				delete(s.nopCyclesLeft, executing)
+				s.cu.UpdatePCAndSetReady(executing)
+				instCompleted = true
+			} else {
+				s.nopCyclesLeft[executing] = left
+			}
 		case 1: // S_ENDPGM
 			instProgress, instCompleted = s.evalSEndPgm(executing, now)
 		case 10: // S_BARRIER
@@ -498,6 +516,7 @@ func (s *SchedulerImpl) Resume() {
 
 // Flush flushes
 func (s *SchedulerImpl) Flush() {
+	s.nopCyclesLeft = nil
 	s.barrierBuffer = nil
 	s.internalExecuting = nil
 }

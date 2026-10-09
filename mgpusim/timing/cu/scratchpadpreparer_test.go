@@ -34,6 +34,28 @@ var _ = Describe("ScratchpadPreparer", func() {
 		wf.EXEC = 0xffffffffffffffff
 	})
 
+	It("should commit lane instructions independently of EXEC", func() {
+		d := insts.NewDisassembler()
+		inst, err := d.Decode([]byte{0x49, 0, 0x8a, 0xd2, 0x4e, 0, 1, 0})
+		Expect(err).NotTo(HaveOccurred())
+		wf.SetDynamicInst(wavefront.NewInst(inst))
+		wf.EXEC = 0
+		layout := wf.Scratchpad().AsVOP3A()
+		layout.EXEC, layout.SRC1[0], layout.DST[0] = 0, 0, 517
+		sp.Commit(wf, wf)
+		access := RegisterAccess{Reg: insts.VReg(73), RegCount: 1, Data: make([]byte, 4)}
+		vRegFile0.Read(access)
+		Expect(insts.BytesToUint32(access.Data)).To(Equal(uint32(517)))
+		inst, err = d.Decode([]byte{0x4e, 0, 0x89, 0xd2, 0x49, 1, 1, 0})
+		Expect(err).NotTo(HaveOccurred())
+		wf.SetDynamicInst(wavefront.NewInst(inst))
+		layout.DST[0] = 99
+		sp.Commit(wf, wf)
+		access.Reg = insts.SReg(78)
+		sRegFile.Read(access)
+		Expect(insts.BytesToUint32(access.Data)).To(Equal(uint32(99)))
+	})
+
 	It("should prepare for SOP1", func() {
 		inst := insts.NewInst()
 		inst.FormatType = insts.SOP1

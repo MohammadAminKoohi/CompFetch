@@ -417,6 +417,15 @@ func (p *ScratchpadPreparerImpl) commitVOP3a(
 	wf *wavefront.Wavefront,
 ) {
 	inst := instEmuState.Inst()
+	if inst.Opcode == 649 || inst.Opcode == 650 {
+		sp := instEmuState.Scratchpad()
+		lane := 0
+		if inst.Opcode == 650 {
+			lane = int(sp.AsVOP3A().SRC1[0] & 63)
+		}
+		p.writeOperand(inst.Dst, wf, lane, sp[8+lane*8:16+lane*8])
+		return
+	}
 
 	if inst.Opcode <= 255 {
 		p.commitVOP3aCmp(instEmuState, wf)

@@ -21,6 +21,28 @@ var _ = Describe("ScratchpadPreparer", func() {
 		wf = NewWavefront(nil)
 	})
 
+	It("should read and write a selected lane even when EXEC is zero", func() {
+		d := insts.NewDisassembler()
+		write, err := d.Decode([]byte{0x49, 0, 0x8a, 0xd2, 0x4e, 0, 1, 0})
+		Expect(err).NotTo(HaveOccurred())
+		wf.Exec = 0
+		wf.WriteReg(insts.SReg(78), 1, 0, insts.Uint32ToBytes(517))
+		wf.WriteReg(insts.VReg(73), 1, 1, insts.Uint32ToBytes(99))
+		wf.inst = write
+		sp.Prepare(wf, wf)
+		NewALU(nil).Run(wf)
+		sp.Commit(wf, wf)
+		Expect(insts.BytesToUint32(wf.ReadReg(insts.VReg(73), 1, 0))).To(Equal(uint32(517)))
+		Expect(insts.BytesToUint32(wf.ReadReg(insts.VReg(73), 1, 1))).To(Equal(uint32(99)))
+		read, err := d.Decode([]byte{0x4e, 0, 0x89, 0xd2, 0x49, 3, 1, 0})
+		Expect(err).NotTo(HaveOccurred())
+		wf.inst = read
+		sp.Prepare(wf, wf)
+		NewALU(nil).Run(wf)
+		sp.Commit(wf, wf)
+		Expect(insts.BytesToUint32(wf.ReadReg(insts.SReg(78), 1, 0))).To(Equal(uint32(99)))
+	})
+
 	It("should prepare for SOP1", func() {
 		inst := insts.NewInst()
 		inst.FormatType = insts.SOP1

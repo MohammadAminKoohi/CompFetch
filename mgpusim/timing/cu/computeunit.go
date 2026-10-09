@@ -535,7 +535,7 @@ func (cu *ComputeUnit) handleVectorDataLoadReturn(
 		if inst.FormatType == insts.FLAT && inst.Opcode == 16 { // FLAT_LOAD_UBYTE
 			access.Data = insts.Uint32ToBytes(uint32(rsp.Data[offset]))
 		} else if inst.FormatType == insts.FLAT && inst.Opcode == 18 {
-			access.Data = insts.Uint32ToBytes(uint32(rsp.Data[offset]))
+			access.Data = insts.Uint32ToBytes(uint32(rsp.Data[offset]) | uint32(rsp.Data[offset+1])<<8)
 		} else {
 			access.Data = rsp.Data[offset : offset+uint64(4*laneInfo.regCount)]
 		}

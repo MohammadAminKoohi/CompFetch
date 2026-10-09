@@ -25,6 +25,7 @@ func (a *FetchArbiter) Arbitrate(
 		for _, wf := range wfPool.wfs {
 			wf.RLock()
 			if !a.canFetchFromWF(wf) {
+				wf.RUnlock()
 				continue
 			}
 
