@@ -93,10 +93,21 @@ The guide's framework chapter now describes v3 sim/components/ports and matching
 
 Run [the documentation checker](scripts/check_documentation.py) to verify relative links, atlas anchors, fences, and Go-file coverage. The source inventories can be regenerated with [generate_atlas.py](scripts/generate_atlas.py) and its Go parser helper.
 
-## Limits
+## Historical limits of the September baseline verification
 
 - No new GPU code object was compiled and no ROCm installation was performed.
 - No physical GPU performance comparison or full standalone acceptance-program sweep was made.
 - Research implementation recipes remain conceptual designs, not completed hardware mechanisms.
 - Model behavior was not changed; the only tracked MGPUSim source-tree edit is its local dependency configuration. Akita's source matches the selected release tag.
 - Extracted source declarations/comments identify file responsibilities; they do not independently validate every feature.
+
+## CompFetch extension — 9 October 2026
+
+The limits above describe the original baseline run. Subsequent work compiled
+24 OpenCL entry points for twelve software compression/decompression codecs and
+added tested MGPUSim emulator, decoder, and timing fixes. The matching local
+Akita module and Go module versions are unchanged. See the detailed
+[CompFetch validation record](../../mgpusim/benchmarks/compfetch/VALIDATION.md)
+for native, independent-format, functional, timing, sanitizer, and baseline
+regression checks. Its [README](../../mgpusim/benchmarks/compfetch/README.md)
+describes the implemented scope and research limitations.

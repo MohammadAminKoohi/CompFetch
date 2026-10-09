@@ -62,6 +62,26 @@ All controllers share [backing Storage](../../akita/mem/mem/storage.go), but thi
 
 ## Compression implementation choices
 
+### Implemented software codec layer (9 October 2026)
+
+The user's **Adaptive Compression-Aware Prefetching for Multi-GPU Systems**
+proposal executes codecs as background GPU kernels. The implementation is in
+[benchmarks/compfetch](../benchmarks/compfetch/README.md), with RAW, BDI, BPC, FPC,
+C-Pack+Z, RLE, Delta + Bitpacking, Cascaded, LZ4, Snappy, GDeflate, and
+Bitshuffle + LZ4 compression/decompression entry points. It executes real GCN instructions
+with a fixed chunk ABI; its [formats](../benchmarks/compfetch/FORMATS.md) and
+[validation](../benchmarks/compfetch/VALIDATION.md) document exact choices and
+simulator compatibility fixes. Akita remains the locally linked alpha.31 module.
+
+The supplied sample performs sequential kernel round trips. Future runtime work
+must schedule and overlap compression, transfer actual encoded bytes and
+metadata, decompress before consumption, and measure foreground interference.
+No adaptive policy or prefetch/migration pipeline is claimed by the current
+implementation. The scalar-per-chunk reference kernels are not production
+cooperative GPU codec implementations.
+
+### Alternative modeled hardware mechanisms
+
 **Controller-side logical compression** is a manageable first experiment. Add a bounded component at controller tops or extend controller service. Preserve uncompressed logical bytes initially; track per-line encoded length and explicitly charge codec latency, initiation throughput, metadata cost and transfer service. This studies timing/traffic effects, not real capacity gain.
 
 A component inserted only on L2 bottoms misses direct DMA/PMC accesses. Retarget their low-module finders too if the compressor should cover all device-memory traffic. Test masked-write merge, dirty eviction, H2D/D2H copies, remote accesses and migration.

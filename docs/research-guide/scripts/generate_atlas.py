@@ -39,6 +39,8 @@ NOTES = {
         "bitops": "Bit manipulation and numeric conversion support for instruction semantics.",
         "samples/runner": "Main machine construction and run/report orchestration. Read runner, flags, timing platform, per-GPU builder, and shader-array builder first.",
         "benchmarks": "Benchmark interface expected by the sample runner: execution, verification, GPU selection, and unified allocation selection.",
+        "benchmarks/compfetch": "Twelve lossless OpenCL codec pairs: common chunk ABI, embedded gfx803 kernels, byte-exact round-trip harness, and opt-in functional/timing/interop tests. No adaptive policy or prefetch scheduler.",
+        "samples/compfetch": "Standalone codec correctness and timing sample with deterministic patterns, chunk/GPU selection, and optional encoded-byte dumps. Builds functional or R9 Nano timing platforms explicitly.",
         "benchmarks/mccl": "GPU-kernel-based collective helpers (communicators, broadcast, ring all-reduce average). Host queue drains define synchronization and overlap.",
         "benchmarks/matrix/csr": "CSR sparse-matrix data structures/generation consumed by matrix/graph workloads.",
         "server": "HTTP service facade for device, memory, and kernel operations; this is a host/control interface, not a GPU pipeline stage.",

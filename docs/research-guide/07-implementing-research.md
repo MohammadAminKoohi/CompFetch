@@ -94,6 +94,19 @@ For replacement research, change victim selection while preserving locked/pendin
 
 ## 7.8 Compression research
 
+**The current CompFetch research direction uses software GPU kernels.** The
+[implemented codec package](../../mgpusim/benchmarks/compfetch/README.md) supplies
+twelve compression/decompression pairs, a common chunk ABI, actual compiled
+GCN instructions, and functional/timing validation. Start there for the proposed
+adaptive compression-aware prefetching framework. Compression runs on the source
+GPU and decompression on the consumer GPU in the intended future pipeline;
+profiling, adaptive selection, prefetching, migration, and overlap scheduling are
+not yet implemented. The present kernels are sequential within a chunk and
+parallel across chunks, with explicitly documented codec profiles.
+
+The controller-side model below is an alternative architectural experiment,
+not the implementation or cost model of those software kernels.
+
 Choose what is compressed: inter-GPU traffic, device-memory storage, cache capacity, or checkpoint/trace files. Those are different mechanisms.
 
 **A manageable first model:** controller-side logical compression. Preserve logical uncompressed bytes in backing storage. Track per-line encoded length; charge codec latency, bounded codec initiation throughput, metadata access, and memory-transfer cost. This can study timing/traffic effects but does **not** model capacity gain or physical relocation.

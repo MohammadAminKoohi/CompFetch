@@ -2,7 +2,7 @@
 
 **Purpose:** understand the simulator well enough to design, implement, debug, and defend a multi-GPU architecture experiment.
 
-**Source snapshot:** 28 September 2026. MGPUSim `70cf961d78d2b2e8e052fcaadabbd47cd3315c0c`; local Akita `64e340f27afa0b8155eb01dbed38c3c451fdb170`. This guide documents those trees, rather than assuming the current upstream layout.
+**Baseline snapshot:** 28 September 2026. MGPUSim `70cf961d78d2b2e8e052fcaadabbd47cd3315c0c`; local Akita `64e340f27afa0b8155eb01dbed38c3c451fdb170`. The 9 October CompFetch extension adds software codec kernels and tested MGPUSim instruction/timing fixes on top of these versions; see the [codec documentation](../../mgpusim/benchmarks/compfetch/README.md) and its [validation record](../../mgpusim/benchmarks/compfetch/VALIDATION.md).
 
 ## Read this first
 
@@ -29,6 +29,7 @@ Read chapters 1â€“5 in order for a coherent understanding. Then use chapters 7â€
 13. [Glossary and primary references](13-glossary-and-references.md)
 14. [A complete worked timing experiment](14-worked-experiment.md)
 15. [Verification record](VERIFICATION.md)
+16. [Implemented CompFetch OpenCL compression kernels](../../mgpusim/benchmarks/compfetch/README.md)
 
 The runnable [event example](examples/event-v3/main.go) demonstrates Akita v3 event ordering and simulated time without GPU complexity. Run it from either local module.
 

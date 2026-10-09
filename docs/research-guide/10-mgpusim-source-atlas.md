@@ -2,7 +2,7 @@
 
 [Guide index](README.md)
 
-Inventory: **391 Go files**, **285 non-test Go files**, **106 test/mock Go files**, in **100 source directories**.
+Inventory: **394 Go files**, **287 non-test Go files**, **107 test/mock Go files**, in **102 source directories**.
 
 Package explanations are curated. Per-file declarations and source comments are extracted with the Go parser; short comment excerpts describe author intent and are not independent validation. Every non-test Go file has an entry. Test/mock files are listed separately by package. Symbols shown are selected entry points, not an exhaustive API signature reference.
 
@@ -29,6 +29,7 @@ Regenerate from the workspace root using the commands documented in [scripts/gen
 - [benchmarks/amdappsdk/matrixtranspose](#pkg-benchmarks-amdappsdk-matrixtranspose)
 - [benchmarks/amdappsdk/nbody](#pkg-benchmarks-amdappsdk-nbody)
 - [benchmarks/amdappsdk/simpleconvolution](#pkg-benchmarks-amdappsdk-simpleconvolution)
+- [benchmarks/compfetch](#pkg-benchmarks-compfetch)
 - [benchmarks/dnn/cpu_only_examples/lenet](#pkg-benchmarks-dnn-cpu-only-examples-lenet)
 - [benchmarks/dnn/cpu_only_examples/minerva](#pkg-benchmarks-dnn-cpu-only-examples-minerva)
 - [benchmarks/dnn/cpu_only_examples/vgg16](#pkg-benchmarks-dnn-cpu-only-examples-vgg16)
@@ -75,6 +76,7 @@ Regenerate from the workspace root using the commands documented in [scripts/gen
 - [samples/bfs](#pkg-samples-bfs)
 - [samples/bicg](#pkg-samples-bicg)
 - [samples/bitonicsort](#pkg-samples-bitonicsort)
+- [samples/compfetch](#pkg-samples-compfetch)
 - [samples/concurrentkernel](#pkg-samples-concurrentkernel)
 - [samples/concurrentworkload](#pkg-samples-concurrentworkload)
 - [samples/conv2d](#pkg-samples-conv2d)
@@ -356,6 +358,19 @@ Workload host wrapper and associated GPU kernel artifacts. Inspect allocation, p
 
 - [simpleconvolution.go](../../mgpusim/benchmarks/amdappsdk/simpleconvolution/simpleconvolution.go) — Package simpleconvolution implements the Simple Convolution benchmark from AMDAPPSDK.
   types: `KernelArgs`, `Benchmark`; entry points: `NewBenchmark`, `SelectGPU`, `SetUnifiedMemory`, `loadProgram`, `SetMaskSize`, `Run`; 4 additional declarations in source.
+
+<a id="pkg-benchmarks-compfetch"></a>
+
+## `benchmarks/compfetch`
+
+Twelve lossless OpenCL codec pairs: common chunk ABI, embedded gfx803 kernels, byte-exact round-trip harness, and opt-in functional/timing/interop tests. No adaptive policy or prefetch scheduler.
+
+[Open source directory](../../mgpusim/benchmarks/compfetch)
+
+- [codec.go](../../mgpusim/benchmarks/compfetch/codec.go) — Package compfetch exposes software compression kernels for MGPUSim v3. It implements codecs only; scheduling, adaptation, and migration are external.
+  types: `Args`, `Result`; entry points: `Kernel`, `RoundTrip`.
+
+Tests and fixtures: [codec_test.go](../../mgpusim/benchmarks/compfetch/codec_test.go).
 
 <a id="pkg-benchmarks-dnn-cpu-only-examples-lenet"></a>
 
@@ -881,13 +896,13 @@ Functional AMD instruction execution and simpler CU execution. Timing units reus
 - [alu.go](../../mgpusim/emu/alu.go) — Source comment: ALU does its jobs
   types: `ALU`, `ALUImpl`; entry points: `NewALU`, `SetLDS`, `LDS`, `Run`, `runSMEM`, `runSLOADDWORD`; 15 additional declarations in source.
 - [alu_flat.go](../../mgpusim/emu/alu_flat.go) — Defines runFlat, runFlatLoadUByte, runFlatLoadUShort, runFlatLoadDWord.
-  entry points: `runFlat`, `runFlatLoadUByte`, `runFlatLoadUShort`, `runFlatLoadDWord`, `runFlatLoadDWordX2`, `runFlatLoadDWordX4`; 4 additional declarations in source.
+  entry points: `runFlat`, `runFlatLoadUByte`, `runFlatLoadUShort`, `runFlatLoadDWord`, `runFlatLoadDWordX2`, `runFlatLoadDWordX4`; 5 additional declarations in source.
 - [aluds.go](../../mgpusim/emu/aluds.go) — Defines runDS, runDSWRITEB32, runDSWRITE2B32, runDSREADB32.
   entry points: `runDS`, `runDSWRITEB32`, `runDSWRITE2B32`, `runDSREADB32`, `runDSREAD2B32`, `runDSWRITE2B64`; 2 additional declarations in source.
 - [alusop1.go](../../mgpusim/emu/alusop1.go) — Defines runSOP1, runSMOVB32, runSMOVB64, runSNOTU32.
   entry points: `runSOP1`, `runSMOVB32`, `runSMOVB64`, `runSNOTU32`, `runSBREVB32`, `runSGETPCB64`; 8 additional declarations in source.
 - [alusop2.go](../../mgpusim/emu/alusop2.go) — Defines runSOP2, runSADDU32, runSSUBU32, runSADDI32.
-  entry points: `runSOP2`, `runSADDU32`, `runSSUBU32`, `runSADDI32`, `runSSUBI32`, `runSADDCU32`; 19 additional declarations in source.
+  entry points: `runSOP2`, `runSADDU32`, `runSSUBU32`, `runSADDI32`, `runSSUBI32`, `runSADDCU32`; 20 additional declarations in source.
 - [alusopc.go](../../mgpusim/emu/alusopc.go) — Defines runSOPC, runSCMPGTI32, runSCMPLTI32, runSCMPLEI32.
   entry points: `runSOPC`, `runSCMPGTI32`, `runSCMPLTI32`, `runSCMPLEI32`, `runSCMPGEI32`, `runSCMPEQU32`; 3 additional declarations in source.
 - [alusopk.go](../../mgpusim/emu/alusopk.go) — Defines runSOPK, runSMOVKI32, runSCMPKLGI32, runSMULKI32.
@@ -896,8 +911,8 @@ Functional AMD instruction execution and simpler CU execution. Timing units reus
   entry points: `runVOP1`, `runVMOVB32`, `runVREADFIRSTLANEB32`, `runVCVTF64I32`, `runVCVTF32I32`, `runVCVTF32U32`; 17 additional declarations in source.
 - [aluvop2.go](../../mgpusim/emu/aluvop2.go) — Defines runVOP2, runVCNDMASKB32, runVADDF32, runVSUBF32.
   entry points: `runVOP2`, `runVCNDMASKB32`, `runVADDF32`, `runVSUBF32`, `runVSUBREVF32`, `runVMULF32`; 24 additional declarations in source.
-- [aluvop3a.go](../../mgpusim/emu/aluvop3a.go) — Defines runVOP3A, vop3aPreprocess, vop3aPreProcessAbs, vop3aPreProcessNeg.
-  entry points: `runVOP3A`, `vop3aPreprocess`, `vop3aPreProcessAbs`, `vop3aPreProcessNeg`, `vop3aPreProcessF64Neg`, `vop3aPreProcessF32Neg`; 43 additional declarations in source.
+- [aluvop3a.go](../../mgpusim/emu/aluvop3a.go) — Defines runVOP3A, runVBFEU32, runVLSHRREVB64, vop3aPreprocess.
+  entry points: `runVOP3A`, `runVBFEU32`, `runVLSHRREVB64`, `vop3aPreprocess`, `vop3aPreProcessAbs`, `vop3aPreProcessNeg`; 45 additional declarations in source.
 - [aluvop3b.go](../../mgpusim/emu/aluvop3b.go) — Defines runVOP3B, runVADDU32VOP3b, runVSUBU32VOP3b, runVSUBREVU32VOP3b.
   entry points: `runVOP3B`, `runVADDU32VOP3b`, `runVSUBU32VOP3b`, `runVSUBREVU32VOP3b`, `runVADDCU32VOP3b`, `runVSUBBU32VOP3b`; 2 additional declarations in source.
 - [aluvopc.go](../../mgpusim/emu/aluvopc.go) — Defines runVOPC, runVCmpLtF32, runVCmpEqF32, runVCmpLeF32.
@@ -1054,6 +1069,17 @@ Executable host entry point: select/configure a workload and hand it to the simu
 [Open source directory](../../mgpusim/samples/bitonicsort)
 
 - [bitonicsort.go](../../mgpusim/samples/bitonicsort/bitonicsort.go) — Executable entry point/setup; inspect main and its called builders/workload.
+  entry points: `main`.
+
+<a id="pkg-samples-compfetch"></a>
+
+## `samples/compfetch`
+
+Standalone codec correctness and timing sample with deterministic patterns, chunk/GPU selection, and optional encoded-byte dumps. Builds functional or R9 Nano timing platforms explicitly.
+
+[Open source directory](../../mgpusim/samples/compfetch)
+
+- [main.go](../../mgpusim/samples/compfetch/main.go) — CompFetch kernel-only correctness and latency harness.
   entry points: `main`.
 
 <a id="pkg-samples-concurrentkernel"></a>
