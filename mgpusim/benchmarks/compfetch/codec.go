@@ -17,7 +17,7 @@ const MaxChunk = 65536
 const ScratchBytes = 65536 + 8*MaxChunk
 
 // Names are stable kernel prefixes, not aliases for external container formats.
-var Names = []string{"raw", "rle", "delta", "cascaded"}
+var Names = []string{"raw", "bdi", "bpc", "fpc", "cpackz", "rle", "delta", "cascaded", "lz4", "snappy", "bitshuffle_lz4"}
 
 //go:embed kernels.hsaco
 var code []byte

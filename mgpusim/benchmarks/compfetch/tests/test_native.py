@@ -13,7 +13,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-NAMES = ["raw", "rle", "delta", "cascaded"]
+NAMES = ["raw", "bdi", "bpc", "fpc", "cpackz", "rle", "delta", "cascaded", "lz4", "snappy", "bitshuffle_lz4"]
 SCRATCH = 65536 + 8*65536
 
 class Native:
@@ -72,8 +72,12 @@ class Codecs(unittest.TestCase):
             if name=="raw": continue
             status,packed=self.native.run(name,bytes(128)); self.assertEqual(status,0)
             for end in range(len(packed)):
-                status,_=self.native.run(name,packed[:end],True,128)
-                self.assertNotEqual(status,0,(name,end))
+                status,partial=self.native.run(name,packed[:end],True,128)
+                # Raw LZ4 has no original-size field: a literal-only prefix
+                # can itself be a valid shorter block. The caller checks length.
+                if name in ("lz4","bitshuffle_lz4") and status==0:
+                    self.assertNotEqual(len(partial),128)
+                else: self.assertNotEqual(status,0,(name,end))
             # Corruption need not be detectable without a checksum, but must be bounded.
             for _ in range(50): self.native.run(name,rng.randbytes(rng.randrange(1,300)),True,256)
 

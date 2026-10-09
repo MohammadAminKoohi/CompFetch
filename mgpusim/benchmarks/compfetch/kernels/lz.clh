@@ -1,0 +1,122 @@
+#include "common.clh"
+
+#define CF_HASH_SIZE 4096u
+CF_INLINE uint cf_hash(const __global uchar *s,uint p,uint n) {return ((uint)cf_load(s,p,n,4)*2654435761u)>>20;}
+CF_INLINE void cf_lz4_length(cf_writer *w,uint length) {while(length>=255) {cf_put(w,255,8);length-=255;}cf_put(w,length,8);}
+CF_INLINE uint cf_lz4_read_length(cf_reader *r,uint initial) {
+    uint length=initial;
+    if(initial==15) {uint more;do {more=(uint)cf_get(r,8);length+=more;if(length>CF_MAX_CHUNK) {r->error=CF_CORRUPT;break;}}while(more==255&&!r->error);}
+    return length;
+}
+CF_INLINE void cf_lz4_sequence(cf_writer *w,const __global uchar *src,uint anchor,uint end,uint offset,uint length) {
+    uint literals=end-anchor,ml=length?length-4:0;
+    cf_put(w,(CF_MIN(literals,15)<<4)|CF_MIN(ml,15),8);
+    if(literals>=15) cf_lz4_length(w,literals-15);
+    for(uint i=anchor;i<end;i++) cf_put(w,src[i],8);
+    if(length) {cf_put(w,offset,16);if(ml>=15) cf_lz4_length(w,ml-15);}
+}
+// Standard raw LZ4 block, greedy single-candidate hash match finder.
+CF_INLINE uint cf_lz4_compress(CF_CODEC_ARGS) {
+    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
+    for(uint i=0;i<CF_HASH_SIZE;i++) scratch[i]=0;
+    cf_writer w={dst,cap,0,0};uint p=0,anchor=0;
+    while(p+12<=n&&!w.error) {
+        uint h=cf_hash(src,p,n),candidate=scratch[h];scratch[h]=p+1;
+        if(candidate && p-(candidate-1)<=65535 && cf_load(src,candidate-1,n,4)==cf_load(src,p,n,4)) {
+            uint q=candidate-1,length=4;
+            while(p+length<n-5 && src[q+length]==src[p+length]) length++;
+            cf_lz4_sequence(&w,src,anchor,p,p-q,length);p+=length;anchor=p;
+            if(p>=2) scratch[cf_hash(src,p-2,n)]=p-1;
+        } else p++;
+    }
+    cf_lz4_sequence(&w,src,anchor,n,0,0);
+    *err=w.error;return (w.bit+7)/8;
+}
+CF_INLINE uint cf_lz4_decompress(CF_CODEC_ARGS) {
+    cf_reader r={src,n,0,0};uint pos=0;
+    if(!n) {*err=CF_CORRUPT;return 0;}
+    while(r.bit<n*8&&!r.error) {
+        uint token=(uint)cf_get(&r,8),literals=cf_lz4_read_length(&r,token>>4);
+        if(literals>n-r.bit/8 || literals>cap-pos || literals>CF_MAX_CHUNK-pos) {r.error=CF_CORRUPT;break;}
+        for(uint j=0;j<literals;j++) cf_byte_store(dst,pos++,(uint)cf_get(&r,8));
+        if(r.bit==n*8) break;
+        uint offset=(uint)cf_get(&r,16),length=cf_lz4_read_length(&r,token&15)+4;
+        if(r.error||!offset||offset>pos||length>cap-pos||length>CF_MAX_CHUNK-pos) {r.error=CF_CORRUPT;break;}
+        for(uint j=0;j<length;j++,pos++) cf_byte_store(dst,pos,dst[pos-offset]);
+        if(r.bit==n*8) r.error=CF_CORRUPT; // LZ4 must end with literals.
+    }
+    *err=r.error;return pos;
+}
+
+CF_INLINE void cf_snappy_literal(cf_writer *w,const __global uchar *src,uint begin,uint end) {
+    uint length=end-begin;if(!length) return;
+    uint x=length-1;
+    if(length<=60) cf_put(w,x<<2,8);
+    else {uint bytes=(cf_width(x)+7)/8;cf_put(w,(59+bytes)<<2,8);cf_put(w,x,bytes*8);}
+    for(uint i=begin;i<end;i++) cf_put(w,src[i],8);
+}
+// Standard raw Snappy stream. Encoder emits literal and COPY_2 tags;
+// decoder accepts all three copy tags (COPY_1, COPY_2, COPY_4).
+CF_INLINE uint cf_snappy_compress(CF_CODEC_ARGS) {
+    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
+    for(uint i=0;i<CF_HASH_SIZE;i++) scratch[i]=0;
+    cf_writer w={dst,cap,0,0};cf_varput(&w,n);uint p=0,anchor=0;
+    while(p+4<=n&&!w.error) {
+        uint h=cf_hash(src,p,n),candidate=scratch[h];scratch[h]=p+1;
+        if(candidate && p-(candidate-1)<=65535 && cf_load(src,candidate-1,n,4)==cf_load(src,p,n,4)) {
+            uint q=candidate-1,length=4;
+            while(p+length<n && src[q+length]==src[p+length]) length++;
+            cf_snappy_literal(&w,src,anchor,p);uint left=length;
+            while(left) {uint take=CF_MIN(left,64);cf_put(&w,((take-1)<<2)|2,8);cf_put(&w,p-q,16);left-=take;}
+            p+=length;anchor=p;
+        } else p++;
+    }
+    cf_snappy_literal(&w,src,anchor,n);*err=w.error;return (w.bit+7)/8;
+}
+CF_INLINE uint cf_snappy_decompress(CF_CODEC_ARGS) {
+    cf_reader r={src,n,0,0};uint size=cf_varget(&r),pos=0;
+    if(size>cap||size>CF_MAX_CHUNK) {*err=CF_CAPACITY;return 0;}
+    while(pos<size&&!r.error) {
+        uint tag=(uint)cf_get(&r,8),kind=tag&3,length,offset=0;
+        if(!kind) {
+            uint x=tag>>2;length=x+1;
+            if(x>=60) {uint v=(uint)cf_get(&r,(x-59)*8);if(v>=CF_MAX_CHUNK) {r.error=CF_CORRUPT;break;}length=v+1;}
+            if(length>size-pos||length>n-r.bit/8) {r.error=CF_CORRUPT;break;}
+            for(uint j=0;j<length;j++) cf_byte_store(dst,pos++,(uint)cf_get(&r,8));
+        } else {
+            if(kind==1) {length=4+((tag>>2)&7);offset=((tag&224)<<3)|(uint)cf_get(&r,8);}
+            else {length=1+(tag>>2);offset=(uint)cf_get(&r,kind==2?16:32);}
+            if(!offset||offset>pos||length>size-pos) {r.error=CF_CORRUPT;break;}
+            for(uint j=0;j<length;j++,pos++) cf_byte_store(dst,pos,dst[pos-offset]);
+        }
+    }
+    if(r.bit!=n*8) r.error=CF_CORRUPT;
+    *err=r.error;return size;
+}
+
+// Canonical bitshuffle ordering for 4-byte elements and complete groups of 8.
+// Remaining bytes are copied unchanged. LZ4 framing is a raw block.
+CF_INLINE void cf_bitshuffle(const __global uchar *src,__global uchar *dst,uint n,uint inverse) {
+    uint groups=n/32,bytes=groups*32;
+    for(uint byte=0;byte<4;byte++) for(uint bit=0;bit<8;bit++) for(uint group=0;group<groups;group++) {
+        uint plane=(byte*8+bit)*groups+group;
+        if(!inverse) {
+            uint value=0;for(uint k=0;k<8;k++) value|=((src[(group*8+k)*4+byte]>>bit)&1)<<k;
+            cf_byte_store(dst,plane,value);
+        } else {
+            uint value=src[plane];
+            for(uint k=0;k<8;k++) {uint p=(group*8+k)*4+byte;uint old=bit?dst[p]:0;cf_byte_store(dst,p,old|(((value>>k)&1)<<bit));}
+        }
+    }
+    for(uint i=bytes;i<n;i++) cf_byte_store(dst,i,src[i]);
+}
+CF_INLINE uint cf_bitshuffle_lz4_compress(CF_CODEC_ARGS) {
+    if(n>CF_MAX_CHUNK) {*err=CF_ARGUMENT;return 0;}
+    __global uchar *tmp=(__global uchar *)(scratch+CF_HASH_SIZE);
+    cf_bitshuffle(src,tmp,n,0);return cf_lz4_compress(tmp,n,dst,cap,scratch,err);
+}
+CF_INLINE uint cf_bitshuffle_lz4_decompress(CF_CODEC_ARGS) {
+    __global uchar *tmp=(__global uchar *)(scratch+CF_HASH_SIZE);
+    uint size=cf_lz4_decompress(src,n,tmp,CF_MIN(cap,CF_MAX_CHUNK),scratch,err);
+    if(!*err) cf_bitshuffle(tmp,dst,size,1);return size;
+}

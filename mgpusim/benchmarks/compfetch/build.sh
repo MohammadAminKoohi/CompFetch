@@ -7,8 +7,8 @@ if [[ "${1:-}" == "--docker" ]]; then
     docker run --rm --platform linux/amd64 \
         -v "$PWD:/work" -w /work rocm/dev-ubuntu-20.04:3.8 \
         /opt/rocm/bin/clang-ocl -mcpu=gfx803 -O2 \
-        -mno-code-object-v3 -Ikernels -o kernels.hsaco kernels/codecs.cl
+        -mno-code-object-v3 -mllvm -amdgpu-sdwa-peephole=0 -Ikernels -o kernels.hsaco kernels/codecs.cl
 else
     "${CLANG_OCL:-/opt/rocm/bin/clang-ocl}" -mcpu=gfx803 -O2 \
-        -mno-code-object-v3 -Ikernels -o kernels.hsaco kernels/codecs.cl
+        -mno-code-object-v3 -mllvm -amdgpu-sdwa-peephole=0 -Ikernels -o kernels.hsaco kernels/codecs.cl
 fi
