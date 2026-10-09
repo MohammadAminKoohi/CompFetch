@@ -33,6 +33,9 @@ var _ = Describe("ALU", func() {
 		sp.SRC0[1], sp.SRC1[1] = 0xffff, 0
 		alu.Run(state)
 		Expect(sp.VCC).To(Equal(uint64(2)))
+		state.inst.Opcode = 0xaa
+		alu.Run(state)
+		Expect(sp.VCC).To(Equal(uint64(1)))
 	})
 
 	It("should run v_cmp_lt_f32", func() {

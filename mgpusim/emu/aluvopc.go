@@ -9,11 +9,12 @@ import (
 func (u *ALUImpl) runVOPC(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
-	case 0xAD: // v_cmp_lg_u16
+	case 0xAA, 0xAD: // v_cmp_eq_u16, v_cmp_lg_u16
 		sp := state.Scratchpad().AsVOPC()
 		sp.VCC = 0
 		for lane := uint(0); lane < 64; lane++ {
-			if laneMasked(sp.EXEC, lane) && uint16(sp.SRC0[lane]) != uint16(sp.SRC1[lane]) {
+			equal := uint16(sp.SRC0[lane]) == uint16(sp.SRC1[lane])
+			if laneMasked(sp.EXEC, lane) && equal == (inst.Opcode == 0xAA) {
 				sp.VCC |= uint64(1) << lane
 			}
 		}

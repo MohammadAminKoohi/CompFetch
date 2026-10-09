@@ -22,6 +22,38 @@ var _ = Describe("ALU", func() {
 		state.scratchpad = make([]byte, 4096)
 	})
 
+	It("should implement codec e64 integer operations and preserve inactive lanes", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.VOP3a
+		sp := state.Scratchpad().AsVOP3A()
+		sp.EXEC = 3
+		sp.DST[2] = 99
+		state.inst.Opcode = 274
+		sp.SRC0[0], sp.SRC1[0] = 36, 0xf0000001
+		sp.SRC0[1], sp.SRC1[1] = 32, 0x100000002
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(16)))
+		Expect(sp.DST[1]).To(Equal(uint64(2)))
+		Expect(sp.DST[2]).To(Equal(uint64(99)))
+		state.inst.Opcode = 457
+		sp.SRC0[0], sp.SRC1[0], sp.SRC2[0] = 0xf0, 36, 36
+		sp.SRC0[1], sp.SRC1[1], sp.SRC2[1] = 0x80000000, 28, 12
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0xffffffff)))
+		Expect(sp.DST[1]).To(Equal(uint64(0xfffffff8)))
+		sp.SRC2[0] = 32
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(0)))
+		sp.SRC0[0], sp.SRC1[0] = 0x100000001, 0x100000001
+		sp.SRC0[1], sp.SRC1[1] = 0x200000001, 0x100000001
+		state.inst.Opcode = 234
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(1)))
+		state.inst.Opcode = 237
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint64(2)))
+	})
+
 	It("should extract unsigned fields with masked width and offset", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.VOP3a

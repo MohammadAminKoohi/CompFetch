@@ -50,6 +50,19 @@ var _ = Describe("ALU", func() {
 		Expect(asInt16(uint16(sp.DST))).To(Equal(int16(-12)))
 	})
 
+	It("should compare a signed immediate with the full 32-bit register", func() {
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.SOPK
+		state.inst.Opcode = 2
+		sp := state.Scratchpad().AsSOPK()
+		sp.IMM, sp.DST = 0xffff, 0xffffffff
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(1)))
+		sp.DST = 0xffff
+		alu.Run(state)
+		Expect(sp.SCC).To(Equal(uint8(0)))
+	})
+
 	It("should run s_cmpk_lg_i32", func() {
 		state.inst = insts.NewInst()
 		state.inst.FormatType = insts.SOPK

@@ -59,6 +59,22 @@ var _ = Describe("ALU", func() {
 		Expect(got).To(Equal([]byte{0x12, 0xdd, 0x56}))
 	})
 
+	It("should load three dwords and leave the fourth register intact", func() {
+		pageTable.EXPECT().Find(vm.PID(1), uint64(64)).Return(vm.Page{PAddr: 0}, true)
+		state.inst = insts.NewInst()
+		state.inst.FormatType = insts.FLAT
+		state.inst.Opcode = 22
+		sp := state.Scratchpad().AsFlat()
+		sp.EXEC, sp.ADDR[0], sp.DST[3], sp.DST[4] = 1, 64, 99, 88
+		storage.Write(64, []byte{1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0})
+		alu.Run(state)
+		Expect(sp.DST[0]).To(Equal(uint32(1)))
+		Expect(sp.DST[1]).To(Equal(uint32(2)))
+		Expect(sp.DST[2]).To(Equal(uint32(3)))
+		Expect(sp.DST[3]).To(Equal(uint32(99)))
+		Expect(sp.DST[4]).To(Equal(uint32(88)))
+	})
+
 	It("should run FLAT_LOAD_UBYTE", func() {
 		for i := 0; i < 64; i++ {
 			pageTable.EXPECT().Find(vm.PID(1), uint64(i*4)).

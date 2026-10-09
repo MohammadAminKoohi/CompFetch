@@ -9,6 +9,12 @@ func (u *ALUImpl) runSOPK(state InstEmuState) {
 	switch inst.Opcode {
 	case 0:
 		u.runSMOVKI32(state)
+	case 2: // s_cmpk_eq_i32
+		sp := state.Scratchpad().AsSOPK()
+		sp.SCC = 0
+		if int32(sp.DST) == int32(int16(sp.IMM)) {
+			sp.SCC = 1
+		}
 	case 3:
 		u.runSCMPKLGI32(state)
 	case 14: // s_addk_i32, SCC reports signed overflow.

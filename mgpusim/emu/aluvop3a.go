@@ -44,10 +44,25 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		u.runVCmpGeU32VOP3a(state)
 	case 233: // 0xE9
 		u.runVCmpLtU64VOP3a(state)
+	case 234, 237: // v_cmp_eq_u64, v_cmp_lg_u64
+		sp := state.Scratchpad().AsVOP3A()
+		sp.DST[0] = 0
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) && (sp.SRC0[lane] == sp.SRC1[lane]) == (inst.Opcode == 234) {
+				sp.DST[0] |= uint64(1) << lane
+			}
+		}
 	case 256:
 		u.runVCNDMASKB32VOP3a(state)
 	case 258:
 		u.runVSUBF32VOP3a(state)
+	case 274: // v_lshlrev_b32 (e64)
+		sp := state.Scratchpad().AsVOP3A()
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				sp.DST[lane] = uint64(uint32(sp.SRC1[lane]) << (sp.SRC0[lane] & 31))
+			}
+		}
 	case 449:
 		u.runVMADF32(state)
 	case 450:
@@ -56,6 +71,23 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		u.runVMADU64U32(state)
 	case 456:
 		u.runVBFEU32(state)
+	case 457: // v_bfe_i32
+		sp := state.Scratchpad().AsVOP3A()
+		for lane := uint(0); lane < 64; lane++ {
+			if !laneMasked(sp.EXEC, lane) {
+				continue
+			}
+			offset, width := uint32(sp.SRC1[lane])&31, uint32(sp.SRC2[lane])&31
+			var result int32
+			if width != 0 {
+				if offset+width >= 32 {
+					result = int32(sp.SRC0[lane]) >> offset
+				} else {
+					result = int32(uint32(sp.SRC0[lane])<<(32-offset-width)) >> (32 - width)
+				}
+			}
+			sp.DST[lane] = uint64(uint32(result))
+		}
 	case 460:
 		u.runVFMAF64(state)
 	case 464:
