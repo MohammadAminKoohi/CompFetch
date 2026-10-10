@@ -30,6 +30,7 @@ Read chapters 1â€“5 in order for a coherent understanding. Then use chapters 7â€
 14. [A complete worked timing experiment](14-worked-experiment.md)
 15. [Verification record](VERIFICATION.md)
 16. [Implemented CompFetch OpenCL compression kernels](../../mgpusim/benchmarks/compfetch/README.md)
+17. [Ordered reading guide for every CompFetch change](15-compfetch-reading-guide.md)
 
 The runnable [event example](examples/event-v3/main.go) demonstrates Akita v3 event ordering and simulated time without GPU complexity. Run it from either local module.
 
