@@ -1,0 +1,1185 @@
+                                                                                                                                                                                      2026 ACM/IEEE 53rd Annual International Symposium on Computer Architecture (ISCA)
+
+
+
+                                                                                                                                                                            LIBRA: A High-Accuracy, Cost-Aware, and
+                                                                                                                                                                              Coordinated Multi-GPU Page Prefetcher
+                                                                                                                                                                                   Xiangyue Huang                                      Yanan Guo                                    Yuanchao Xu
+                                                                                                                                                                         Computer Science and Engineering                        Computer Science                      Computer Science and Engineering
+                                                                                                                                                                         University of California, Santa Cruz                  University of Rochester                 University of California, Santa Cruz
+                                                                                                                                                                               Santa Cruz, CA, USA                              Rochester, NY, USA                           Santa Cruz, CA, USA
+                                                                                                                                                                                 hxiangyu@ucsc.edu                            yguo51@cs.rochester.edu                           yxu314@ucsc.edu
+2026 ACM/IEEE 53rd Annual International Symposium on Computer Architecture (ISCA) | 979-8-3315-5065-3/26/$31.00 ©2026 IEEE | DOI: 10.1109/ISCA66397.2026.00158
+
+
+
+
+                                                                                                                                                                    Abstract—Multi-GPU systems increasingly rely on uniﬁed vir-                 into two categories: reactive page migration and predictive
+                                                                                                                                                                 tual memory to satisfy the growing memory demands of modern                    page migration. Reactive page migration initiates migration
+                                                                                                                                                                 applications. However, their performance is often limited by non-              only after remote accesses to a page have already occurred,
+                                                                                                                                                                 coherent Non-Uniform Memory Access overheads, where remote
+                                                                                                                                                                 accesses are costly and page migration can introduce substantial               performing all migrations on the critical path and consequently
+                                                                                                                                                                 data-movement overhead. Existing migration techniques are                      incurring substantial overhead. For example, GRIT, the state-
+                                                                                                                                                                 either reactive, placing migration on the critical path, or predic-            of-the-art (SOTA) reactive method, spends 36% of the total
+                                                                                                                                                                 tive but designed mainly for CPU-GPU settings. In multi-GPU                    execution time on page migrations (see Section VI-B1). In
+                                                                                                                                                                 environments, existing methods, such as NVIDIA’s Tree-Based                    contrast, predictive page migration proactively migrates pages
+                                                                                                                                                                 Neighboring Prefetcher and its variants, suffer from low accu-
+                                                                                                                                                                 racy, overlook the trade-off between remote access and migration,              likely to be accessed soon, thus ofﬂoading migration over-
+                                                                                                                                                                 and may cause ping-pong page movements across GPUs. To                         head from the critical path to enhance performance. Existing
+                                                                                                                                                                 address these limitations, we propose LIBRA, an access-pattern-                SOTA predictive methods target CPU-GPU page migration and
+                                                                                                                                                                 aware, cost-aware, and coordinated page prefetcher for multi-                  are based on NVIDIA’s Tree-Based Neighboring Prefetcher
+                                                                                                                                                                 GPU systems. LIBRA uses stride-based prediction to identify                    (TBNP) [21]–[23], [38], a spatial locality prefetcher, which
+                                                                                                                                                                 GPU memory access patterns, estimates future access beneﬁts
+                                                                                                                                                                 to guide migration decisions, and coordinates requests across                  prefetches adjacent pages from CPU memory to GPU memory
+                                                                                                                                                                 GPUs based on predicted demand and current page locations.                     based on access locality.
+                                                                                                                                                                 Comprehensive evaluations demonstrate that LIBRA signiﬁcantly                     However, the spatial locality-based page prefetcher, de-
+                                                                                                                                                                 improves performance, outperforming state-of-the-art reactive                  signed for CPU-GPU page prefetching, is inefﬁcient for multi-
+                                                                                                                                                                 (GRIT) and predictive (Forest) migration methods by 30% and                    GPU environments due to the following three reasons: (1)
+                                                                                                                                                                 35%, respectively.
+                                                                                                                                                                    Index Terms—GPU, Memory Systems, Uniﬁed Virtual Mem-                        Low accuracy of spatial locality prefetchers in multi-GPU
+                                                                                                                                                                 ory, Prefetching                                                               environments: Spatial locality prefetchers inherently trade
+                                                                                                                                                                                                                                                prefetching accuracy (the fraction of prefetched pages actually
+                                                                                                                                                                                        I. I NTRODUCTION                                        accessed) for enhanced coverage (the fraction of accessed
+                                                                                                                                                                    In recent years, multi-GPU systems have emerged as a                        pages prefetched and residing in local memory at access
+                                                                                                                                                                 powerful solution to bridge the growing gap between GPU                        time) [14], [20], [58]. In multi-GPU settings, independent
+                                                                                                                                                                 memory capacity and the increasing demands of modern                           GPUs may redundantly prefetch identical pages, diminishing
+                                                                                                                                                                 applications [24], [27], [52], [59]. Commercial platforms, such                the effectiveness of spatial locality prefetchers by reducing
+                                                                                                                                                                 as NVIDIA DGX [48] and Intel Xe [25], integrate multiple                       both accuracy and coverage. Our analysis demonstrates that
+                                                                                                                                                                 GPUs connected via high-bandwidth interconnects such as                        Forest, a state-of-the-art spatial locality-based page prefetcher,
+                                                                                                                                                                 PCIe [45] and NVLink [19]. Through Uniﬁed Virtual Mem-                         achieves only 42% prefetching accuracy (see Section III-B).
+                                                                                                                                                                 ory (UVM), multi-GPU systems provide extensive aggregated                      (2) Overlooked cost–beneﬁt trade-off in multi-GPU page
+                                                                                                                                                                 memory capacity, simplifying programming and application                       migration: Migrating a page currently being accessed by a
+                                                                                                                                                                 deployment. Despite their potential, the performance of multi-                 GPU from CPU memory to GPU memory generally improves
+                                                                                                                                                                 GPU systems is often limited by the overhead associated with                   performance due to the high latency of GPU-to-CPU memory
+                                                                                                                                                                 non-coherent Non-Uniform Memory Access (NUMA) [5], [6],                        accesses. However, this beneﬁt does not always hold in multi-
+                                                                                                                                                                 [21]–[23], [43], [60]. When a GPU requires data from another                   GPU scenarios. Given the low latency of inter-GPU com-
+                                                                                                                                                                 GPU’s memory, it can perform a remote access. However,                         munication enabled by NVLink, remote access can be more
+                                                                                                                                                                 despite the high latency of remote accesses, the fetched data                  advantageous than migration, particularly when the migrated
+                                                                                                                                                                 cannot be cached due to a lack of coherence. Alternatively, a                  pages are infrequently accessed by a GPU. (3) Ping-pong
+                                                                                                                                                                 GPU can migrate the page containing the required data into                     effects in multi-GPU page prefetching: Processing prefetch
+                                                                                                                                                                 its own memory to enable local, cacheable accesses.                            requests individually without coordination can induce ”ping-
+                                                                                                                                                                    Recent research has investigated GPU page migration tech-                   pong” behavior, wherein multiple GPUs repeatedly migrate
+                                                                                                                                                                 niques [21]–[23], [35], [37], [38], [43], [60], broadly classiﬁed              the same page back and forth within a short interval. This
+
+
+                                                                                                                                                                 979-8-3315-5065-3/26/$31.00 ©2026 IEEE                                     2238
+                                                                                                                                                                 DOI 10.1109/ISCA66397.2026.00158
+                                                                                                                                                                           Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+phenomenon increases inter-GPU trafﬁc and contention, exac-                                                                                                                                 5
+erbating access latency rather than mitigating it.                                     GPU 0                                                                                UVM Driver
+                                                                                                                     GPC                       3
+   This paper addresses this research gap by proposing an
+                                                                                                                                       L3 TLB                                 Host CPU
+                                                                                         TPC
+effective page prefetcher for Multi-GPU systems. Unlike prior                              SM                   SM                                                                 MMU
+                                                                                                                                               4
+spatial locality-based prefetchers designed for CPU-GPU page                                  1                                GMMU                                        Page table walk
+                                                                                                       L1 TLB                   page table walk
+prefetching, we advocate the adoption of stride-based prefetch-
+                                                                                                                                                                            Host Memory
+ers for multi-GPU page prefetching, given the importance of                                   2
+                                                                                                                                    Device memory                            Page Table
+                                                                                                       L2 TLB
+prefetching accuracy in multi-GPU contexts. Previous stud-                                                                     Page Table          Page                            Page
+
+ies on hardware cache prefetchers typically classify them
+into two categories: spatial locality prefetchers [10], [14]                                              Fig. 1. UVM-managed Multi-GPU overview
+and stride-based prefetchers [26], [44]. Each type offers
+distinct advantages depending on access patterns, but stride-
+based prefetchers generally achieve higher accuracy and fewer                 all SMs within a GPU Processing Cluster (GPC). An L3 TLB
+prefetch requests, making them particularly suitable for multi-               serves all GPCs in the GPU. Each discrete GPU manages its
+GPU page prefetching.                                                         own memory and page tables, with translation handled by the
+   We introduce LIBRA, a high-accuracy, cost-aware, and                       GPU Memory Management Unit (GMMU). In UVM systems,
+coordinated multi-GPU stride-based page prefetcher that ad-                   the CPU-resident UVM driver maintains a uniﬁed page table
+dresses the aforementioned limitations through three innova-                  and coordinates page faults across GPUs.
+tions. First, LIBRA integrates a high-accuracy stride-based                      Figure 1 illustrates the translation ﬂow. On a memory
+prefetcher designed to precisely identify GPU memory access                   access, the L1 cache and L1 TLB are accessed in parallel
+patterns, improving prefetching accuracy through dynamic-                     using a virtually indexed, physically tagged cache 1 . On an
+depth stride-based prediction. Second, LIBRA employs cost-                    L1 TLB miss, the request checks the Miss Status Holding
+aware analysis by estimating future GPU accesses to guide                     Register (MSHR); if unresolved, it proceeds to the L2 TLB 2
+prefetch decisions. Third, LIBRA utilizes a coordinator that                  and then the L3 TLB 3 . If no translation is found, the request
+evaluates prefetch requests from all GPUs, considering both                   is forwarded to the GMMU 4 , which performs a multi-level
+predicted future accesses and the current locations of pages,                 page-table walk, often aided by a page-walk cache. If the
+facilitating informed decisions based on comprehensive cross-                 mapping is still missing, a far-fault is generated and recorded
+GPU cost-beneﬁt analyses.                                                     in the GMMU MSHR, triggering an interrupt to the UVM
+   We evaluated LIBRA using the MGPUSIM [55] simula-                          driver 5 . The driver resolves the fault using its uniﬁed page
+tor and 23 benchmarks with various access patterns from                       table and updates mappings across CPU and GPU memories.
+four benchmark suites. The results show that LIBRA sig-                       B. Predictive Page Migration
+niﬁcantly enhances performance, outperforming the SOTA
+reactive method, GRIT [60], and the predictive method, For-                     Previous studies have explored page prefetching (i.e.,
+est [38], by 30% and 35% on average, respectively. Overall,                   predictive page migration), in CPU-GPU systems using
+this paper makes the following contributions:                                 UVM [21]–[23], [38] and in disaggregated memory environ-
+                                                                              ments [7], [36].
+  1) We qualitatively and quantitatively assess the limitations
+      of prior work on multi-GPU page migration.                                                                                                   B 00
+  2) We introduce LIBRA, an access-pattern-aware, cost-                                                  B 10                                                               B 11
+      aware, and coordinated multi-GPU page prefetcher that                            B 20                                    B 12                       B 22                              B 23
+      addresses these limitations.                                               B30                     B 31    B 32                  B 33   B 34                 B 35    B 36                      B 37
+  3) We conduct a comprehensive evaluation to compare LI-                        4K    60K         4K   60K          64K       4K     60K     4K     60K         64K              64K              64K
+
+      BRA against seven related works on 23 benchmarks,                                  1                 2               3            3                  4           4
+                                                                                                                                                                       1                4                4
+
+      demonstrating the efﬁcacy of LIBRA.                                        1                 2                           3              4
+                                                                                                                  Page Access                  Far-fault               Prefetch
+                        II. BACKGROUND
+                                                                                                  Fig. 2. NVIDIA tree-based neighborhood prefetcher [21]
+A. UVM-Enabled Multi-GPU System
+   This paper targets Uniﬁed Virtual Memory (UVM)-managed                        A recent study [21] shows that NVIDIA GPUs use Tree-
+discrete multi-GPU systems, where GPUs are interconnected                     Based Neighborhood Prefetching (TBNP) in CUDA drivers
+via high-bandwidth links such as PCIe [45] and NVLink [19].                   for CPU–GPU page migration under UVM. Allocated UVM
+Figure 1 shows the baseline architecture. Each GPU contains                   memory is ﬁrst divided into 2MB large pages, which are fur-
+multiple streaming multiprocessors (SMs).                                     ther partitioned into 64KB logical blocks forming a complete
+   Modern GPUs use hierarchical Translation Lookaside                         binary tree (Figure 2). Each non-leaf node maintains metadata
+Buffers (TLBs) to accelerate address translation. Each Texture                recording the number of total and migrated child nodes. TBNP
+Processing Cluster (TPC) contains an L1 TLB shared by two                     migrates data at the leaf level, transferring the entire 64KB
+Streaming Multiprocessors (SMs), while an L2 TLB covers                       block upon a far-fault. It further prefetches remaining leaf
+
+
+                                                                          2239
+
+         Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+nodes of a subtree once more than 50% of its leaf nodes have                                   B. Quantitative Evaluation of Prior Work
+migrated, assuming strong spatial locality.
+                                                                                                  We quantitatively evaluate two state-of-the-art prefetchers,
+   Figure 2 illustrates the process with four far-faults. The ﬁrst                             TBNP-EA and Forest, using the industry-validated MGPUsim
+two faults 1 2 migrate blocks B03 and B13 , updating the valid                                 simulator [55]. We simulate a 4-GPU system, with each GPU
+sizes of B02 , B01 , B00 to 128KB. The third fault 3 migrates                                  maintaining its own local page table and GMMU. Following
+B33 , increasing B01 and B12 to 192KB and 64KB, respectively;                                  prior studies on multi-GPU systems [11], [32], [34], [38], [60],
+since B01 exceeds 50% of 256KB, node B23 is prefetched. The                                    we evaluate eight applications with diverse access patterns:
+fourth access 4 migrates B43 , increasing B00 to 320KB and                                     Convolution 2D (C2D), Matrix Multiplication (MM), Matrix
+triggering prefetches of B53 , B63 , and B73 .                                                 Transpose (MT), Image To Column (IM2COL), BERT Mini
+                                                                                               (BERT-M), BERT Base (BERT-B), GPT 2 Mini (GPT2-M),
+C. Reactive Multi-GPU Page Migration                                                           and GPT 2 (GPT2). Details of our evaluation methodology
+                                                                                               are presented in Section V.
+   Prior work explores reactive page migration for UVM-
+                                                                                               Evaluation Metric Deﬁnitions:
+managed multi-GPU systems, where migration is triggered
+after remote accesses. Existing approaches mainly include:                                         • Prefetch accuracy: The percentage of prefetched pages
+(i) on-touch migration [11], (ii) access counter-based migra-                                        accessed by the destination GPU.
+tion [53], and (iii) page duplication [43]. On-touch migration                                     • Prefetch coverage: The percentage of accessed pages
+moves a page to the requesting GPU upon the ﬁrst remote                                              that were prefetched and reside in local memory at the
+access, which may cause frequent migrations and ping-pong                                            time of access.
+effects when multiple GPUs access the same page. Access                                            • Page migration overhead: The critical-path latency in-
+counter-based migration delays migration until a threshold                                           troduced by page migration, including TLB invalidations,
+number of remote accesses occurs, reducing migration fre-                                            SM pipeline ﬂushes, cache ﬂushes, and data transfers.
+quency but increasing initial access latency. Page duplica-                                          Only the initial far-fault–triggered page migration is
+tion replicates read-only pages across GPUs to enable local                                          counted as overhead; subsequent prefetches are excluded.
+reads, but requires invalidations when writes occur. The SOTA                                      • Remote access overhead: The execution time incurred
+approach, GRIT [60], dynamically selects the most suitable                                           by remote memory accesses.
+strategy on a per-page basis to improve performance.                                               • Translation overhead: The execution time incurred by
+                                                                                                     far-faults, excluding page migration and prefetching.
+                                                                                                   • Remote access changes: The total number of remote
+                               III. M OTIVATION
+                                                                                                     access changes incurred by performing a page migration,
+A. Qualitative Discussion of Prior Work                                                              compared to eliminating this migration until the next
+                                                                                                     migration event for the same page, aggregated across all
+   GRIT [60] and OASIS [61] employ reactive page migration                                           GPUs’ accesses to this page.
+for multi-GPU scenarios, which is less effective than predictive                               Prefetching Accuracy and Coverage: Table II presents the
+methods because all migrations occur on the critical path.                                     prefetching accuracy and coverage of these two methods.
+TBNP-EA [23] and Forest [38] are predictive spatial locality
+prefetchers based on TBNP [21], designed for CPU-GPU page                                                                  TABLE II
+migration. TBNP-EA dynamically adjusts prefetch thresholds                                                   P REFETCHING ACCURACY AND COVERAGE
+according to page fault counts, whereas Forest adaptively                                                          C2D MM MT IM2COL BERT-M BERT-B GPT2-M GPT2 AVG
+modiﬁes prefetch block sizes and tree depth based on access                                                TBNP-EA 18 31 36 37      30     33     34     34   32
+                                                                                               Accuracy(%) Forest  29 49 59 36      39     38     44     44   42
+patterns. However, these GPU page prefetchers all suffer from                                              TBNP-EA 18 28 45 36      31     34     35     35   33
+                                                                                               Coverage(%) Forest  30 50 60 37      35     38     41     41   42
+limitations associated with relying solely on spatial locality.
+Moreover, none of these methods considers the cost-beneﬁt
+trade-offs of migration or multi-GPU coordination, rendering                                      TBNP-EA and Forest, both based on TBNP, achieve limited
+them ineffective for multi-GPU page prefetching, as summa-                                     prefetching coverage (33% and 42%), providing insufﬁcient
+rized in Table I.                                                                              reduction of page migration overhead on the critical path.
+                                                                                               Their low prefetching accuracy (32% and 42%) also introduces
+                                  TABLE I
+                        C OMPARISON OF R ELATED W ORK                                          substantial unnecessary inter-GPU trafﬁc and contention. The
+                               Migration
+                                                    High          Cost
+                                                                             Multi-GPU         low prefetching accuracy and coverage stems from the multi-
+ Work Name         Context                          prefetching   beneﬁt
+                               method
+                                                    accuracy      analysis
+                                                                             coordination      GPU context, which differs from the single-GPU CPU–GPU
+ TBNP-EA [23]      CPU-GPU
+                               Predictive
+                                                                           
+                                                                                               setting for which TBNP was designed: workloads are parti-
+                               (spatial locality)
+                               Predictive                                                      tioned across GPUs so each GPU accesses only a fraction of
+ Forest [38]       CPU-GPU                                                 
+                               (spatial locality)                                              the data, reducing spatial locality, while concurrent accesses
+ GRIT [60]         Multi-GPU   Reactive             N/A                     
+                               Predictive                                                      to the same pages across GPUs cause contention and fre-
+ LIBRA (ours)      Multi-GPU                                               
+                               (stride-based)                                                  quent page migrations (ping-pong behavior), further degrading
+                                                                                               prefetching accuracy and coverage.
+
+
+                                                                                            2240
+
+               Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+                              SM A    SM B     SM C      SM D                   SM A   SM B     SM C    SM D                   SM A     SM B     SM C   SM D                    SM A    SM B     SM C     SM D
+
+                    7419                                              12337                                          13393                                            15805
+                    7418                                              12321                                          13377                                            15789
+                    7417                                              12305                                          13361                                            15773
+                    7416                                              12289                                          13345                                            15757
+                    6376                                              12084                                           9796                                            15613
+                    6375                                              12068                                           9780                                            15597
+
+
+
+
+                                                                VPN
+
+
+
+
+                                                                                                               VPN
+
+
+
+
+                                                                                                                                                                VPN
+                    6374
+
+
+              VPN
+                                                                      12052                                           9764                                            15581
+                    6373                                              12036                                           9748                                            15565
+                    1543                                              11316                                           4787                                            15357
+                    1542                                              11300                                           4771                                            15341
+                    1541                                              11284                                           4755                                            15325
+                    1540                                              11268                                          4739                                             15309
+                    467                                                9588                                           1362                                             6975
+                     466                                               9572                                           1346                                             6959
+                     465                                               9556                                           1330                                             6943
+                     464                                               9540                                           1314                                             6927
+                                             Time                                             Time                                             Time                                            Time
+                                      (a) C2D Program                                  (b) MT Program                                (c) BERT-B Program                                (d) GPT2 Program
+
+                                                    Fig. 3. Four SMs’ access patterns of (a) C2D, (b) MT, (c) BERT-B and (d) GPT2
+                                                                                                         Way 1                Way 2
+
+                 15382                                                 25810                                          22191                                        29795
+                 15378                                                 25794                                          22183                                        29791
+                 15374                                                 25778                                          22179                                        29787
+                 15370                                                 25762                                          22175                                        29783
+                                                                       25746                                          22171                                        29779
+                                                                                                                                                                   29775
+
+
+
+
+                                                                                                                                                                VPN
+                                                                 VPN
+                                                                                                                      22167
+
+
+
+
+                                                                                                                VPN
+              VPN
+
+
+
+
+                    3198                                               25730
+                    3194
+                    3190                                                 5311                                             271                                         3071
+                    3186                                                 5295                                             267                                         3067
+                    3174                                                 5279                                             263                                         3063
+                    3170                                                 5263                                             259                                         3059
+                    3166                                                 5247                                             255                                         3055
+                    3162                                                 5231                                             251                                         3051
+                                          Time                                                 Time                                            Time                                         Time
+                                     (a) C2D Program                                   (b) MT Program                                   (c) Bert-B Program                             (d) GPT2 Program
+                         24                                                208                                                12                                           20
+                                                                                                                              11
+                                                                                                                              10                                           10
+                                                                               24
+                                                                      Stride
+                stride
+
+
+
+
+                                                                                                                                                                  stride
+                                                                                                                     stride
+                                                                                                                               9                                            9
+                         16                                                    20                                              8                                            8
+                                                                               16                                              7                                            7
+                                                                                                                               6                                            6
+                         12                                                    12                                              5                                            5
+                                                                                8                                              4                                            4
+                                                                                4                                              3                                            3
+                         4                                                      0                                              2                                            2
+                                                                                                                               1                                            1
+                                             Time                                             Time                                             Time                                            Time
+                                     (e) C2D Program                                   (f) MT Program                                   (g) Bert-B Program                             (h) GPT2 Program
+
+Fig. 4. VPN accesses of a SM: (a) C2D, (b) MT, (c) BERT-B, (d) GPT-2. VPN access strides of a way of a SM: (e) C2D, (f) MT, (g) BERT-B, (h) GPT-2.
+
+                                                                                                                        UVM adopts an access-counter-based migration policy option,
+                                               TBNP-EA     Forest
+                                                                                                                        initiating migration when remote accesses exceed a threshold
+                                                                                                                        of 256 [49], which aligns with our ﬁndings and analysis.
+
+
+        Fig. 5. Performance breakdown normalized to TBNP-EA                                                                                                  TBNP-EA               Forest
+
+
+
+
+Page Migration Overhead: Figure 5 presents the performance
+breakdown of these two methods, illustrating that page mi-
+gration and remote accesses constitute a substantial portion                                                                       Fig. 6. Total remote access changes for all migrated/prefetched pages.
+of the total execution time. Speciﬁcally, page migration and                                                               Due to the lack of cost-beneﬁt analysis and multi-GPU
+remote accesses collectively account for an average of 43% of                                                           coordination, page migrations may increase remote accesses
+the total access time in TBNP-EA (migration: 20%, remote                                                                at the source GPU without sufﬁciently reducing them at the
+access: 23%) and 45% in Forest (migration: 19%, remote                                                                  destination, increasing total remote accesses. Speciﬁcally, 53%
+access: 26%). The high page migration overhead results from                                                             of migrations in TBNP-EA and 51% in Forest result in higher
+low prefetching coverage, which ineffectively hides migration                                                           total remote accesses across all GPUs, introducing additional
+latency on the critical path. Remote accesses primarily occur                                                           overhead. Furthermore, without quantitatively balancing mi-
+when handling page migration. The signiﬁcant remote access                                                              gration costs against the beneﬁts of reduced future remote ac-
+overhead also stems from limited prefetching coverage, which                                                            cesses, only 7% of migrations in TBNP-EA and 10% in Forest
+insufﬁciently converts remote accesses into local accesses.                                                             yield beneﬁts, highlighting the importance of considering cost-
+Remote Access Changes: We evaluate remote access changes                                                                beneﬁt trade-offs and multi-GPU coordination for each page
+across all GPUs for each page migration or prefetching event.                                                           migration and prefetching.
+Figure 6 illustrates the results, categorizing migrations into
+                                                                                                                          Takeaway #1: Spatial-locality prefetchers designed for
+three groups based on their total remote access changes:
+                                                                                                                          CPU–GPU systems are ineffective in multi-GPU environ-
+fewer than 0, between 0 and 200, and greater than 200.
+                                                                                                                          ments, as they exhibit low accuracy and coverage, incur sub-
+According to our simulator, a page migration incurs over-                                                                 stantial migration and remote-access overheads, and generate
+head roughly equivalent to 200 remote GPU accesses; thus,                                                                 a large volume of migrated or prefetched pages whose beneﬁts
+only migrations reducing more than 200 remote accesses are                                                                do not justify the associated costs.
+considered beneﬁcial. The beneﬁcial criterion that more than
+200 remote accesses justify the page migration overhead may                                                             C. Multi-GPU Page Access Patterns
+vary depending on system parameters, such as NVLink latency                                                               We conduct experiments to better understand GPU access
+and page migration size. Additionally, we note that NVIDIA                                                              patterns and derive insights for designing a high-accuracy
+
+
+                                                                                                           2241
+
+          Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+stride-based page prefetcher for multi-GPU scenarios. Specif-                                                         GPU m
+                                                                                                                      …
+ically, we analyze the Virtual Page Numbers (VPNs) accessed                                       L3 TLB           GPU 0                      Host CPU
+by each SM across multiple applications, presenting some                              L3 TLB
+                                                                                                  misses                                     UVM Driver
+examples due to space limitations.                                                                              GMMU                            and
+   Figure 3 illustrates the memory accesses of four SMs across                                                  MSHR                          Runtime
+                                                                                     Page table                                 Prefetch
+four programs. Although the four SMs within each program                                                     Far-faults
+                                                                                                                                requests
+                                                                                                              Multi-way                        Page
+exhibit identical strides (e.g., stride of 16 in MT, BERT-B,                                       Access     Multi-stride      Prefetch    Prefetching
+and GPT-2, and stride of 1 in C2D), the extensive parallelism                                      counts     Prefetcher        decisions   Coordinator
+inherent in GPUs results in these accesses occurring non-
+sequentially across SMs. TBNP-EA and Forest experience                                                  Fig. 7. LIBRA overview
+reduced accuracy and coverage due to non-adjacent accesses.
+Thus, an effective prefetcher should individually learn each                  accessed along with their anticipated future access counts
+SM’s access pattern to enhance prefetching accuracy and                       on the local GPU, subsequently generating and forwarding
+coverage.                                                                     prefetch requests to the PPC. The PPC on the host CPU quan-
+   Figure 4 (a–d) present the VPN accesses of a single SM                     titatively evaluates incoming prefetch requests and coordinates
+for four different programs, showing multiple ways with                       prefetching decisions across all GPUs based on comprehensive
+strided access patterns within each SM. A way represents an                   cost-beneﬁt analyses.
+independent memory access stream originating from one or                      B. Multi-way Multi-stride Prefetcher
+more SMs. Accesses are grouped into different ways based
+on an address-distance threshold separating memory regions.                      Based on Takeaway 2, we propose the Multi-way Multi-
+Figure 4 (e–h) depict the VPN access strides within one way of                stride Prefetcher (MMP) to learn page access patterns and
+a SM, demonstrating that even a single way can exhibit stride                 generate prefetching requests guided by three design principles
+shifts (e.g., from stride 8 to 4 in Figure 4 (h)) and multiple                derived from multi-GPU program behaviors: (1) Per-Way and
+concurrent strides (e.g., strides 1, 6, and 7 in Figure 4 (g)).               Per-SM Basis: Individual learning and prediction at a per-
+                                                                              way and per-SM granularity enhances accuracy, as merging
+Takeaway #2: An effective stride-based prefetcher should                      accesses across ways or SMs obscures ordering due to GPU
+individually learn each SM’s access pattern and accommo-                      parallelism. (2) Multiple Ways: Maintaining multiple ways
+date its multi-way and multi-stride characteristics to improve                per SM captures diverse access patterns within each SM. (3)
+prefetching accuracy and coverage.                                            Multiple Strides: Supporting multiple strides per way cap-
+                                                                              tures concurrent strides and accommodates stride variations.
+                           IV. DESIGN                                            1) Dynamic-Depth Prefetching: To further improve
+A. Overview                                                                   prefetching accuracy, we propose dynamic-depth prefetching
+   Based on Takeaway 1 and 2, we introduce LIBRA, a                           for multiple strides within each way of an SM. Given that
+High-Accuracy, Cost-Aware, and Coordinated multi-GPU                          a single way within an SM may exhibit multiple concurrent
+stride-based page prefetcher that addresses limitations of prior              strides, we introduce a Dynamic-Depth prefetching strategy,
+work through three key innovations. (1) High-Accuracy Per-                    wherein the number of pages prefetched per stride dynamically
+GPU Hardware Multi-way Multi-stride Prefetcher: LIBRA                         adjusts according to its recent frequency. Speciﬁcally, we
+equips each GPU with a hardware Multi-way Multi-stride                        maintain counters for the four most frequent strides, and
+Prefetcher (MMP) to accurately capture page access patterns                   prefetching more pages to strides that have recently occurred
+per SM and generate high-accuracy prefetching requests via                    more frequently, improving predictive accuracy. While
+dynamic-depth stride prediction, guided by our observation                    optimization of the exact increment of predicted pages per
+in Take Away 2. (2) Cost-beneﬁt analysis of prefetching                       likelihood level is reserved for future exploration, in this
+requests. In contrast to existing methods that do not estimate                paper, we conservatively prefetch one additional page for
+future accesses for migrated or prefetched pages, LIBRA mon-                  each 25% increase in stride occurrence likelihood.
+itors accesses to selected prefetched pages, enabling accurate
+prediction of their subsequent GPU access counts. (3) Multi-                                                   the counter of this stride
+                                                                                      stride likelihood =                                                 (1)
+GPU Page Prefetching Coordinator. LIBRA introduces a                                                         the sum of all stride counters
+software-based Page Prefetching Coordinator (PPC) on the                        Figure 8 illustrates the dynamic-depth prefetching process
+CPU, which quantitatively evaluates prefetch requests from                    and the intermediate values involved. The upper table shows
+all GPUs, considers estimated future accesses, and coordinates                the recorded data for a way in a SM, including the last VPN
+decisions across GPUs based on global cost-beneﬁt analyses.                   that triggered far-faults, the access count for a page in this
+   Figure 7 provides an overview of LIBRA, whose high-level                   way, four strides and their associated counters, and the total
+workﬂow is as follows. All L3 TLB misses are forwarded to                     of all stride counters. A far-fault with VPN 0xa2 initiates
+the prefetcher to facilitate learning of access patterns. Far-                the prediction process, during which the prefetcher calculates
+faults are managed by the prefetcher, which triggers pre-                     the likelihood of each stride using Equation 1 1 . It then
+dictions as necessary. The prefetcher predicts pages to be                    predicts a strided pattern for each stride based on the VPN of
+
+
+                                                                          2242
+
+         Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+Far-faults (0xa2)                           Recorded information of one way of a SM                           access patterns for each SM 5 . Finally, the access counts of
+                                                                                               Sum of
+             Access   1st     1st    2nd     2nd    3rd     3rd    4th     4th
+ Last VPN
+             counter stride counter stride counter stride counter stride counter
+                                                                                              all stride
+                                                                                              counters
+                                                                                                              the selected pages are periodically provided to update MMAT.
+    0xa0        28        +2       48      +1        32       -2        5      -4        7        92             3) Multi-way Multi-stride Access Table (MMAT): We pro-
+                                     1                  Likelihoods of each stride
+                                     1st stride     2nd stride   3rd stride    4th stride                     pose MMAT, illustrated in Figure 10, to efﬁciently learn
+                                   48/92=0.52 32/92=0.35 5/92=0.05 7/92=0.058                                 and predict access patterns in a compressed format. MMAT
+                                     2                  Predicted   pages' VPNs
+                                         1st stride            2st stride      3rd stride 4th stride          comprises four rows corresponding to the four ways of each
+                                    0xa2+1*(+2)=0xa4 0xa2+1*(+1)=0xa3
+                      3             0xa2+2*(+2)=0xa6
+                                                                                                              SM. Each row contains a 36-bit last VPN indicating the
+                        The prefetch request
+                                                                            Prefetch request format
+                                                                                                              most recent VPN accessed, an 8-bit access counter tracking
+                    4        0xa2            28
+                             0xa3            28                # of pages 1st VPN # of accesses               accesses to a previously accessed page in this way, four 6-
+                             0xa4            28                             2nd VPN # of accesses
+                             0xa6            28                                 …             …               bit strides with associated 6-bit occurrence counters, an 8-bit
+                                                                                                              sum representing the total of all stride counters, and a 36-bit
+                               Fig. 8. Dynamic-depth prefetching                                              currently monitoring VPN. When the runtime provides access
+                                                                                                              counts, the monitoring VPNs determine which way will be
+the initiating far-fault. We propose dynamic-depth prefetching,                                               updated, as a way may be evicted if a ﬁfth way appears in a
+which determines the number of pages to prefetch for each                                                     SM.
+stride based on its likelihood. For instance, the ﬁrst stride
+                                                                                                                       Far-faults A        Multi-way Multi-stride Access Table (MMAT)         D
+(+2) with a likelihood of 0.52 results in the prefetching of                                                    L3 TLB
+                                                                                                                misses
+                                                                                                                                    B Access     1st    1st           4th     4th
+                                                                                                                                                                                     Sum of Currently Prefetch
+                                                                                                                            Last VPN                            C …                 all stride monitoring requests
+two pages (0xa2 + 1 ∗ (+2), 0xa2 + 2 ∗ (+2)) 2 . The prefetch                                                   1
+                                                                                                                     Way 0 0x7f5…
+                                                                                                                                       counter stride counter
+                                                                                                                                         28      +2      48       …
+                                                                                                                                                                     stride counter
+                                                                                                                                                                       +8      2
+                                                                                                                                                                                    counters
+                                                                                                                                                                                        54
+                                                                                                                                                                                                  VPN
+                                                                                                                                                                                                0x7f5…
+request is formulated, includes the VPNs of four pages and an                                                 SM 0 Way 1 0x1d2…      4   55       -4     28 2 …        -6     22     3 64       0x112…
+                                                                                                                     Way 2 0x53f…        78      +5      22       …    +7      1        36      0x54f…
+estimated number of future accesses derived from the table 3 .                                                       Way 3 0x93f…        110      -1     22       …    +4     15        49      0x931…
+                                                                                                              SM 1 Way 0-3                                        …
+Upon the appearance of a ﬁfth stride, the least frequent stride                                               SM 2 Way 0-3                                        …
+is removed.                                                                                                     …
+
+   2) Prefetcher Components and Workﬂow: To efﬁciently                                                                           Fig. 10. Multi-way Multi-stride Access Table
+materialize the Multi-way Multi-stride Prefetcher (MMP) us-
+ing dynamic-depth, we design the prefetcher that comprises                                                       The access pattern learning process from L3 TLB misses is
+two components: the Triggered Table and the Multi-way                                                         as follows. An L3 TLB miss is forwarded to the corresponding
+Multi-stride Access Table (MMAT), as illustrated in Figure 9.                                                 ways of the SM that initiate the miss 1 . Based on prior work
+The Triggered Table, indexed by VPN, caches recent far-                                                       describing the default mechanism in NVIDIA GPUs [33],
+faults that trigger prediction to avoid redundant predictions                                                 [65], whether a TLB miss carries the source SM information
+from multiple SMs. The entries in the triggered table are                                                     is not speciﬁed. LIBRA extends the TLB-miss metadata to
+periodically cleared. The MMAT maintains each SM’s multi-                                                     include the source SM information. The VPN of the miss
+way, multi-stride access patterns in a compressed format to                                                   is compared with the last VPNs across four ways; if the
+generate high-accuracy and cost-aware prefetch requests.                                                      difference between this VPN and any last VPN is less than a
+                                                                                                              threshold, the TLB miss is regarded as that way. In cases where
+                                                 GMMU
+                                                                                                              multiple ways meet this criterion, the way with the smallest
+                           Page table
+           L3 TLB                                                                                             difference is selected. If no matches meet this criterion, a new
+           misses              MSHR
+                                                                                                              way is created, replacing the existing way with the lowest
+                      Far-faults             Multi-way Multi-stride Prefetcher     3
+                                        1                                                                     access counter if the SM already records four ways 2 . This
+                        Triggered Table Far-faults                                Prefetch
+                5            VPN
+                                                                                  requests                    L3 TLB miss then updates the content in the matched way:
+                           0x715…               Multi-way Multi-                  Prefetch                    the difference between the miss’s VPN and the last VPN
+                              …           2 stride Access Table                   decisions
+                                                    (MMAT)
+                                                                                                              represents the stride. If this stride already exists, its counter
+                                                                                      4
+                                                                                                              is incremented; otherwise, it replaces the least frequent stride.
+                    Fig. 9. Multi-way multi-stride prefetcher design                                          Subsequently, the sum of all stride counters is adjusted, and
+                                                                                                              the last VPN of this way is updated to the VPN of the current
+   The prefetcher workﬂow operates as follows: Upon a far-                                                    miss 3 .
+fault, the VPN is ﬁrst checked against the Triggered Table 1 .                                                   The prediction procedure for handling a far-fault in MMAT
+If the VPN exists, no further action is taken as this VPN is in                                               is detailed as follows. Upon its occurrence, a far-fault is routed
+the process of prefetching. Otherwise, the VPN is added to the                                                to the corresponding ways within the SM that initiated the
+Triggered Table and routed to the MMAT, which generates a                                                     miss A . The VPN associated with the far-fault is compared
+prefetch request containing one or more pages 2 . The prefetch                                                against the most recent VPNs stored across four ways. If the
+request is then sent to the Page Prefetching Coordinator 3 .                                                  VPN difference is below a threshold (set to 512 in our design;
+The coordinator’s decision is returned to the GMMU to                                                         optimization of this parameter is reserved for future work),
+resolve the original far-fault and migrate all, some, or none                                                 the far-fault is attributed to that way. If multiple ways satisfy
+of the requested pages 4 . Additionally, L3 TLB misses are                                                    this criterion, the way with the minimal VPN difference is
+forwarded to the MMAT, which learns these accesses using a                                                    selected B . Subsequently, the prefetcher employs historical
+compressed representation to maintain multi-way multi-stride                                                  access patterns from the chosen way to generate prefetch re-
+
+
+                                                                                                           2243
+
+               Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+quests, following the algorithm described in Section IV-B1 and                PPC implements ﬁrst-touch CPU-GPU migration and quanti-
+depicted in Figure 8 C . Prefetch requests with predicted future              tatively coordinated GPU-GPU migration. LIBRA follows the
+accesses are forwarded to the page prefetching coordinator D .                default ﬁrst-touch CPU-GPU migration policy used in existing
+                                                                              UVM systems [21] for initial page placement due to high
+                 Update         Page access        Interrupt   GPU-side       CPU access latency. For GPU-GPU migrations, PPC records
+         TLB
+                                   counter                       UVM
+       lookup       1             registers            2        support       previous prefetch requests and their estimated future accesses.
+                                                                              Migration decisions are based on this table, which determines
+                                              5
+                   Fetch &                         Clear
+                   update                         counter
+                                                                              whether and to which GPU a page should be migrated.
+
+                                                                                                       A prefetching VPN       1
+                                                                                                                                               Migrate this page
+                3 Retrieves              4 Compared and                                                                                 No     to the GPU issues
+                 page access              update with MMAT                                                              In GPU?
+                                                                                                                                         2      this prefetching
+                  information              monitoring page
+                                                                                                                                                    request.
+                                                                                                                         3    Yes
+                 Fig. 11. Access counter update logic
+                                                                                                                    Migration overhead
+                                                                                                Yes                                                 No
+                                                                                          4                   < Total latency reduction from               5
+  4) Access Counter Update: We extend existing NVIDIA                                                          of remote access changes?
+GPU mechanisms [22], [38], which record per-page local                            1) Migrate this page to a                                      1) No migration;
+                                                                                    GPU with the highest                                       2) Prefetch the PTE
+memory access counts, to update the monitored VPN’s access                       number of future accesses;
+count in MMAT.                                                                       2) Prefetch the PTE
+  Figure 11 illustrates the procedure for updating access
+                                                                                                        Fig. 12. Coordination logic
+counters in MMAT, extending the existing mechanism with
+modiﬁcations only to step 4 . Existing mechanisms maintain                       1) PPC Logic: Figure 12 illustrates the coordination logic
+per-page access counters using registers automatically updated                of PPC. Upon receiving a prefetching VPN, PPC ﬁrst checks
+by the GMMU during TLB lookups upon every local memory                        whether the page resides in a GPU 1 . If not, PPC migrates
+access [22], [38] 1 . When a page’s access counter reaches                    it to the requesting GPU as it is the ﬁrst GPU access to this
+a predeﬁned threshold, GPU hardware triggers an interrupt                     page 2 . If this page is in GPU, PPC estimates whether the
+and records the event information in a ring buffer. The per-                  migration overhead is lower than the total latency reduction
+GPU-side UVM support continuously processes these inter-                      from migrating the page from one GPU to another with the
+rupts 2 , retrieving entries from the ring buffer by invoking                 highest estimated access count, based on Equation 2 3 . If
+fetch_access_counter_buffer_entries(.), thus                                  the estimated beneﬁt exceeds the overhead, PPC performs
+obtaining one or more access-counter buffer entries 3 . Each                  the migration to the GPU with the highest estimated access
+entry contains metadata (e.g., virtual addresses) identifying                 count and prefetches the PTE for the requesting GPU 4 .
+pages whose counters have reached the threshold. We mod-                      Otherwise, no migration is performed, and only the PTEs are
+iﬁed fetch_access_counter_buffer_entries(.)                                   prefetched 5 .
+to compare each reported page’s virtual address against
+MMAT’s monitored pages. Upon ﬁnding a match, the corre-
+sponding MMAT entry is updated by incrementing its counter                    latremote ∗ (acchighest − accsource ) > page migration overhead
+by the threshold value 4 . After this update, the runtime                                                                                (2)
+proceeds to clear the hardware access-counter buffer 5 .                         Equation 2 deﬁnes the cost-beneﬁt estimation of migrating
+                                                                              a page among GPUs. Here, acchighest denotes the highest
+C. Page Prefetching Coordinator (PPC)                                         estimated access count among all GPUs for the requested page,
+  Without coordinated page prefetching across multiple                        and accsource represents the estimated access count of the
+GPUs, existing solutions incur a substantial number of mi-                    GPU currently holding the page. The term latremote refers to
+grations whose overheads outweigh their performance ben-                      the average latency of remote memory accesses across GPUs,
+eﬁts, leading to migration such as ping-pong effects (see                     while page migration overhead captures the total latency
+Section III-B).                                                               incurred during migration. In our experiments, we measure
+  We introduce the Page Prefetching Coordinator (PPC),                        the average values of these components to estimate both the
+designed to manage prefetch requests along with estimated                     migration overhead and the potential performance beneﬁt.
+accesses from our MMP. PPC is implemented as a software                          2) PPC Design: We design the PPC as a lightweight run-
+module within the CPU-side UVM runtime, avoiding any                          time module for coordinating prefetch decisions, as depicted
+additional hardware changes. The main goal of the PPC is                      in Figure 13. The PPC comprises a runtime component and
+to allow a page migration only when its beneﬁts exceed                        a PPC hash table indexed by hashed VPN values in the
+the overhead based on anticipated accesses for this page;                     CPU-side UVM runtime. Upon receiving a prefetch request,
+otherwise, it proactively creates PTEs in response to the                     if the corresponding VPN is not present, the PPC runtime
+prefetch request. The PPC supports both CPU-GPU and GPU-                      dynamically creates a new PPC hash table entry indexed by the
+GPU migrations. Given the lower memory bandwidth and                          hashed VPN value, initializing all ﬁelds to zero and recording
+higher latency of CPU memory compared to GPU memory, our                      the actual VPN. Each PPC table entry has a 36-bit actual VPN,
+
+
+                                                                          2244
+
+         Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+a recent-migration ﬂag (1 bit), a recent-use ﬂag (1 bit), the                                                occur, LIBRA simply reloads the MMAT state for the new
+current GPU ID indicating the GPU where the page resides                                                     process, rather than maintaining multiple concurrent entries.
+(3 bits), and eight access counters (8 bits each) that estimate
+access intensity across GPUs.                                                                                E. Summary of Components and Interaction
+                                                                                                                The only newly introduced hardware component is the
+          Prefetching requests                                                                               multi-way multi-stride prefetcher, which includes the Trigger
+          (VPNs, estimated access counts)
+                                            UVM Driver and Runtime                                           Table and MMAT. All other components are implemented
+                                                Page Prefetching Coordinator hash table
+ Page Prefetching
+                     Lookup   1         3 Recent 2 Recent Current      Estimated access counts of GPUs       in software, including the page prefetching coordinator and
+                                VPN
+                                         Migration   used    GPU ID GPU 1 GPU 2 B …
+    Coordinator
+      runtime                  0x7f5…      1 4         1        8       25       11       …
+                                                                                                  GPU 8
+                                                                                                  54
+                                                                                                             modiﬁcations to the CPU UVM driver and runtime.
+                       Update
+ 6
+       Prefetching
+       decisions   5
+                     A        0x1d2…
+                               0x53f…
+                                           0
+                                           1 C
+                                                       1
+                                                       1   D
+                                                                4
+                                                                4       1
+                                                                         1       64
+                                                                                 24
+                                                                                          …
+                                                                                          …
+                                                                                                  66
+                                                                                                  11
+                                                                                                                The high-level interaction among these components operates
+    Existing UVM
+  runtime function                    Page table                     Pages                                   as follows. Neither the CPU-side UVM runtime nor the GPU-
+                                                                                                             side UVM support polls GPUs or continuously reads memory-
+                    Fig. 13. Page prefetching coordinator design                                             mapped registers; instead, both operate on demand and re-
+   For each prefetch request, the PPC runtime hashes each                                                    spond to interrupts or events. The GPU-side UVM support
+VPN within the request and retrieves the corresponding entry                                                 receives hardware access-counter update events and updates
+matching the hashed VPN value from PPC hash table 1 . If an                                                  the corresponding MMAT counters. When a GPU page fault
+entry is found, the estimated access count for the requesting                                                occurs and the page has not recently triggered prefetching, the
+GPU is updated based on the received value, and the recent-use                                               prefetcher performs prediction and sends a prefetch request
+bit is set 2 . If the recent-migration bit is already set, indicating                                        containing access information to the CPU-side UVM runtime
+a recent migration, no further action is taken 3 . Otherwise, the                                            via an interrupt. The runtime processes the request using pre-
+PPC runtime applies Equation 2, using the updated estimated                                                  viously collected access information to determine whether and
+access counts and the current GPU ID, to decide whether                                                      where to perform page prefetching or migration. If prefetching
+the migration should occur. If migration is warranted, the                                                   or migration is selected, the operation is executed using the
+recent-migration bit is set 4 , and the migration is executed                                                existing CPU-side UVM runtime mechanisms, which issue the
+by invoking the existing CPU-side UVM runtime function 5 .                                                   corresponding events to the relevant GPUs.
+Speciﬁcally, the function uvm_api_migrate(.) is utilized                                                     F. Area Overhead
+for actual migrations, whereas uvm_va_block_map(.) is
+employed to obtain only the translated PTE without migration.                                                   Our design incorporates the MMAT as on-chip components,
+If no entry is found at step 2 , the PPC runtime creates a                                                   The MMAT includes 100 SMs, each with 4 ways; each way
+new entry. For pages residing in CPU memory, migration                                                       comprises a 36-bit VPN, four sets each with a 6-bit stride
+is permitted by default; for pages on other GPUs, migration                                                  and counter, a 36-bit monitor VPN, and a 10-bit total access
+decisions are made according to Equation 2 6 .                                                               counter, totaling 6,500 bytes per GPU.
+   The PPC runtime periodically performs a global mainte-                                                       We also evaluate MMAT using CACTI [57]. The estimated
+nance operation on the PPC table A . First, it right-shifts all                                              read energy per access is 0.0051 nJ (5.094 pJ), and the write
+access counters to decay historical access estimates, ensur-                                                 energy per access is 0.0062 nJ (6.174 pJ). The data array area
+ing that the counters more accurately capture future access                                                  is 0.00964041 mm2 , and the tag array area is 0.0031502 mm2 ,
+behaviors B . Next, all recent-migration bits are cleared to                                                 resulting in a total MMAT hardware area of 0.01279061 mm2 .
+enable subsequent migrations C , and all recent-use bits are                                                 MMAT requires 6,500 bytes per GPU, which corresponds to
+reset to facilitate more effective eviction decisions. Entries                                               52,000 bits. Assuming a standard 6T SRAM cell [9] and
+whose recent-use bits are already unset are reclaimed to free                                                approximating one NAND2-equivalent gate as four transistors,
+table capacity D . The PPC hash table employs existing hash-                                                 each bit corresponds to about 1.5 NAND2 gates. This results in
+table management techniques, including conﬂict resolution and                                                an estimated storage cost of approximately 7.8×104 NAND2-
+dynamic resizing [54].                                                                                       equivalent gates.
+
+                                                                                                             G. Multi-Rack GPU Support
+D. Other Details
+                                                                                                               We discuss the potential extension of LIBRA to multi-rack
+   A remaining consideration is how LIBRA handles scenarios                                                  GPU systems. Since the detailed design of UVM support for
+where a single SM concurrently executes CTAs from different                                                  multi-rack GPUs has not been publicly disclosed, we consider
+processes. A straightforward solution would be to index PPC                                                  two possible designs based on page-table organization. The
+entries by PID so that each process maintains its own access-                                                ﬁrst design adopts a Centralized Page Table, where one rack
+pattern state. However, this approach can inﬂate the table                                                   acts as the master rack and maintains the uniﬁed page table for
+size when many processes are active. Instead, we leverage                                                    the UVM memory across all racks. The second design adopts
+a property of modern NVIDIA GPUs: process-level context                                                      Partitioned Page Tables, where each rack’s UVM runtime
+switches are coarse-grained and occur infrequently. In practice,                                             maintains the page table only for rack-local UVM memory.
+an SM typically runs CTAs from one process for long intervals                                                  We focus on the second design, as the ﬁrst can be derived
+before switching to another [31]. When a context switch does                                                 similarly. Under the partitioned design, the UVM runtime
+
+
+                                                                                                          2245
+
+              Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+                                                                                                              TABLE IV
+already supports remote access and page migration by routing                                           B ENCHMARK A PPLICATIONS
+requests to the appropriate per-rack GPU UVM runtime. Each                                                                          Memory
+                                                                                                                                                Access
+rack maintains recent PTEs that point to pages located in                          Abbr.      Application                           Footprint
+                                                                                                                                                Pattern
+                                                                                                                                    (per GPU)
+other racks, enabling remote accesses, while page migrations                       SC         Simple Convolution                    32 MB       Adjacent
+coherently update the page tables across racks.                                    C2D        Convolution 2D                        23 MB       Adjacent
+                                                                                   MM         Matrix Multiplication                 8 MB        Scatter-Gather
+   To extend LIBRA to this multi-rack UVM system, two                              MT         Matrix Transpose                      16 MB       Scatter-Gather
+modiﬁcations are required. First, the PPC needs to be extended                     FIR        Finite Impulse Resp.                  38 MB       Adjacent
+                                                                                   ST         Stencil 2D                            8 MB        Adjacent
+into a per-rack PPC, which manages prefetch requests for                           IM2COL     Image To Column                       20 MB       Scatter-Gather
+pages stored in that rack’s UVM memory. Second, LIBRA’s                            FFT        Fast Fourier Transform                12 MB       Scatter-Gather
+                                                                                   LeNet      LeNet                                 6 MB        Mixed
+cost–beneﬁt model must be updated to account for multi-rack                        VGG        Visual Geometry Group 16-layer        55 MB       Mixed
+communication characteristics. In particular, remote-access                        BS         Bitonic Sort                          7 MB        Random
+latency should distinguish between intra-rack and inter-rack                       BERT-T     BERT Tiny                             68 MB       Mixed
+                                                                                   BERT-M     BERT Mini                             136 MB      Mixed
+accesses, and page migration overhead should incorporate                           BERT-ME    BERT Medium                           272 MB      Mixed
+the costs of cross-rack page-table updates, cross-rack TLB                         BERT-B     BERT Base                             544 MB      Mixed
+                                                                                   GPT2-M     GPT-2 Mini                            65 MB       Mixed
+invalidations, and inter-rack data transfer latency.                               GPT2       GPT-2                                 196 MB      Mixed
+                                                                                   BFS        Breadth-First Search                  8 MB        Random
+               V. E VALUATION M ETHODOLOGY                                         PR         Page Rank                             8 MB        Random
+                                                                                   MIS        Max. Independent Set                  4 MB        Random
+Simulator: We conduct experiments using the industry-                              SSSP       Single Source Shortest Path           14 MB       Random
+                                                                                   SPMV       Sparse Matrix Vector Multiplication   14 MB       Random
+validated MGPUsim simulator [55], following prior work on                          KM         K-Means Clustering Algorithm          33 MB       Random
+multi-GPU systems [11], [32], [34], [38], [60]. We target a
+4-GPU system, where each GPU maintains its own local page
+table and GMMU. Conﬁgurations are summarized in Table III.                     (6) HOPP [36]: Prefetches pages based on categorized access
+                                                                               patterns in disaggregated memory; (7) GRIT [60]: Reactively
+                             TABLE III                                         selects migration strategies among on-touch, counter-based,
+                BASELINE M ULTI -GPU C ONFIGURATION                            and duplication methods.
+      Module               Conﬁguration                                                                     VI. E VALUATION
+      SM                   1.0 GHz, 108 per GPU
+      L1 D-Cache           64 KB, 4-way                                        A. End-to-End Performance
+      L1 I-Cache           32 KB, 4-way
+      L2 Cache             2 MB, 8-way                                            Figure 14 displays the normalized end-to-end performance
+      DRAM
+                           Conﬁgured to 70% of application’s memory            across seven related works. For regular benchmarks, LIBRA
+                           footprint [11], [60]
+                           16 entries, 16-way, 1-cycle lookup latency,         yields performance improvements of 44%, 37%, 31%, and
+      L1 TLB
+                           TPC shared, LRU replacement policy                  29% over TBNP-EA, Forest, HOPP, and GRIT, respectively.
+                           128 entries, 8-way, 16 sub-entries per entry,
+      L2 TLB               10-cycle lookup latency, GPC shared,
+                                                                               For irregular benchmarks, the numbers are 30%, 29%, 38%,
+                           LRU replacement policy                              and 36%, overall, the numbers are 40%, 35%, 32%, and
+                           1024 entries, 8-way, 16 sub-entries per entry,
+      L3 TLB               40-cycle lookup latency, GPU shared,
+                                                                               30%. These results underscore our method’s effectiveness in
+                           LRU replacement policy                              optimizing page migration strategies and improving overall
+                           GMMU 8 shared page table walkers,                   performance.
+      Page Table Walk
+                           100-cycle latency per level
+      Inter-GPU Network    300 GB/s NVLink 3.0                                    These performance gains primarily stem from LIBRA’s
+      CPU-GPU Network      32 GB/s PCIe-v4                                     capability to prefetch pages based on access patterns and
+                                                                               to make cost-beneﬁt aware, coordinated migration decisions.
+Applications and Workloads: Following prior work on multi-                     For example, in the FIR benchmark, LIBRA achieves per-
+GPU page migration [11], [60], we use 23 applications with                     formance improvements of 48% and 53% over GRIT and
+various multi-GPU memory access and page sharing patterns                      Forest, respectively. FIR has a signiﬁcant proportion of pages
+from AMDAPPSDK [8], Hetero-Mark [56], SHOC [15], and                           that are infrequently accessed. In such scenarios, the cost of
+DNN-MARK [17] benchmark suites as listed in Table IV. We                       remote access is lower than that of migrating pages. Other
+use the default input sets of these applications for evaluation.               approaches that lack cost-aware designs may still migrate
+Compared Related Work: We compare seven state-of-the-art                       pages frequently. In the ST benchmark, LIBRA outperforms
+methods: (1) TBNP-O [21]: NVIDIA’s TBNP with on-touch                          Forest and GRIT by 31% and 40%, respectively. This gain
+migration, migrating accessed pages immediately to local GPU                   stems from ST’s access pattern, where GPUs access certain
+memory; (2) TBNP-F [21]: TBNP with ﬁrst-touch migration,                       pages intensively but brieﬂy, causing excessive migrations
+migrating a page only once upon initial access; (3) TBNP-AT                    under spatial locality prefetchers (TBNP-O, TBNP-F, TBNP-
+[22]: Adaptive Threshold adjusts between remote zero-copy                      EA, Forest) and GRIT’s on-demand migration.
+access and migration using hardware counters; (4) TBNP-
+EA [23]: Early Adapter dynamically tunes prefetch thresholds                   B. Detailed Analysis
+based on page fault variations; (5) Forest [38]: Modiﬁes                         1) Performance Breakdown: Figure 15 provides a detailed
+prefetch size for blocks and trees based on access sequences;                  breakdown of each method. The deﬁnitions of these metrics
+
+
+                                                                            2246
+
+          Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+         Fig. 14. End-to-end performance normalized to TBNP-O (left: regular benchmarks, middle: irregular benchmarks, right: overall average)
+
+
+
+
+Fig. 15. Performance breakdown normalized to TBNP-O (left: regular benchmarks, middle: irregular benchmarks, right: overall average). The bars for each
+benchmark, from left to right, represent TBNP-O, TBNP-F, TBNP-AT, TBNP-EA, Forest, HOPP, GRIT, and LIBRA
+
+
+
+
+Fig. 16. Breakdowns of page migration overhead normalized to GRIT (left: regular benchmarks, middle: irregular benchmarks, right: overall average). The
+bars for each benchmark, from left to right, represent TBNP-O, TBNP-F, TBNP-AT, TBNP-EA, Forest, HOPP, GRIT, and LIBRA
+
+
+
+
+Fig. 17. Total remote access changes for all migrated/prefetched pages (left: regular benchmarks, middle: irregular benchmarks, right: overall average). The
+bars for each benchmark, from left to right, represent TBNP-O, TBNP-F, TBNP-AT, TBNP-EA, Forest, HOPP, GRIT, and LIBRA
+
+
+are in Section III-B. TBNP-EA prefetcher exhibits substantial                   heads. HOPP incurs approximately 89% of GRIT’s overhead,
+proportions of remote access (26% on average) and page mi-                      reﬂecting its limited ability to hide migration latency due to
+gration (18% on average) due to low prefetching coverage and                    low prefetch accuracy.
+accuracy. GRIT, a reactive method, uses more page migrations                       3) Remote Access Changes: We evaluate remote access
+to reduce remote accesses, with migrations occupying 36%                        changes across GPUs for each migration or prefetching event.
+and remote accesses occupying 5% of the total time. Con-                        Figure 17 categorizes migrations based on total remote access
+versely, LIBRA evaluates migration costs and beneﬁts to make                    changes: fewer than 0, between 0 and 200, and greater than
+informed decisions, reducing the combined total of migration                    200. Our simulator equates migration overhead to approxi-
+and remote access times of GRIT by 59%. Additionally, the                       mately 200 remote GPU accesses; thus, only migrations reduc-
+accurate predictive method employed by LIBRA also reduces                       ing more than 200 accesses are beneﬁcial. This ﬁnding aligns
+translation overhead by 54% compared to GRIT.                                   with NVIDIA UVM’s migration threshold of 256 remote
+   2) Breakdown of Page Migration Overhead: Figure 16                           accesses [49].
+presents the page migration overhead of all evaluated methods,                     In LIBRA, over 95% of migrations successfully reduce
+normalized to GRIT. Migration overhead comprises ﬂushing                        remote access counts for migrated pages, with more than
+in-ﬂight instructions from the SM pipeline, invalidating cache                  69% proving beneﬁcial. This underscores the effectiveness of
+contents and TLBs on the source GPU, and the data transfer                      LIBRA’s cost-awareness and multi-GPU coordination mech-
+latency, with data transfer being the dominant contributor.                     anisms in making informed migration decisions. In contrast,
+LIBRA incurs only 16% additional overhead compared to                           TBNP-based methods show a signiﬁcantly lower percentage of
+GRIT, owing to its access-pattern-aware prefetching, which                      beneﬁcial migrations; the best among them, Forest, achieves
+enhances accuracy and coverage. In contrast, TBNP-O, TBNP-                      only 12% beneﬁcial migrations. HOPP and GRIT perform
+F, TBNP-AT, TBNP-EA and Forest exhibit similarly high over-                     slightly better than Forest, with beneﬁcial migration percent-
+
+
+                                                                            2247
+
+           Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+                                    Fig. 18. Prefetching Accuracy (left) and Coverage (right) for irregular benchmarks
+
+
+
+
+Fig. 19. Impact of each LIBRA design component on overall performance (left: regular benchmarks, middle: irregular benchmarks, right: overall average)
+
+
+
+
+Fig. 20. Total remote access changes for migrated/prefetched pages (left: regular benchmarks, middle: irregular benchmarks, right: overall average). The bars
+for each benchmark, from left to right, represent LIBRA w/o cost estimation & coordination, LIBRA w/o coordination, and LIBRA
+
+                                                                                                              TABLE VI
+ages of 18% and 34%, respectively. The lower effectiveness                                             CPU OVERHEAD COMPARISON
+of these methods is due to their lack of cost-aware and                                        Name of the work     Average CPU overhead (%)
+coordinated multi-GPU strategies.                                                              TBNP-O [21]                      0.4
+                                                                                               TBNP-F [21]                      0.4
+                                                                                               TBNP-AT [22]                     0.3
+                                TABLE V
+                                                                                               TBNP-EA [23]                     0.4
+                        P REFETCHER COMPARISON
+                                                                                               Forest [38]                      0.4
+                                                      Average number of
+   Abbr.             Accuracy (%)     Coverage(%)                                              HOPP [36]                        0.1
+                                                      prefetched pages
+                                                                                               LIBRA (ours)                     3.2
+   TBNP-O [21]       33.8%            42.2%           28548
+   TBNP-F [21]       39.3%            42.8%           25406
+   TBNP-AT [22]      47.4%            42.9%           21333
+   TBNP-EA [23]      36.2%            43.2%           27557                     C. Irregular Benchmark Analysis
+   Forest [38]       42.9%            48.9%           26617
+   HOPP [36]         34.4%            12.3%           9675
+   LIBRA (ours)      81.8%            83.9%           19967
+                                                                                   Figure 18 shows the accuracy and coverage for irregular
+                                                                                benchmarks. The results indicate that LIBRA conceals over
+   4) Prefetching Accuracy and Coverage: Table V displays                       82% of migration latency from the critical path due to its
+the page prefetching coverage of all prefetchers. The baseline                  access-pattern-aware design, achieving an accuracy of 79%.
+average number of page faults are 24007. The results show                       In contrast, TBNP-based methods provide 62% prefetch cov-
+that LIBRA conceals over 83% of migration latency from                          erage, hiding about 62% of page migration latency from the
+the critical path thanks to its access-pattern-aware design.                    critical path, but at the cost of a large number of unnecessary
+In contrast, TBNP-based methods provide 44% prefetching                         page prefetches, resulting in an accuracy of only 40%. These
+coverage, hiding about 44% of page migration from the critical                  results demonstrate that LIBRA remains effective for irreg-
+path but at the cost of a large number of page prefetches. In                   ular benchmarks and continues to outperform TBNP-based
+benchmarks with large strides, such as FFT, LIBRA achieves                      approaches.
+95% prefetching coverage, whereas TBNP-based methods
+only manage about 12%. For benchmarks with high spatial                         D. Ablation Study
+locality, LIBRA slightly outperforms TBNP-based methods,                           We conducted an ablation study to assess the contribu-
+although the latter achieve similar coverage at the expense of                  tions of cost-awareness and multi-GPU coordination. “LIBRA
+prefetching many more pages.                                                    w/o cost estimation & coordination” removes both features,
+   5) CPU Overhead: We also measured the CPU overhead                           while “LIBRA w/o coordination” removes only the multi-
+for processing prefetching requests, based on the number of                     GPU coordination. Figure 19 and Figure 20 illustrate the
+prefetched pages. Since the CPU-side UVM runtime already                        impact of each LIBRA design component on page prefetching
+handles tasks such as page table walks, LIBRA introduces                        decisions and overall performance normalized to TBNP-O,
+only 3.2% overhead in CPU time. TBNP-EA, Forest, and                            respectively. Without cost estimation and coordination, LIBRA
+HOPP introduce 0.4%, 0.4%, and 0.1% overhead in CPU time,                       issues an average of 24K page migrations, of which 7%
+respectively.                                                                   are unnecessary—resulting in increased remote accesses—and
+
+
+                                                                            2248
+
+           Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+  Fig. 21. Performance with 15%, 25%, 35%, 40% and 50% Threshold (left: regular benchmarks, middle: irregular benchmarks, right: overall average)
+
+
+
+
+Fig. 22. Performance with 200 GB/s, 300 GB/s, and 400 GB/s NVLink Bandwidth (Left: Regular benchmarks Middle: Irregular benchmarks Right: Overall
+Average Results)
+
+55% are inefﬁcient, where the reduction in remote access does                  absolute values, these footprints are sufﬁciently large within
+not justify the migration cost.                                                the scaled-down simulator to effectively evaluate page migra-
+   With cost estimation, LIBRA can assess the trade-off be-                    tion. In the 1 GPU setup, LIBRA still achieves performance
+tween migration cost and beneﬁt, reducing total page migra-                    improvements, 25%, 18%, 35%, 30% over TBNP-EA, Forest,
+tions by 16%, unnecessary migrations by 31%, and inefﬁcient                    HOPP, and GRIT, respectively. We proportionally increase the
+migrations by 36%, leading to a 12% performance improve-                       workload size to scale up to 8 16 and 32 GPUs. [61] As
+ment. Adding multi-GPU coordination further eliminates ping-                   shown in Figure 23, LIBRA achieves signiﬁcant performance
+pong migrations and selects the optimal destination GPU,                       improvements, 40%, 31%, 29%, 24% over TBNP-EA, Forest,
+reducing total migrations by an additional 13%, unnecessary                    HOPP, and GRIT, respectively, in the 8-GPU conﬁguration. In
+migrations by 35%, and inefﬁcient migrations by 45%, with an                   the 16-GPU setup, the gains remain substantial at 41%, 39%,
+6% performance gain. These two designs work synergistically                    28%, 31%, respectively. In the 32-GPU setup, LIBRA still
+to enhance overall performance.                                                prevail other methods, 40%, 29%, 27%, 22% over TBNP-EA,
+                                                                               Forest, HOPP, and GRIT. These results demonstrate LIBRA’s
+E. Sensitive Study
+                                                                               effectiveness across environments with more GPUs.
+   1) Performance with Different Prefetching Threshold: Fig-
+ure 21 shows the performance under different prefetching
+thresholds. While some benchmarks, such as LeNet, beneﬁt
+from a higher threshold—where a 50% threshold improves
+performance by 5%—others, such as Bitonic Sort, prefer more
+conservative prefetching; using a 15% threshold yields a 13%
+performance improvement. Overall, a 25% threshold provides
+the best performance on average, outperforming thresholds                               Fig. 23. Average performance with 1, 8, 16, and 32 GPUs
+of 15%, 35%, 40%, and 50% by 3%, 2%, 1%, and 1%,
+respectively. We leave the dynamic tuning of the threshold
+as future work.
+   2) Performance with Different Network Bandwidth: Fig-
+ure 22 shows the performance under different bandwidth
+settings. At 200 GB/s, LIBRA outperforms TBNP-o by 64.7%;
+at 300 GB/s, the improvement is 46%; and at 400 GB/s, it
+                                                                                              Fig. 24. Memory oversubscription performance
+is 36.8%. These results demonstrate LIBRA’s effectiveness
+across different bandwidth conditions, with smaller gains at                      4) Memory oversubscription: To evaluate LIBRA under
+higher bandwidth because page migration overhead accounts                      memory oversubscription, we keep the application working
+for a smaller fraction of execution time.                                      sets the same and reduce each GPU’s memory capacity.
+   3) Performance with Different Numbers of GPUs: We                           Following prior work [61], we evaluate 125% and 150%
+evaluate our approach using systems equipped with 1, 8, 16                     memory oversubscription, where total application data exceeds
+and 32 GPUs to demonstrate LIBRA’s generality. The multi-                      total GPU memory by 25% and 50%, respectively, with excess
+GPU simulator is scaled down in all components, including                      data placed in CPU memory. As shown in Figure 24, LIBRA
+compute units, cache, memory, NVLink, etc. The scaled down                     achieves performance gains of 32%, 29%, 29%, 27% over
+simulator can accurately model recent GPU performance [55].                    TBNP-EA, Forest, HOPP, and GRIT at 125% oversubscrip-
+We adopt memory footprints consistent with prior multi-GPU                     tion, and 30%, 28%, 26%, 24% at 150%. These results demon-
+studies [11], [32], [34], [60]; despite their relatively small                 strate LIBRA’s effectiveness under memory oversubscription.
+
+
+                                                                           2249
+
+          Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+Fig. 25. End-to-end performance results normalized to TBNP-O in multi-rack environment (left: regular benchmarks, middle: irregular benchmarks, right:
+overall average)
+
+F. Multi-Rack Evaluation                                                       trends to guide prefetching. However, these works primarily
+   In addition to the simulator conﬁguration shown in Ta-                      target CPU-based or single-node environments and do not
+ble III, we evaluate LIBRA in a multi-rack setting. In modern                  address challenges of page migration of multiple GPUs. In
+multi-rack GPU clusters, the node-to-node fabric is typically                  contrast, LIBRA explicitly models migration cost based on
+provisioned with NDR 400 Gb/s interconnects [47], with                         access counts and coordinates decisions across GPUs, enabling
+NIC throughput matching the link class (e.g., ConnectX-7                       migration and prefetching decisions tailored to multi-GPU
+provides 400 Gb/s throughput [46]). Our simulator models two                   systems.
+racks, each containing one node equipped with eight GPUs.                      CPU Prefetchers. Over the years, numerous CPU prefetch-
+The experimental results are shown in Figure 25. LIBRA                         ers [4], [10], [13], [26], [41], [50], [51] have been pro-
+achieves performance improvements of 74%, 65%, 60%, and                        posed to reduce memory-access latency by predicting future
+56% over TBNP-EA, Forest, HOPP, and GRIT, respectively.                        data references. Examples include SPP [26], which leverages
+These results highlight the effectiveness of LIBRA in multi-                   compressed path histories and conﬁdence-based throttling;
+rack environments through cost-aware analysis, multi-GPU                       the Best Offset Prefetcher (BOF) [41], which searches for
+coordination, and high-accuracy prefetching.                                   an optimal offset; Bingo [10], which correlates recurring
+                                                                               spatial access patterns; IPCP [50], which classiﬁes instruction
+                      VII. R ELATED W ORK                                      pointers to guide prefetching; and Pythia [13], which uses
+GPU Page Migration and Placement. Prior work [1]–[3],                          reinforcement learning to adapt prefetch decisions. However,
+[11], [12], [16], [43], [60] has explored techniques to improve                these techniques operate at cache-line granularity. While the
+page placement. Dashti et al. [16] reduce remote access                        approaches used to learn and predict access patterns in CPU
+costs using interleaving, replication, and migration. Agarwal et               prefetching remain applicable to multi-GPU systems, naively
+al. [3] dynamically manage hot and cold pages in hybrid mem-                   applying them to GPUs may introduce signiﬁcant overhead.
+ory systems. Grifﬁn [11] classiﬁes pages by runtime access                     LIBRA extends the stride-based prefetching approach to page-
+patterns to reduce migration overhead. GPS [43] introduces                     level prefetching in multi-GPU systems, combining a multi-
+a subscription model for multi-GPU memory management,                          way, multi-stride prefetcher with a runtime coordinator that
+while OASIS [61] dynamically identiﬁes object patterns and                     considers migration cost and cross-GPU access behavior to
+selects appropriate page management policies at runtime.                       mitigate page ping-pong and migration overhead.
+GPU Prefetching. GPU prefetching has been widely stud-                                                   VIII. C ONCLUSION
+ied to improve memory latency hiding. Cache-line–based
+                                                                                 Given the increasing scale of applications, multi-GPU page
+approaches include MTA [29], CTA-aware prefetching [28],
+                                                                               migration has become increasingly important. In this paper,
+and Snake [42], which exploit intra-/inter-warp or inter-thread
+                                                                               we analyze the limitations of existing multi-GPU reactive
+stride patterns. Tree-based locality prefetchers [21], [22], [38]
+                                                                               and predictive page migration strategies. We introduce LI-
+capture spatial access patterns using binary tree structures.
+                                                                               BRA, a novel multi-GPU page prefetcher that addresses these
+However, these techniques target single-GPU systems. Ex-
+                                                                               shortcomings by incorporating access-pattern awareness, cost
+tending them to multi-GPU environments introduces two key
+                                                                               awareness, and coordination across multiple GPUs. Our com-
+challenges: (1) cache-line prefetching may trigger coherence
+                                                                               prehensive evaluations across diverse benchmarks show that
+overhead when accessing remote pages, and (2) tree-based
+                                                                               LIBRA signiﬁcantly improves performance, outperforming
+spatial methods do not account for cross-device coordination
+                                                                               GRIT and Forest by 30% and 35% on average, respectively.
+and migration cost.
+Disaggregated Memory Page Migration. Prior work has                                                     ACKNOWLEDGMENT
+explored page migration and placement across NUMA and                            We sincerely thank the anonymous reviewers from ISCA
+tiered memory systems [18], [30], [39], [40], [62]–[64]. Early                 2026 for their insightful feedback. This work is supported
+work such as Whitney et al. [62] considers migration rate                      in part by the National Science Foundation (NSF) under
+and cost but does not provide a concrete mechanism to esti-                    Grant No. CNS-2350230, IIS-2543427, and OAC-2530649.
+mate migration beneﬁts. Subsequent systems [30], [40], [63],                   Any opinions, ﬁndings, or recommendations expressed in this
+[64] manage page placement in heterogeneous memories by                        material are those of the authors and do not necessarily reﬂect
+tracking page access patterns and migrating hot or cold pages                  the views of NSF.
+across tiers, while approaches like Leap [39] use majority
+
+
+                                                                           2250
+
+          Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+                             R EFERENCES                                             Not., vol. 48, no. 4, p. 381–394, Mar. 2013. [Online]. Available:
+                                                                                     https://doi.org/10.1145/2499368.2451157
+ [1] N. Agarwal, D. Nellans, M. O’Connor, S. W. Keckler, and T. F. Wenisch,     [17] S. Dong and D. Kaeli, “Dnnmark: A deep neural network
+     “Unlocking bandwidth for gpus in cc-numa systems,” in 2015 IEEE 21st            benchmark suite for gpus,” in Proceedings of the General Purpose
+     International Symposium on High Performance Computer Architecture               GPUs, ser. GPGPU-10. New York, NY, USA: Association for
+     (HPCA), 2015, pp. 354–365.                                                      Computing Machinery, 2017, p. 63–72. [Online]. Available: https:
+ [2] N. Agarwal, D. Nellans, M. Stephenson, M. O’Connor, and S. W.                   //doi.org/10.1145/3038228.3038239
+     Keckler, “Page placement strategies for gpus within heterogeneous          [18] P. Duraisamy, W. Xu, S. Hare, R. Rajwar, D. Culler, Z. Xu, J. Fan,
+     memory systems,” SIGPLAN Not., vol. 50, no. 4, p. 607–618, Mar.                 C. Kennelly, B. McCloskey, D. Mijailovic, B. Morris, C. Mukherjee,
+     2015. [Online]. Available: https://doi.org/10.1145/2775054.2694381              J. Ren, G. Thelen, P. Turner, C. Villavieja, P. Ranganathan, and
+ [3] N. Agarwal and T. F. Wenisch, “Thermostat: Application-transparent              A. Vahdat, “Towards an adaptable systems architecture for memory
+     page management for two-tiered main memory,” SIGPLAN Not.,                      tiering at warehouse-scale,” in Proceedings of the 28th ACM
+     vol. 52, no. 4, p. 631–644, Apr. 2017. [Online]. Available:                     International Conference on Architectural Support for Programming
+     https://doi.org/10.1145/3093336.3037706                                         Languages and Operating Systems, Volume 3, ser. ASPLOS 2023.
+ [4] S. Ainsworth and L. Mukhanov, “Triangel: A high-performance, ac-                New York, NY, USA: Association for Computing Machinery, 2023, p.
+     curate, timely on-chip temporal prefetcher,” in 2024 ACM/IEEE 51st              727–741. [Online]. Available: https://doi.org/10.1145/3582016.3582031
+     Annual International Symposium on Computer Architecture (ISCA),            [19] D. Foley and J. Danskin, “Ultra-performance pascal gpu and nvlink
+     2024, pp. 1202–1216.                                                            interconnect,” IEEE Micro, vol. 37, no. 2, pp. 7–17, 2017.
+ [5] T. Allen and R. Ge, “Demystifying gpu uvm cost with deep runtime and       [20] J. W. Fu, J. H. Patel, and B. L. Janssens, “Stride directed prefetching
+     workload analysis,” in 2021 IEEE International Parallel and Distributed         in scalar processors,” ACM SIGMICRO Newsletter, vol. 23, no. 1-2, pp.
+     Processing Symposium (IPDPS), 2021, pp. 141–150.                                102–110, 1992.
+ [6] T. Allen and R. Ge, “In-depth analyses of uniﬁed virtual memory            [21] D. Ganguly, Z. Zhang, J. Yang, and R. Melhem, “Interplay between
+     system for gpu accelerated computing,” in Proceedings of the                    hardware prefetcher and page eviction policy in cpu-gpu uniﬁed virtual
+     International Conference for High Performance Computing, Networking,            memory,” in 2019 ACM/IEEE 46th Annual International Symposium on
+     Storage and Analysis, ser. SC ’21. New York, NY, USA:                           Computer Architecture (ISCA), 2019, pp. 224–235.
+     Association for Computing Machinery, 2021. [Online]. Available:            [22] D. Ganguly, Z. Zhang, J. Yang, and R. Melhem, “Adaptive page
+     https://doi.org/10.1145/3458817.3480855                                         migration for irregular data-intensive applications under gpu memory
+ [7] E. Amaro, C. Branner-Augmon, Z. Luo, A. Ousterhout, M. K.                       oversubscription,” in 2020 IEEE International Parallel and Distributed
+     Aguilera, A. Panda, S. Ratnasamy, and S. Shenker, “Can far memory               Processing Symposium (IPDPS). IEEE, 2020, pp. 451–461.
+     improve job throughput?” in Proceedings of the Fifteenth European          [23] S. Go, H. Lee, J. Kim, J. Lee, M. K. Yoon, and W. W. Ro, “Early-
+     Conference on Computer Systems, ser. EuroSys ’20. New York, NY,                 adaptor: An adaptive framework forproactive uvm memory manage-
+     USA: Association for Computing Machinery, 2020. [Online]. Available:            ment,” in 2023 IEEE International Symposium on Performance Analysis
+     https://doi.org/10.1145/3342195.3387522                                         of Systems and Software (ISPASS), 2023, pp. 248–258.
+ [8] AMD, AMD APP SDK OpenCL Optimization Guide, 2015.                          [24] T. D. Hartley, U. Catalyurek, A. Ruiz, F. Igual, R. Mayo, and
+ [9] G. Apostolidis, D. Balobas, and N. Konofaos, “Design and simulation of          M. Ujaldon, “Biomedical image analysis on a cooperative cluster
+     6t sram cell architectures in 32nm technology,” Journal of Engineering          of gpus and multicores,” in ACM International Conference on
+     Science and Technology Review, vol. 9, no. 5, pp. 145–149, 2016.                Supercomputing 25th Anniversary Volume. New York, NY, USA:
+[10] M. Bakhshalipour, M. Shakerinava, P. Lotﬁ-Kamran, and H. Sarbazi-               Association for Computing Machinery, 2008, p. 413–423. [Online].
+     Azad, “Bingo spatial data prefetcher,” in 2019 IEEE International               Available: https://doi.org/10.1145/2591635.2667189
+     Symposium on High Performance Computer Architecture (HPCA), 2019,          [25] Intel. (2018) The future of core, intel gpus, 10nm, and hybrid x86.
+     pp. 399–411.                                                                    [Online]. [Online]. Available: https://www.anandtech.com/show/13699/
+[11] T. Baruah, Y. Sun, A. T. Dinçer, S. A. Mojumder, J. L. Abellán,               intel-architecture-day-2018-core-future-hybrid-x86/5
+     Y. Ukidave, A. Joshi, N. Rubin, J. Kim, and D. Kaeli, “Grifﬁn:             [26] J. Kim, S. H. Pugsley, P. V. Gratz, A. N. Reddy, C. Wilkerson, and
+     Hardware-software support for efﬁcient page migration in multi-gpu              Z. Chishti, “Path conﬁdence based lookahead prefetching,” in 2016
+     systems,” in 2020 IEEE International Symposium on High Performance              49th Annual IEEE/ACM International Symposium on Microarchitecture
+     Computer Architecture (HPCA), 2020, pp. 596–609.                                (MICRO), 2016, pp. 1–12.
+[12] L. Belayneh, H. Ye, K.-Y. Chen, D. Blaauw, T. Mudge, R. Dreslinski,        [27] I.      King.      (2017)      Chipmakers      nvidia,     amd      ride
+     and N. Talati, “Locality-aware optimizations for improving remote               cryptocurrency        wave       for      now.       [Online].     [On-
+     memory latency in multi-gpu systems,” in Proceedings of the                     line]. Available: https://www.bloomberg.com/news/articles/2017-07-
+     International Conference on Parallel Architectures and Compilation              17/chipmakers-nvidia-amd-ride-cryptocurrency-wave-for-now
+     Techniques, ser. PACT ’22. New York, NY, USA: Association                  [28] G. Koo, H. Jeon, Z. Liu, N. S. Kim, and M. Annavaram, “Cta-aware
+     for Computing Machinery, 2023, p. 304–316. [Online]. Available:                 prefetching and scheduling for gpu,” in 2018 IEEE International Parallel
+     https://doi.org/10.1145/3559009.3569649                                         and Distributed Processing Symposium (IPDPS), 2018, pp. 137–148.
+[13] R. Bera, K. Kanellopoulos, A. Nori, T. Shahroodi, S. Subramoney, and       [29] J. Lee, N. B. Lakshminarayana, H. Kim, and R. Vuduc, “Many-
+     O. Mutlu, “Pythia: A customizable hardware prefetching framework                thread aware prefetching mechanisms for gpgpu applications,” in 2010
+     using online reinforcement learning,” in MICRO-54: 54th Annual                  43rd Annual IEEE/ACM International Symposium on Microarchitecture,
+     IEEE/ACM International Symposium on Microarchitecture, ser. MICRO               2010, pp. 213–224.
+     ’21. New York, NY, USA: Association for Computing Machinery,               [30] T. Lee, S. K. Monga, C. Min, and Y. I. Eom, “Memtis: Efﬁcient
+     2021, p. 1121–1137. [Online]. Available: https://doi.org/10.1145/               memory tiering with dynamic page classiﬁcation and page size
+     3466752.3480114                                                                 determination,” in Proceedings of the 29th Symposium on Operating
+[14] R. Bera, A. V. Nori, O. Mutlu, and S. Subramoney, “Dspatch: Dual spa-           Systems Principles, ser. SOSP ’23. New York, NY, USA: Association
+     tial pattern prefetcher,” in Proceedings of the 52nd Annual IEEE/ACM            for Computing Machinery, 2023, p. 17–34. [Online]. Available:
+     International Symposium on Microarchitecture, 2019, pp. 531–544.                https://doi.org/10.1145/3600006.3613167
+[15] A. Danalis, G. Marin, C. McCurdy, J. S. Meredith, P. C.                    [31] A. Li, S. L. Song, W. Liu, X. Liu, A. Kumar, and H. Corporaal,
+     Roth, K. Spafford, V. Tipparaju, and J. S. Vetter, “The scalable                “Locality-aware cta clustering for modern gpus,” ACM SIGARCH Com-
+     heterogeneous computing (shoc) benchmark suite,” in Proceedings                 puter Architecture News, vol. 45, no. 1, pp. 297–311, 2017.
+     of the 3rd Workshop on General-Purpose Computation on Graphics             [32] B. Li, Y. Guo, Y. Wang, A. Jaleel, J. Yang, and X. Tang,
+     Processing Units, ser. GPGPU-3. New York, NY, USA: Association                  “Idyll: Enhancing page translation in multi-gpus via light weight
+     for Computing Machinery, 2010, p. 63–74. [Online]. Available:                   pte invalidations,” in Proceedings of the 56th Annual IEEE/ACM
+     https://doi.org/10.1145/1735688.1735702                                         International Symposium on Microarchitecture, ser. MICRO ’23.
+[16] M. Dashti, A. Fedorova, J. Funston, F. Gaud, R. Lachaize,                       New York, NY, USA: Association for Computing Machinery, 2023,
+     B. Lepers, V. Quema, and M. Roth, “Trafﬁc management: a                         p. 1163–1177. [Online]. Available: https://doi.org/10.1145/3613424.
+     holistic approach to memory placement on numa systems,” SIGPLAN                 3614269
+
+
+
+                                                                            2251
+
+           Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+[33] B. Li, Y. Wang, T. Wang, L. Eeckhout, J. Yang, A. Jaleel, and X. Tang,        [48] NVIDIA.           (2018)        Db2      launch      datasheet      deep
+     “Star: Sub-entry sharing-aware tlb for multi-instance gpu,” in 2024 57th           learning       letter     web.      [Online].    [Online].     Available:
+     IEEE/ACM International Symposium on Microarchitecture (MICRO).                     https://www.scribd.com/document/336084072/61681-DB2-Launch-
+     IEEE, 2024, pp. 309–323.                                                           Datasheet-Deep-Learning-Letter-WEB-NVidia-Deep-Learning-Box
+[34] B. Li, J. Yin, A. Holey, Y. Zhang, J. Yang, and X. Tang, “Trans-fw: Short     [49] NVIDIA. (2022) Nvidia linux open gpu kernel module source.
+     circuiting page table walk in multi-gpu systems via remote forwarding,”            [Online]. [Online]. Available: https://github.com/NVIDIA/open-gpu-
+     in 2023 IEEE International Symposium on High-Performance Computer                  kernel-modules
+     Architecture (HPCA), 2023, pp. 456–470.                                       [50] S. Pakalapati and B. Panda, “Bouquet of instruction pointers: In-
+[35] C. Li, R. Ausavarungnirun, C. J. Rossbach, Y. Zhang, O. Mutlu,                     struction pointer classiﬁer-based spatial hardware prefetching,” in 2020
+     Y. Guo, and J. Yang, “A framework for memory oversubscription                      ACM/IEEE 47th Annual International Symposium on Computer Archi-
+     management in graphics processing units,” in Proceedings of the                    tecture (ISCA), 2020, pp. 118–131.
+     Twenty-Fourth International Conference on Architectural Support for           [51] B. Panda, “Clip: Load criticality based data prefetching for bandwidth-
+     Programming Languages and Operating Systems, ser. ASPLOS ’19.                      constrained many-core systems,” in Proceedings of the 56th Annual
+     New York, NY, USA: Association for Computing Machinery, 2019, p.                   IEEE/ACM International Symposium on Microarchitecture, ser. MICRO
+     49–63. [Online]. Available: https://doi.org/10.1145/3297858.3304044                ’23. New York, NY, USA: Association for Computing Machinery,
+[36] H. Li, K. Liu, T. Liang, Z. Li, T. Lu, H. Yuan, Y. Xia, Y. Bao, M. Chen,           2023, p. 714–727. [Online]. Available: https://doi.org/10.1145/3613424.
+     and Y. Shan, “Hopp: Hardware-software co-designed page prefetching                 3614245
+     for disaggregated memory,” in 2023 IEEE International Symposium               [52] E. Park, J. Ahn, S. Hong, S. Yoo, and S. Lee, “Memory fast-forward:
+     on High-Performance Computer Architecture (HPCA), 2023, pp. 1168–                  A low cost special function unit to enhance energy efﬁciency in gpu
+     1181.                                                                              for big data processing,” in 2015 Design, Automation & Test in Europe
+[37] L. Li and B. Chapman, “Compiler assisted hybrid implicit and explicit              Conference & Exhibition (DATE), 2015, pp. 1341–1346.
+     gpu memory management under uniﬁed address space,” in Proceedings             [53] N.        Sakharnykh.         (2017)       Uniﬁed       memory        on
+     of the International Conference for High Performance Computing,                    pascal        and        volta.      [Online].     [Online].       Avail-
+     Networking, Storage and Analysis, ser. SC ’19. New York, NY,                       able: http://on-demand.gputechconf.com/gtc/2017/presentation/s7285-
+     USA: Association for Computing Machinery, 2019. [Online]. Available:               nikolay-sakharnykh-uniﬁed-memory-on-pascal-and-volta.pdf
+     https://doi.org/10.1145/3295500.3356141                                       [54] D. Skarlatos, A. Kokolis, T. Xu, and J. Torrellas, “Elastic cuckoo
+[38] M. Lin, Y. Feng, G. Cox, and H. Jeon, “Forest: Access-aware gpu                    page tables: Rethinking virtual memory translation for parallelism,”
+     uvm management,” in Proceedings of the 52nd Annual International                   in Proceedings of the Twenty-Fifth International Conference on
+     Symposium on Computer Architecture, 2025, pp. 137–152.                             Architectural Support for Programming Languages and Operating
+[39] H. A. Maruf and M. Chowdhury, “Effectively prefetching remote                      Systems, ser. ASPLOS ’20. New York, NY, USA: Association
+     memory with leap,” in 2020 USENIX Annual Technical Conference                      for Computing Machinery, 2020, p. 1093–1108. [Online]. Available:
+     (USENIX ATC 20). USENIX Association, Jul. 2020, pp. 843–                           https://doi.org/10.1145/3373376.3378493
+     857. [Online]. Available: https://www.usenix.org/conference/atc20/            [55] Y. Sun, T. Baruah, S. A. Mojumder, S. Dong, X. Gong, S. Treadway,
+     presentation/al-maruf                                                              Y. Bao, S. Hance, C. McCardwell, V. Zhao, H. Barclay, A. K. Ziabari,
+[40] H. A. Maruf, H. Wang, A. Dhanotia, J. Weiner, N. Agarwal,                          Z. Chen, R. Ubal, J. L. Abellán, J. Kim, A. Joshi, and D. Kaeli, “Mg-
+     P. Bhattacharya, C. Petersen, M. Chowdhury, S. Kanaujia, and                       pusim: Enabling multi-gpu performance modeling and optimization,” in
+     P. Chauhan, “Tpp: Transparent page placement for cxl-enabled tiered-               2019 ACM/IEEE 46th Annual International Symposium on Computer
+     memory,” in Proceedings of the 28th ACM International Conference                   Architecture (ISCA), 2019, pp. 197–209.
+     on Architectural Support for Programming Languages and Operating              [56] Y. Sun, X. Gong, A. K. Ziabari, L. Yu, X. Li, S. Mukherjee, C. Mc-
+     Systems, Volume 3, ser. ASPLOS 2023. New York, NY, USA:                            cardwell, A. Villegas, and D. Kaeli, “Hetero-mark, a benchmark suite
+     Association for Computing Machinery, 2023, p. 742–755. [Online].                   for cpu-gpu collaborative computing,” in 2016 IEEE International
+     Available: https://doi.org/10.1145/3582016.3582063                                 Symposium on Workload Characterization (IISWC), 2016, pp. 1–10.
+[41] P. Michaud, “Best-offset hardware prefetching,” in 2016 IEEE Interna-         [57] S. Thoziyoor, J. H. Ahn, M. Monchiero, J. B. Brockman, and N. P.
+     tional Symposium on High Performance Computer Architecture (HPCA),                 Jouppi, “A comprehensive memory modeling tool and its application
+     2016, pp. 469–480.                                                                 to the design and analysis of future memory hierarchies,” in 2008
+[42] S. Mostoﬁ, H. Falahati, N. Mahani, P. Lotﬁ-Kamran, and H. Sarbazi-                 International Symposium on Computer Architecture, 2008, pp. 51–62.
+     Azad, “Snake: A variable-length chain-based prefetching for gpus,” in         [58] J. Wang, R. Panda, and L. K. John, “Prefetching for cloud workloads:
+     Proceedings of the 56th Annual IEEE/ACM International Symposium on                 An analysis based on address patterns,” in 2017 IEEE International
+     Microarchitecture, ser. MICRO ’23. New York, NY, USA: Association                  Symposium on Performance Analysis of Systems and Software (ISPASS).
+     for Computing Machinery, 2023, p. 728–741. [Online]. Available:                    IEEE, 2017, pp. 163–172.
+     https://doi.org/10.1145/3613424.3623782                                       [59] L. Wang, J. Ye, Y. Zhao, W. Wu, A. Li, S. L. Song, Z. Xu, and T. Kraska,
+[43] H. Muthukrishnan, D. Lustig, D. Nellans, and T. Wenisch, “Gps: A                   “Superneurons: dynamic gpu memory management for training deep
+     global publish-subscribe model for multi-gpu memory management,”                   neural networks,” SIGPLAN Not., vol. 53, no. 1, p. 41–53, Feb. 2018.
+     in MICRO-54: 54th Annual IEEE/ACM International Symposium on                       [Online]. Available: https://doi.org/10.1145/3200691.3178491
+     Microarchitecture, ser. MICRO ’21. New York, NY, USA: Association             [60] Y. Wang, B. Li, A. Jaleel, J. Yang, and X. Tang, “Grit: Enhancing
+     for Computing Machinery, 2021, p. 46–58. [Online]. Available:                      multi-gpu performance with ﬁne-grained dynamic page placement,” in
+     https://doi.org/10.1145/3466752.3480088                                            2024 IEEE International Symposium on High-Performance Computer
+[44] A. Navarro-Torres, B. Panda, J. Alastruey-Benedé, P. Ibáñez, V. Viñals-        Architecture (HPCA), 2024, pp. 1080–1094.
+     Yúfera, and A. Ros, “Berti: an accurate local-delta data prefetcher,” in     [61] Y. Wang, B. Li, M. T. I. Ziad, L. Eeckhout, J. Yang, A. Jaleel,
+     2022 55th IEEE/ACM International Symposium on Microarchitecture                    and X. Tang, “Oasis: Object-aware page management for multi-gpu
+     (MICRO), 2022, pp. 975–991.                                                        systems.” HPCA, 2025.
+[45] R. Neugebauer, G. Antichi, J. F. Zazo, Y. Audzevich, S. López-Buedo,         [62] S. Whitney, J. McCalpin, N. Bitar, J. Richardson, and L. Stevens,
+     and A. W. Moore, “Understanding pcie performance for end host                      “The sgi origin software environment and application performance,” in
+     networking,” in Proceedings of the 2018 Conference of the ACM                      Proceedings IEEE COMPCON 97. Digest of Papers, 1997, pp. 165–170.
+     Special Interest Group on Data Communication, ser. SIGCOMM ’18.               [63] L. Xiang, Z. Lin, W. Deng, H. Lu, J. Rao, Y. Yuan, and R. Wang, “No-
+     New York, NY, USA: Association for Computing Machinery, 2018, p.                   mad: non-exclusive memory tiering via transactional page migration,”
+     327–341. [Online]. Available: https://doi.org/10.1145/3230543.3230560              in Proceedings of the 18th USENIX Conference on Operating Systems
+[46] NVIDIA.          Nvidia       connectx-7        ndr     400g        inﬁni-         Design and Implementation, ser. OSDI’24. USA: USENIX Association,
+     band        adapter       card       datasheet.     [Online].       Avail-         2024.
+     able: https://www.nvidia.com/content/dam/en-zz/Solutions/networking/          [64] Z. Yan, D. Lustig, D. Nellans, and A. Bhattacharjee, “Nimble page
+     inﬁniband-adapters/inﬁniband-connectx7-data-sheet.pdf                              management for tiered memory systems,” in Proceedings of the
+[47] NVIDIA. Nvidia quantum-2 inﬁniband platform. [Online]. Available:                  Twenty-Fourth International Conference on Architectural Support for
+     https://www.nvidia.com/en-us/networking/quantum2/                                  Programming Languages and Operating Systems, ser. ASPLOS ’19.
+
+
+
+                                                                               2252
+
+           Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+     New York, NY, USA: Association for Computing Machinery, 2019, p.
+     331–345. [Online]. Available: https://doi.org/10.1145/3297858.3304024
+[65] Z. Zhang, T. Allen, F. Yao, X. Gao, and R. Ge, “Tunnels for bootlegging:
+     Fully reverse-engineering gpu tlbs for challenging isolation guarantees
+     of nvidia mig,” in Proceedings of the 2023 ACM SIGSAC Conference
+     on Computer and Communications Security, ser. CCS ’23. New York,
+     NY, USA: Association for Computing Machinery, 2023, p. 960–974.
+     [Online]. Available: https://doi.org/10.1145/3576915.3616672
+
+
+
+
+                                                                            2253
+
+           Authorized licensed use limited to: UCLA Library. Downloaded on September 09,2026 at 17:18:41 UTC from IEEE Xplore. Restrictions apply.
+

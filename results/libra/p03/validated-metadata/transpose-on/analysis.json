@@ -1,0 +1,266 @@
+{
+  "events": 5144,
+  "event_counts": {
+    "demand_access": 2304,
+    "tlb_miss": 124,
+    "page_walk": 54,
+    "pte_map": 54,
+    "remote_access": 526,
+    "tlb_hit": 1478,
+    "tlb_merge": 604
+  },
+  "access_path_counts": {
+    "instruction": 234,
+    "scalar": 142,
+    "vector": 4768
+  },
+  "gpu_count": 2,
+  "cu_count": 4,
+  "last_level_misses": 54,
+  "genuine_far_faults": null,
+  "far_fault_support": "unavailable",
+  "per_cu": {
+    "1:0": {
+      "cu_name": "GPU[1].SA[0].CU[0]",
+      "regions": [
+        0
+      ],
+      "last_level_misses": 19,
+      "data_last_level_misses": 18,
+      "demand_accesses": 576,
+      "repeated_vpn_accesses": 461,
+      "access_strides": {
+        "0": 461,
+        "1": 52,
+        "-1": 1,
+        "-33": 1,
+        "-7": 5,
+        "15": 1,
+        "3": 2,
+        "-3": 2,
+        "-5": 2
+      },
+      "miss_strides": {
+        "1": 14,
+        "-34": 1,
+        "15": 1,
+        "-7": 1
+      },
+      "per_path": {
+        "instruction": {
+          "accesses": 48,
+          "strides": {
+            "0": 47
+          },
+          "unique_vpns": 1
+        },
+        "scalar": {
+          "accesses": 16,
+          "strides": {
+            "0": 13,
+            "1": 1,
+            "-1": 1
+          },
+          "unique_vpns": 2
+        },
+        "vector": {
+          "accesses": 512,
+          "strides": {
+            "0": 448,
+            "1": 51,
+            "-7": 5,
+            "15": 1,
+            "3": 2,
+            "-3": 2,
+            "-5": 2
+          },
+          "unique_vpns": 16
+        }
+      },
+      "unique_vpns": 19,
+      "unique_data_vpns": 18,
+      "genuine_far_faults": null
+    },
+    "1:1": {
+      "cu_name": "GPU[1].SA[0].CU[1]",
+      "regions": [
+        0
+      ],
+      "last_level_misses": 8,
+      "data_last_level_misses": 8,
+      "demand_accesses": 576,
+      "repeated_vpn_accesses": 461,
+      "access_strides": {
+        "0": 461,
+        "1": 52,
+        "-1": 1,
+        "-33": 1,
+        "-7": 5,
+        "23": 1,
+        "3": 2,
+        "-3": 2,
+        "-5": 2
+      },
+      "miss_strides": {
+        "1": 6,
+        "-7": 1
+      },
+      "per_path": {
+        "instruction": {
+          "accesses": 48,
+          "strides": {
+            "0": 47
+          },
+          "unique_vpns": 1
+        },
+        "scalar": {
+          "accesses": 16,
+          "strides": {
+            "0": 13,
+            "1": 1,
+            "-1": 1
+          },
+          "unique_vpns": 2
+        },
+        "vector": {
+          "accesses": 512,
+          "strides": {
+            "0": 448,
+            "1": 51,
+            "-7": 5,
+            "23": 1,
+            "3": 2,
+            "-3": 2,
+            "-5": 2
+          },
+          "unique_vpns": 16
+        }
+      },
+      "unique_vpns": 19,
+      "unique_data_vpns": 18,
+      "genuine_far_faults": null
+    },
+    "2:0": {
+      "cu_name": "GPU[2].SA[0].CU[0]",
+      "regions": [
+        0
+      ],
+      "last_level_misses": 19,
+      "data_last_level_misses": 18,
+      "demand_accesses": 576,
+      "repeated_vpn_accesses": 461,
+      "access_strides": {
+        "0": 461,
+        "1": 52,
+        "-1": 1,
+        "-28": 1,
+        "-7": 5,
+        "15": 1,
+        "3": 2,
+        "-3": 2,
+        "-5": 2
+      },
+      "miss_strides": {
+        "1": 14,
+        "-29": 1,
+        "15": 1,
+        "-7": 1
+      },
+      "per_path": {
+        "instruction": {
+          "accesses": 48,
+          "strides": {
+            "0": 47
+          },
+          "unique_vpns": 1
+        },
+        "scalar": {
+          "accesses": 16,
+          "strides": {
+            "0": 13,
+            "1": 1,
+            "-1": 1
+          },
+          "unique_vpns": 2
+        },
+        "vector": {
+          "accesses": 512,
+          "strides": {
+            "0": 448,
+            "1": 51,
+            "-7": 5,
+            "15": 1,
+            "3": 2,
+            "-3": 2,
+            "-5": 2
+          },
+          "unique_vpns": 16
+        }
+      },
+      "unique_vpns": 19,
+      "unique_data_vpns": 18,
+      "genuine_far_faults": null
+    },
+    "2:1": {
+      "cu_name": "GPU[2].SA[0].CU[1]",
+      "regions": [
+        0
+      ],
+      "last_level_misses": 8,
+      "data_last_level_misses": 8,
+      "demand_accesses": 576,
+      "repeated_vpn_accesses": 461,
+      "access_strides": {
+        "0": 461,
+        "1": 52,
+        "-1": 1,
+        "-28": 1,
+        "-7": 5,
+        "7": 1,
+        "3": 2,
+        "-3": 2,
+        "-5": 2
+      },
+      "miss_strides": {
+        "1": 6,
+        "-7": 1
+      },
+      "per_path": {
+        "instruction": {
+          "accesses": 48,
+          "strides": {
+            "0": 47
+          },
+          "unique_vpns": 1
+        },
+        "scalar": {
+          "accesses": 16,
+          "strides": {
+            "0": 13,
+            "1": 1,
+            "-1": 1
+          },
+          "unique_vpns": 2
+        },
+        "vector": {
+          "accesses": 512,
+          "strides": {
+            "0": 448,
+            "1": 51,
+            "-7": 5,
+            "7": 1,
+            "3": 2,
+            "-3": 2,
+            "-5": 2
+          },
+          "unique_vpns": 16
+        }
+      },
+      "unique_vpns": 19,
+      "unique_data_vpns": 18,
+      "genuine_far_faults": null
+    }
+  },
+  "region_definition": "512 physical-translation VPNs = 2 MiB descriptive grouping",
+  "prediction_implemented": false
+}

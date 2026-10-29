@@ -1,0 +1,65 @@
+{
+  "gpu_id": 1,
+  "sm_id": 0,
+  "process_id": 1,
+  "event_id": 1,
+  "sim_time_s": 0,
+  "request_id": "r1",
+  "vpn": 162,
+  "trigger_source": "synthetic",
+  "initiating": {
+    "vpn": 162,
+    "estimated_accesses": 28
+  },
+  "candidates": [
+    {
+      "vpn": 163,
+      "estimated_accesses": 28
+    },
+    {
+      "vpn": 164,
+      "estimated_accesses": 28
+    },
+    {
+      "vpn": 166,
+      "estimated_accesses": 28
+    }
+  ],
+  "way": 0,
+  "stride_predictions": [
+    {
+      "stride": 2,
+      "count": 48,
+      "total": 92,
+      "probability": 0.5217391304347826,
+      "depth": 2
+    },
+    {
+      "stride": 1,
+      "count": 32,
+      "total": 92,
+      "probability": 0.34782608695652173,
+      "depth": 1
+    },
+    {
+      "stride": -2,
+      "count": 5,
+      "total": 92,
+      "probability": 0.05434782608695652,
+      "depth": 0
+    },
+    {
+      "stride": -4,
+      "count": 7,
+      "total": 92,
+      "probability": 0.07608695652173914,
+      "depth": 0
+    }
+  ],
+  "suppressed": false,
+  "trigger_entry_evicted": false,
+  "Invalid": 0,
+  "Duplicates": 0,
+  "ZeroStride": 0,
+  "Filtered": 0
+}

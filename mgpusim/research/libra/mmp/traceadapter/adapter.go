@@ -1,0 +1,207 @@
+// Package traceadapter streams strict Phase 3 records into standalone MMP.
+// It never changes, sorts or fabricates architectural trace events.
+package traceadapter
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"reflect"
+
+	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
+	lt "github.com/sarchlab/mgpusim/v3/research/libra/trace"
+)
+
+// Selection explicitly separates instruction translation from data training.
+type Selection string
+
+const (
+	Data        Selection = "data"
+	Vector      Selection = "vector"
+	Scalar      Selection = "scalar"
+	Instruction Selection = "instruction"
+	All         Selection = "all"
+)
+
+// TriggerMode never silently substitutes a missing far fault.
+type TriggerMode string
+
+const (
+	NoTriggers         TriggerMode = "none"
+	StockTriggers      TriggerMode = "stock_migration_trigger_proxy"
+	SyntheticFirstMiss TriggerMode = "synthetic_first_miss"
+)
+
+// Config controls event selection; MaxRecords bounds input work, not the simulator.
+type Config struct {
+	Selection   Selection
+	TriggerMode TriggerMode
+	MaxRecords  uint64
+}
+
+// DefaultConfig learns data L2 misses without generating any trigger.
+func DefaultConfig() Config {
+	return Config{Selection: Data, TriggerMode: NoTriggers, MaxRecords: 1000000}
+}
+func (c Config) Validate() error {
+	if c.Selection != Data && c.Selection != Vector && c.Selection != Scalar && c.Selection != Instruction && c.Selection != All {
+		return fmt.Errorf("unknown access selection %q", c.Selection)
+	}
+	if c.TriggerMode != NoTriggers && c.TriggerMode != StockTriggers && c.TriggerMode != SyntheticFirstMiss {
+		return fmt.Errorf("unsupported trigger mode %q; genuine far faults unavailable", c.TriggerMode)
+	}
+	if c.MaxRecords == 0 {
+		return fmt.Errorf("positive record bound required")
+	}
+	return nil
+}
+func (c Config) selected(path string) bool {
+	return c.Selection == All || (c.Selection == Data && path != "instruction") || string(c.Selection) == path
+}
+
+// Step is emitted synchronously after processing its single original record.
+// Learning then synthetic triggering share the original event ID, in that order.
+type Step struct {
+	Event      mmp.Event       `json:"event"`
+	Path       string          `json:"access_path"`
+	Learning   *mmp.Learning   `json:"learning"`
+	Prediction *mmp.Prediction `json:"prediction"`
+}
+
+// Summary preserves different observed populations instead of equating them.
+type Summary struct {
+	Records                uint64            `json:"records"`
+	EventCounts            map[string]uint64 `json:"event_counts"`
+	L2Misses               uint64            `json:"l2_misses"`
+	L2ByPath               map[string]uint64 `json:"l2_by_path"`
+	Learned                uint64            `json:"learned"`
+	UnrepresentableStrides uint64            `json:"unrepresentable_strides"`
+	StockTriggerEvents     uint64            `json:"stock_trigger_events"`
+	OfferedTriggers        uint64            `json:"offered_triggers"`
+	Requests               uint64            `json:"prediction_requests"`
+	Suppressed             uint64            `json:"suppressed"`
+	Candidates             uint64            `json:"candidates"`
+}
+
+// Replay preserves parser record order. A returned error makes the entire replay
+// unsuccessful; the predictor may contain a validated prefix and must be reset
+// before reuse. Callbacks never receive or inspect later trace records.
+func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) error) (Summary, error) {
+	s := Summary{EventCounts: map[string]uint64{}, L2ByPath: map[string]uint64{}}
+	if err := cfg.Validate(); err != nil {
+		return s, err
+	}
+	if p == nil {
+		return s, fmt.Errorf("nil predictor")
+	}
+	err := lt.Read(reader, func(r lt.Record) error {
+		s.Records++
+		if s.Records > cfg.MaxRecords {
+			return fmt.Errorf("replay record bound exceeded")
+		}
+		s.EventCounts[r.Type]++
+		if r.Type == "migration_trigger" {
+			s.StockTriggerEvents++
+		}
+		miss := r.Type == "tlb_miss" && r.Level != nil && *r.Level == "L2"
+		if miss {
+			s.L2Misses++
+			s.L2ByPath[r.Path]++
+		}
+		if !cfg.selected(r.Path) {
+			return nil
+		}
+		e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}
+		step := Step{Event: e, Path: r.Path}
+		if miss {
+			learning, err := p.ObserveTLBMiss(e)
+			if err != nil {
+				return err
+			}
+			if learning.Duplicate {
+				return fmt.Errorf("duplicate L2 learning request %q", r.RequestID)
+			}
+			step.Learning = &learning
+			s.Learned++
+			if learning.Skipped != "" {
+				s.UnrepresentableStrides++
+			}
+		}
+		var kind mmp.TriggerKind
+		if cfg.TriggerMode == StockTriggers && r.Type == "migration_trigger" {
+			kind = mmp.StockMigration
+		}
+		if cfg.TriggerMode == SyntheticFirstMiss && miss {
+			kind = mmp.Synthetic
+		}
+		if kind != "" {
+			prediction, err := p.TriggerPrediction(mmp.FaultTrigger{Event: e, Kind: kind})
+			if err != nil {
+				return err
+			}
+			step.Prediction = &prediction
+			s.OfferedTriggers++
+			if prediction.Suppressed {
+				s.Suppressed++
+			} else {
+				s.Requests++
+			}
+			s.Candidates += uint64(len(prediction.Candidates))
+		}
+		if visit != nil && (step.Learning != nil || step.Prediction != nil) {
+			return visit(step)
+		}
+		return nil
+	})
+	return s, err
+}
+
+// ReplayFile additionally requires the matching complete Phase 3 manifest.
+// Format "benchmark" means run.json; "controlled" means a P3 controlled test's
+// outcome JSON. Neither supplies future addresses or predictor training state.
+func ReplayFile(traceFile, manifestFile, format string, p *mmp.Predictor, cfg Config, visit func(Step) error) (Summary, error) {
+	var manifest struct {
+		Correct   bool       `json:"correct"`
+		Enabled   bool       `json:"trace_enabled"`
+		Version   int        `json:"schema_version"`
+		PageBytes uint64     `json:"page_bytes"`
+		Trace     lt.Summary `json:"trace"`
+		Summary   lt.Summary
+	}
+	b, err := os.ReadFile(manifestFile)
+	if err != nil {
+		return Summary{}, err
+	}
+	if err = json.Unmarshal(b, &manifest); err != nil {
+		return Summary{}, fmt.Errorf("manifest: %w", err)
+	}
+	var expected lt.Summary
+	switch format {
+	case "benchmark":
+		if !manifest.Correct || !manifest.Enabled || manifest.Version != lt.Version || manifest.PageBytes != 4096 {
+			return Summary{}, fmt.Errorf("invalid benchmark completeness manifest")
+		}
+		expected = manifest.Trace
+	case "controlled":
+		expected = manifest.Summary
+	default:
+		return Summary{}, fmt.Errorf("unknown manifest format")
+	}
+	if !expected.Complete || expected.Truncated || expected.Unattributed != 0 {
+		return Summary{}, fmt.Errorf("incomplete or unattributed trace")
+	}
+	f, err := os.Open(traceFile)
+	if err != nil {
+		return Summary{}, err
+	}
+	defer f.Close()
+	s, err := Replay(f, p, cfg, visit)
+	if err != nil {
+		return s, err
+	}
+	if s.Records != expected.Recorded || !reflect.DeepEqual(s.EventCounts, expected.RecordedCounts) {
+		return s, fmt.Errorf("trace/manifest count mismatch")
+	}
+	return s, nil
+}

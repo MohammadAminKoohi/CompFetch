@@ -1,0 +1,51 @@
+=== RUN   TestRepairR3
+=== RUN   TestRepairR3/0
+=== RUN   TestRepairR3/0/exact_and_free
+=== RUN   TestRepairR3/0/one_short_retry_existing
+=== RUN   TestRepairR3/0/fresh_process_failure
+=== RUN   TestRepairR3/0/remap_rollback
+=== RUN   TestRepairR3/0/single_replacement_failure
+=== RUN   TestRepairR3/0/unified_cursor_rollback
+=== RUN   TestRepairR3/1
+=== RUN   TestRepairR3/1/exact_and_free
+=== RUN   TestRepairR3/1/one_short_retry_existing
+=== RUN   TestRepairR3/1/fresh_process_failure
+=== RUN   TestRepairR3/1/remap_rollback
+=== RUN   TestRepairR3/1/single_replacement_failure
+=== RUN   TestRepairR3/1/unified_cursor_rollback
+--- PASS: TestRepairR3 (0.00s)
+    --- PASS: TestRepairR3/0 (0.00s)
+        --- PASS: TestRepairR3/0/exact_and_free (0.00s)
+        --- PASS: TestRepairR3/0/one_short_retry_existing (0.00s)
+        --- PASS: TestRepairR3/0/fresh_process_failure (0.00s)
+        --- PASS: TestRepairR3/0/remap_rollback (0.00s)
+        --- PASS: TestRepairR3/0/single_replacement_failure (0.00s)
+        --- PASS: TestRepairR3/0/unified_cursor_rollback (0.00s)
+    --- PASS: TestRepairR3/1 (0.00s)
+        --- PASS: TestRepairR3/1/exact_and_free (0.00s)
+        --- PASS: TestRepairR3/1/one_short_retry_existing (0.00s)
+        --- PASS: TestRepairR3/1/fresh_process_failure (0.00s)
+        --- PASS: TestRepairR3/1/remap_rollback (0.00s)
+        --- PASS: TestRepairR3/1/single_replacement_failure (0.00s)
+        --- PASS: TestRepairR3/1/unified_cursor_rollback (0.00s)
+=== RUN   TestInternal
+Running Suite: Internal Suite - /home/ali/Desktop/mgpu/CompFetch/mgpusim/driver/internal
+========================================================================================
+Random Seed: [1m1793277043[0m
+
+Will run [1m28[0m of [1m28[0m specs
+[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m[38;5;10m•[0m
+
+[38;5;10m[1mRan 28 of 28 Specs in 0.460 seconds[0m
+[38;5;10m[1mSUCCESS![0m -- [38;5;10m[1m28 Passed[0m | [38;5;9m[1m0 Failed[0m | [38;5;11m[1m0 Pending[0m | [38;5;14m[1m0 Skipped[0m
+--- PASS: TestInternal (0.46s)
+=== RUN   TestP2H
+=== RUN   TestP2H/full_destination
+=== RUN   TestP2H/source_frame_retention
+=== RUN   TestP2H/partial_allocation_rollback
+--- PASS: TestP2H (0.00s)
+    --- PASS: TestP2H/full_destination (0.00s)
+    --- PASS: TestP2H/source_frame_retention (0.00s)
+    --- PASS: TestP2H/partial_allocation_rollback (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/driver/internal	0.476s

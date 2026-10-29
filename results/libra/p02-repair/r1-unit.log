@@ -1,0 +1,41 @@
+--- FAIL: TestRepairR1 (0.00s)
+panic: Name element must start with a capital letter [recovered]
+	panic: Name repair is not valid: Name element must start with a capital letter [recovered]
+	panic: Name repair is not valid: Name element must start with a capital letter [recovered]
+	panic: Name repair is not valid: Name element must start with a capital letter
+
+goroutine 6 [running]:
+testing.tRunner.func1.2({0x88e260, 0xc00003dc70})
+	/usr/lib/go-1.22/src/testing/testing.go:1631 +0x24a
+testing.tRunner.func1()
+	/usr/lib/go-1.22/src/testing/testing.go:1634 +0x377
+panic({0x88e260?, 0xc00003dc70?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/golang/mock/gomock.(*Controller).finish(0xc00020a870, 0x0, {0x88e260, 0xc00003dc70})
+	/home/ali/go/pkg/mod/github.com/golang/mock@v1.6.0/gomock/controller.go:288 +0x40b
+github.com/golang/mock/gomock.(*Controller).Finish(0xc00020a870)
+	/home/ali/go/pkg/mod/github.com/golang/mock@v1.6.0/gomock/controller.go:269 +0x37
+panic({0x88e260?, 0xc00003dc70?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.NameMustBeValid.func1()
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:78 +0x8a
+panic({0x88e260?, 0x9d6af0?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.tokenMustBeValid({{0x91e920, 0x6}, {0xcf4400, 0x0, 0x0}})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:104 +0x14d
+github.com/sarchlab/akita/v3/sim.NameMustBeValid({0x91e920?, 0x40?})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:84 +0xb4
+github.com/sarchlab/akita/v3/sim.NewComponentBase({0x91e920, 0x6})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/component.go:34 +0x25
+github.com/sarchlab/akita/v3/sim.NewTickingComponent({0x91e920, 0x6}, {0x9ddd90, 0xc00022c000}, 0x41cdcd6500000000, {0x9d7f20, 0xc0001a4b40})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/ticker.go:156 +0xd4
+github.com/sarchlab/akita/v3/mem/vm/mmu.Builder.Build({{0x9ddd90, 0xc00022c000}, 0x41cdcd6500000000, 0xc, {0x9db248, 0xc0000125e8}, {0x0, 0x0}, 0x10, 0x0}, ...)
+	/home/ali/Desktop/mgpu/CompFetch/akita/mem/vm/mmu/builder.go:76 +0xb7
+github.com/sarchlab/akita/v3/mem/vm/mmu.TestRepairR1(0xc0000f5a00)
+	/home/ali/Desktop/mgpu/CompFetch/akita/mem/vm/mmu/migration_repair_test.go:30 +0x245
+testing.tRunner(0xc0000f5a00, 0x95d7f8)
+	/usr/lib/go-1.22/src/testing/testing.go:1689 +0xfb
+created by testing.(*T).Run in goroutine 1
+	/usr/lib/go-1.22/src/testing/testing.go:1742 +0x390
+FAIL	github.com/sarchlab/akita/v3/mem/vm/mmu	0.006s
+FAIL

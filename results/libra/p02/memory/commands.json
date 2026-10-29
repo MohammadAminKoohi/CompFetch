@@ -1,0 +1,222 @@
+[
+  {
+    "label": "p2a",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2A$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2a"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.8995435390006605,
+    "stdout_stderr": "p2a.log"
+  },
+  {
+    "label": "p2b",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2B$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2b"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.8493408320000526,
+    "stdout_stderr": "p2b.log"
+  },
+  {
+    "label": "p2c",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2C$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2c"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.8465405349998036,
+    "stdout_stderr": "p2c.log"
+  },
+  {
+    "label": "p2d",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2D$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2d"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.8351959820001866,
+    "stdout_stderr": "p2d.log"
+  },
+  {
+    "label": "p2e",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2E$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2e"
+    },
+    "exit_code": 0,
+    "wall_seconds": 1.1507090209997841,
+    "stdout_stderr": "p2e.log"
+  },
+  {
+    "label": "p2f",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2F$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2f"
+    },
+    "exit_code": 0,
+    "wall_seconds": 1.1332779160002246,
+    "stdout_stderr": "p2f.log"
+  },
+  {
+    "label": "p2g",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2G$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2g"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.7807138660000419,
+    "stdout_stderr": "p2g.log"
+  },
+  {
+    "label": "p2h",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2H$",
+      "-v",
+      "./driver/internal"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2h"
+    },
+    "exit_code": 1,
+    "wall_seconds": 0.28009361200020066,
+    "stdout_stderr": "p2h.log"
+  },
+  {
+    "label": "p2i",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2I$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2i"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.7492974349997894,
+    "stdout_stderr": "p2i.log"
+  },
+  {
+    "label": "p2e-mmu-contract",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2E_MMUQueue$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/memory/p2e-mmu-contract"
+    },
+    "exit_code": 1,
+    "wall_seconds": 0.800271445999897,
+    "stdout_stderr": "p2e-mmu-contract.log"
+  }
+]

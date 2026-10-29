@@ -136,19 +136,20 @@ func (a *memoryAllocatorImpl) allocatePages(
 ) (firstPageVAddr uint64) {
 	pState, found := a.processMemoryStates[pid]
 	if !found {
-		a.processMemoryStates[pid] = &processMemoryState{
+		pState = &processMemoryState{
 			pid:       pid,
 			nextVAddr: uint64(1 << a.log2PageSize),
 		}
-		pState = a.processMemoryStates[pid]
 	}
-	device := a.devices[deviceID]
+	// Reserve the complete allocation under the allocator lock before publishing
+	// any mapping. Both regular and buddy states support returning single pages.
+	pAddrs := a.reservePages(numPages, deviceID)
 
 	pageSize := uint64(1 << a.log2PageSize)
 	nextVAddr := pState.nextVAddr
 
 	for i := 0; i < numPages; i++ {
-		pAddr := device.allocatePage()
+		pAddr := pAddrs[i]
 		vAddr := nextVAddr + uint64(i)*pageSize
 
 		page := vm.Page{
@@ -168,8 +169,39 @@ func (a *memoryAllocatorImpl) allocatePages(
 	}
 
 	pState.nextVAddr += pageSize * uint64(numPages)
+	a.processMemoryStates[pid] = pState
 
 	return nextVAddr
+}
+
+// reservePages rolls back physical reservations, including unified-device
+// selection cursors, if any page allocation panics. No page-table state has
+// been published at that point. The caller holds a.Lock for the whole operation.
+func (a *memoryAllocatorImpl) reservePages(numPages, deviceID int) (addrs []uint64) {
+	cursors := make(map[*Device]int)
+	for _, d := range a.devices {
+		cursors[d] = d.nextActualGPUIndex
+	}
+	defer func() {
+		if failure := recover(); failure != nil {
+			for i := len(addrs) - 1; i >= 0; i-- {
+				s := a.devices[a.deviceIDByPAddr(addrs[i])].MemState
+				if regular, ok := s.(*deviceMemoryStateImpl); ok {
+					regular.availablePAddrs = append([]uint64{addrs[i]}, regular.availablePAddrs...)
+				} else {
+					s.addSinglePAddr(addrs[i])
+				}
+			}
+			for d, cursor := range cursors {
+				d.nextActualGPUIndex = cursor
+			}
+			panic(failure)
+		}
+	}()
+	for i := 0; i < numPages; i++ {
+		addrs = append(addrs, a.devices[deviceID].allocatePage())
+	}
+	return addrs
 }
 
 func (a *memoryAllocatorImpl) Remap(
@@ -207,9 +239,9 @@ func (a *memoryAllocatorImpl) removePage(vAddr uint64) {
 
 	deviceID := a.deviceIDByPAddr(page.PAddr)
 	dState := a.devices[deviceID].MemState
-	dState.addSinglePAddr(page.PAddr)
-
 	a.pageTable.Remove(page.PID, page.VAddr)
+	delete(a.vAddrToPageMapping, vAddr)
+	dState.addSinglePAddr(page.PAddr)
 }
 
 func (a *memoryAllocatorImpl) AllocatePageWithGivenVAddr(

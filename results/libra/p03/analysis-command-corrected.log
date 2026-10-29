@@ -1,0 +1,11 @@
+P3 PARTIAL — Trace collection works; far-fault trigger unavailable.
+fir-1-on 4261 2 4 13 12559
+fir-2-on 4261 2 4 13 12560
+fir-3-on 4261 2 4 13 12559
+fir-4-on 4261 2 4 13 12561
+fir-5-on 4261 2 4 13 12559
+transpose-on 5144 2 4 54 18984
+bfs-on 86523 1 11 40 308975
+FIR off {'raw_ns': [12559, 12559, 12552, 12525, 12559], 'min_ns': 12525, 'max_ns': 12559, 'mean_ns': 12550.8, 'population_stddev_ns': 13.181805642627264, 'wall_seconds': [0.349319921, 0.342782444, 0.367377174, 0.356963766, 0.348014418], 'engine_counts': [85568, 85568, 86752, 86234, 85583]}
+FIR on {'raw_ns': [12559, 12560, 12559, 12561, 12559], 'min_ns': 12559, 'max_ns': 12561, 'mean_ns': 12559.6, 'population_stddev_ns': 0.8, 'wall_seconds': [0.386870907, 0.39481228, 0.394080603, 0.41073838, 0.394516943], 'engine_counts': [85583, 87074, 85583, 85600, 86841]}
+Per-CU LL sequence differences: [None, None, None, None]

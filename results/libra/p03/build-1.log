@@ -1,0 +1,5 @@
+# github.com/sarchlab/mgpusim/v3/research/libra/trace
+research/libra/trace/collector.go:123:13: cannot use port.Component() (value of type sim.Component) as tracing.NamedHookable value in argument to c.attach: sim.Component does not implement tracing.NamedHookable (missing method InvokeHook)
+research/libra/trace/collector.go:128:11: cannot use mmu (variable of type sim.Component) as tracing.NamedHookable value in argument to c.attach: sim.Component does not implement tracing.NamedHookable (missing method InvokeHook)
+FAIL	github.com/sarchlab/mgpusim/v3/research/libra/trace [build failed]
+FAIL

@@ -1,0 +1,45 @@
+{
+  "architecture": "stock Tier-1 64-CU R9Nano, L1/L2 TLB, shared MMU, GPU-resident initialization",
+  "benchmark": "fir",
+  "correct": true,
+  "evidence_class": "timed_mgpusim",
+  "final_ns": 13403,
+  "gpu_ids": [
+    1,
+    2
+  ],
+  "graph": "",
+  "max_links": 1000000,
+  "max_records": 1,
+  "page_bytes": 4096,
+  "quiescent_ns": 13403,
+  "schema_version": 1,
+  "size": 1024,
+  "trace": {
+    "recorded": 1,
+    "observed_counts": {
+      "demand_access": 2496,
+      "page_walk": 13,
+      "pte_map": 13,
+      "remote_access": 66,
+      "tlb_hit": 1457,
+      "tlb_merge": 186,
+      "tlb_miss": 30
+    },
+    "recorded_counts": {
+      "demand_access": 1
+    },
+    "truncated": true,
+    "reason": "record limit",
+    "unattributed": 0,
+    "links": 19895,
+    "complete": false,
+    "far_faults_available": false
+  },
+  "trace_collection_error": null,
+  "trace_enabled": true,
+  "trace_validation_error": null,
+  "verification_ns": 871.0000000000007,
+  "wall_seconds": 0.161105281,
+  "workload_end_ns": 12532
+}

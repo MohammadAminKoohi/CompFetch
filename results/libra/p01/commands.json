@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "phase": 1,
+  "note": "Selected source inspection commands and all execution-test commands. Read-only exploratory commands sometimes referenced a nonexistent guessed filename; corrected existing paths were subsequently read and are cited/validated in the report. These were not failed simulator tests.",
+  "source_inspection": [
+    {
+      "id": "translation",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba akita/mem/vm/protocol.go; nl -ba akita/mem/vm/pagetable.go; nl -ba akita/mem/vm/mmu/mmu.go; nl -ba akita/mem/vm/mmu/builder.go",
+      "exit_code": 0
+    },
+    {
+      "id": "translator_tlb",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba akita/mem/vm/addresstranslator/addresstranslator.go; nl -ba akita/mem/vm/tlb/tlb.go; nl -ba akita/mem/vm/tlb/tlbmshr.go; nl -ba akita/mem/vm/tlb/builder.go",
+      "exit_code": 0
+    },
+    {
+      "id": "driver_migration",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/driver/driver.go | sed -n '1,235p'; nl -ba mgpusim/driver/driver.go | sed -n '530,860p'; nl -ba mgpusim/driver/internal/memoryallocator.go; nl -ba mgpusim/driver/internal/devicememstateinterface.go; nl -ba mgpusim/driver/internal/devicebuddymemstate.go; nl -ba mgpusim/driver/builder.go",
+      "exit_code": 0
+    },
+    {
+      "id": "phase0_report",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "cat docs/libra/00-repo-audit.md; sed -n '810,856p' LIBRA_CODEX_ROADMAP.md; go version",
+      "exit_code": 0
+    },
+    {
+      "id": "pmc_rdma",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/timing/pagemigrationcontroller/pmc.go; nl -ba mgpusim/timing/pagemigrationcontroller/pmcprotocol.go; nl -ba mgpusim/timing/rdma/comp.go; nl -ba mgpusim/timing/rdma/builder.go",
+      "exit_code": 0
+    },
+    {
+      "id": "control_and_cu_index",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "rg -n 'Shoot[Dd]own|shoot[Dd]own|flush|Flush|Restart|Migration|RDMA' mgpusim/timing/cp/commandprocessor.go; rg -n '^func|WithPID|WithInfo|TraceReq|WithSrc|WithAddress|WithDirtyMask' mgpusim/timing/cu/vectormemoryunit.go mgpusim/timing/cu/scalarmemoryunit.go mgpusim/timing/cu/fetchunit.go mgpusim/timing/cu/coalescer.go mgpusim/timing/rob/rob.go; rg --files mgpusim/timing/cu; rg -n 'IsPinned|PageAccessedByDeviceID|AllocateUnified|DeviceTypeCPU|out of memory|not enough memory' akita/mem/vm mgpusim/driver",
+      "exit_code": 0
+    },
+    {
+      "id": "tests_index",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "rg -n 'Describe\\(|Context\\(|It\\(|func Test|func Benchmark' akita/mem/vm/mmu/mmu_test.go akita/mem/vm/tlb/tlb_test.go akita/mem/vm/addresstranslator/addresstranslator_test.go mgpusim/driver/driver_test.go mgpusim/driver/internal/memoryallocator_test.go mgpusim/driver/internal/devicebuddymemstate_test.go mgpusim/timing/pagemigrationcontroller/pmc_test.go mgpusim/timing/rdma/rdma_test.go mgpusim/timing/cp/commandprocessor_test.go; rg -n 'WithFreq|WithBandwidth|WithVersion|flit|Flit|latency|Latency' akita/noc/networking/pcie/*.go akita/noc/networking/networkconnector/*.go",
+      "exit_code": 0
+    },
+    {
+      "id": "platform",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/samples/runner/timingplatform.go | sed -n '1,360p'; nl -ba mgpusim/samples/runner/r9nanobuilder.go | sed -n '1,320p'; nl -ba mgpusim/samples/runner/shaderarray.go | sed -n '1,320p'",
+      "exit_code": 0
+    },
+    {
+      "id": "state",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "cat docs/libra/STATUS.md; rg -n '^#|Phase 1|Tier|Mandatory|Required|required|PASS|BLOCKED' LIBRA_CODEX_ROADMAP.md",
+      "exit_code": 0
+    },
+    {
+      "id": "alt_platform",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "rg --files mgpusim/accelsim_tracing; rg -n 'TLB|tlb|MMU|mmu|Migration|migration|WithNum|L2Cache|PCIe|NVLink' mgpusim/accelsim_tracing",
+      "exit_code": 0
+    },
+    {
+      "id": "platform_rest",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/samples/runner/r9nanobuilder.go | sed -n '300,830p'; nl -ba mgpusim/samples/runner/timingplatform.go | sed -n '376,445p'; rg -n 'WithNumSets|WithNumWays|WithByteSize|WithPageSize|WithFreq|WithLatency|WithDeviceID|connect|LowModule' mgpusim/samples/runner/shaderarray.go",
+      "exit_code": 0
+    },
+    {
+      "id": "control_bodies",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/timing/cp/commandprocessor.go | sed -n '315,735p'; rg -n 'flush|Flush|restart|Restart' mgpusim/timing/cu/scheduler.go mgpusim/timing/cu/computeunit.go akita/mem/cache/writeback/controlstage.go; nl -ba mgpusim/timing/rob/rob.go | sed -n '200,310p'",
+      "exit_code": 0
+    },
+    {
+      "id": "roadmap_parts",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "sed -n '14,90p' LIBRA_CODEX_ROADMAP.md; sed -n '237,316p' LIBRA_CODEX_ROADMAP.md; sed -n '638,699p' LIBRA_CODEX_ROADMAP.md; sed -n '845,880p' LIBRA_CODEX_ROADMAP.md",
+      "exit_code": 0
+    },
+    {
+      "id": "cu_cache",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/timing/cu/scheduler.go | sed -n '120,225p'; nl -ba mgpusim/timing/cu/computeunit.go | sed -n '760,1020p'; nl -ba akita/mem/cache/writeback/controlstage.go | sed -n '1,310p'; nl -ba mgpusim/samples/runner/shaderarray.go | sed -n '330,530p'; rg -n 'WithPID|WithInfo|WithSrc|Build|Trace|ToVectorMem' mgpusim/timing/cu/defaultcoalescer.go mgpusim/timing/cu/vectormemoryunit.go mgpusim/timing/cu/scalarunit.go",
+      "exit_code": 0
+    },
+    {
+      "id": "roi",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba docs/research-guide/examples/research-baseline-v3/main.go; nl -ba mgpusim/samples/runner/metrics.go | sed -n '1,275p'; nl -ba mgpusim/samples/runner/report.go | sed -n '1,330p'; rg -n 'Run\\(|Verify\\(|terminate|Terminate|benchmark|Time|Magic' mgpusim/samples/runner/runner.go",
+      "exit_code": 0
+    },
+    {
+      "id": "capacity_network",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/driver/internal/device.go; nl -ba mgpusim/driver/internal/devicememorystate.go; nl -ba mgpusim/driver/api.go | sed -n '1,185p'; nl -ba akita/noc/networking/pcie/pcie.go | sed -n '1,180p'; rg --files akita/noc/networking/nvlink; rg -n 'free|Free|IsPinned|IsMigrating' mgpusim/driver/driver.go akita/mem/vm/mmu/mmu.go; nl -ba akita/sim/bufferedsender.go | sed -n '1,170p'",
+      "exit_code": 0
+    },
+    {
+      "id": "guide",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "cat docs/research-guide/04-gpu-architecture.md docs/research-guide/05-multigpu.md docs/research-guide/07-implementing-research.md docs/research-guide/08-experiments-and-metrics.md; rg -n -A18 -B8 'TABLE III|L1 TLB|GMMU|70%|NVLink 3|far fault|Far Fault|page size|4KB|64KB' /tmp/libra-phase0-paper.txt",
+      "exit_code": 0
+    },
+    {
+      "id": "additional_source_read",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "rg --files akita/mem/cache/writeback akita/sim akita/noc/networking/nvlink | rg 'flush|control|buffered|nvlink'; nl -ba mgpusim/timing/cu/computeunit.go | sed -n '120,310p'; nl -ba mgpusim/timing/cu/computeunit.go | sed -n '310,465p'; cat mgpusim/accelsim_tracing/README.md",
+      "exit_code": 0
+    },
+    {
+      "id": "flusher_net",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba akita/mem/cache/writeback/flusher.go | sed -n '1,280p'; nl -ba akita/noc/networking/nvlink/connector.go | sed -n '1,180p'; nl -ba akita/noc/networking/networkconnector/connector.go | sed -n '72,120p'; rg -n 'WithFlit|flitByteSize' akita/noc/networking/pcie/pcie.go; nl -ba mgpusim/driver/internal/devicebuddymemstate.go | sed -n '1,135p'; nl -ba mgpusim/driver/internal/devicememstate.go | sed -n '1,160p'",
+      "exit_code": 0
+    },
+    {
+      "id": "test_gaps",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba akita/mem/vm/tlb/tlb_test.go | sed -n '260,335p'; nl -ba akita/mem/vm/tlb/tlb_test.go | sed -n '438,550p'; nl -ba mgpusim/timing/rdma/rdma_test.go | sed -n '271,372p'; nl -ba mgpusim/driver/driver_test.go | sed -n '1,73p'; nl -ba mgpusim/driver/driver_test.go | sed -n '409,480p'; nl -ba mgpusim/driver/driver_test.go | sed -n '509,565p'; rg -n 'busy|fail|drain|pending|multiple|concurrent|restart|flush|Flush|Restart|Shadow|shadow' mgpusim/timing/cu/computeunit_test.go mgpusim/timing/pagemigrationcontroller/pmc_test.go",
+      "exit_code": 0
+    },
+    {
+      "id": "additional_source_read",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "sed -n '734,775p' /tmp/libra-phase0-paper.txt; nl -ba mgpusim/samples/runner/report.go | sed -n '35,90p'; nl -ba mgpusim/samples/runner/report.go | sed -n '360,470p'; rg --files mgpusim/driver/internal | rg 'memstate|memory'; nl -ba akita/mem/vm/tlb/internal/set.go | sed -n '1,165p'; nl -ba akita/mem/vm/tlb/builder.go | sed -n '1,160p'; nl -ba akita/mem/vm/mmu/builder.go | sed -n '1,150p'",
+      "exit_code": 0
+    },
+    {
+      "id": "repeatability",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "nl -ba mgpusim/driver/driver.go | sed -n '65,142p'; nl -ba mgpusim/benchmarks/heteromark/fir/fir.go | sed -n '75,181p'; nl -ba mgpusim/driver/defaultmemorycopymiddleware.go | sed -n '1,110p'; nl -ba mgpusim/driver/builder.go | sed -n '76,127p'; nl -ba akita/mem/vm/tlb/tlb.go | sed -n '45,97p'; rg -n 'Translation.*TrafficBytes|TrafficBytes' akita/mem/vm/protocol.go",
+      "exit_code": 1
+    },
+    {
+      "id": "links",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "rg -n '^func|Frequency:|Frequency\\(|Num(Input|Output)Channel|IsIdeal:|nvlinkBandwidth' akita/noc/networking/nvlink/connector.go; rg -n 'class|init|detail|TaskStep|Print|req_in|Req' akita/mem/trace/*.go; nl -ba akita/mem/vm/tlb/tlb.go | sed -n '259,350p'; git diff --stat; git status --short --untracked-files=all",
+      "exit_code": 0
+    },
+    {
+      "id": "additional_source_read",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+      "command": "rg --files mgpusim/driver | rg 'memorycopy|middleware'; rg -n 'processMemCopy|H2D|D2H|Page|Find' mgpusim/driver/memorycopy*.go; nl -ba akita/mem/vm/tlb/tlb.go | sed -n '97,259p'; nl -ba akita/mem/vm/protocol.go | sed -n '1,152p'; nl -ba mgpusim/timing/cu/vectormemoryunit.go | sed -n '163,257p'; git diff --name-only LIBRA..GRIT -- akita/mem/vm mgpusim/driver mgpusim/timing/pagemigrationcontroller mgpusim/timing/rdma mgpusim/samples/runner",
+      "exit_code": 0
+    }
+  ],
+  "tests": [
+    {
+      "name": "akita",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+      "command": "/usr/bin/time -f 'wall_seconds=%e max_rss_kib=%M exit_status=%x' env GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go test -mod=readonly -count=1 -timeout=10m -coverprofile=/tmp/libra-phase1-akita.cover ./...",
+      "exit_code": 0
+    },
+    {
+      "name": "mgpusim",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "command": "/usr/bin/time -f 'wall_seconds=%e max_rss_kib=%M exit_status=%x' env GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go test -mod=readonly -count=1 -timeout=10m -coverprofile=/tmp/libra-phase1-mgpusim.cover ./...",
+      "exit_code": 0
+    }
+  ],
+  "smoke": [
+    {
+      "id": "2a",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "command": "/usr/bin/time -f 'wall_seconds=%e max_rss_kib=%M exit_status=%x' env GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go run -mod=readonly ../docs/research-guide/examples/research-baseline-v3/main.go -num-gpus 2 -length 1024 -page-bits 12",
+      "exit_code": 0
+    },
+    {
+      "id": "2b",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "command": "/usr/bin/time -f 'wall_seconds=%e max_rss_kib=%M exit_status=%x' env GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go run -mod=readonly ../docs/research-guide/examples/research-baseline-v3/main.go -num-gpus 2 -length 1024 -page-bits 12",
+      "exit_code": 0
+    },
+    {
+      "id": "4a",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "command": "/usr/bin/time -f 'wall_seconds=%e max_rss_kib=%M exit_status=%x' env GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go run -mod=readonly ../docs/research-guide/examples/research-baseline-v3/main.go -num-gpus 4 -length 1024 -page-bits 12",
+      "exit_code": 0
+    }
+  ],
+  "coverage_analysis": {
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "commands": [
+      "GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go tool cover -func=/tmp/libra-phase1-akita.cover",
+      "GOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local go tool cover -func=/tmp/libra-phase1-mgpusim.cover"
+    ],
+    "result": "Both exit 0; selected functions retained in checks.json. An initial combined terminal output was truncated; subsequent subprocess capture selected the complete relevant rows."
+  }
+}

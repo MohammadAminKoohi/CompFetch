@@ -1,0 +1,354 @@
+diff --git a/akita/mem/vm/mmu/mmu.go b/akita/mem/vm/mmu/mmu.go
+index 1117296..7f29773 100644
+--- a/akita/mem/vm/mmu/mmu.go
++++ b/akita/mem/vm/mmu/mmu.go
+@@ -91,7 +91,7 @@ func (mmu *MMU) finalizePageWalk(
+ 
+ 	mmu.walkingTranslations[walkingIndex].page = page
+ 
+-	if page.IsMigrating {
++	if page.IsMigrating || mmu.pageHasActiveMigration(page) {
+ 		return mmu.addTransactionToMigrationQueue(walkingIndex)
+ 	}
+ 
+@@ -166,7 +166,28 @@ func (mmu *MMU) sendMigrationToDriver(
+ 		return false
+ 	}
+ 
+-	trans := mmu.migrationQueue[0]
++	// An active copy is not in migrationQueue. Its identity must survive the
++	// driver's early PAddr/owner publication. Skip its waiters so unrelated
++	// queued translations can still progress.
++	index := -1
++	for i, candidate := range mmu.migrationQueue {
++		page, found := mmu.pageTable.Find(candidate.req.PID, candidate.req.VAddr)
++		if !found {
++			panic("page not found")
++		}
++		if mmu.pageHasActiveMigration(page) {
++			continue
++		}
++		if mmu.isDoingMigration && candidate.req.DeviceID != page.DeviceID && !page.IsPinned {
++			continue
++		}
++		index = i
++		break
++	}
++	if index < 0 {
++		return false
++	}
++	trans := mmu.migrationQueue[index]
+ 	req := trans.req
+ 	page, found := mmu.pageTable.Find(req.PID, req.VAddr)
+ 	if !found {
+@@ -175,8 +196,10 @@ func (mmu *MMU) sendMigrationToDriver(
+ 	trans.page = page
+ 
+ 	if req.DeviceID == page.DeviceID || page.IsPinned {
+-		mmu.sendTranlationRsp(now, trans)
+-		mmu.migrationQueue = mmu.migrationQueue[1:]
++		if !mmu.sendTranlationRsp(now, trans) {
++			return false
++		}
++		mmu.migrationQueue = append(mmu.migrationQueue[:index], mmu.migrationQueue[index+1:]...)
+ 		mmu.markPageAsNotMigratingIfNotInTheMigrationQueue(page)
+ 
+ 		return true
+@@ -214,17 +237,22 @@ func (mmu *MMU) sendMigrationToDriver(
+ 	trans.migration = migrationReq
+ 	mmu.isDoingMigration = true
+ 	mmu.currentOnDemandMigration = trans
+-	mmu.migrationQueue = mmu.migrationQueue[1:]
++	mmu.migrationQueue = append(mmu.migrationQueue[:index], mmu.migrationQueue[index+1:]...)
+ 
+ 	return true
+ }
+ 
++func (mmu *MMU) pageHasActiveMigration(page vm.Page) bool {
++	active := mmu.currentOnDemandMigration.page
++	return mmu.isDoingMigration && page.PID == active.PID && page.VAddr == active.VAddr
++}
++
+ func (mmu *MMU) markPageAsNotMigratingIfNotInTheMigrationQueue(
+ 	page vm.Page,
+ ) vm.Page {
+-	inQueue := false
++	inQueue := mmu.pageHasActiveMigration(page)
+ 	for _, t := range mmu.migrationQueue {
+-		if page.PAddr == t.page.PAddr {
++		if page.PID == t.page.PID && page.VAddr == t.page.VAddr {
+ 			inQueue = true
+ 			break
+ 		}
+@@ -245,6 +273,9 @@ func (mmu *MMU) sendTranlationRsp(
+ ) (madeProgress bool) {
+ 	req := trans.req
+ 	page := trans.page
++	if !mmu.topSender.CanSend(1) {
++		return false
++	}
+ 
+ 	rsp := vm.TranslationRspBuilder{}.
+ 		WithSendTime(now).
+@@ -274,6 +305,11 @@ func (mmu *MMU) processMigrationReturn(now sim.VTimeInSec) bool {
+ 		panic("page not found")
+ 	}
+ 
++	// The driver response is issued only after all PMC copy writes complete.
++	// Publish final flags before building either the trigger or waiter replies.
++	page.IsMigrating = false
++	page.IsPinned = true
++	mmu.pageTable.Update(page)
+ 	rsp := vm.TranslationRspBuilder{}.
+ 		WithSendTime(now).
+ 		WithSrc(mmu.topPort).
+@@ -284,10 +320,7 @@ func (mmu *MMU) processMigrationReturn(now sim.VTimeInSec) bool {
+ 	mmu.topSender.Send(rsp)
+ 
+ 	mmu.isDoingMigration = false
+-
+-	page = mmu.markPageAsNotMigratingIfNotInTheMigrationQueue(page)
+-	page.IsPinned = true
+-	mmu.pageTable.Update(page)
++	mmu.currentOnDemandMigration = transaction{}
+ 
+ 	mmu.migrationPort.Retrieve(now)
+ 
+diff --git a/akita/mem/vm/mmu/mmu_test.go b/akita/mem/vm/mmu/mmu_test.go
+index efe2d85..164bd3c 100644
+--- a/akita/mem/vm/mmu/mmu_test.go
++++ b/akita/mem/vm/mmu/mmu_test.go
+@@ -270,6 +270,7 @@ var _ = Describe("MMU", func() {
+ 			updatedPage := page
+ 			updatedPage.IsMigrating = false
+ 			pageTable.EXPECT().Update(updatedPage)
++			topSender.EXPECT().CanSend(1).Return(true)
+ 			topSender.EXPECT().Send(gomock.Any())
+ 
+ 			madeProgress := mmu.sendMigrationToDriver(11)
+@@ -338,14 +339,15 @@ var _ = Describe("MMU", func() {
+ 			topSender.EXPECT().CanSend(1).Return(true)
+ 			topSender.EXPECT().Send(gomock.Any()).
+ 				Do(func(rsp *vm.TranslationRsp) {
+-					Expect(rsp.Page).To(Equal(page))
++					expected := page
++					expected.IsMigrating = false
++					expected.IsPinned = true
++					Expect(rsp.Page).To(Equal(expected))
+ 				})
+ 			migrationPort.EXPECT().Retrieve(gomock.Any())
+ 
+ 			updatedPage := page
+ 			updatedPage.IsMigrating = false
+-			pageTable.EXPECT().Update(updatedPage)
+-
+ 			updatedPage.IsPinned = true
+ 			pageTable.EXPECT().Update(updatedPage)
+ 
+diff --git a/akita/mem/vm/tlb/tlb.go b/akita/mem/vm/tlb/tlb.go
+index d786f1a..9847de1 100644
+--- a/akita/mem/vm/tlb/tlb.go
++++ b/akita/mem/vm/tlb/tlb.go
+@@ -235,6 +235,13 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
+ 		tlb.bottomPort.Retrieve(now)
+ 		return true
+ 	}
++	mshrEntry := tlb.mshr.GetEntry(page.PID, page.VAddr)
++	// PID/VA identifies the merged population, not the outstanding transaction.
++	// Old replies can arrive after invalidation and a new miss for the same page.
++	if mshrEntry.reqToBottom == nil || rsp.RespondTo != mshrEntry.reqToBottom.ID {
++		tlb.bottomPort.Retrieve(now)
++		return true
++	}
+ 
+ 	setID := tlb.vAddrToSetID(page.VAddr)
+ 	set := tlb.Sets[setID]
+@@ -245,7 +252,6 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
+ 	set.Update(wayID, page)
+ 	set.Visit(wayID)
+ 
+-	mshrEntry := tlb.mshr.GetEntry(rsp.Page.PID, rsp.Page.VAddr)
+ 	tlb.respondingMSHREntry = mshrEntry
+ 	mshrEntry.page = page
+ 
+@@ -262,18 +268,19 @@ func (tlb *TLB) performCtrlReq(now sim.VTimeInSec) bool {
+ 		return false
+ 	}
+ 
+-	item = tlb.controlPort.Retrieve(now)
+-
++	var done bool
+ 	switch req := item.(type) {
+ 	case *FlushReq:
+-		return tlb.handleTLBFlush(now, req)
++		done = tlb.handleTLBFlush(now, req)
+ 	case *RestartReq:
+-		return tlb.handleTLBRestart(now, req)
++		done = tlb.handleTLBRestart(now, req)
+ 	default:
+ 		log.Panicf("cannot process request %s", reflect.TypeOf(req))
+ 	}
+-
+-	return true
++	if done {
++		tlb.controlPort.Retrieve(now)
++	}
++	return done
+ }
+ 
+ func (tlb *TLB) visit(setID, wayID int) {
+@@ -306,6 +313,7 @@ func (tlb *TLB) handleTLBFlush(now sim.VTimeInSec, req *FlushReq) bool {
+ 	}
+ 
+ 	tlb.mshr.Reset()
++	tlb.respondingMSHREntry = nil
+ 	tlb.isPaused = true
+ 	return true
+ }
+diff --git a/akita/mem/vm/tlb/tlb_test.go b/akita/mem/vm/tlb/tlb_test.go
+index 0d27c3e..ed61015 100644
+--- a/akita/mem/vm/tlb/tlb_test.go
++++ b/akita/mem/vm/tlb/tlb_test.go
+@@ -223,7 +223,7 @@ var _ = Describe("TLB", func() {
+ 			bottomPort.EXPECT().Retrieve(gomock.Any())
+ 			mshrEntry := tlb.mshr.Add(1, 0x100)
+ 			mshrEntry.Requests = append(mshrEntry.Requests, req)
+-			mshrEntry.reqToBottom = &vm.TranslationReq{}
++			mshrEntry.reqToBottom = fetchBottom
+ 
+ 			set.EXPECT().Evict().Return(wayID, true)
+ 			set.EXPECT().Update(wayID, page)
+diff --git a/mgpusim/driver/internal/devicememstateinterface.go b/mgpusim/driver/internal/devicememstateinterface.go
+index 67837af..b70b580 100644
+--- a/mgpusim/driver/internal/devicememstateinterface.go
++++ b/mgpusim/driver/internal/devicememstateinterface.go
+@@ -30,7 +30,7 @@ func newDeviceRegularMemoryState(log2pagesize uint64) DeviceMemoryState {
+ 	}
+ }
+ 
+-//original implementation of DeviceMemoryState holding free addresses in array
++// original implementation of DeviceMemoryState holding free addresses in array
+ type deviceMemoryStateImpl struct {
+ 	log2PageSize    uint64
+ 	initialAddress  uint64
+@@ -49,7 +49,7 @@ func (dms *deviceMemoryStateImpl) setInitialAddress(addr uint64) {
+ }
+ 
+ func (dms *deviceMemoryStateImpl) getInitialAddress() uint64 {
+-		return dms.initialAddress
++	return dms.initialAddress
+ }
+ 
+ func (dms *deviceMemoryStateImpl) setStorageSize(size uint64) {
+@@ -64,10 +64,10 @@ func (dms *deviceMemoryStateImpl) addSinglePAddr(addr uint64) {
+ 	dms.availablePAddrs = append(dms.availablePAddrs, addr)
+ }
+ 
+-func (dms *deviceMemoryStateImpl) popNextAvailablePAddrs() uint64  {
++func (dms *deviceMemoryStateImpl) popNextAvailablePAddrs() uint64 {
+ 	nextPAddr := dms.availablePAddrs[0]
+ 	dms.availablePAddrs = dms.availablePAddrs[1:]
+-	return  nextPAddr
++	return nextPAddr
+ }
+ 
+ func (dms *deviceMemoryStateImpl) noAvailablePAddrs() bool {
+@@ -77,9 +77,13 @@ func (dms *deviceMemoryStateImpl) noAvailablePAddrs() bool {
+ func (dms *deviceMemoryStateImpl) allocateMultiplePages(
+ 	numPages int,
+ ) (pAddrs []uint64) {
++	// Batch remapping must fail before consuming any frame.
++	if numPages < 0 || numPages > len(dms.availablePAddrs) {
++		panic("out of memory")
++	}
+ 	for i := 0; i < numPages; i++ {
+ 		pAddr := dms.popNextAvailablePAddrs()
+ 		pAddrs = append(pAddrs, pAddr)
+ 	}
+ 	return pAddrs
+-}
+\ No newline at end of file
++}
+diff --git a/mgpusim/driver/internal/memoryallocator.go b/mgpusim/driver/internal/memoryallocator.go
+index 1a887ea..7e32d63 100644
+--- a/mgpusim/driver/internal/memoryallocator.go
++++ b/mgpusim/driver/internal/memoryallocator.go
+@@ -136,19 +136,20 @@ func (a *memoryAllocatorImpl) allocatePages(
+ ) (firstPageVAddr uint64) {
+ 	pState, found := a.processMemoryStates[pid]
+ 	if !found {
+-		a.processMemoryStates[pid] = &processMemoryState{
++		pState = &processMemoryState{
+ 			pid:       pid,
+ 			nextVAddr: uint64(1 << a.log2PageSize),
+ 		}
+-		pState = a.processMemoryStates[pid]
+ 	}
+-	device := a.devices[deviceID]
++	// Reserve the complete allocation under the allocator lock before publishing
++	// any mapping. Both regular and buddy states support returning single pages.
++	pAddrs := a.reservePages(numPages, deviceID)
+ 
+ 	pageSize := uint64(1 << a.log2PageSize)
+ 	nextVAddr := pState.nextVAddr
+ 
+ 	for i := 0; i < numPages; i++ {
+-		pAddr := device.allocatePage()
++		pAddr := pAddrs[i]
+ 		vAddr := nextVAddr + uint64(i)*pageSize
+ 
+ 		page := vm.Page{
+@@ -168,10 +169,41 @@ func (a *memoryAllocatorImpl) allocatePages(
+ 	}
+ 
+ 	pState.nextVAddr += pageSize * uint64(numPages)
++	a.processMemoryStates[pid] = pState
+ 
+ 	return nextVAddr
+ }
+ 
++// reservePages rolls back physical reservations, including unified-device
++// selection cursors, if any page allocation panics. No page-table state has
++// been published at that point. The caller holds a.Lock for the whole operation.
++func (a *memoryAllocatorImpl) reservePages(numPages, deviceID int) (addrs []uint64) {
++	cursors := make(map[*Device]int)
++	for _, d := range a.devices {
++		cursors[d] = d.nextActualGPUIndex
++	}
++	defer func() {
++		if failure := recover(); failure != nil {
++			for i := len(addrs) - 1; i >= 0; i-- {
++				s := a.devices[a.deviceIDByPAddr(addrs[i])].MemState
++				if regular, ok := s.(*deviceMemoryStateImpl); ok {
++					regular.availablePAddrs = append([]uint64{addrs[i]}, regular.availablePAddrs...)
++				} else {
++					s.addSinglePAddr(addrs[i])
++				}
++			}
++			for d, cursor := range cursors {
++				d.nextActualGPUIndex = cursor
++			}
++			panic(failure)
++		}
++	}()
++	for i := 0; i < numPages; i++ {
++		addrs = append(addrs, a.devices[deviceID].allocatePage())
++	}
++	return addrs
++}
++
+ func (a *memoryAllocatorImpl) Remap(
+ 	pid vm.PID,
+ 	pageVAddr, byteSize uint64,
+@@ -207,9 +239,9 @@ func (a *memoryAllocatorImpl) removePage(vAddr uint64) {
+ 
+ 	deviceID := a.deviceIDByPAddr(page.PAddr)
+ 	dState := a.devices[deviceID].MemState
+-	dState.addSinglePAddr(page.PAddr)
+-
+ 	a.pageTable.Remove(page.PID, page.VAddr)
++	delete(a.vAddrToPageMapping, vAddr)
++	dState.addSinglePAddr(page.PAddr)
+ }
+ 
+ func (a *memoryAllocatorImpl) AllocatePageWithGivenVAddr(

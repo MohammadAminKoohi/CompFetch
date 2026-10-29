@@ -1,0 +1,76 @@
+=== RUN   TestP3Controlled
+=== RUN   TestP3Controlled/local
+    tracing_test.go:190: incomplete trace: {Recorded:2 Observed:map[demand_access:1 tlb_miss:1] RecordedCounts:map[demand_access:1 tlb_miss:1] Truncated:true Reason:missing request ancestry Unattributed:3 Links:8 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/cached
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_hit:1 tlb_miss:1] RecordedCounts:map[demand_access:2 tlb_hit:1 tlb_miss:1] Truncated:true Reason:missing request ancestry Unattributed:3 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/lower_hit
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_miss:2] RecordedCounts:map[demand_access:2 tlb_miss:2] Truncated:true Reason:missing request ancestry Unattributed:4 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/separate
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_miss:2] RecordedCounts:map[demand_access:2 tlb_miss:2] Truncated:true Reason:missing request ancestry Unattributed:6 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/multiple_pages
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_miss:2] RecordedCounts:map[demand_access:2 tlb_miss:2] Truncated:true Reason:missing request ancestry Unattributed:6 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/shared
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_miss:2] RecordedCounts:map[demand_access:2 tlb_miss:2] Truncated:true Reason:missing request ancestry Unattributed:4 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/remote
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_hit:1 tlb_miss:1] RecordedCounts:map[demand_access:2 tlb_hit:1 tlb_miss:1] Truncated:true Reason:missing request ancestry Unattributed:3 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/migration
+    tracing_test.go:190: incomplete trace: {Recorded:4 Observed:map[demand_access:2 tlb_hit:1 tlb_miss:1] RecordedCounts:map[demand_access:2 tlb_hit:1 tlb_miss:1] Truncated:true Reason:missing request ancestry Unattributed:6 Links:16 Complete:false FarFaultsAvailable:false}
+=== RUN   TestP3Controlled/invalidation
+    tracing_test.go:190: incomplete trace: {Recorded:6 Observed:map[demand_access:3 tlb_miss:3] RecordedCounts:map[demand_access:3 tlb_miss:3] Truncated:true Reason:missing request ancestry Unattributed:12 Links:24 Complete:false FarFaultsAvailable:false}
+--- FAIL: TestP3Controlled (4.08s)
+    --- FAIL: TestP3Controlled/local (0.56s)
+    --- FAIL: TestP3Controlled/cached (0.47s)
+    --- FAIL: TestP3Controlled/lower_hit (0.34s)
+    --- FAIL: TestP3Controlled/separate (0.42s)
+    --- FAIL: TestP3Controlled/multiple_pages (0.45s)
+    --- FAIL: TestP3Controlled/shared (0.40s)
+    --- FAIL: TestP3Controlled/remote (0.47s)
+    --- FAIL: TestP3Controlled/migration (0.49s)
+    --- FAIL: TestP3Controlled/invalidation (0.49s)
+FAIL
+FAIL	github.com/sarchlab/mgpusim/v3/research/libra	4.102s
+=== RUN   TestParser
+=== RUN   TestParser/type
+=== RUN   TestParser/missing_cu
+=== RUN   TestParser/missing
+=== RUN   TestParser/null_mandatory
+=== RUN   TestParser/timestamp
+=== RUN   TestParser/nan
+=== RUN   TestParser/unknown
+=== RUN   TestParser/align
+=== RUN   TestParser/page
+=== RUN   TestParser/version
+=== RUN   TestParser/gpu
+=== RUN   TestParser/cu
+=== RUN   TestParser/vpn
+=== RUN   TestParser/malformed
+=== RUN   TestParser/truncated
+=== RUN   TestParser/no_newline
+=== RUN   TestParser/blank
+=== RUN   TestParser/trailing
+=== RUN   TestParser/duplicate
+--- PASS: TestParser (0.00s)
+    --- PASS: TestParser/type (0.00s)
+    --- PASS: TestParser/missing_cu (0.00s)
+    --- PASS: TestParser/missing (0.00s)
+    --- PASS: TestParser/null_mandatory (0.00s)
+    --- PASS: TestParser/timestamp (0.00s)
+    --- PASS: TestParser/nan (0.00s)
+    --- PASS: TestParser/unknown (0.00s)
+    --- PASS: TestParser/align (0.00s)
+    --- PASS: TestParser/page (0.00s)
+    --- PASS: TestParser/version (0.00s)
+    --- PASS: TestParser/gpu (0.00s)
+    --- PASS: TestParser/cu (0.00s)
+    --- PASS: TestParser/vpn (0.00s)
+    --- PASS: TestParser/malformed (0.00s)
+    --- PASS: TestParser/truncated (0.00s)
+    --- PASS: TestParser/no_newline (0.00s)
+    --- PASS: TestParser/blank (0.00s)
+    --- PASS: TestParser/trailing (0.00s)
+    --- PASS: TestParser/duplicate (0.00s)
+=== RUN   TestCollectorBounds
+--- PASS: TestCollectorBounds (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/trace	0.005s
+FAIL

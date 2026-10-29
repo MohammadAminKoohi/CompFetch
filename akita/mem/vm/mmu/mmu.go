@@ -91,7 +91,7 @@ func (mmu *MMU) finalizePageWalk(
 
 	mmu.walkingTranslations[walkingIndex].page = page
 
-	if page.IsMigrating {
+	if page.IsMigrating || mmu.pageHasActiveMigration(page) {
 		return mmu.addTransactionToMigrationQueue(walkingIndex)
 	}
 
@@ -112,6 +112,10 @@ func (mmu *MMU) addTransactionToMigrationQueue(walkingIndex int) bool {
 		mmu.walkingTranslations[walkingIndex])
 
 	page := mmu.walkingTranslations[walkingIndex].page
+	if mmu.NumHooks() > 0 && !page.IsMigrating && !mmu.pageHasActiveMigration(page) {
+		mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookMigrationTrigger,
+			Item: vm.MigrationObservation{Req: mmu.walkingTranslations[walkingIndex].req, Page: page}})
+	}
 	page.IsMigrating = true
 	mmu.pageTable.Update(page)
 
@@ -166,7 +170,28 @@ func (mmu *MMU) sendMigrationToDriver(
 		return false
 	}
 
-	trans := mmu.migrationQueue[0]
+	// An active copy is not in migrationQueue. Its identity must survive the
+	// driver's early PAddr/owner publication. Skip its waiters so unrelated
+	// queued translations can still progress.
+	index := -1
+	for i, candidate := range mmu.migrationQueue {
+		page, found := mmu.pageTable.Find(candidate.req.PID, candidate.req.VAddr)
+		if !found {
+			panic("page not found")
+		}
+		if mmu.pageHasActiveMigration(page) {
+			continue
+		}
+		if mmu.isDoingMigration && candidate.req.DeviceID != page.DeviceID && !page.IsPinned {
+			continue
+		}
+		index = i
+		break
+	}
+	if index < 0 {
+		return false
+	}
+	trans := mmu.migrationQueue[index]
 	req := trans.req
 	page, found := mmu.pageTable.Find(req.PID, req.VAddr)
 	if !found {
@@ -175,8 +200,10 @@ func (mmu *MMU) sendMigrationToDriver(
 	trans.page = page
 
 	if req.DeviceID == page.DeviceID || page.IsPinned {
-		mmu.sendTranlationRsp(now, trans)
-		mmu.migrationQueue = mmu.migrationQueue[1:]
+		if !mmu.sendTranlationRsp(now, trans) {
+			return false
+		}
+		mmu.migrationQueue = append(mmu.migrationQueue[:index], mmu.migrationQueue[index+1:]...)
 		mmu.markPageAsNotMigratingIfNotInTheMigrationQueue(page)
 
 		return true
@@ -214,17 +241,26 @@ func (mmu *MMU) sendMigrationToDriver(
 	trans.migration = migrationReq
 	mmu.isDoingMigration = true
 	mmu.currentOnDemandMigration = trans
-	mmu.migrationQueue = mmu.migrationQueue[1:]
+	mmu.migrationQueue = append(mmu.migrationQueue[:index], mmu.migrationQueue[index+1:]...)
+	if mmu.NumHooks() > 0 {
+		mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookMigrationStart,
+			Item: vm.MigrationObservation{Req: req, Page: page}})
+	}
 
 	return true
+}
+
+func (mmu *MMU) pageHasActiveMigration(page vm.Page) bool {
+	active := mmu.currentOnDemandMigration.page
+	return mmu.isDoingMigration && page.PID == active.PID && page.VAddr == active.VAddr
 }
 
 func (mmu *MMU) markPageAsNotMigratingIfNotInTheMigrationQueue(
 	page vm.Page,
 ) vm.Page {
-	inQueue := false
+	inQueue := mmu.pageHasActiveMigration(page)
 	for _, t := range mmu.migrationQueue {
-		if page.PAddr == t.page.PAddr {
+		if page.PID == t.page.PID && page.VAddr == t.page.VAddr {
 			inQueue = true
 			break
 		}
@@ -245,6 +281,9 @@ func (mmu *MMU) sendTranlationRsp(
 ) (madeProgress bool) {
 	req := trans.req
 	page := trans.page
+	if !mmu.topSender.CanSend(1) {
+		return false
+	}
 
 	rsp := vm.TranslationRspBuilder{}.
 		WithSendTime(now).
@@ -274,6 +313,15 @@ func (mmu *MMU) processMigrationReturn(now sim.VTimeInSec) bool {
 		panic("page not found")
 	}
 
+	// The driver response is issued only after all PMC copy writes complete.
+	// Publish final flags before building either the trigger or waiter replies.
+	page.IsMigrating = false
+	page.IsPinned = true
+	mmu.pageTable.Update(page)
+	if mmu.NumHooks() > 0 {
+		mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookMigrationComplete,
+			Item: vm.MigrationObservation{Req: req, Page: page}})
+	}
 	rsp := vm.TranslationRspBuilder{}.
 		WithSendTime(now).
 		WithSrc(mmu.topPort).
@@ -284,10 +332,7 @@ func (mmu *MMU) processMigrationReturn(now sim.VTimeInSec) bool {
 	mmu.topSender.Send(rsp)
 
 	mmu.isDoingMigration = false
-
-	page = mmu.markPageAsNotMigratingIfNotInTheMigrationQueue(page)
-	page.IsPinned = true
-	mmu.pageTable.Update(page)
+	mmu.currentOnDemandMigration = transaction{}
 
 	mmu.migrationPort.Retrieve(now)
 

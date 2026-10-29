@@ -1,0 +1,15 @@
+/tmp/go-build643740329/b001/exe/libra-trace flag redefined: gpus
+panic: /tmp/go-build643740329/b001/exe/libra-trace flag redefined: gpus
+
+goroutine 1 [running]:
+flag.(*FlagSet).Var(0xc0000e2000, {0xa256a0, 0xc000014dc0}, {0x97a298, 0x4}, {0x98ce13, 0x23})
+	/usr/lib/go-1.22/src/flag/flag.go:1028 +0x37d
+flag.(*FlagSet).IntVar(...)
+	/usr/lib/go-1.22/src/flag/flag.go:775
+flag.(*FlagSet).Int(0xc0000e2000, {0x97a298, 0x4}, 0x2, {0x98ce13, 0x23})
+	/usr/lib/go-1.22/src/flag/flag.go:788 +0x6e
+flag.Int(...)
+	/usr/lib/go-1.22/src/flag/flag.go:795
+main.main()
+	/home/ali/Desktop/mgpu/CompFetch/mgpusim/samples/libra-trace/main.go:51 +0xbb
+exit status 2

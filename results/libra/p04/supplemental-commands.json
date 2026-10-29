@@ -1,0 +1,52 @@
+[
+  {
+    "label": "reject-implicit-trigger-substitution",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "./cmd/libra-mmp",
+      "-mode",
+      "synthetic",
+      "-trigger",
+      "stock_migration_trigger_proxy",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p04/rejected-synthetic-mode"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "expected_exit_code": 1,
+    "exit_code": 1,
+    "assertions_passed": true
+  },
+  {
+    "label": "reject-genuine-fault-mode",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "./cmd/libra-mmp",
+      "-mode",
+      "trace",
+      "-trace",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/validated-metadata/fir-1-on/trace.jsonl",
+      "-manifest",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/validated-metadata/fir-1-on/run.json",
+      "-trigger",
+      "genuine_far_fault",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p04/rejected-genuine-mode"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "expected_exit_code": 1,
+    "exit_code": 1,
+    "assertions_passed": true
+  }
+]

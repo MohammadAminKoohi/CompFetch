@@ -150,6 +150,10 @@ func (tlb *TLB) handleTranslationMiss(
 	if fetched {
 		tlb.topPort.Retrieve(now)
 		tracing.TraceReqReceive(req, tlb)
+		if tlb.NumHooks() > 0 {
+			tlb.InvokeHook(sim.HookCtx{Domain: tlb, Pos: vm.HookTLBMiss,
+				Item: vm.TLBObservation{Req: req, BottomReq: tlb.mshr.Query(req.PID, req.VAddr).reqToBottom}})
+		}
 		tracing.AddTaskStep(tracing.MsgIDAtReceiver(req, tlb), tlb, "miss")
 		return true
 	}
@@ -188,6 +192,10 @@ func (tlb *TLB) processTLBMSHRHit(
 
 	tlb.topPort.Retrieve(now)
 	tracing.TraceReqReceive(req, tlb)
+	if tlb.NumHooks() > 0 {
+		tlb.InvokeHook(sim.HookCtx{Domain: tlb, Pos: vm.HookTLBMerge,
+			Item: vm.TLBObservation{Req: req, BottomReq: mshrEntry.reqToBottom}})
+	}
 	tracing.AddTaskStep(tracing.MsgIDAtReceiver(req, tlb), tlb, "mshr-hit")
 
 	return true
@@ -235,6 +243,13 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 		tlb.bottomPort.Retrieve(now)
 		return true
 	}
+	mshrEntry := tlb.mshr.GetEntry(page.PID, page.VAddr)
+	// PID/VA identifies the merged population, not the outstanding transaction.
+	// Old replies can arrive after invalidation and a new miss for the same page.
+	if mshrEntry.reqToBottom == nil || rsp.RespondTo != mshrEntry.reqToBottom.ID {
+		tlb.bottomPort.Retrieve(now)
+		return true
+	}
 
 	setID := tlb.vAddrToSetID(page.VAddr)
 	set := tlb.Sets[setID]
@@ -245,7 +260,6 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 	set.Update(wayID, page)
 	set.Visit(wayID)
 
-	mshrEntry := tlb.mshr.GetEntry(rsp.Page.PID, rsp.Page.VAddr)
 	tlb.respondingMSHREntry = mshrEntry
 	mshrEntry.page = page
 
@@ -262,18 +276,19 @@ func (tlb *TLB) performCtrlReq(now sim.VTimeInSec) bool {
 		return false
 	}
 
-	item = tlb.controlPort.Retrieve(now)
-
+	var done bool
 	switch req := item.(type) {
 	case *FlushReq:
-		return tlb.handleTLBFlush(now, req)
+		done = tlb.handleTLBFlush(now, req)
 	case *RestartReq:
-		return tlb.handleTLBRestart(now, req)
+		done = tlb.handleTLBRestart(now, req)
 	default:
 		log.Panicf("cannot process request %s", reflect.TypeOf(req))
 	}
-
-	return true
+	if done {
+		tlb.controlPort.Retrieve(now)
+	}
+	return done
 }
 
 func (tlb *TLB) visit(setID, wayID int) {
@@ -306,6 +321,7 @@ func (tlb *TLB) handleTLBFlush(now sim.VTimeInSec, req *FlushReq) bool {
 	}
 
 	tlb.mshr.Reset()
+	tlb.respondingMSHREntry = nil
 	tlb.isPaused = true
 	return true
 }

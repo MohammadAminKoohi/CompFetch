@@ -1,0 +1,55 @@
+{
+  "Counts": {
+    "L2_tlb_miss": 3,
+    "demand_access": 3,
+    "migration_complete": 1,
+    "migration_start": 1,
+    "page_walk": 3,
+    "pte_map": 3,
+    "remote_access": 1,
+    "tlb_miss": 6
+  },
+  "Summary": {
+    "recorded": 0,
+    "observed_counts": null,
+    "recorded_counts": null,
+    "truncated": false,
+    "reason": "",
+    "unattributed": 0,
+    "links": 0,
+    "complete": true,
+    "far_faults_available": false
+  },
+  "Records": null,
+  "Latencies": [
+    760.9999999999999,
+    3906,
+    1064
+  ],
+  "EndNS": 7737.999999999999,
+  "Events": 16502,
+  "Memory": {
+    "Page": {
+      "PID": 30,
+      "PAddr": 8589938688,
+      "VAddr": 4096,
+      "PageSize": 4096,
+      "Valid": true,
+      "DeviceID": 2,
+      "Unified": true,
+      "IsMigrating": false,
+      "IsPinned": true
+    },
+    "Found": true,
+    "MigrationActive": false,
+    "CopyActive": false,
+    "QueuedCopies": 0,
+    "DrainACK": 0,
+    "ShootdownACK": 0,
+    "CopyACK": 0,
+    "RestartACK": 0,
+    "RDMARestartACK": 0
+  },
+  "Completions": 3,
+  "DataHash": "86524273d3013ce25dde92aaac863008f8b482a5b7a9429a851fc60b2ebc5260"
+}

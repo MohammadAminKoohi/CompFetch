@@ -1,0 +1,127 @@
+[
+  {
+    "label": "bounded-record-limit-final",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "./samples/libra-trace",
+      "-benchmark",
+      "fir",
+      "-size",
+      "1024",
+      "-num-gpus",
+      "2",
+      "-trace",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/bounded-record-limit-final",
+      "-max-records",
+      "1"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 1,
+    "expected_exit_code": 1,
+    "producer_exit_code": 2,
+    "wall_seconds": 0.8980105099981301,
+    "assertions_passed": true
+  },
+  {
+    "label": "bounded-link-limit-final",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "./samples/libra-trace",
+      "-benchmark",
+      "fir",
+      "-size",
+      "1024",
+      "-num-gpus",
+      "2",
+      "-trace",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/bounded-link-limit-final",
+      "-max-links",
+      "1"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 1,
+    "expected_exit_code": 1,
+    "producer_exit_code": 2,
+    "wall_seconds": 0.8102473899998586,
+    "assertions_passed": true
+  },
+  {
+    "label": "final-p2r-integrated",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^Test(P2.*|RepairR.*)$",
+      "-v",
+      "./research/libra",
+      "./driver/internal"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/final-focused-memory"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "wall_seconds": 3.7463476459997764
+  },
+  {
+    "label": "final-p2r-contracts",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestRepairR[12]",
+      "-v",
+      "./mem/vm/mmu",
+      "./mem/vm/tlb"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/final-focused-memory"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "wall_seconds": 0.4637964150024345
+  },
+  {
+    "label": "race-parser-final",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-race",
+      "./research/libra/trace"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit_code": 0,
+    "raw_log": "results/libra/p03/race-parser-final.log"
+  }
+]

@@ -1,0 +1,35 @@
+{
+  "architecture": "stock Tier-1 64-CU R9Nano, L1/L2 TLB, shared MMU, GPU-resident initialization",
+  "benchmark": "bfs",
+  "correct": true,
+  "engine_events": 1582250,
+  "evidence_class": "timed_mgpusim",
+  "final_ns": 308975,
+  "gpu_ids": [
+    1
+  ],
+  "graph": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/validated-metadata/bfs-1024.txt",
+  "max_links": 2000000,
+  "max_records": 400000,
+  "page_bytes": 4096,
+  "quiescent_ns": 308975,
+  "schema_version": 1,
+  "size": 1024,
+  "trace": {
+    "recorded": 0,
+    "observed_counts": null,
+    "recorded_counts": null,
+    "truncated": false,
+    "reason": "",
+    "unattributed": 0,
+    "links": 0,
+    "complete": true,
+    "far_faults_available": false
+  },
+  "trace_collection_error": null,
+  "trace_enabled": false,
+  "trace_validation_error": null,
+  "verification_ns": 0,
+  "wall_seconds": 5.579760004,
+  "workload_end_ns": 308975
+}

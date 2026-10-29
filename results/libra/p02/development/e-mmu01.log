@@ -1,0 +1,7 @@
+=== RUN   TestP2E_MMUQueue
+    memory_test.go:484: copy completes before triggering demand completes
+    memory_test.go:489: MMU does not expose destination translation before copy writes complete
+--- FAIL: TestP2E_MMUQueue (0.33s)
+FAIL
+FAIL	github.com/sarchlab/mgpusim/v3/research/libra	0.354s
+FAIL
