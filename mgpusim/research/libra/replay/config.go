@@ -147,6 +147,11 @@ func DecodeStrict(path string, v interface{}) error {
 	if len(b) > 32*1024*1024 {
 		return fmt.Errorf("JSON input exceeds 32MiB")
 	}
+	return decodeStrictBytes(b, v)
+}
+
+// decodeStrictBytes shares the existing duplicate/unknown-field validation.
+func decodeStrictBytes(b []byte, v interface{}) error {
 	d := json.NewDecoder(bytes.NewReader(b))
 	var walk func() error
 	walk = func() error {
@@ -186,10 +191,10 @@ func DecodeStrict(path string, v interface{}) error {
 		}
 		return nil
 	}
-	if e = walk(); e != nil {
+	if e := walk(); e != nil {
 		return e
 	}
-	if _, e = d.Token(); e != io.EOF {
+	if _, e := d.Token(); e != io.EOF {
 		return fmt.Errorf("trailing JSON")
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))

@@ -273,14 +273,26 @@ func (c *Connection) TraceFile(file, manifest, format string, cfg traceadapter.C
 // hypothetical ownership is supplied independently. It never changes records.
 type TraceOptions struct {
 	IgnoreObservedOwners bool
-	BeforeRecord         func(lt.Record) error
-	AfterLearning        func(lt.Record, mmp.Learning) error
-	AfterRecord          func(lt.Record) error
+	// Live observers conservatively withdraw locality evidence at admission,
+	// before the queued migration is sent. Default false preserves P6 results.
+	InvalidateOnMigrationTrigger bool
+	BeforeRecord                 func(lt.Record) error
+	AfterLearning                func(lt.Record, mmp.Learning) error
+	AfterRecord                  func(lt.Record) error
 }
 
 // TraceFileWithOptions retains strict parsing, actual MMP learning/predictions
 // and the existing Handoff path. Empty options preserve TraceFile behavior.
 func (c *Connection) TraceFileWithOptions(file, manifest, format string, cfg traceadapter.Config, options TraceOptions, visit func(Handoff) error) (traceadapter.Summary, error) {
+	return traceadapter.ReplayFileWithHooks(file, manifest, format, c.MMP, cfg, c.traceHooks(options), c.traceVisit(visit))
+}
+
+// NewTraceStream connects live records to the identical P4/P5/P6 record path.
+func (c *Connection) NewTraceStream(cfg traceadapter.Config, options TraceOptions, visit func(Handoff) error) (*traceadapter.Stream, error) {
+	return traceadapter.NewStream(c.MMP, cfg, c.traceHooks(options), c.traceVisit(visit))
+}
+
+func (c *Connection) traceHooks(options TraceOptions) traceadapter.Hooks {
 	hooks := traceadapter.Hooks{}
 	hooks.BeforeRecord = func(r lt.Record) error {
 		if options.BeforeRecord != nil {
@@ -298,7 +310,7 @@ func (c *Connection) TraceFileWithOptions(file, manifest, format string, cfg tra
 			owner := int(*r.OwnerAfter)
 			return c.Owner(ppc.Ownership{Page: key, Owner: &owner, Cause: s, Evidence: "p3_" + r.Type + "_owner_snapshot"})
 		}
-		if !options.IgnoreObservedOwners && r.Type == "migration_start" {
+		if !options.IgnoreObservedOwners && (r.Type == "migration_start" || options.InvalidateOnMigrationTrigger && r.Type == "migration_trigger") {
 			return c.Owner(ppc.Ownership{Page: key, Cause: s, Evidence: "p3_migration_in_progress_owner_unknown"})
 		}
 		if c.cfg.Monitoring && c.cfg.DemandProxy && r.Type == "demand_access" && r.Path != "instruction" {
@@ -323,7 +335,11 @@ func (c *Connection) TraceFileWithOptions(file, manifest, format string, cfg tra
 		return nil
 	}
 	hooks.AfterRecord = options.AfterRecord
-	return traceadapter.ReplayFileWithHooks(file, manifest, format, c.MMP, cfg, hooks, func(step traceadapter.Step) error {
+	return hooks
+}
+
+func (c *Connection) traceVisit(visit func(Handoff) error) func(traceadapter.Step) error {
+	return func(step traceadapter.Step) error {
 		if step.Prediction == nil {
 			return nil
 		}
@@ -335,5 +351,5 @@ func (c *Connection) TraceFileWithOptions(file, manifest, format string, cfg tra
 			return visit(h)
 		}
 		return nil
-	})
+	}
 }

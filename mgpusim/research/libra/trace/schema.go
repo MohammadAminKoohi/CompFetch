@@ -98,17 +98,12 @@ func (r Record) Validate() error {
 // permits constant-space duplicate detection. Same-time order is preserved.
 func Read(reader io.Reader, visit func(Record) error) error {
 	br := bufio.NewReaderSize(reader, 64*1024)
-	var previousID uint64
-	var previousTime float64
-	active := map[string]Record{}
-	roots := map[string]Record{}
-	downstream := map[string]bool{}
-	walks := map[string]Record{}
+	validator := NewValidator()
 	for line := 1; ; line++ {
 		raw, err := br.ReadSlice('\n')
 		if err == io.EOF && len(raw) == 0 {
-			if len(active) > 0 {
-				return fmt.Errorf("record %d: trace ends with pending migration", line)
+			if e := validator.Finish(); e != nil {
+				return fmt.Errorf("record %d: %w", line, e)
 			}
 			return nil
 		}
@@ -158,76 +153,101 @@ func Read(reader io.Reader, visit func(Record) error) error {
 		if e := dec.Decode(&r); e != nil {
 			return fail(e)
 		}
-		if e := r.Validate(); e != nil {
+		if e := validator.Process(r); e != nil {
 			return fail(e)
 		}
-		if r.EventID != previousID+1 {
-			return fail(fmt.Errorf("duplicate, missing, or reordered event_id"))
-		}
-		if r.Time < previousTime {
-			return fail(fmt.Errorf("decreasing simulation time"))
-		}
-		if r.Type == "demand_access" {
-			if r.RequestID != r.RootID {
-				return fail(fmt.Errorf("demand root/request mismatch"))
-			}
-			if _, exists := roots[r.RootID]; exists {
-				return fail(fmt.Errorf("duplicate demand request"))
-			}
-			if len(roots) >= 1000000 {
-				return fail(fmt.Errorf("parser root bound exceeded"))
-			}
-			roots[r.RootID] = r
-		} else {
-			root, ok := roots[r.RootID]
-			if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN || *root.Write != *r.Write {
-				return fail(fmt.Errorf("missing or inconsistent originating request"))
-			}
-		}
-		if r.Type == "tlb_miss" {
-			if len(downstream) >= 1000000 {
-				return fail(fmt.Errorf("parser transaction bound exceeded"))
-			}
-			downstream[*r.RelatedID] = true
-		}
-		if r.Type == "tlb_merge" && !downstream[*r.RelatedID] {
-			return fail(fmt.Errorf("merge has no observed downstream transaction"))
-		}
-		if r.Type == "page_walk" {
-			if !downstream[r.RequestID] {
-				return fail(fmt.Errorf("walk has no observed TLB miss"))
-			}
-			walks[r.RequestID] = r
-		}
-		if r.Type == "pte_map" {
-			w, ok := walks[r.RequestID]
-			if !ok || w.RootID != r.RootID {
-				return fail(fmt.Errorf("map has no matching walk"))
-			}
-			delete(walks, r.RequestID)
-		}
-		if r.Type == "migration_start" {
-			if _, ok := active[*r.RelatedID]; ok {
-				return fail(fmt.Errorf("duplicate migration start"))
-			}
-			if len(active) >= 4096 {
-				return fail(fmt.Errorf("too many pending migrations"))
-			}
-			active[*r.RelatedID] = r
-		}
-		if r.Type == "migration_complete" {
-			s, ok := active[*r.RelatedID]
-			if !ok || s.PID != r.PID || s.VPN != r.VPN || s.RootID != r.RootID {
-				return fail(fmt.Errorf("migration completion without matching start"))
-			}
-			delete(active, *r.RelatedID)
-		}
-		previousID = r.EventID
-		previousTime = r.Time
 		if visit != nil {
 			if e := visit(r); e != nil {
 				return fail(e)
 			}
 		}
 	}
+}
+
+// Validator is the same bounded causal validator used by Read, exposed for live
+// serial observation. It is fail-stop: discard it after any error.
+type Validator struct {
+	previousID           uint64
+	previousTime         float64
+	active, roots, walks map[string]Record
+	downstream           map[string]bool
+}
+
+func NewValidator() *Validator {
+	return &Validator{active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
+}
+func (v *Validator) Finish() error {
+	if len(v.active) > 0 {
+		return fmt.Errorf("trace ends with pending migration")
+	}
+	return nil
+}
+func (v *Validator) Process(r Record) error {
+	if e := r.Validate(); e != nil {
+		return e
+	}
+	if r.EventID != v.previousID+1 {
+		return fmt.Errorf("duplicate, missing, or reordered event_id")
+	}
+	if r.Time < v.previousTime {
+		return fmt.Errorf("decreasing simulation time")
+	}
+	if r.Type == "demand_access" {
+		if r.RequestID != r.RootID {
+			return fmt.Errorf("demand root/request mismatch")
+		}
+		if _, exists := v.roots[r.RootID]; exists {
+			return fmt.Errorf("duplicate demand request")
+		}
+		if len(v.roots) >= 1000000 {
+			return fmt.Errorf("parser root bound exceeded")
+		}
+		v.roots[r.RootID] = r
+	} else {
+		root, ok := v.roots[r.RootID]
+		if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN || *root.Write != *r.Write {
+			return fmt.Errorf("missing or inconsistent originating request")
+		}
+	}
+	if r.Type == "tlb_miss" {
+		if len(v.downstream) >= 1000000 {
+			return fmt.Errorf("parser transaction bound exceeded")
+		}
+		v.downstream[*r.RelatedID] = true
+	}
+	if r.Type == "tlb_merge" && !v.downstream[*r.RelatedID] {
+		return fmt.Errorf("merge has no observed downstream transaction")
+	}
+	if r.Type == "page_walk" {
+		if !v.downstream[r.RequestID] {
+			return fmt.Errorf("walk has no observed TLB miss")
+		}
+		v.walks[r.RequestID] = r
+	}
+	if r.Type == "pte_map" {
+		w, ok := v.walks[r.RequestID]
+		if !ok || w.RootID != r.RootID {
+			return fmt.Errorf("map has no matching walk")
+		}
+		delete(v.walks, r.RequestID)
+	}
+	if r.Type == "migration_start" {
+		if _, ok := v.active[*r.RelatedID]; ok {
+			return fmt.Errorf("duplicate migration start")
+		}
+		if len(v.active) >= 4096 {
+			return fmt.Errorf("too many pending migrations")
+		}
+		v.active[*r.RelatedID] = r
+	}
+	if r.Type == "migration_complete" {
+		s, ok := v.active[*r.RelatedID]
+		if !ok || s.PID != r.PID || s.VPN != r.VPN || s.RootID != r.RootID {
+			return fmt.Errorf("migration completion without matching start")
+		}
+		delete(v.active, *r.RelatedID)
+	}
+	v.previousID = r.EventID
+	v.previousTime = r.Time
+	return nil
 }

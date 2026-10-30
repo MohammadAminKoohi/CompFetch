@@ -5,9 +5,10 @@ standalone work, not approval for active LIBRA. P3 remains PARTIAL.
 
 The single Git root is this project. `akita/` and `mgpusim/` are ordinary tracked
 directories, not independent repositories or submodules. Branch `LIBRA`, parent
-`a7a0f860456d52b082a8dec9c9cf44015512eb30`. The checkpoint SHA and its parent/tree
-are recorded after committing in `results/libra/p07/checkpoint/commit.json`;
-the Phase 7 report also records that SHA. No tag or push is requested.
+`a7a0f860456d52b082a8dec9c9cf44015512eb30` → verified checkpoint
+`819781cb005fec69cde931134d7c4480c3a25d46`. The parent/tree and post-commit status
+are recorded in `results/libra/p07/checkpoint/commit.json`. This paragraph was
+updated after the commit, without amending it. No tag or push is requested.
 
 ## Review and preservation
 
@@ -48,5 +49,8 @@ host durations are in `results/libra/p07/checkpoint/commands.json`.
 
 Staging is selective and reviewed with `git diff --cached --stat` and
 `git diff --cached --check`. The resulting commit is the sole authorized checkpoint.
+The source/docs/script whitespace check passed; the full raw check reported only
+preserved CSV CRLF endings and intentional Markdown hard breaks in the user's
+Phase 6 instructions. Those historical bytes were not normalized.
 The full test logs remain at the stable local checkpoint path. Phase 7 source
 implementation begins only after the commit succeeds. No Phase 7 commit is authorized.

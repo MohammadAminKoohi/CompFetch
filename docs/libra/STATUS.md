@@ -1,5 +1,121 @@
 # LIBRA status
 
+**Current task: P7 independent revalidation and approved P7A design only.**
+Fresh P7 source review and full rerun PASS after a bounded replay-file integrity
+repair (pre/post hashes and separate named bindings). Source, test and evidence
+review: [07A-phase7-independent-review.md](07A-phase7-independent-review.md).
+Checkpoint/bundle publication precedes P7A diagnostics. P3 remains PARTIAL;
+no architectural feature or Phase8 is authorized. Historical P7 results follow.
+
+**Phase:** 7 — limited Tier-1 live read-only shadow integration.
+**Gate: P7 TIER1 SHADOW PASS.** Historical **P3 PARTIAL**, P4/P5/P6 PASS remain
+unchanged below. Genuine far faults and hardware counters remain unavailable.
+**Phase8 is NOT AUTHORIZED / NOT STARTED. STOP for review.**
+
+**Branch / commit / status:** `LIBRA`, approved P5/P6 checkpoint
+`819781cb005fec69cde931134d7c4480c3a25d46`, parent
+`a7a0f860456d52b082a8dec9c9cf44015512eb30`. One Git root owns both modules.
+The checkpoint committed66 reviewed intended files after both full suites and
+2/4-GPU FIR passed. ZIPs, generated binaries and large raw outputs were excluded;
+raw evidence remains in stable local paths with committed manifests. P7 work is
+uncommitted for review. No other commit, branch switch, GRIT merge, reset/stash,
+dependency upgrade or simulator architecture/timing change.
+
+**Connection demonstrated while Engine.Run is active:** real P3 CU/TLB/MMU
+observations → shared original traceadapter step → actual MMP learning → existing
+monitor/estimator → original Prediction → existing pipeline/PPC → unexecuted
+audit. GPU/CU/PID/root/request/related identity, VPN/page4096, time/order/counts
+and provenance retained. L2 data misses train; hits/L1/merges do not. One actual
+MMP/estimator/PPC per run. Synthetic logical triggers and stock migration proxy
+remain distinct from paper far faults. Native capacity/cost/count evidence stays
+unknown; optional local-send proxy is explicitly labeled, never HW evidence.
+
+**Actual positive path:** source estimate4 and requester estimate28, obtained
+through the existing monitors in controlled live fixtures, reach PPC intact;
+370*(28-4)=8880ns>4648ns proposes destination2. Two/four-GPU coordination and
+lowest-ID tie pass. Counted future candidates also reach PPC; missing owner
+explicitly defers. No physical action or success confirmation is issued. Existing
+PPC logical reservations/pending state are never simulator frame reservations.
+
+**All S01–S20 PASS for the approved Tier-1 shadow scope.** Five deterministic
+fixture repeats match data/page/PA/counters/2298ns/1716events and exact trace/frame/
+audit hashes. Repeated connections, null/deferral paths, generation replacement,
+pending/timeout/retry/dedup, process/workload reset, two actual FIR kernels,
+original dirty migration, 2/4-GPU remote reads, limits/writer/cancel tests pass.
+125 independent physical counter checks reconcile.38 saved controlled/benchmark
+captures have exact final-state and full audit parity through the P6 capture
+adapter, with additional repeat/two-kernel parity tests. Zero shadow-issued
+memory operations or PPC confirmations.
+
+**Final tests:**46 commands, every exit expected (one intentional incomplete
+FIR run);790 named PASS observations including repeats, no failing/skipped named
+checks. Complete Akita `go test -mod=readonly -count=1 ./...`:28 tested packages,
+21 without tests. MGPUSim same command separately:31/84. Focused race tests pass.
+Original P2E_MMUQueue, allocation rollback, R1/R2/TLB, P3 parser/source attribution,
+Figure8, duplicate-trigger-after-maintenance, all P5 connections and16 P6
+scenarios remain passing. Original FIR2/4 workload/verify/final ns:
+**12559/872/13431**, **15459/872/16331**, both CPU verifiers pass.
+
+**Real pilots:** FIR1024/2GPUs, Transpose128/2GPUs, BFS1024-node saved graph/1GPU
+all verify. Records4261/5144/86523; actual demand CUs4/4/11; total/data L2
+misses13/11,54/52,40/29. Native stock triggers0 → INSUFFICIENT_TRIGGER_EVIDENCE.
+Separate synthetic diagnostics:11/52/29 requests,21/158/57 candidates;
+proxy units16/8/528; zero real-workload proposals. No fake fault, prefetch
+accuracy/coverage, execution speedup or paper reproduction claim.
+
+**Timing:** raw FIR workload ns OFF[12537,12535,12559,12559,12554],
+trace[12559,12559,12559,12559,12558], native[12554,12558,12559,12554,12523].
+Actual kernel launch/GPU completion/driver receipt, verification/final/quiescent
+boundaries are separately recorded. Engine ordering first diverges at455ns;
+per-CU data and global L2 VPN/source sequences match in this small cohort.
+Dirty-control timing varies even in OFF/OFF experiments; exact causality remains
+unproven. Host JSONL overhead is separate from modeled time. No scheduler/tie/
+latency changes or performance significance claims.
+
+**Source inventory:** modified collector/schema, traceadapter, pipeline and strict
+JSON helper; new `research/libra/shadow/live.go`, `replay/shadow{,_files}.go`;
+opt-in `samples/libra-trace/main.go` wiring and new `roi.go`. New integrated,
+replay and ROI tests; existing memory_test constructor only is parameterized for
+4GPUs with all old assertions preserved. No Akita/driver/allocator/CU/CP/TLB/MMU/
+PMC/RDMA/builder/network/scheduler/GRIT production source changed. Original MMP,
+estimator and PPC algorithms remain unchanged. Full file list in the report.
+
+**Corrections within scope:** conservative pending-owner invalidation at stock
+trigger admission (legacy P6 default unchanged); unknown capacity snapshot null;
+strict sidecar rejects unrelated snapshots/extraneous maintenance flags. Each
+has preserved failing-first tests. Capacity refresh/range-variable test-provider
+bugs corrected without altering PPC. An invalid new dirty-time equality
+assumption was separated only after independent baseline variation evidence.
+
+**Commands:** from root, fresh destination:
+`python3 scripts/libra-phase7.py --out <new-cohort>` then
+`python3 scripts/libra-phase7-report.py --cohort <new-cohort> --out <new-summary>`.
+All runs use existing local Go/dependencies, readonly uncached resolution.
+
+**Artifacts:** [checkpoint](06-checkpoint.md), [contract](07-shadow-contract.md),
+[full integration report/S01–S20](07-shadow-integration.md),
+[action plan](07-architecture-action-plan.md),
+[final commands](../../results/libra/p07/validated-release-authoritative/commands.json),
+[summary](../../results/libra/p07/summary-final/analysis.json),
+[test matrix](../../results/libra/p07/summary-final/test-matrix.csv),
+[parity](../../results/libra/p07/summary-final/parity-summary.csv),
+[counters](../../results/libra/p07/summary-final/counter-reconciliation.csv),
+[workloads/times](../../results/libra/p07/summary-final/workload-summary.csv).
+`validated-release-authoritative/` is the final cohort; earlier p07 cohorts are
+preserved historical investigations. Original P2/2R/3/4/5/6 artifacts are preserved.
+
+**Remaining blockers:** authentic far faults/local counters; frame lifetime and
+reclamation; permanent pinning/repeated migration; proactive PTE-only executor;
+capacity/failure/admission protocol; CPU first touch; paper L3/per-GPU GMMUs,
+interconnect/SM/ISA/workload/baseline fidelity and timing uncertainty.
+
+**Recommendation:** review Phase7 and separately authorize only a bounded
+fault/mapping-visibility design audit with failing-first tests, coordinated with
+migration epochs. Full active LIBRA and paper reproduction remain blocked.
+**No Phase8 or architectural repairs are started. STOP after Phase7.**
+
+## Historical Phase 6 status (before checkpoint and Phase 7 authorization)
+
 **Phase:** 6 — connected, reproducible offline shadow replay.
 **Gate: P6 PASS — Offline shadow replay validated.** Historical P3 PARTIAL,
 P4 PASS and P5 PASS are preserved below. No authentic far fault or hardware

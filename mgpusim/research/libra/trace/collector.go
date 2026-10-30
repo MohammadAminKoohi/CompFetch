@@ -20,6 +20,11 @@ type Config struct {
 	Enabled              bool
 	MaxRecords, MaxLinks uint64
 	Writer               io.Writer
+	// OnRecord is an optional synchronous read-only listener. It runs under
+	// the collector lock on the serial event thread, after a successful write.
+	// Never call collector methods or issue simulator work from this callback.
+	// Errors make collection incomplete; they do not interrupt the simulator.
+	OnRecord func(Record) error
 }
 type Summary struct {
 	Recorded           uint64            `json:"recorded"`
@@ -310,6 +315,14 @@ func (c *Collector) emit(n node, kind, class string, level *string, before, afte
 	}
 	c.stats.Recorded++
 	c.stats.RecordedCounts[kind]++
+	if c.cfg.OnRecord != nil {
+		if err := c.cfg.OnRecord(r); err != nil {
+			c.err = err
+			c.stats.Truncated = true
+			c.stats.Reason = "observation listener error"
+			c.stopped = true
+		}
+	}
 }
 func (c *Collector) StartTask(t tracing.Task) {
 	c.mu.Lock()

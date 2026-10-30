@@ -102,11 +102,16 @@ func (f *fixture) check(ok bool, name string) {
 	f.t.Error(name)
 }
 func newFixture(t *testing.T, unified bool) *fixture {
+	return newFixtureGPUs(t, unified, 2)
+}
+
+// Parameterized admission preserves the original two-GPU fixture and assertions.
+func newFixtureGPUs(t *testing.T, unified bool, numGPUs int) *fixture {
 	f := &fixture{t: t, ops: map[mem.AccessReq]*operation{}, ids: map[string]*operation{}, ports: map[sim.Port]bool{}}
 	f.r = result{Test: t.Name(), Status: "PASS", PageBytes: pageBytes,
 		Boundary: "synthetic coalesced requests at stock CU vector port; real ROB/AT/TLB/MMU/cache/RDMA/DRAM/driver/CP/PMC; no ISA retirement claim",
 		Metrics:  map[string]interface{}{}}
-	f.p = runner.MakeR9NanoBuilder().WithNumGPU(2).WithLog2PageSize(12).Build()
+	f.p = runner.MakeR9NanoBuilder().WithNumGPU(numGPUs).WithLog2PageSize(12).Build()
 	f.ctx = f.p.Driver.Init()
 	if unified {
 		f.addr = f.p.Driver.AllocateUnifiedMemory(f.ctx, pageBytes)

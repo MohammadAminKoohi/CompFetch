@@ -99,96 +99,144 @@ func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) err
 	return ReplayWithHooks(reader, p, cfg, Hooks{}, visit)
 }
 
-// ReplayWithHooks connects count observations/live updates before prediction.
-func ReplayWithHooks(reader io.Reader, p *mmp.Predictor, cfg Config, hooks Hooks, visit func(Step) error) (Summary, error) {
-	s := Summary{EventCounts: map[string]uint64{}, L2ByPath: map[string]uint64{}}
+// Stream uses the very same per-record algorithm for live observation and replay.
+// It is serial and fail-stop: discard a failed session rather than reusing a prefix.
+type Stream struct {
+	p        *mmp.Predictor
+	cfg      Config
+	hooks    Hooks
+	visit    func(Step) error
+	summary  Summary
+	lastTime float64
+	failed   error
+}
+
+func NewStream(p *mmp.Predictor, cfg Config, hooks Hooks, visit func(Step) error) (*Stream, error) {
 	if err := cfg.Validate(); err != nil {
-		return s, err
+		return nil, err
 	}
 	if p == nil {
-		return s, fmt.Errorf("nil predictor")
+		return nil, fmt.Errorf("nil predictor")
 	}
-	err := lt.Read(reader, func(r lt.Record) error {
-		s.Records++
-		if s.Records > cfg.MaxRecords {
-			return fmt.Errorf("replay record bound exceeded")
+	return &Stream{p: p, cfg: cfg, hooks: hooks, visit: visit, summary: Summary{EventCounts: map[string]uint64{}, L2ByPath: map[string]uint64{}}}, nil
+}
+
+// Summary returns an independent observation snapshot.
+func (x *Stream) Summary() Summary {
+	b, _ := json.Marshal(x.summary)
+	var s Summary
+	_ = json.Unmarshal(b, &s)
+	return s
+}
+
+// Process never reads a future record. File replay additionally uses trace.Read
+// for complete originating-request and downstream/migration correlation checks.
+func (x *Stream) Process(r lt.Record) (err error) {
+	if x.failed != nil {
+		return x.failed
+	}
+	defer func() {
+		if err != nil {
+			x.failed = err
 		}
-		s.EventCounts[r.Type]++
-		if hooks.BeforeRecord != nil {
-			if err := hooks.BeforeRecord(r); err != nil {
-				return err
-			}
+	}()
+	if err = r.Validate(); err != nil {
+		return err
+	}
+	if r.EventID != x.summary.Records+1 || r.Time < x.lastTime {
+		return fmt.Errorf("live record identity/time order")
+	}
+	x.lastTime = r.Time
+	p, cfg, hooks, visit, s := x.p, x.cfg, x.hooks, x.visit, &x.summary
+
+	s.Records++
+	if s.Records > cfg.MaxRecords {
+		return fmt.Errorf("replay record bound exceeded")
+	}
+	s.EventCounts[r.Type]++
+	if hooks.BeforeRecord != nil {
+		if err := hooks.BeforeRecord(r); err != nil {
+			return err
 		}
-		// AfterRecord is an observation boundary after this record's learning,
-		// prediction and callback, including records excluded from learning.
-		// Run it explicitly on both paths so errors propagate without defers.
-		if r.Type == "migration_trigger" {
-			s.StockTriggerEvents++
-		}
-		miss := r.Type == "tlb_miss" && r.Level != nil && *r.Level == "L2"
-		if miss {
-			s.L2Misses++
-			s.L2ByPath[r.Path]++
-		}
-		if !cfg.selected(r.Path) {
-			if hooks.AfterRecord != nil {
-				return hooks.AfterRecord(r)
-			}
-			return nil
-		}
-		e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}
-		step := Step{Event: e, Path: r.Path}
-		if miss {
-			learning, err := p.ObserveTLBMiss(e)
-			if err != nil {
-				return err
-			}
-			if learning.Duplicate {
-				return fmt.Errorf("duplicate L2 learning request %q", r.RequestID)
-			}
-			step.Learning = &learning
-			s.Learned++
-			if learning.Skipped != "" {
-				s.UnrepresentableStrides++
-			}
-			if hooks.AfterLearning != nil {
-				if err := hooks.AfterLearning(r, learning); err != nil {
-					return err
-				}
-			}
-		}
-		var kind mmp.TriggerKind
-		if cfg.TriggerMode == StockTriggers && r.Type == "migration_trigger" {
-			kind = mmp.StockMigration
-		}
-		if cfg.TriggerMode == SyntheticFirstMiss && miss {
-			kind = mmp.Synthetic
-		}
-		if kind != "" {
-			prediction, err := p.TriggerPrediction(mmp.FaultTrigger{Event: e, Kind: kind})
-			if err != nil {
-				return err
-			}
-			step.Prediction = &prediction
-			s.OfferedTriggers++
-			if prediction.Suppressed {
-				s.Suppressed++
-			} else {
-				s.Requests++
-			}
-			s.Candidates += uint64(len(prediction.Candidates))
-		}
-		if visit != nil && (step.Learning != nil || step.Prediction != nil) {
-			if err := visit(step); err != nil {
-				return err
-			}
-		}
+	}
+	// AfterRecord is an observation boundary after this record's learning,
+	// prediction and callback, including records excluded from learning.
+	// Run it explicitly on both paths so errors propagate without defers.
+	if r.Type == "migration_trigger" {
+		s.StockTriggerEvents++
+	}
+	miss := r.Type == "tlb_miss" && r.Level != nil && *r.Level == "L2"
+	if miss {
+		s.L2Misses++
+		s.L2ByPath[r.Path]++
+	}
+	if !cfg.selected(r.Path) {
 		if hooks.AfterRecord != nil {
 			return hooks.AfterRecord(r)
 		}
 		return nil
-	})
-	return s, err
+	}
+	e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}
+	step := Step{Event: e, Path: r.Path}
+	if miss {
+		learning, err := p.ObserveTLBMiss(e)
+		if err != nil {
+			return err
+		}
+		if learning.Duplicate {
+			return fmt.Errorf("duplicate L2 learning request %q", r.RequestID)
+		}
+		step.Learning = &learning
+		s.Learned++
+		if learning.Skipped != "" {
+			s.UnrepresentableStrides++
+		}
+		if hooks.AfterLearning != nil {
+			if err := hooks.AfterLearning(r, learning); err != nil {
+				return err
+			}
+		}
+	}
+	var kind mmp.TriggerKind
+	if cfg.TriggerMode == StockTriggers && r.Type == "migration_trigger" {
+		kind = mmp.StockMigration
+	}
+	if cfg.TriggerMode == SyntheticFirstMiss && miss {
+		kind = mmp.Synthetic
+	}
+	if kind != "" {
+		prediction, err := p.TriggerPrediction(mmp.FaultTrigger{Event: e, Kind: kind})
+		if err != nil {
+			return err
+		}
+		step.Prediction = &prediction
+		s.OfferedTriggers++
+		if prediction.Suppressed {
+			s.Suppressed++
+		} else {
+			s.Requests++
+		}
+		s.Candidates += uint64(len(prediction.Candidates))
+	}
+	if visit != nil && (step.Learning != nil || step.Prediction != nil) {
+		if err := visit(step); err != nil {
+			return err
+		}
+	}
+	if hooks.AfterRecord != nil {
+		return hooks.AfterRecord(r)
+	}
+	return nil
+}
+
+// ReplayWithHooks connects count observations/live updates before prediction.
+func ReplayWithHooks(reader io.Reader, p *mmp.Predictor, cfg Config, hooks Hooks, visit func(Step) error) (Summary, error) {
+	x, err := NewStream(p, cfg, hooks, visit)
+	if err != nil {
+		return Summary{EventCounts: map[string]uint64{}, L2ByPath: map[string]uint64{}}, err
+	}
+	err = lt.Read(reader, x.Process)
+	return x.Summary(), err
 }
 
 // ReplayFile additionally requires the matching complete Phase 3 manifest.
