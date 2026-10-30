@@ -1,5 +1,44 @@
 # LIBRA status
 
+**Latest review gates: P7-Audit PASS; P7A-DESIGN PASS. STOP for approval.**
+Branch `LIBRA`. Verified P7 checkpoint:
+`8e7e05ee3430498c5b1f97a113a9938eecbede60`, parent
+`819781cb005fec69cde931134d7c4480c3a25d46`. Exactly53 reviewed intended files
+committed; ZIPs, binaries, unrelated archives and large raw outputs excluded.
+P7A tests/design/scripts and this status update remain uncommitted for review.
+
+Fresh P7 authoritative rerun:46 expected command outcomes,794 named PASS
+observations including repeats, all S01–S20 PASS within shadow scope,38 complete
+live/offline comparisons,125 independent physical-counter equalities. A bounded
+replay-file integrity bug was reproduced and repaired before the checkpoint:
+separate named trace/frame hash bindings and rehash after replay. No simulator
+protocol/policy/latency change. Compact ZIP: `results/libra/p07-review/p07-review.zip`,
+586212 bytes; manifest/CRC/deterministic-payload verification passes. Details:
+[independent review](07A-phase7-independent-review.md).
+
+P7A specifies all18 cases and state/interface/epoch/lifetime contracts. Final
+cohort16 commands:13 successful ordinary outcomes and3 intentional opt-in future
+failures, zero unexpected exits. Both full Go suites, prior repairs/algorithms,
+targeted races and FIR2/4 PASS. Existing1087 tracked module files hash unchanged.
+New diagnostics prove current remote mapping/coalescing and expose missing global
+allocation service, genuine faults and repeated movement. Another bounded test
+proves existing VA-only allocator reverse-map/Free ambiguity across PIDs; process-safe
+free/reuse remains BLOCKED, with no unapproved allocator repair.
+
+Design and exact evidence: [fault/visibility contract](07A-fault-visibility-contract.md),
+[18-case matrix and results](07A-architecture-test-matrix.md),
+[implementation order](07A-implementation-order.md), `results/libra/p07a/`.
+Recommended next **separately approved** task: default-OFF GPU-local demand visibility
+and authentic visibility-fault service for stationary GPU-resident pages, with
+strict lifetime limits; no physical policy action. Process-aware release, migration
+epochs/holders/retirement, pinning, PTE-only proactive execution, counter hardware,
+CPU backing, architecture fidelity and timing uncertainty remain unresolved.
+
+**Historical P3 remains PARTIAL. P7A-DESIGN PASS does not mean any new architecture
+works, or authorize Phase8.** No far-fault hardware, page-table redesign, reclamation,
+unpinning, scheduler/dependency/timing change or active LIBRA was implemented.
+The entries below preserve earlier phase reports and their then-current Git state.
+
 **Current task: P7 independent revalidation and approved P7A design only.**
 Fresh P7 source review and full rerun PASS after a bounded replay-file integrity
 repair (pre/post hashes and separate named bindings). Source, test and evidence
