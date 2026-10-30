@@ -1,0 +1,223 @@
+// Package ppc is LIBRA's standalone coordinator. Decisions are logical proposals,
+// never simulator allocations, mappings, transfers, or completed prefetches.
+package ppc
+
+import (
+	"encoding/json"
+	"fmt"
+	"math/big"
+	"sort"
+
+	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
+)
+
+// Duration and Costs require identical units and explicit evidence provenance.
+type Duration struct {
+	Value uint64
+	Unit  string
+}
+type Costs struct {
+	Remote, Migration Duration
+	Evidence          string
+}
+
+// Tier1DiagnosticCosts is the bounded P2R fixture, not universal calibration.
+func Tier1DiagnosticCosts() *Costs {
+	return &Costs{Remote: Duration{370, "ns"}, Migration: Duration{4648, "ns"}, Evidence: "p2r_bounded_serial_fixture"}
+}
+
+// Equation2 uses raw remote latency and exact signed wide arithmetic.
+func Equation2(c Costs, source, destination uint64) (string, bool, error) {
+	if e := c.validate(); e != nil {
+		return "", false, e
+	}
+	diff := new(big.Int).Sub(new(big.Int).SetUint64(destination), new(big.Int).SetUint64(source))
+	benefit := new(big.Int).Mul(new(big.Int).SetUint64(c.Remote.Value), diff)
+	return benefit.String(), benefit.Cmp(new(big.Int).SetUint64(c.Migration.Value)) > 0, nil
+}
+func (c Costs) validate() error {
+	if c.Remote.Unit != c.Migration.Unit || (c.Remote.Unit != "ns" && c.Remote.Unit != "ps" && c.Remote.Unit != "s") || c.Remote.Value == 0 || c.Migration.Value == 0 || c.Evidence == "" {
+		return fmt.Errorf("invalid same-unit cost evidence")
+	}
+	return nil
+}
+
+// Config scopes actual GPU IDs, bounded storage, and logical maintenance.
+type Config struct {
+	GPUs                              []int
+	CUs                               int
+	MaxVPN, CountMax                  uint64
+	MaxPages, MaxRequests, MaxActions int
+	DecayShift                        uint
+	Costs                             *Costs
+}
+
+func DefaultConfig() Config {
+	return Config{GPUs: []int{1, 2}, CUs: 64, MaxVPN: (1 << 36) - 1, CountMax: 255, MaxPages: 4096, MaxRequests: 100000, MaxActions: 100000, DecayShift: 1}
+}
+func (c Config) validate() error {
+	if len(c.GPUs) == 0 || len(c.GPUs) > 8 || c.CUs < 1 || c.CountMax == 0 || c.MaxPages < 1 || c.MaxRequests < 1 || c.MaxActions < 1 || c.DecayShift > 63 {
+		return fmt.Errorf("invalid coordinator bounds")
+	}
+	seen := map[int]bool{}
+	for _, g := range c.GPUs {
+		if g < 1 || seen[g] {
+			return fmt.Errorf("invalid GPU set")
+		}
+		seen[g] = true
+	}
+	if c.Costs != nil {
+		return c.Costs.validate()
+	}
+	return nil
+}
+
+// PageKey is never VPN alone: two PIDs may use unrelated physical pages.
+type PageKey struct{ PID, VPN uint64 }
+
+// Ownership is an observed/explicitly supplied snapshot, not a migration proposal.
+type Ownership struct {
+	Page       PageKey
+	Owner      *int
+	Cause      mmp.Cause
+	Evidence   string
+	Reassigned bool
+}
+
+// Capacity is supplied evidence. Free pages exclude confirmed consumption but
+// include pages reserved only by outstanding logical proposals.
+type Capacity struct {
+	GPU       int
+	FreePages *uint64
+	CanMap    *bool
+	Cause     mmp.Cause
+	Evidence  string
+}
+type capacityState struct {
+	Capacity
+	Reserved uint64
+}
+
+// Estimate keeps unknown distinct from known zero and preserves its provenance.
+type Estimate struct {
+	Value    *uint64
+	Evidence string
+	Monitor  *mmp.MonitorEvidence
+	Cause    mmp.Cause
+	CU       int
+}
+
+// Request keeps the actual MMP event/source and the per-page role.
+type Request struct {
+	Event       mmp.Event
+	Kind        mmp.TriggerKind
+	Page        PageKey
+	Speculative bool
+	Reported    *uint64
+	Invalidated string
+}
+type requestKey struct {
+	mmp.Source
+	Sequence uint64
+	ID       string
+	Kind     mmp.TriggerKind
+}
+
+// Action never implies actual movement or a completed PTE installation.
+type Action string
+
+const (
+	Migrate          Action = "migrate"
+	MapRemotePTEOnly Action = "map_remote_pte_only"
+	NoOp             Action = "noop"
+	Defer            Action = "defer"
+	Reject           Action = "reject"
+)
+
+// Decision preserves original triggering identity plus processing cause.
+type Decision struct {
+	ID                    string
+	Request               Request
+	Cause                 mmp.Cause
+	Action                Action
+	Reason                string
+	From                  *int
+	To                    int
+	Benefit               string
+	CostUnit              string
+	NeedsRequesterMapping bool
+	RelatedPending        string
+	UsedRequesterEstimate *uint64
+}
+
+// Batch is the exact multi-page handoff result, with duplicate requests explicit.
+type Batch struct {
+	Source                mmp.Source
+	Sequence              uint64
+	RequestID             string
+	Duplicate, Suppressed bool
+	Entries               []Decision
+}
+
+// Outcome confirms only logical/offline state unless its external evidence
+// establishes actual execution. This package never invokes a simulator.
+type Outcome struct {
+	DecisionID                      string
+	Page                            PageKey
+	Cause                           mmp.Cause
+	Status                          string
+	From, To                        int
+	Evidence                        string
+	SourceReleased, RequesterMapped bool
+}
+
+// OutcomeResult distinguishes success from stale/duplicate acknowledgements.
+type OutcomeResult struct {
+	Status  string
+	Owner   *int
+	Waiting int
+}
+
+// PageState is returned only as a deep-copy inspection snapshot.
+type PageState struct {
+	Page                       PageKey
+	Owner                      *int
+	OwnerEvidence              string
+	Revision                   uint64
+	Demands                    map[int]Estimate
+	RecentMigration, RecentUse bool
+	Pending                    *Decision
+	Waiting                    []Request
+	Mappings                   map[int]uint64
+}
+
+// Stats permits conservation checks without treating proposals as migrations.
+type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting uint64 }
+type record struct{ PageState }
+type requestRecord struct {
+	Fingerprint string
+	Batch       Batch
+}
+type terminal struct{ Status, Fingerprint string }
+
+func clone[T any](v T) T              { b, _ := json.Marshal(v); var out T; _ = json.Unmarshal(b, &out); return out }
+func stringJSON(v interface{}) string { b, _ := json.Marshal(v); return string(b) }
+func countCopy(v *uint64) *uint64 {
+	if v == nil {
+		return nil
+	}
+	n := *v
+	return &n
+}
+func ownerCopy(v *int) *int {
+	if v == nil {
+		return nil
+	}
+	n := *v
+	return &n
+}
+func keyOf(p mmp.Prediction) requestKey { return requestKey{p.Source, p.Sequence, p.RequestID, p.Kind} }
+func batchCause(p mmp.Prediction) mmp.Cause {
+	return mmp.Cause{Sequence: p.Sequence, TimeS: p.TimeS, ID: fmt.Sprintf("prediction:%d:%d:%d:%d:%s", p.PID, p.GPU, p.CU, p.Sequence, p.RequestID)}
+}
+func canonicalGPU(ids []int) []int { out := append([]int(nil), ids...); sort.Ints(out); return out }

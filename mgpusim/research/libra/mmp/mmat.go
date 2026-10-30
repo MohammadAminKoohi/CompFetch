@@ -32,7 +32,7 @@ type StrideSlot struct {
 
 // Way is functional MMAT state. AccessCount is the runtime-provided estimate,
 // NOT the number of TLB misses. Unknown estimates have AccessKnown=false.
-// MonitoringVPN is stored for checkpoint fidelity; Phase 4 does not update it.
+// Live monitoring updates only these estimate fields through monitor.go.
 type Way struct {
 	Valid         bool         `json:"valid"`
 	LastVPN       uint64       `json:"last_vpn"`
@@ -238,5 +238,10 @@ func (p *Predictor) Restore(state CUState) error {
 		return fmt.Errorf("MMAT context capacity exhausted")
 	}
 	p.contexts[state.Source] = cloneWays(state.Ways)
+	for k := range p.monitors {
+		if k.Source == state.Source {
+			delete(p.monitors, k)
+		}
+	}
 	return nil
 }

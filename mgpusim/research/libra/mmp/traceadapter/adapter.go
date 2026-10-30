@@ -84,10 +84,23 @@ type Summary struct {
 	Candidates             uint64            `json:"candidates"`
 }
 
+// Hooks are synchronous, optional Phase 5 observation boundaries. Nil hooks
+// preserve Phase 4 behavior. Records are never reordered or fabricated.
+type Hooks struct {
+	BeforeRecord  func(lt.Record) error
+	AfterLearning func(lt.Record, mmp.Learning) error
+	AfterRecord   func(lt.Record) error
+}
+
 // Replay preserves parser record order. A returned error makes the entire replay
 // unsuccessful; the predictor may contain a validated prefix and must be reset
 // before reuse. Callbacks never receive or inspect later trace records.
 func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) error) (Summary, error) {
+	return ReplayWithHooks(reader, p, cfg, Hooks{}, visit)
+}
+
+// ReplayWithHooks connects count observations/live updates before prediction.
+func ReplayWithHooks(reader io.Reader, p *mmp.Predictor, cfg Config, hooks Hooks, visit func(Step) error) (Summary, error) {
 	s := Summary{EventCounts: map[string]uint64{}, L2ByPath: map[string]uint64{}}
 	if err := cfg.Validate(); err != nil {
 		return s, err
@@ -101,6 +114,14 @@ func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) err
 			return fmt.Errorf("replay record bound exceeded")
 		}
 		s.EventCounts[r.Type]++
+		if hooks.BeforeRecord != nil {
+			if err := hooks.BeforeRecord(r); err != nil {
+				return err
+			}
+		}
+		// AfterRecord is an observation boundary after this record's learning,
+		// prediction and callback, including records excluded from learning.
+		// Run it explicitly on both paths so errors propagate without defers.
 		if r.Type == "migration_trigger" {
 			s.StockTriggerEvents++
 		}
@@ -110,6 +131,9 @@ func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) err
 			s.L2ByPath[r.Path]++
 		}
 		if !cfg.selected(r.Path) {
+			if hooks.AfterRecord != nil {
+				return hooks.AfterRecord(r)
+			}
 			return nil
 		}
 		e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}
@@ -126,6 +150,11 @@ func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) err
 			s.Learned++
 			if learning.Skipped != "" {
 				s.UnrepresentableStrides++
+			}
+			if hooks.AfterLearning != nil {
+				if err := hooks.AfterLearning(r, learning); err != nil {
+					return err
+				}
 			}
 		}
 		var kind mmp.TriggerKind
@@ -150,7 +179,12 @@ func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) err
 			s.Candidates += uint64(len(prediction.Candidates))
 		}
 		if visit != nil && (step.Learning != nil || step.Prediction != nil) {
-			return visit(step)
+			if err := visit(step); err != nil {
+				return err
+			}
+		}
+		if hooks.AfterRecord != nil {
+			return hooks.AfterRecord(r)
 		}
 		return nil
 	})
@@ -161,6 +195,11 @@ func Replay(reader io.Reader, p *mmp.Predictor, cfg Config, visit func(Step) err
 // Format "benchmark" means run.json; "controlled" means a P3 controlled test's
 // outcome JSON. Neither supplies future addresses or predictor training state.
 func ReplayFile(traceFile, manifestFile, format string, p *mmp.Predictor, cfg Config, visit func(Step) error) (Summary, error) {
+	return ReplayFileWithHooks(traceFile, manifestFile, format, p, cfg, Hooks{}, visit)
+}
+
+// ReplayFileWithHooks retains the original strict completeness/count contract.
+func ReplayFileWithHooks(traceFile, manifestFile, format string, p *mmp.Predictor, cfg Config, hooks Hooks, visit func(Step) error) (Summary, error) {
 	var manifest struct {
 		Correct   bool       `json:"correct"`
 		Enabled   bool       `json:"trace_enabled"`
@@ -196,7 +235,7 @@ func ReplayFile(traceFile, manifestFile, format string, p *mmp.Predictor, cfg Co
 		return Summary{}, err
 	}
 	defer f.Close()
-	s, err := Replay(f, p, cfg, visit)
+	s, err := ReplayWithHooks(f, p, cfg, hooks, visit)
 	if err != nil {
 		return s, err
 	}

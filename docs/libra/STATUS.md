@@ -1,5 +1,241 @@
 # LIBRA status
 
+**Phase:** 6 — connected, reproducible offline shadow replay.
+**Gate: P6 PASS — Offline shadow replay validated.** Historical P3 PARTIAL,
+P4 PASS and P5 PASS are preserved below. No authentic far fault or hardware
+counter support is implied. **Phase7 is NOT AUTHORIZED / NOT STARTED. STOP.**
+
+**Branch / HEAD / status:** LIBRA at
+`a7a0f860456d52b082a8dec9c9cf44015512eb30`, unchanged. Earlier P5 modifications
+remain uncommitted. P6 adds its standalone consumer/tests/scripts/docs/results;
+only the existing standalone adapter/pipeline and this STATUS change relative
+to entry. No commit/reset/stash/switch/GRIT merge, dependency, architecture,
+MMU/TLB/migration/allocator/scheduler or timing change. Initial5225 hashes,
+full status/diff/stashes and entry test commands are saved in p06/initial.json.
+
+**Connection:** strict P3 parser+complete manifest+explicit SHA256 pair → actual
+P4 MMP → existing P5 monitor/estimator/pipeline → actual Prediction into PPC →
+logical proposal → explicit outcome/Resume. Fresh objects per run. Root/related
+native identity stays in raw audit, joined by original event/request/time/source.
+No reconstructed LIBRA candidate list. Figure8 still exactly initiating0xa2,
+candidates[0xa3,0xa4,0xa6], all estimates28. Positive actual P3 adapter test retains
+PID14/GPU2/CU0/event3/request64648/VPN1/time7.52e-7s, separately supplied local
+counter28 and source estimate4, benefit8880ns, and explicit logical1→2 outcome.
+Native owner1 remains recorded in audit. No actual page or PTE moved.
+
+**Tests:** all P6-C01..C16 PASS; **66 named tests/subtests ×5**, zero failures/skips
+in the final focused cohort. Five same-input CLI repeats have byte-identical
+metrics, effective component configuration and full audit. The final runner
+executes **64 commands**, all expected exits:50 successful CLI runs, two deliberate
+fail-closed rejections, focused/race/regression/build commands. Both complete
+`go test -mod=readonly -count=1 ./...` suites pass separately: Akita28 tested
+packages/21 without tests; MGPUSim30 tested/84 without tests. Original P2R
+migration visibility, TLB correlation, allocation rollback, clean/dirty movement,
+P3 parser/attribution and all P4/P5 tests pass unchanged. Applicable race tests pass.
+
+**Fresh original FIR:** 2 GPUs workload/verification/final **12532/871/13403ns**;
+4 GPUs **15462/871/16333ns**. Both CPU verifiers pass. These are timed unmodified
+baselines only. Prior baseline variation persists; no LIBRA speedup or causal
+explanation of the small timing differences is claimed.
+
+**Observed trace matrix:** all five original FIR recordings plus MT/BFS consumed
+in none, stock, synthetic-first-miss and explicit local-send proxy modes. Data
+L2 events11/52/29; native stock triggers0. None/stock return
+INSUFFICIENT_TRIGGER_EVIDENCE. Synthetic sensitivity yields11/52/29 requests and
+21/158/57 future candidates, null counts and32/210/86 safe deferrals. Proxy admits
+local units16/8/528 and excludes remote632/432/0 and unknown-owner161/512/547.
+MT has16 actual count8 predictions; BFS7 count8/24/48 predictions reach PPC.
+All remain deferred for missing requester estimate/owner/cost; zero proposals
+is an evidence limitation. No synthetic trigger is silently substituted.
+
+**Scoring:** equal maximum candidate budget4, next8 selected L2 events on same
+GPU/PID; per-CU learning retained. Unique candidate episodes suppress overlapping
+reissues, initiating demand excluded, incomplete tails censored, Wilson95%
+descriptive intervals and exact denominators. FIR has no full scored episodes;
+MT32/56 and BFS18/31 hit/scored, separate from completed-prefetch metrics.
+Across distinct FIR recordings global order/time hashes differ; per-CU prediction
+sequences match. No authentic stream was sorted or normalized for processing.
+
+**Synthetic/policy results:** eleven explicit fixtures cover sequential,+16,−4,
+multiple regions/strides, two CUs/GPUs, fixed-seed irregular, shared-page ping-pong,
+stale checkpoint and connected coordination. Suitable stride fractions1.0,
+irregular0, stale-stride MMP20/121 versus next-page1.0. Common coordination model
+uses raw remote370ns/migration4648ns, conservative source retention and declared
+zero-service outcomes: no_migrate11840, on_touch5018, access_counter6128,
+actual LIBRA/PPC4648, exact simplified oracle4648ns. Short actual-P3
+counterfactual is unfavorable to LIBRA:5018 versus remote-only/oracle740ns.
+These are fixed-stream analytical costs, never GPU execution time or coverage.
+
+**Repairs discovered:** invalid CPU-as-GPU demand admission; optional time-window
+episode double-counting; omitted reusable demand-mapping accounting; default
+disabled host audit compatibility in the new wrapper; scoring/stride history
+across reused process/workload lifetimes. Fixed counterfactual scenarios require
+fresh runs at lifetime boundaries. Original failing
+reproducers and passing repairs remain in p06/. No older assertions weakened.
+
+**Files (all source/test/script/doc paths):**
+
+- Modified existing: `mgpusim/research/libra/pipeline/pipeline.go`, `mgpusim/research/libra/mmp/traceadapter/adapter.go`.
+- New consumer: `mgpusim/research/libra/replay/{config.go,runner.go,scoring.go,model.go,files.go,fixtures.go}`.
+- New consumer tests: `mgpusim/research/libra/replay/{connection_test.go,robustness_test.go,trace_bridge_test.go}`.
+- New CLI/tests: `mgpusim/cmd/libra-replay/{main.go,main_test.go}`.
+- Scripts: `scripts/libra-phase6.py`, `scripts/libra-phase6-report.py`.
+- Docs: `docs/libra/06-replay-contract.md`, `docs/libra/06-offline-analysis.md`, `docs/libra/06-integration-readiness.md`, this STATUS.
+- Raw fixtures, expected/measured outputs, commands, inventory and verification utility: `results/libra/p06/`.
+
+**Limits / next gate:** no genuine far faults/local hardware-counter interrupts,
+proactive PTE completion, safe old-frame reclamation, unpin/repeated movement,
+CPU first touch, paper L3/per-GPU GMMUs, calibrated NVLink/topology/SM equivalence,
+matched23 workloads or timed GRIT/Forest. Offline assumptions, sparse evidence,
+capacity coupling supported by the oracle and live timing uncertainty are explicit.
+The readiness report specifies twelve obstacles, affected source, smallest
+proposals, tests, phase gates and dependencies. It implements none of them.
+
+**Scientific classes:** synthetic_unit, observed_trace_shadow,
+analytical_counterfactual, offline_oracle_upper_bound and unmodified
+FIR timed_mgpusim_baseline. No prefetch accuracy/coverage or speedup claim.
+
+**Artifacts:** [contract](06-replay-contract.md), [offline report](06-offline-analysis.md),
+[integration readiness](06-integration-readiness.md),
+[final commands](../../results/libra/p06/validated-authoritative/commands.json),
+[test matrix](../../results/libra/p06/test-matrix.csv),
+[connections](../../results/libra/p06/connection-matrix.csv),
+[trace table](../../results/libra/p06/trace-summary.csv),
+[prediction denominators](../../results/libra/p06/prediction-summary.csv),
+[policy costs](../../results/libra/p06/policy-summary.csv),
+[analysis](../../results/libra/p06/analysis.json),
+[preservation](../../results/libra/p06/final-validation.json),
+[inventory](../../results/libra/p06/artifact-manifest.json).
+`validated-authoritative/` is authoritative; earlier cohorts are historical.
+
+**Recommendation:** review and separately authorize only a limited Tier-1
+Phase7 shadow task if desired. Complete paper-equivalent shadow and Phase8
+active timed prefetch require the documented architecture-enablement gate.
+**STOP after Phase6; no Phase7 or active integration implemented.**
+
+## Historical Phase 5 status (before Phase 6 authorization)
+
+**Phase:** 5 — standalone access estimator + PPC + validated MMP handoff.
+**Gate: P5 PASS — standalone estimator, MMP handoff, and PPC decisions validated.**
+The actual Phase 4 MMP is connected end to end, with all ten mandatory scenarios
+validated. Historical **P3 PARTIAL** remains unchanged. This gate validates a
+standalone functional model with labeled synthetic counters/offline send proxies;
+it does not establish hardware counters, genuine far faults or timed prefetching.
+**Phase 6 is NOT AUTHORIZED / NOT STARTED. STOP for review.**
+
+**Branch / commit / working tree:** `LIBRA` at
+`a7a0f860456d52b082a8dec9c9cf44015512eb30`. The user committed previous phases
+before this task. Entry worktree had only untracked Phase 5 instructions and
+`lll.zip`; this phase adds the files below and modifies four standalone MMP files
+plus this STATUS. No commit, reset, stash, branch switch, GRIT merge, dependency,
+architecture, simulator timing or migration-policy change. Prior evidence and
+all pre-existing test files remain byte-identical to the initial snapshot.
+
+| Connected Phase 5 capability | Result |
+| --- | --- |
+| Access estimator | PASS: explicit local evidence, threshold/residual accounting, stable monitor generations, saturation/aging, unknown vs known zero, bounded storage/reset |
+| Live MMP updates | PASS: authoritative existing way counts/provenance; LastVPN/strides/dedup/Triggered Table preserved; no live Restore |
+| Actual MMP → PPC | PASS: initiating and future candidates, original GPU/CU/PID/request/event, estimated count and provenance preserved |
+| Equation 2 | PASS: exact raw remote latency × (destination − source), strict >, same units, negative/equality/overflow cases |
+| PPC coordination | PASS: per-PID/VPN, 2/4/8-GPU argmax/ties, known/unknown state, logical first touch/PTE-only/migrate, owner changes only on explicit outcome |
+| Pending lifecycle | PASS: duplicate suppression, FIFO waiters/resume, success/failure/timeout/cancel, stale outcomes, capacity reservations, recent-move guard and maintenance |
+| Real P3 compatibility | PASS: strict complete manifests and actual data L2 learning; default estimates null → explicit defer; opt-in local-send proxy has distinct provenance |
+| Noninterference | PASS: disabled predictions byte-identical to archived Phase 4 FIR output, all original tests and baseline verifiers preserved |
+| Authentic hardware counter / far fault / active prefetch | UNAVAILABLE: no new simulator hooks, interrupts, PTE service, data movement or architectural trigger |
+
+**Exact connection:** PID17/GPU1/CU0 learns pages 100→101; monitoring VPN100,
+generation1 receives seven threshold samples ×4 = **28**. Actual request
+`request:1:17:5` (event5) initiates VPN101 and predicts 102–105; **all entries
+carry 28 through the real MMP into PPC**. Figure 8 remains exactly initiating
+0xa2, candidates **[0xa3,0xa4,0xa6]**, estimate28 on all four entries. For shared
+page (PID17,VPN101), GPU1 estimate4 / GPU2 estimate28 yields benefit
+**370×(28−4)=8880 ns > 4648 ns** and one logical 1→2 proposal. GPU2's local
+monitor page200 supplies its evidence; remote accesses to page101 are not counted
+as local. Owner remains1 until explicit offline success confirmation.
+
+**All ten mandatory scenarios PASS, five uncached runs each:** Figure8 bridge;
+live monitor path; actual-trace unknown; cross-GPU coordination; remote PTE-only;
+pending/duplicate lifecycle; causal prefix/no future leakage; noninterference;
+multi-candidate handling; accounting conservation. **19 machine-readable artifacts
+match byte-for-byte across all five independent runs.**
+
+**Commands and final results:**
+`python3 scripts/libra-phase5.py --out results/libra/p05/validated-complete`
+executes 15 commands, all exit0. **236 pure named tests/subtests; 26 connection
+named tests/subtests ×5; zero failures/skips.** This includes original P4 tests,
+Figure8 and duplicate-trigger-after-maintenance, plus the monitor-interleaved retry.
+`go test -mod=readonly -count=1 -race` passes across MMP, diagnostics/adapter,
+estimator, PPC and pipeline. Separately in `akita/` and `mgpusim/`, full
+`go test -mod=readonly -count=1 ./...` passes. Original P2/P2R MMU/TLB correlation,
+allocator rollback, clean/dirty migration and P3 attribution/parser tests pass.
+Full suite package totals: Akita28 tested/21 without tests; MGPUSim28 tested/84
+without tests. Fresh FIR workload/verification/final ns: **2 GPUs12559/872/13431;
+4 GPUs15461/872/16333**, both correct. Statement coverage MMP83.2%, diagnostic99.3%,
+adapter87.9%, estimator75.8%, PPC86.7%, pipeline76.9%; supplementary to exact state
+assertions. Natural baseline timing variation remains; no speedup comparison.
+
+**Actual unchanged P3 traces:** FIR total/data L2 misses13/11, Matrix Transpose
+54/52, BFS40/29. Native stock-trigger populations are zero. The controlled
+synthetic first-miss handoff check yields **32/210/86 page entries**, all unknown
+estimates and explicit `insufficient_requester_estimate` deferrals, zero proposals.
+The separate opt-in proxy observes 1648/2112/19049 data sends, admits **16/8/528**
+monitored local units, excludes unknown-owner161/512/547, remote632/432/0 and
+unmonitored839/1160/17974; samples4/2/132. Explicit synthetic post-trace probes
+verify actual MMP → PPC count handoffs **16/8/48** with real prior proxy evidence
+and authentic CU metadata. BFS48 is one selected way, not the total528.
+These probes add no P3 records or genuine far faults and make zero proposals.
+
+**Corrections discovered and fixed:** cross-component maintenance could partially
+age before rejecting stale order; workload accounting could wrap across process
+resets at extreme inputs; same-monitor retention wrongly reapplied acquisition
+distance after a long sequential stream; stale process reset could clear MMAT
+before PPC rejected it. Failing reproducers and repaired outputs are retained.
+Preflight, checked admission and retention fixes remain wholly standalone.
+Original tests were not edited, weakened or skipped.
+
+**Files changed (all paths):**
+
+- Modified existing MMP: `mgpusim/research/libra/mmp/{mmat.go,predictor.go,triggered_table.go,traceadapter/adapter.go}`.
+- New MMP extension/tests: `mgpusim/research/libra/mmp/{monitor.go,monitor_test.go}`.
+- New estimator/tests: `mgpusim/research/libra/estimator/{estimator.go,estimator_test.go}`.
+- New PPC/tests: `mgpusim/research/libra/ppc/{types.go,coordinator.go,lifecycle.go,coordinator_test.go,robustness_test.go}`.
+- New composition/tests: `mgpusim/research/libra/pipeline/{pipeline.go,connection_test.go,maintenance_test.go,trace_test.go}`.
+- Scripts: `scripts/libra-phase5.py`, `scripts/libra-phase5-report.py`.
+- Documentation: `docs/libra/05-component-contract.md`, `docs/libra/05-ppc-spec.md`, this STATUS.
+- Raw commands, inputs, machine-readable connection/audit artifacts, reports and preservation utility: `results/libra/p05/`.
+
+**Assumptions / remaining blockers:** threshold4 and first learned monitor page
+are named functional assumptions; acquisition uses strict <512, retention lasts
+until replacement/explicit reset. Count bound255 follows IV-B's 8-bit field;
+IV-F's 10-bit wording remains documented. Default cost/capacity/owner/count evidence
+is unknown. Supplied 370/4648 ns are bounded Tier-1 diagnostics; 302 ns incremental
+penalty and the earlier15.3907 ratio are not silently used for paper Equation2.
+Genuine local-counter interrupts/far faults, retained source-frame lifetime,
+permanent pinning, CPU residency/first touch, proactive PTE-only prefetch, L3/
+per-GPU GMMUs and paper topology remain unresolved. Global timing uncertainty
+and sparse real miss/trigger populations remain; none is fixed by logical outcomes.
+
+**Scientific classification:** synthetic unit/connection state machines; offline
+observed data-send proxies; fresh timed original FIR regressions only. No timed
+LIBRA, completed prefetches, paper accuracy/coverage or kernel speedups are claimed.
+
+**Artifacts:** [component contract](05-component-contract.md),
+[Phase 5 specification](05-ppc-spec.md),
+[final commands](../../results/libra/p05/validated-complete/commands.json),
+[test matrix](../../results/libra/p05/test-matrix.csv),
+[connection matrix](../../results/libra/p05/connection-summary.csv),
+[trace summary](../../results/libra/p05/trace-summary.csv),
+[analysis](../../results/libra/p05/analysis.json),
+[preservation](../../results/libra/p05/final-validation.json),
+[inventory](../../results/libra/p05/artifact-manifest.json).
+Earlier cohorts are historical debugging evidence; `validated-complete/` is final.
+
+**Next recommendation:** Phase 5 core and handoff are validated for a future
+Phase 6 offline shadow-replay task **only after explicit approval**. Timed LIBRA
+integration remains blocked. **STOP; no Phase 6 or active prefetching implemented.**
+
+## Historical Phase 4 status (before Phase 5 authorization)
+
 **Phase:** 4 — complete standalone MMAT/MMP implemented and validated.
 **Gate: P4 PASS — Standalone LIBRA MMP validated.**
 **Standalone prediction validated; authentic far-fault integration and timed

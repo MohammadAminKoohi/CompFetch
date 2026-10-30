@@ -27,8 +27,9 @@ type FaultTrigger struct {
 // Candidate is a proposal, never a completed/prefetched/migrated page.
 // EstimatedAccesses=nil means the Phase 5 runtime estimate is unavailable.
 type Candidate struct {
-	VPN               uint64  `json:"vpn"`
-	EstimatedAccesses *uint64 `json:"estimated_accesses"`
+	VPN               uint64           `json:"vpn"`
+	EstimatedAccesses *uint64          `json:"estimated_accesses"`
+	EstimateEvidence  *MonitorEvidence `json:"estimate_evidence,omitempty"`
 }
 
 // StridePrediction retains exact probability operands as well as display value.
@@ -61,14 +62,18 @@ type missKey struct {
 // Predictor serializes state access for race safety. Callers must still provide
 // causal input order: racing goroutines do not establish deterministic order.
 type Predictor struct {
-	mu        sync.Mutex
-	cfg       Config
-	contexts  map[Source][]Way
-	tables    map[int]*triggeredTable
-	seen      map[missKey]uint64
-	last      *Event
-	lastStage int
-	epoch     uint64
+	mu               sync.Mutex
+	cfg              Config
+	contexts         map[Source][]Way
+	tables           map[int]*triggeredTable
+	seen             map[missKey]uint64
+	last             *Event
+	lastStage        int
+	epoch            uint64
+	monitors         map[wayKey]*monitorState
+	monitorWatermark *Cause
+	monitorSerial    uint64
+	monitorUpdates   map[string]AccessUpdate
 }
 
 // New validates the immutable configuration and creates an empty predictor.
@@ -93,6 +98,13 @@ func (p *Predictor) order(e Event, stage int) error {
 		if e.Sequence == p.last.Sequence && (e != *p.last || stage < p.lastStage) {
 			return fmt.Errorf("inconsistent or reversed same-event order")
 		}
+	}
+	// Monitor calls do not replace the last learning/trigger identity. The
+	// latest completed trigger may be retried after a later monitor update:
+	// it is suppressed without regenerating output from newer evidence.
+	retry := stage == 1 && p.last != nil && e == *p.last && p.lastStage == 1
+	if !retry && p.monitorWatermark != nil && (e.Sequence < p.monitorWatermark.Sequence || e.TimeS < p.monitorWatermark.TimeS) {
+		return fmt.Errorf("event precedes monitor evidence")
 	}
 	return nil
 }
@@ -127,6 +139,9 @@ func (p *Predictor) ObserveTLBMiss(e Event) (Learning, error) {
 		p.contexts[e.Source] = w
 	}
 	r := p.learn(w, e.VPN)
+	if r.Allocated {
+		p.invalidateMonitor(e.Source, r.Way)
+	}
 	p.seen[k] = e.VPN
 	p.commit(e, 0)
 	return r, nil
@@ -174,7 +189,11 @@ func (p *Predictor) TriggerPrediction(t FaultTrigger) (Prediction, error) {
 			estimate = &v
 		}
 	}
-	r.Initiating = &Candidate{VPN: t.VPN, EstimatedAccesses: estimate}
+	var proof *MonitorEvidence
+	if i >= 0 && estimate != nil {
+		proof = p.monitorEvidence(t.Source, i)
+	}
+	r.Initiating = &Candidate{VPN: t.VPN, EstimatedAccesses: estimate, EstimateEvidence: proof}
 	if i < 0 || w[i].Total == 0 {
 		return r, nil
 	}
@@ -211,7 +230,7 @@ func (p *Predictor) TriggerPrediction(t FaultTrigger) (Prediction, error) {
 				n := *estimate
 				access = &n
 			}
-			r.Candidates = append(r.Candidates, Candidate{VPN: v, EstimatedAccesses: access})
+			r.Candidates = append(r.Candidates, Candidate{VPN: v, EstimatedAccesses: access, EstimateEvidence: p.copyEvidence(proof)})
 		}
 	}
 	sort.Slice(r.Candidates, func(i, j int) bool { return r.Candidates[i].VPN < r.Candidates[j].VPN })

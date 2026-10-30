@@ -58,6 +58,16 @@ func (p *Predictor) ResetProcess(pid uint64) {
 			delete(p.seen, k)
 		}
 	}
+	for k := range p.monitors {
+		if k.Source.PID == pid {
+			delete(p.monitors, k)
+		}
+	}
+	for id, u := range p.monitorUpdates {
+		if u.Token.Source.PID == pid {
+			delete(p.monitorUpdates, id)
+		}
+	}
 	for gpu, t := range p.tables {
 		kept := t.order[:0]
 		for _, k := range t.order {
@@ -84,4 +94,8 @@ func (p *Predictor) Reset() {
 	p.last = nil
 	p.epoch = 0
 	p.lastStage = 0
+	p.monitors = nil
+	p.monitorUpdates = nil
+	p.monitorWatermark = nil
+	// Never reuse a token generation, even across workload resets.
 }
