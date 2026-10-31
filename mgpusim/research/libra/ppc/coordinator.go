@@ -155,7 +155,7 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 	c.stats.Batches++
 	out := Batch{Source: p.Source, Sequence: p.Sequence, RequestID: p.RequestID, Entries: []Decision{}}
 	reject := func(e error) (Batch, error) { c.stats.RejectedBatches++; return out, e }
-	if !c.gpu(p.GPU) || p.CU < 0 || p.CU >= c.cfg.CUs || p.PID == 0 || p.RequestID == "" || (p.Kind != mmp.Synthetic && p.Kind != mmp.StockMigration) {
+	if !c.gpu(p.GPU) || p.CU < 0 || p.CU >= c.cfg.CUs || p.PID == 0 || p.RequestID == "" || mmp.ValidateTriggerEvidence(p.Event, p.Kind, p.Visibility) != nil {
 		return reject(fmt.Errorf("invalid prediction identity/source"))
 	}
 	stamp := batchCause(p)

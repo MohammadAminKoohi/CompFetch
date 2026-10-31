@@ -96,7 +96,7 @@ func NewShadowSession(ctx context.Context, cfg ShadowConfig, emit func(pipeline.
 	if cfg.Mode != "native_observed" && cfg.Mode != "controlled_diagnostic" {
 		return nil, fmt.Errorf("unsupported shadow mode")
 	}
-	if (cfg.Mode == "native_observed" && cfg.Trace.TriggerMode != traceadapter.StockTriggers) || (cfg.Mode == "controlled_diagnostic" && cfg.Trace.TriggerMode != traceadapter.SyntheticFirstMiss) {
+	if (cfg.Mode == "native_observed" && cfg.Trace.TriggerMode != traceadapter.StockTriggers && cfg.Trace.TriggerMode != traceadapter.VisibilityTriggers) || (cfg.Mode == "controlled_diagnostic" && cfg.Trace.TriggerMode != traceadapter.SyntheticFirstMiss) {
 		return nil, fmt.Errorf("shadow mode/trigger mismatch")
 	}
 	if cfg.Proxy && cfg.Estimator.Label != mmp.Tier1DemandProxy {

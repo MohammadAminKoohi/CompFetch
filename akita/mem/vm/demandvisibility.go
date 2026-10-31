@@ -1,0 +1,365 @@
+package vm
+
+import (
+	"fmt"
+	"math"
+	"sort"
+	"sync"
+)
+
+// DemandVisibilityConfig enables no behavior until explicitly installed on a
+// cold, serial platform. Latency is MMU cycles, not a calibrated paper constant.
+type DemandVisibilityConfig struct {
+	GPUs, MaxPages, MaxServices, MaxWaiters, MaxRequests int
+	LatencyCycles                                        int
+}
+
+func DefaultDemandVisibilityConfig(gpus int) DemandVisibilityConfig {
+	return DemandVisibilityConfig{gpus, 256, 16, 64, 10000, 32}
+}
+
+// VisibilityToken names an immutable stationary mapping and its permitted access.
+// Generations are service-owned lifetimes, not claimed migration/frame epochs.
+type VisibilityToken struct {
+	Allocation, Mapping                                     uint64
+	PID                                                     PID
+	VAddr, PAddr, PageBytes, Owner, Incarnation, Generation uint64
+	Writable                                                bool
+}
+
+// VisibilityProof is actual admitted-service evidence. Token=nil explicitly
+// denotes unavailable allocation evidence for a correlated negative response.
+type VisibilityProof struct {
+	Token     *VisibilityToken `json:"token"`
+	Requester uint64           `json:"requester_gpu"`
+	RequestID string           `json:"translation_request_id"`
+	ServiceID string           `json:"service_id"`
+	Status    string           `json:"status"`
+	Missing   bool             `json:"requester_was_absent"`
+}
+
+func (p VisibilityProof) ValidateFault(pid PID, vpn, gpu uint64, request string) error {
+	t := p.Token
+	if t != nil && (t.Allocation == 0 || t.Mapping != 1) {
+		return fmt.Errorf("missing or unsupported native binding lifetime")
+	}
+	if pid == 0 || request == "" || gpu < 1 || gpu > 8 || t == nil || t.PID != pid || t.PageBytes != 4096 || t.VAddr%4096 != 0 || t.VAddr/4096 != vpn || t.PAddr == 0 || t.PAddr%4096 != 0 || t.Owner < 1 || t.Owner > 8 || t.Owner == gpu || t.Incarnation == 0 || t.Generation == 0 || p.Requester != gpu || p.RequestID != request || p.ServiceID == "" || !p.Missing || p.Status != "absent_admitted" {
+		return fmt.Errorf("invalid Tier-1 visibility-fault proof")
+	}
+	return nil
+}
+
+type visibilityKey struct {
+	pid     PID
+	va, gpu uint64
+}
+type visibilityPage struct {
+	token          VisibilityToken
+	ready, holders map[uint64]bool
+}
+type visibilityPending struct {
+	key       visibilityKey
+	proof     VisibilityProof
+	req       []*TranslationReq
+	remaining int
+}
+
+// DemandVisibility owns only stationary translation readiness and finite service.
+// It never allocates/copies memory, executes PPC, or emits simulator observations.
+type DemandVisibility struct {
+	started                                                  bool
+	mu                                                       sync.Mutex
+	pt                                                       PageTable
+	cfg                                                      DemandVisibilityConfig
+	pages                                                    map[visibilityKey]*visibilityPage
+	inc                                                      map[PID]uint64
+	sealed                                                   map[PID]bool
+	queue                                                    []*visibilityPending
+	done                                                     map[string]bool
+	serial                                                   uint64
+	waiters                                                  int
+	Faults, Grants, Completed, Failures, Retries, Duplicates uint64
+}
+
+func NewDemandVisibility(pt PageTable, cfg DemandVisibilityConfig) (*DemandVisibility, error) {
+	if cfg.GPUs < 1 || cfg.GPUs > 8 || cfg.MaxPages < 1 || cfg.MaxPages > 4096 || cfg.MaxServices < 1 || cfg.MaxServices > 256 || cfg.MaxWaiters < cfg.MaxServices || cfg.MaxWaiters > 4096 || cfg.MaxRequests < cfg.MaxWaiters || cfg.MaxRequests > 1000000 || cfg.LatencyCycles < 1 || cfg.LatencyCycles > 100000 {
+		return nil, fmt.Errorf("invalid bounded visibility configuration")
+	}
+	concrete, ok := pt.(*pageTableImpl)
+	if !ok || concrete.mutationGuard != nil {
+		return nil, fmt.Errorf("visibility requires unguarded stock page table")
+	}
+	v := &DemandVisibility{pt: pt, cfg: cfg, pages: map[visibilityKey]*visibilityPage{}, inc: map[PID]uint64{}, sealed: map[PID]bool{}, done: map[string]bool{}}
+	concrete.mutationGuard = v.CheckMutation
+	return v, nil
+}
+
+func (v *DemandVisibility) RegisterPage(pid PID, va uint64, writable bool) (VisibilityToken, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.started {
+		return VisibilityToken{}, fmt.Errorf("registration is cold setup only; CU admission has started")
+	}
+	if pid == 0 || va%4096 != 0 || len(v.pages) >= v.cfg.MaxPages || v.serial == math.MaxUint64 {
+		return VisibilityToken{}, fmt.Errorf("invalid registration or bound")
+	}
+	key := visibilityKey{pid, va, 0}
+	if _, ok := v.pages[key]; ok {
+		return VisibilityToken{}, fmt.Errorf("page already registered")
+	}
+	p, ok := v.pt.Find(pid, va)
+	if !ok || !p.Valid || p.Unified || p.IsMigrating || p.IsPinned || p.PageSize != 4096 || p.PAddr%4096 != 0 || p.DeviceID < 1 || p.DeviceID > uint64(v.cfg.GPUs) {
+		return VisibilityToken{}, fmt.Errorf("unsupported stationary page")
+	}
+	binding := v.pt.(*pageTableImpl).binding(pid, va)
+	if binding.allocation == 0 || binding.version != 1 {
+		return VisibilityToken{}, fmt.Errorf("remapped or reused mapping not supported")
+	}
+	if v.inc[pid] == 0 {
+		if len(v.inc) >= v.cfg.MaxPages {
+			return VisibilityToken{}, fmt.Errorf("process bound")
+		}
+		v.inc[pid] = 1
+	}
+	v.serial++
+	t := VisibilityToken{PID: pid, VAddr: va, PAddr: p.PAddr, PageBytes: 4096, Owner: p.DeviceID, Incarnation: v.inc[pid], Generation: v.serial, Writable: writable, Allocation: binding.allocation, Mapping: binding.version}
+	v.pages[key] = &visibilityPage{t, map[uint64]bool{p.DeviceID: true}, map[uint64]bool{}}
+	return t, nil
+}
+
+// CheckMutation rejects release/remap even after service completion: real holder
+// invalidation is not implemented. Callers must not turn this error into success.
+func (v *DemandVisibility) CheckMutation(pid PID, va uint64) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if _, ok := v.pages[visibilityKey{pid, va, 0}]; ok {
+		return fmt.Errorf("stationary visibility registration protects page; lifecycle unsupported")
+	}
+	return nil
+}
+
+// ResetProcess is supported only when no translation has been granted and no
+// service is pending. This deliberately excludes resetting live TLB holders.
+func (v *DemandVisibility) ResetProcess(pid PID) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.started {
+		return fmt.Errorf("reset is cold setup only; real holder invalidation is not implemented")
+	}
+	if v.inc[pid] == 0 || v.inc[pid] == math.MaxUint64 {
+		return fmt.Errorf("invalid process lifetime")
+	}
+	if v.sealed[pid] {
+		return fmt.Errorf("process has admitted CU/translation requests; reset requires unimplemented invalidation")
+	}
+	for _, s := range v.queue {
+		if s.key.pid == pid {
+			return fmt.Errorf("process has pending visibility service")
+		}
+	}
+	for k, p := range v.pages {
+		if k.pid == pid && len(p.holders) > 0 {
+			return fmt.Errorf("process has granted translation holders")
+		}
+	}
+	for k := range v.pages {
+		if k.pid == pid {
+			delete(v.pages, k)
+		}
+	}
+	v.inc[pid]++
+	return nil
+}
+
+// SealProcess closes reset admission as soon as a CU sends any real request,
+// including requests still in ROB/AT/network before reaching the MMU.
+func (v *DemandVisibility) SealProcess(pid PID) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.started = true
+	if v.inc[pid] > 0 {
+		v.sealed[pid] = true
+	}
+}
+
+func (v *DemandVisibility) current(req *TranslationReq) (*visibilityPage, string) {
+	// Unknown processes are unsupported without touching the stock page table's
+	// lazy process-table creation; rejected traffic cannot grow that namespace.
+	if v.inc[req.PID] == 0 {
+		return nil, "unregistered_or_unsupported"
+	}
+	p, ok := v.pt.Find(req.PID, req.VAddr)
+	if !ok {
+		return nil, "global_unallocated"
+	}
+	r := v.pages[visibilityKey{req.PID, req.VAddr, 0}]
+	if r == nil {
+		return nil, "unregistered_or_unsupported"
+	}
+	t := r.token
+	binding := v.pt.(*pageTableImpl).binding(req.PID, req.VAddr)
+	if binding.allocation != t.Allocation || binding.version != t.Mapping {
+		return nil, "stale_or_unsupported_mapping"
+	}
+	if !p.Valid || p.Unified || p.IsMigrating || p.IsPinned || p.PAddr != t.PAddr || p.DeviceID != t.Owner || p.PageSize != t.PageBytes || v.inc[req.PID] != t.Incarnation {
+		return nil, "stale_or_unsupported_mapping"
+	}
+	if req.DeviceID < 1 || req.DeviceID > uint64(v.cfg.GPUs) {
+		return nil, "invalid_requester"
+	}
+	if req.Write && !t.Writable {
+		return nil, "write_permission"
+	}
+	return r, ""
+}
+
+// Admit returns ready/pending/retry/failure/duplicate. Caller retains its walker
+// on retry. Only a newly admitted absent service returns a fault proof.
+func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.started = true
+	if v.inc[req.PID] > 0 {
+		v.sealed[req.PID] = true
+	}
+	if v.done[req.ID] {
+		v.Duplicates++
+		return "duplicate", nil
+	}
+	r, why := v.current(req)
+	if why != "" {
+		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: why}
+	}
+	if len(v.done)+v.waiters >= v.cfg.MaxRequests {
+		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "request_ledger_bound"}
+	}
+	t := r.token
+	if r.ready[req.DeviceID] {
+		return "ready", &VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, Status: "ready"}
+	}
+	k := visibilityKey{req.PID, req.VAddr, req.DeviceID}
+	for _, s := range v.queue {
+		if s.key != k {
+			continue
+		}
+		for _, q := range s.req {
+			if q.ID == req.ID {
+				return "pending", nil
+			}
+		}
+		if v.waiters >= v.cfg.MaxWaiters {
+			v.Retries++
+			return "retry", nil
+		}
+		s.req = append(s.req, req)
+		v.waiters++
+		return "pending", nil
+	}
+	if len(v.queue) >= v.cfg.MaxServices || v.waiters >= v.cfg.MaxWaiters {
+		v.Retries++
+		return "retry", nil
+	}
+	if v.serial == math.MaxUint64 {
+		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "generation_exhausted"}
+	}
+	v.serial++
+	p := VisibilityProof{&t, req.DeviceID, req.ID, fmt.Sprintf("visibility-%d", v.serial), "absent_admitted", true}
+	v.queue = append(v.queue, &visibilityPending{k, p, []*TranslationReq{req}, v.cfg.LatencyCycles})
+	v.waiters++
+	v.Faults++
+	return "pending", &p
+}
+
+// Tick advances only inside actual MMU ticks; no wall time or fabricated time.
+func (v *DemandVisibility) Tick() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	progress := false
+	for _, s := range v.queue {
+		if s.remaining > 0 {
+			s.remaining--
+			progress = true
+		}
+	}
+	return progress
+}
+
+// Next responds only after latency and caller response-buffer admission. Holder
+// registration precedes the ready ACK; one grant event represents one service.
+func (v *DemandVisibility) Next() (*TranslationReq, VisibilityProof, bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for i, s := range v.queue {
+		if s.remaining != 0 {
+			continue
+		}
+		r := v.pages[visibilityKey{s.key.pid, s.key.va, 0}]
+		q := s.req[0]
+		p := s.proof
+		p.RequestID = q.ID
+		p.Status = "ready_grant"
+		first := !r.ready[q.DeviceID]
+		r.ready[q.DeviceID] = true
+		r.holders[q.DeviceID] = true
+		if first {
+			v.Grants++
+		}
+		v.done[q.ID] = true
+		v.Completed++
+		v.waiters--
+		s.req = s.req[1:]
+		if len(s.req) == 0 {
+			v.queue = append(v.queue[:i], v.queue[i+1:]...)
+		}
+		return q, p, first
+	}
+	return nil, VisibilityProof{}, false
+}
+
+func (v *DemandVisibility) CompleteReady(req *TranslationReq, failure bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if len(v.done) < v.cfg.MaxRequests {
+		v.done[req.ID] = true
+	}
+	v.Completed++
+	if failure {
+		v.Failures++
+		return
+	}
+	if p := v.pages[visibilityKey{req.PID, req.VAddr, 0}]; p != nil {
+		p.holders[req.DeviceID] = true
+	}
+}
+
+func (v *DemandVisibility) Validate(req *TranslationReq, t *VisibilityToken) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	r, why := v.current(req)
+	return why == "" && t != nil && *t == r.token && r.ready[req.DeviceID]
+}
+
+type VisibilitySnapshot struct {
+	Pages, Pending, Waiters, Requests                        int
+	Faults, Grants, Completed, Failures, Retries, Duplicates uint64
+	Tokens                                                   []VisibilityToken
+	Holders                                                  []string
+}
+
+func (v *DemandVisibility) Snapshot() VisibilitySnapshot {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	s := VisibilitySnapshot{Pages: len(v.pages), Pending: len(v.queue), Waiters: v.waiters, Requests: len(v.done), Faults: v.Faults, Grants: v.Grants, Completed: v.Completed, Failures: v.Failures, Retries: v.Retries, Duplicates: v.Duplicates}
+	for _, p := range v.pages {
+		s.Tokens = append(s.Tokens, p.token)
+		for g := range p.holders {
+			s.Holders = append(s.Holders, fmt.Sprintf("%d:%d:%d", p.token.PID, p.token.VAddr, g))
+		}
+	}
+	sort.Slice(s.Tokens, func(i, j int) bool {
+		a, b := s.Tokens[i], s.Tokens[j]
+		return a.PID < b.PID || a.PID == b.PID && a.VAddr < b.VAddr
+	})
+	sort.Strings(s.Holders)
+	return s
+}

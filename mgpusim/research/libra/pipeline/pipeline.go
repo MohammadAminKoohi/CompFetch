@@ -306,6 +306,10 @@ func (c *Connection) traceHooks(options TraceOptions) traceadapter.Hooks {
 		e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}
 		s := fromEvent(e, "observed")
 		key := ppc.PageKey{PID: e.PID, VPN: e.VPN}
+		if !options.IgnoreObservedOwners && r.Type == "visibility_fault" && r.Visibility != nil && r.Visibility.Token != nil {
+			owner := int(r.Visibility.Token.Owner)
+			return c.Owner(ppc.Ownership{Page: key, Owner: &owner, Cause: s, Evidence: "p3_tier1_visibility_stationary_owner_snapshot"})
+		}
 		if !options.IgnoreObservedOwners && (r.Type == "pte_map" || r.Type == "migration_complete") && r.OwnerAfter != nil {
 			owner := int(*r.OwnerAfter)
 			return c.Owner(ppc.Ownership{Page: key, Owner: &owner, Cause: s, Evidence: "p3_" + r.Type + "_owner_snapshot"})

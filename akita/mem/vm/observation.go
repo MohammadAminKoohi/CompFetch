@@ -19,3 +19,13 @@ type TLBObservation struct{ Req, BottomReq *TranslationReq }
 
 var HookTLBMiss = &sim.HookPos{Name: "VM TLB miss accepted"}
 var HookTLBMerge = &sim.HookPos{Name: "VM TLB MSHR merge"}
+
+type VisibilityObservation struct {
+	Req   *TranslationReq
+	Proof VisibilityProof
+}
+
+var HookVisibilityFault = &sim.HookPos{Name: "Tier1 demand visibility fault"}
+var HookVisibilityGrant = &sim.HookPos{Name: "Tier1 demand visibility grant"}
+var HookVisibilityFailure = &sim.HookPos{Name: "Tier1 demand visibility failure"}
+var HookTranslationPermissionFailure = &sim.HookPos{Name: "Tier1 cached translation permission failure"}

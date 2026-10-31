@@ -37,7 +37,7 @@ func TestRepairR3(t *testing.T) {
 				if _, found := pt.Find(1, va); found {
 					t.Fatal("free left page table entry")
 				}
-				if _, found := a.vAddrToPageMapping[va]; found {
+				if _, found := a.vAddrToPageMapping[pageKey{1, va}]; found {
 					t.Fatal("free left allocator entry")
 				}
 				if repairPanic(func() { a.Free(va) }) == nil {
@@ -111,7 +111,7 @@ func TestRepairR3(t *testing.T) {
 					t.Fatal("full replacement succeeded")
 				}
 				after, _ := pt.Find(1, va)
-				if before != after || a.vAddrToPageMapping[va] != before {
+				if before != after || a.vAddrToPageMapping[pageKey{1, va}] != before {
 					t.Fatal("failed replacement modified mapping")
 				}
 			})

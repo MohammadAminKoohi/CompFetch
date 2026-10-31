@@ -1,6 +1,7 @@
 package tlb
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 
@@ -30,8 +31,14 @@ type TLB struct {
 	mshr                mshr
 	respondingMSHREntry *mshrEntry
 
-	isPaused bool
+	isPaused            bool
+	Visibility          *vm.DemandVisibility
+	visibilityTokens    map[string]*vm.VisibilityToken
+	translationObserved bool
 }
+
+// CanEnableVisibility forbids activation over pre-existing translations/MSHRs.
+func (tlb *TLB) CanEnableVisibility() bool { return !tlb.translationObserved && tlb.Visibility == nil }
 
 // Reset sets all the entries int he TLB to be invalid
 func (tlb *TLB) reset() {
@@ -79,10 +86,22 @@ func (tlb *TLB) respondMSHREntry(now sim.VTimeInSec) bool {
 		WithDst(req.Src).
 		WithRspTo(req.ID).
 		WithPage(page).
+		WithFault(mshrEntry.fault).
+		WithVisibility(mshrEntry.visibility).
 		Build()
+	if tlb.Visibility != nil && mshrEntry.fault == "" && !tlb.Visibility.Validate(req, mshrEntry.visibility) {
+		rspToTop.Fault = "stale_or_permission"
+		if req.Write && mshrEntry.visibility != nil && !mshrEntry.visibility.Writable {
+			rspToTop.Fault = "write_permission"
+		}
+		rspToTop.Visibility = nil
+	}
 	err := tlb.topPort.Send(rspToTop)
 	if err != nil {
 		return false
+	}
+	if tlb.Visibility != nil && mshrEntry.fault == "" && rspToTop.Fault == "write_permission" && tlb.NumHooks() > 0 {
+		tlb.InvokeHook(sim.HookCtx{Domain: tlb, Pos: vm.HookTranslationPermissionFailure, Item: vm.VisibilityObservation{Req: req, Proof: vm.VisibilityProof{Token: mshrEntry.visibility, Requester: req.DeviceID, RequestID: req.ID, Status: "write_permission"}}})
 	}
 
 	mshrEntry.Requests = mshrEntry.Requests[1:]
@@ -101,6 +120,7 @@ func (tlb *TLB) lookup(now sim.VTimeInSec) bool {
 	}
 
 	req := msg.(*vm.TranslationReq)
+	tlb.translationObserved = true
 
 	mshrEntry := tlb.mshr.Query(req.PID, req.VAddr)
 	if mshrEntry != nil {
@@ -111,6 +131,30 @@ func (tlb *TLB) lookup(now sim.VTimeInSec) bool {
 	set := tlb.Sets[setID]
 	wayID, page, found := set.Lookup(req.PID, req.VAddr)
 	if found && page.Valid {
+		if tlb.Visibility != nil {
+			key := fmt.Sprintf("%d:%d", req.PID, req.VAddr)
+			readCheck := *req
+			readCheck.Write = false
+			token := tlb.visibilityTokens[key]
+			if !tlb.Visibility.Validate(&readCheck, token) {
+				// Revalidate through the real lower path; no stale/unauthorized
+				// cached PTE is usable merely because PID/VA match.
+				return tlb.handleTranslationMiss(now, req)
+			}
+			if req.Write && !token.Writable {
+				rsp := vm.TranslationRspBuilder{}.WithSendTime(now).WithSrc(tlb.topPort).WithDst(req.Src).WithRspTo(req.ID).WithPage(page).WithFault("write_permission").Build()
+				if err := tlb.topPort.Send(rsp); err != nil {
+					return false
+				}
+				tlb.topPort.Retrieve(now)
+				tracing.TraceReqReceive(req, tlb)
+				tracing.TraceReqComplete(req, tlb)
+				if tlb.NumHooks() > 0 {
+					tlb.InvokeHook(sim.HookCtx{Domain: tlb, Pos: vm.HookTranslationPermissionFailure, Item: vm.VisibilityObservation{Req: req, Proof: vm.VisibilityProof{Token: token, Requester: req.DeviceID, RequestID: req.ID, Status: "write_permission"}}})
+				}
+				return true // a permission fault is NOT a new TLB learning miss.
+			}
+		}
 		return tlb.handleTranslationHit(now, req, setID, wayID, page)
 	}
 
@@ -177,6 +221,9 @@ func (tlb *TLB) sendRspToTop(
 		WithRspTo(req.ID).
 		WithPage(page).
 		Build()
+	if tlb.Visibility != nil {
+		rsp.Visibility = tlb.visibilityTokens[fmt.Sprintf("%d:%d", req.PID, req.VAddr)]
+	}
 
 	err := tlb.topPort.Send(rsp)
 
@@ -209,6 +256,7 @@ func (tlb *TLB) fetchBottom(now sim.VTimeInSec, req *vm.TranslationReq) bool {
 		WithPID(req.PID).
 		WithVAddr(req.VAddr).
 		WithDeviceID(req.DeviceID).
+		WithWrite(req.Write).
 		Build()
 	err := tlb.bottomPort.Send(fetchBottom)
 	if err != nil {
@@ -250,6 +298,18 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 		tlb.bottomPort.Retrieve(now)
 		return true
 	}
+	if tlb.Visibility != nil && rsp.Fault == "" && !tlb.Visibility.Validate(mshrEntry.reqToBottom, rsp.Visibility) {
+		tlb.bottomPort.Retrieve(now)
+		return true // stale token cannot consume the legitimate outstanding miss.
+	}
+	if rsp.Fault != "" {
+		tlb.respondingMSHREntry = mshrEntry
+		mshrEntry.page = page
+		mshrEntry.fault = rsp.Fault
+		tlb.mshr.Remove(page.PID, page.VAddr)
+		tlb.bottomPort.Retrieve(now)
+		return true // never fill a negative translation.
+	}
 
 	setID := tlb.vAddrToSetID(page.VAddr)
 	set := tlb.Sets[setID]
@@ -262,6 +322,13 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 
 	tlb.respondingMSHREntry = mshrEntry
 	mshrEntry.page = page
+	mshrEntry.visibility = rsp.Visibility
+	if tlb.Visibility != nil {
+		if tlb.visibilityTokens == nil {
+			tlb.visibilityTokens = map[string]*vm.VisibilityToken{}
+		}
+		tlb.visibilityTokens[fmt.Sprintf("%d:%d", page.PID, page.VAddr)] = rsp.Visibility
+	}
 
 	tlb.mshr.Remove(rsp.Page.PID, rsp.Page.VAddr)
 	tlb.bottomPort.Retrieve(now)

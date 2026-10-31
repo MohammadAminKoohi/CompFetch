@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"fmt"
 	"log"
 	"math"
 	"sync/atomic"
@@ -204,15 +205,53 @@ func unique(in []int) []int {
 // with the function AllocateMemory earlier. Error will be returned if the ptr
 // provided is invalid.
 func (d *Driver) FreeMemory(ctx *Context, ptr Ptr) error {
-	// log.Printf("Free %d\n", ptr)
-	d.memAllocator.Free(uint64(ptr))
-
-	for i, buffer := range ctx.buffers {
-		if buffer.vAddr == ptr {
-			ctx.buffers[i].freed = true
+	// Never release backing frames while the driver's engine is executing.
+	// This host API must not be invoked from simulator callbacks.
+	if !d.engineMutex.TryLock() {
+		return fmt.Errorf("cannot free while engine is active")
+	}
+	defer d.engineMutex.Unlock()
+	d.contextMutex.Lock()
+	defer d.contextMutex.Unlock()
+	registered := false
+	for _, c := range d.contexts {
+		if c == ctx {
+			registered = true
 		}
 	}
-
+	if !registered || ctx == nil {
+		return fmt.Errorf("invalid allocation context")
+	}
+	var target *buffer
+	for _, c := range d.contexts {
+		if c.pid != ctx.pid {
+			continue
+		}
+		c.queueMutex.Lock()
+		busy := false
+		for _, q := range c.queues {
+			busy = busy || q.NumCommand() != 0
+		}
+		c.queueMutex.Unlock()
+		if busy {
+			return fmt.Errorf("cannot free while process commands are pending")
+		}
+		for _, b := range c.buffers {
+			if b.vAddr == ptr && !b.freed {
+				target = b
+			}
+		}
+	}
+	if target == nil {
+		return fmt.Errorf("pointer is not a live allocation base for PID %d", ctx.pid)
+	}
+	if target.l2Dirty || d.isCurrentlyHandlingMigrationReq {
+		return fmt.Errorf("cannot free a dirty or migrating GPU buffer without quiescence")
+	}
+	if err := d.memAllocator.FreeRangeForPID(ctx.pid, uint64(ptr), target.size); err != nil {
+		return err
+	}
+	target.freed = true
 	return nil
 }
 

@@ -1,0 +1,90 @@
+=== RUN   TestP7B1LocalFirstRemoteSubsequent
+    visibility_test.go:83: page4096 owner=1 PA=0x100001000 faults=1 grants=1 roots=3 completed=3 end_ns=3148 engine_events=2635 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1LocalFirstRemoteSubsequent (0.28s)
+=== RUN   TestP7B1SharedCUsAndIndependentGPUs
+    visibility_test.go:110: page4096 owner=1 PA=0x100001000 faults=2 grants=2 roots=3 completed=3 end_ns=3680 engine_events=3353 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1SharedCUsAndIndependentGPUs (0.36s)
+=== RUN   TestP7B1CountedOriginalHandoff
+    visibility_test.go:138: page4096 owner=1 PA=0x100001000 faults=1 grants=1 roots=6 completed=6 end_ns=3972 engine_events=4846 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1CountedOriginalHandoff (0.22s)
+=== RUN   TestP7B1FailureAndPermissions
+=== RUN   TestP7B1FailureAndPermissions/global_absent
+=== RUN   TestP7B1FailureAndPermissions/unregistered
+=== RUN   TestP7B1FailureAndPermissions/permission
+=== RUN   TestP7B1FailureAndPermissions/cached_permission
+--- PASS: TestP7B1FailureAndPermissions (0.85s)
+    --- PASS: TestP7B1FailureAndPermissions/global_absent (0.22s)
+    --- PASS: TestP7B1FailureAndPermissions/unregistered (0.24s)
+    --- PASS: TestP7B1FailureAndPermissions/permission (0.19s)
+    --- PASS: TestP7B1FailureAndPermissions/cached_permission (0.20s)
+=== RUN   TestP7B1LifecycleAndColdReset
+    visibility_test.go:281: page4096 owner=1 PA=0x100001000 faults=1 grants=1 roots=1 completed=1 end_ns=1902 engine_events=1256 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1LifecycleAndColdReset (0.21s)
+=== RUN   TestP7B1DirtyOwnerWriteRemoteRead
+    visibility_test.go:295: page4096 owner=1 PA=0x100001000 faults=1 grants=1 roots=2 completed=2 end_ns=2589 engine_events=2009 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1DirtyOwnerWriteRemoteRead (0.22s)
+=== RUN   TestP7B1OnOffDeterministic
+=== RUN   TestP7B1OnOffDeterministic/false
+    visibility_test.go:322: visibility=false final_ns=2298 engine_events=1716 remote=2 copy=0
+=== RUN   TestP7B1OnOffDeterministic/true
+    visibility_test.go:322: visibility=true final_ns=2330 engine_events=1748 remote=2 copy=0
+--- PASS: TestP7B1OnOffDeterministic (0.45s)
+    --- PASS: TestP7B1OnOffDeterministic/false (0.24s)
+    --- PASS: TestP7B1OnOffDeterministic/true (0.21s)
+=== RUN   TestP7B1BackpressureAndUnrelatedProgress
+    visibility_test.go:339: page4096 owner=1 PA=0x100001000 faults=3 grants=3 roots=4 completed=4 end_ns=3322 engine_events=6025 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1BackpressureAndUnrelatedProgress (0.33s)
+=== RUN   TestP7B1ActualCrossPIDEqualVA
+    visibility_test.go:380: page4096 owner=1 PA=0x100001000 faults=2 grants=2 roots=2 completed=2 end_ns=3804 engine_events=4598 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1ActualCrossPIDEqualVA (0.26s)
+=== RUN   TestP7B1PendingLifecycleRejectsWithoutMutation
+    visibility_test.go:425: page4096 owner=1 PA=0x100001000 faults=1 grants=1 roots=1 completed=1 end_ns=1902 engine_events=1256 physical_migrations=0 PMC_bytes=0
+--- PASS: TestP7B1PendingLifecycleRejectsWithoutMutation (0.18s)
+=== RUN   TestP7B1EnabledShadowNoninterference
+=== RUN   TestP7B1EnabledShadowNoninterference/off
+    visibility_test.go:450: visibility_on mode=off end_ns=2330 events=1748 RDMA=2 PMC=0
+=== RUN   TestP7B1EnabledShadowNoninterference/trace
+    visibility_test.go:450: visibility_on mode=trace end_ns=2330 events=1748 RDMA=2 PMC=0
+=== RUN   TestP7B1EnabledShadowNoninterference/native
+    visibility_test.go:450: visibility_on mode=native end_ns=2330 events=1748 RDMA=2 PMC=0
+--- PASS: TestP7B1EnabledShadowNoninterference (0.64s)
+    --- PASS: TestP7B1EnabledShadowNoninterference/off (0.20s)
+    --- PASS: TestP7B1EnabledShadowNoninterference/trace (0.20s)
+    --- PASS: TestP7B1EnabledShadowNoninterference/native (0.23s)
+=== RUN   TestP7B1StrictTraceEvidence
+    visibility_trace_test.go:14: page4096 owner=1 PA=0x100001000 faults=1 grants=1 roots=1 completed=1 end_ns=1902 engine_events=1256 physical_migrations=0 PMC_bytes=0
+=== RUN   TestP7B1StrictTraceEvidence/missing_proof
+=== RUN   TestP7B1StrictTraceEvidence/generation
+=== RUN   TestP7B1StrictTraceEvidence/zero_allocation
+=== RUN   TestP7B1StrictTraceEvidence/zero_mapping
+=== RUN   TestP7B1StrictTraceEvidence/missing_permission
+=== RUN   TestP7B1StrictTraceEvidence/wrong_owner
+=== RUN   TestP7B1StrictTraceEvidence/wrong_request
+=== RUN   TestP7B1StrictTraceEvidence/paper_relabel
+=== RUN   TestP7B1StrictTraceEvidence/duplicate_grant
+=== RUN   TestP7B1StrictTraceEvidence/nested_duplicate
+=== RUN   TestP7B1StrictTraceEvidence/truncated
+=== RUN   TestP7B1StrictTraceEvidence/pending_service
+--- PASS: TestP7B1StrictTraceEvidence (0.19s)
+    --- PASS: TestP7B1StrictTraceEvidence/missing_proof (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/generation (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/zero_allocation (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/zero_mapping (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/missing_permission (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/wrong_owner (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/wrong_request (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/paper_relabel (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/duplicate_grant (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/nested_duplicate (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/truncated (0.00s)
+    --- PASS: TestP7B1StrictTraceEvidence/pending_service (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	4.218s
+=== RUN   TestP7B1AllocatorVisibilityGuard
+=== RUN   TestP7B1AllocatorVisibilityGuard/0
+=== RUN   TestP7B1AllocatorVisibilityGuard/1
+--- PASS: TestP7B1AllocatorVisibilityGuard (0.00s)
+    --- PASS: TestP7B1AllocatorVisibilityGuard/0 (0.00s)
+    --- PASS: TestP7B1AllocatorVisibilityGuard/1 (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/driver/internal	0.003s

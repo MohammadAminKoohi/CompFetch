@@ -140,6 +140,26 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 					c.levels[component.Name()] = level
 					name := component.Name()
 					component.AcceptHook(&hook{func(h sim.HookCtx) {
+						if h.Pos != vm.HookTranslationPermissionFailure {
+							return
+						}
+						c.mu.Lock()
+						defer c.mu.Unlock()
+						if c.stopped {
+							return
+						}
+						o := h.Item.(vm.VisibilityObservation)
+						n, ok := c.resolve(o.Req.ID + "_req_out")
+						if !ok {
+							c.missing()
+							return
+						}
+						n.request = o.Req.ID
+						n.va = o.Req.VAddr
+						owner, pa := o.Proof.Token.Owner, o.Proof.Token.PAddr
+						c.emit(n, "visibility_failure", "tier1_stationary_demand_visibility_not_paper_far_fault", &level, &owner, nil, nil, &pa, name, o.Proof)
+					}})
+					component.AcceptHook(&hook{func(h sim.HookCtx) {
 						kind, class := "", ""
 						switch h.Pos {
 						case vm.HookTLBMiss:
@@ -199,6 +219,9 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 		}
 		if h.Pos == sim.HookPosPortMsgSend {
 			if rsp, ok := h.Item.(*vm.TranslationRsp); ok {
+				if rsp.Fault != "" {
+					return
+				}
 				n, ok := c.resolve(rsp.RespondTo + "_req_out")
 				if !ok {
 					c.missing()
@@ -254,6 +277,48 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 		related := &o.Req.ID
 		c.emit(n, kind, "stock_unified_on_demand_not_paper_far_fault", nil, before, after, related, &physical, mmu.Name())
 	}})
+	mmu.AcceptHook(&hook{func(h sim.HookCtx) {
+		kind := ""
+		switch h.Pos {
+		case vm.HookVisibilityFault:
+			kind = "visibility_fault"
+		case vm.HookVisibilityGrant:
+			kind = "visibility_grant"
+		case vm.HookVisibilityFailure:
+			kind = "visibility_failure"
+		default:
+			return
+		}
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.stopped {
+			return
+		}
+		o := h.Item.(vm.VisibilityObservation)
+		n, ok := c.resolve(o.Req.ID + "_req_out")
+		if !ok {
+			c.missing()
+			return
+		}
+		n.va = o.Req.VAddr
+		n.request = o.Req.ID
+		var before, after, pa *uint64
+		if t := o.Proof.Token; t != nil {
+			owner, physical := t.Owner, t.PAddr
+			pa = &physical
+			if kind == "visibility_grant" {
+				after = &owner
+			} else {
+				before = &owner
+			}
+		}
+		var related *string
+		if o.Proof.ServiceID != "" {
+			id := o.Proof.ServiceID
+			related = &id
+		}
+		c.emit(n, kind, "tier1_stationary_demand_visibility_not_paper_far_fault", nil, before, after, related, pa, mmu.Name(), o.Proof)
+	}})
 	return c, nil
 }
 func (c *Collector) attach(component tracing.NamedHookable) {
@@ -282,7 +347,7 @@ func (c *Collector) missing() {
 		c.stats.Reason = "missing request ancestry"
 	}
 }
-func (c *Collector) emit(n node, kind, class string, level *string, before, after *uint64, related *string, physical *uint64, component string) {
+func (c *Collector) emit(n node, kind, class string, level *string, before, after *uint64, related *string, physical *uint64, component string, proof ...vm.VisibilityProof) {
 	if c.stopped {
 		return
 	}
@@ -299,6 +364,10 @@ func (c *Collector) emit(n node, kind, class string, level *string, before, afte
 		va = va / 4096 * 4096
 	}
 	r := Record{SchemaVersion: Version, EventID: c.stats.Recorded + 1, Time: float64(c.engine.CurrentTime()), GPU: n.origin.gpu, CU: n.origin.cu, CUName: n.origin.name, PID: n.origin.pid, RequestID: n.request, RootID: n.origin.id, RelatedID: related, VA: va, VPN: va / 4096, PageBytes: 4096, Type: kind, Level: level, OwnerBefore: before, OwnerAfter: after, Write: &n.origin.write, Class: class, PhysicalAddress: physical, Path: n.origin.path, Component: component}
+	if len(proof) > 0 {
+		r.SchemaVersion = 2
+		r.Visibility = &proof[0]
+	}
 	if err := r.Validate(); err != nil {
 		c.err = err
 		c.stats.Truncated = true

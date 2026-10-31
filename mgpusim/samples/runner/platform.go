@@ -1,10 +1,16 @@
 package runner
 
 import (
+	"fmt"
+	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
+	"github.com/sarchlab/akita/v3/mem/vm/mmu"
+	"github.com/sarchlab/akita/v3/mem/vm/tlb"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/akita/v3/tracing"
 	"github.com/sarchlab/mgpusim/v3/driver"
 	"github.com/sarchlab/mgpusim/v3/timing/cp"
+	"github.com/sarchlab/mgpusim/v3/timing/cu"
 	"github.com/sarchlab/mgpusim/v3/timing/pagemigrationcontroller"
 	"github.com/sarchlab/mgpusim/v3/timing/rdma"
 )
@@ -17,9 +23,80 @@ type TraceableComponent interface {
 
 // A Platform is a collection of the hardware under simulation.
 type Platform struct {
-	Engine sim.Engine
-	Driver *driver.Driver
-	GPUs   []*GPU
+	Engine           sim.Engine
+	Driver           *driver.Driver
+	GPUs             []*GPU
+	DemandVisibility *vm.DemandVisibility
+}
+
+// EnableDemandVisibility is opt-in, serial, quiescent setup on a cold translation
+// hierarchy. Register each supported page explicitly before CU admission.
+func (p *Platform) EnableDemandVisibility(cfg vm.DemandVisibilityConfig) error {
+	if _, ok := p.Engine.(*sim.SerialEngine); !ok {
+		return fmt.Errorf("visibility requires serial engine")
+	}
+	if p.DemandVisibility != nil || cfg.GPUs != len(p.GPUs) || p.Driver.Log2PageSize != 12 {
+		return fmt.Errorf("visibility platform/config mismatch")
+	}
+	var tlbs []*tlb.TLB
+	for _, g := range p.GPUs {
+		for _, group := range [][]TraceableComponent{g.L1VTLBs, g.L1STLBs, g.L1ITLBs, g.L2TLBs} {
+			for _, c := range group {
+				t := c.(*tlb.TLB)
+				if !t.CanEnableVisibility() {
+					return fmt.Errorf("translation hierarchy is not cold")
+				}
+				tlbs = append(tlbs, t)
+			}
+		}
+	}
+	m := p.GPUs[0].L2TLBs[0].(*tlb.TLB).LowModule.Component().(*mmu.MMU)
+	if err := m.EnableDemandVisibility(cfg); err != nil {
+		return err
+	}
+	p.DemandVisibility = m.Visibility
+	p.Driver.SetMemoryFailureCheck(func() error {
+		for _, g := range p.GPUs {
+			for _, c := range g.CUs {
+				u := c.(*cu.ComputeUnit)
+				if f := u.MemoryFault; f != nil {
+					return fmt.Errorf("GPU demand failed: component=%s request=%s fault=%s (no ISA recovery)", u.Name(), f.RespondTo, f.Fault)
+				}
+			}
+		}
+		return nil
+	})
+	for _, t := range tlbs {
+		t.Visibility = m.Visibility
+	}
+	for _, g := range p.GPUs {
+		for _, c := range g.CUs {
+			u := c.(*cu.ComputeUnit)
+			for _, port := range []sim.Port{u.ToVectorMem, u.ToScalarMem, u.ToInstMem} {
+				port.AcceptHook(&visibilityAdmissionHook{p.DemandVisibility})
+			}
+		}
+	}
+	return nil
+}
+
+// RunChecked is the manual serial execution boundary for enabled visibility.
+// Driver.Run uses the identical bound check after its real Engine.Run call.
+func (p *Platform) RunChecked() error {
+	if e := p.Engine.Run(); e != nil {
+		return e
+	}
+	return p.Driver.CheckMemoryFailures()
+}
+
+type visibilityAdmissionHook struct{ v *vm.DemandVisibility }
+
+func (h *visibilityAdmissionHook) Func(ctx sim.HookCtx) {
+	if ctx.Pos == sim.HookPosPortMsgSend {
+		if r, ok := ctx.Item.(mem.AccessReq); ok {
+			h.v.SealProcess(r.GetPID())
+		}
+	}
 }
 
 // A GPU is a collection of GPU internal Components

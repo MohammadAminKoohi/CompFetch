@@ -137,6 +137,7 @@ func (t *AddressTranslator) translate(now sim.VTimeInSec) bool {
 	req := item.(mem.AccessReq)
 	vAddr := req.GetAddress()
 	vPageID := t.addrToPageID(vAddr)
+	_, write := req.(*mem.WriteReq)
 
 	transReq := vm.TranslationReqBuilder{}.
 		WithSendTime(now).
@@ -145,6 +146,7 @@ func (t *AddressTranslator) translate(now sim.VTimeInSec) bool {
 		WithPID(req.GetPID()).
 		WithVAddr(vPageID).
 		WithDeviceID(t.deviceID).
+		WithWrite(write).
 		Build()
 	err := t.translationPort.Send(transReq)
 	if err != nil {
@@ -191,6 +193,21 @@ func (t *AddressTranslator) parseTranslation(now sim.VTimeInSec) bool {
 	transaction := t.findTranslationByReqID(transRsp.RespondTo)
 	if transaction == nil {
 		t.translationPort.Retrieve(now)
+		return true
+	}
+	if transRsp.Fault != "" {
+		req := transaction.incomingReqs[0]
+		failure := mem.NewAccessFaultRsp(now, t.topPort, req.Meta().Src, req.Meta().ID, transRsp.Fault)
+		if err := t.topPort.Send(failure); err != nil {
+			return false
+		}
+		transaction.incomingReqs = transaction.incomingReqs[1:]
+		if len(transaction.incomingReqs) == 0 {
+			t.removeExistingTranslation(transaction)
+		}
+		t.translationPort.Retrieve(now)
+		tracing.TraceReqFinalize(transaction.translationReq, t)
+		tracing.TraceReqComplete(req, t)
 		return true
 	}
 

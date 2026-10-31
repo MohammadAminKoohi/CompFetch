@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"io"
 	"math"
 )
@@ -14,35 +15,78 @@ const Version = 1
 
 // Pointer fields deliberately encode unavailable observations as JSON null.
 type Record struct {
-	SchemaVersion   int     `json:"schema_version"`
-	EventID         uint64  `json:"event_id"`
-	Time            float64 `json:"sim_time_s"`
-	GPU             int     `json:"gpu_id"`
-	CU              int     `json:"sm_id"`
-	CUName          string  `json:"cu_name"`
-	PID             uint32  `json:"process_id"`
-	RequestID       string  `json:"request_id"`
-	RootID          string  `json:"root_request_id"`
-	RelatedID       *string `json:"related_request_id"`
-	VA              uint64  `json:"virtual_address"`
-	VPN             uint64  `json:"vpn"`
-	PageBytes       uint64  `json:"page_bytes"`
-	Type            string  `json:"event_type"`
-	Level           *string `json:"source_tlb_level"`
-	OwnerBefore     *uint64 `json:"page_owner_before"`
-	OwnerAfter      *uint64 `json:"page_owner_after"`
-	Write           *bool   `json:"is_write"`
-	Class           string  `json:"classification"`
-	PhysicalAddress *uint64 `json:"physical_address"`
-	Path            string  `json:"access_path"`
-	Component       string  `json:"component"`
+	Visibility      *vm.VisibilityProof `json:"visibility,omitempty"`
+	SchemaVersion   int                 `json:"schema_version"`
+	EventID         uint64              `json:"event_id"`
+	Time            float64             `json:"sim_time_s"`
+	GPU             int                 `json:"gpu_id"`
+	CU              int                 `json:"sm_id"`
+	CUName          string              `json:"cu_name"`
+	PID             uint32              `json:"process_id"`
+	RequestID       string              `json:"request_id"`
+	RootID          string              `json:"root_request_id"`
+	RelatedID       *string             `json:"related_request_id"`
+	VA              uint64              `json:"virtual_address"`
+	VPN             uint64              `json:"vpn"`
+	PageBytes       uint64              `json:"page_bytes"`
+	Type            string              `json:"event_type"`
+	Level           *string             `json:"source_tlb_level"`
+	OwnerBefore     *uint64             `json:"page_owner_before"`
+	OwnerAfter      *uint64             `json:"page_owner_after"`
+	Write           *bool               `json:"is_write"`
+	Class           string              `json:"classification"`
+	PhysicalAddress *uint64             `json:"physical_address"`
+	Path            string              `json:"access_path"`
+	Component       string              `json:"component"`
 }
 
 var types = map[string]bool{"demand_access": true, "tlb_hit": true, "tlb_miss": true, "tlb_merge": true, "page_walk": true, "pte_map": true, "remote_access": true, "migration_trigger": true, "migration_start": true, "migration_complete": true}
 
 func (r Record) Validate() error {
-	if r.SchemaVersion != Version {
+	visibility := r.Type == "visibility_fault" || r.Type == "visibility_grant" || r.Type == "visibility_failure"
+	if (r.SchemaVersion != Version && r.SchemaVersion != 2) || visibility != (r.SchemaVersion == 2) || visibility != (r.Visibility != nil) {
 		return fmt.Errorf("unsupported schema_version %d", r.SchemaVersion)
+	}
+	if visibility {
+		p := r.Visibility
+		if r.Level != nil && *r.Level != "L1" && *r.Level != "L2" {
+			return fmt.Errorf("invalid visibility source TLB level")
+		}
+		if p.Token != nil && (p.Token.Allocation == 0 || p.Token.Mapping != 1) {
+			return fmt.Errorf("missing or unsupported native binding lifetime")
+		}
+		if p.Requester != uint64(r.GPU) || p.RequestID != r.RequestID {
+			return fmt.Errorf("visibility source correlation")
+		}
+		if r.Type == "visibility_fault" {
+			if err := p.ValidateFault(vm.PID(r.PID), r.VPN, uint64(r.GPU), r.RequestID); err != nil {
+				return err
+			}
+		}
+		if r.Type == "visibility_grant" && (p.Token == nil || p.ServiceID == "" || p.Status != "ready_grant" || !p.Missing) {
+			return fmt.Errorf("invalid visibility grant")
+		}
+		if p.Token != nil {
+			t := p.Token
+			if t.PID != vm.PID(r.PID) || t.VAddr != r.VA || t.PageBytes != r.PageBytes || t.Incarnation == 0 || t.Generation == 0 {
+				return fmt.Errorf("visibility token/page mismatch")
+			}
+		}
+		if r.Type == "visibility_failure" && (p.Status == "" || p.Missing) {
+			return fmt.Errorf("invalid negative visibility evidence")
+		}
+		if r.Class != "tier1_stationary_demand_visibility_not_paper_far_fault" {
+			return fmt.Errorf("incorrect visibility classification")
+		}
+		if p.Token != nil && (r.PhysicalAddress == nil || *r.PhysicalAddress != p.Token.PAddr) {
+			return fmt.Errorf("visibility physical evidence mismatch")
+		}
+		if r.Type == "visibility_fault" && (r.OwnerBefore == nil || *r.OwnerBefore != p.Token.Owner) {
+			return fmt.Errorf("visibility owner before mismatch")
+		}
+		if r.Type == "visibility_grant" && (r.OwnerAfter == nil || *r.OwnerAfter != p.Token.Owner) {
+			return fmt.Errorf("visibility owner after mismatch")
+		}
 	}
 	if r.EventID == 0 || r.RequestID == "" || r.RootID == "" || r.Class == "" || r.Component == "" {
 		return fmt.Errorf("missing identity/classification/component")
@@ -56,7 +100,7 @@ func (r Record) Validate() error {
 	if math.IsNaN(r.Time) || math.IsInf(r.Time, 0) || r.Time < 0 {
 		return fmt.Errorf("invalid simulated timestamp")
 	}
-	if !types[r.Type] {
+	if !types[r.Type] && !visibility {
 		return fmt.Errorf("unsupported event_type %q (far_fault/prefetch not available in this schema)", r.Type)
 	}
 	if r.PageBytes != 4096 || r.VA/r.PageBytes != r.VPN {
@@ -111,6 +155,9 @@ func Read(reader io.Reader, visit func(Record) error) error {
 		if err != nil {
 			return fail(fmt.Errorf("truncated or oversized JSONL record: %w", err))
 		}
+		if e := uniqueJSONKeys(raw); e != nil {
+			return fail(e)
+		}
 		var fields map[string]json.RawMessage
 		// encoding/json accepts duplicate keys by default; scientific records do not.
 		keys := json.NewDecoder(bytes.NewReader(raw))
@@ -153,6 +200,11 @@ func Read(reader io.Reader, visit func(Record) error) error {
 		if e := dec.Decode(&r); e != nil {
 			return fail(e)
 		}
+		if r.SchemaVersion == 2 {
+			if e := requiredVisibilityFields(fields["visibility"]); e != nil {
+				return fail(e)
+			}
+		}
 		if e := validator.Process(r); e != nil {
 			return fail(e)
 		}
@@ -167,6 +219,7 @@ func Read(reader io.Reader, visit func(Record) error) error {
 // Validator is the same bounded causal validator used by Read, exposed for live
 // serial observation. It is fail-stop: discard it after any error.
 type Validator struct {
+	visibility           map[string]Record
 	previousID           uint64
 	previousTime         float64
 	active, roots, walks map[string]Record
@@ -174,9 +227,12 @@ type Validator struct {
 }
 
 func NewValidator() *Validator {
-	return &Validator{active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
+	return &Validator{visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
 }
 func (v *Validator) Finish() error {
+	if len(v.visibility) > 0 {
+		return fmt.Errorf("trace ends with pending visibility service")
+	}
 	if len(v.active) > 0 {
 		return fmt.Errorf("trace ends with pending migration")
 	}
@@ -228,6 +284,29 @@ func (v *Validator) Process(r Record) error {
 		w, ok := v.walks[r.RequestID]
 		if !ok || w.RootID != r.RootID {
 			return fmt.Errorf("map has no matching walk")
+		}
+		delete(v.walks, r.RequestID)
+	}
+	if r.Type == "visibility_fault" {
+		w, ok := v.walks[r.RequestID]
+		if !ok || w.RootID != r.RootID || len(v.visibility) >= 4096 {
+			return fmt.Errorf("visibility fault without matching walk or service bound")
+		}
+		if _, ok := v.visibility[r.Visibility.ServiceID]; ok {
+			return fmt.Errorf("duplicate visibility service")
+		}
+		v.visibility[r.Visibility.ServiceID] = r
+	}
+	if r.Type == "visibility_grant" {
+		f, ok := v.visibility[r.Visibility.ServiceID]
+		if !ok || f.RootID != r.RootID || f.RequestID != r.RequestID || *f.Visibility.Token != *r.Visibility.Token {
+			return fmt.Errorf("visibility grant without matching fault/token")
+		}
+		delete(v.visibility, r.Visibility.ServiceID)
+	}
+	if r.Type == "visibility_failure" {
+		if _, ok := v.walks[r.RequestID]; !ok && (r.Level == nil || (*r.Level != "L1" && *r.Level != "L2") || r.Visibility.Status != "write_permission") {
+			return fmt.Errorf("negative mapping without walk")
 		}
 		delete(v.walks, r.RequestID)
 	}

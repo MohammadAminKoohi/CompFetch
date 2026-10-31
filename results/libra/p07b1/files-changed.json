@@ -1,0 +1,361 @@
+{
+  "branch": "LIBRA",
+  "head": "b95c85614566151996de6136083ba84902503db6",
+  "checkpoint": "P7A design only; P7B uncommitted",
+  "file_count": 44,
+  "files": [
+    {
+      "path": "akita/mem/mem/accessfault.go",
+      "status": "created",
+      "kind": "production",
+      "sha256": "b26daaa121782cebbd7a21ba2c04263c9fffe7d5e55c87c4c34fa25430144cb9",
+      "bytes": 814,
+      "purpose": "Typed correlated failed memory response; never fabricates successful bytes."
+    },
+    {
+      "path": "akita/mem/vm/addresstranslator/addresstranslator.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "3a5971ba2e14368fd743f1efb8f4fa263f1ce502875489b5b5d0e4cdc2dddaa7",
+      "bytes": 11707,
+      "purpose": "Propagate write metadata and correlated negative translation to terminal AccessFaultRsp without physical demand."
+    },
+    {
+      "path": "akita/mem/vm/demandvisibility.go",
+      "status": "created",
+      "kind": "production",
+      "sha256": "a4bc2a7d5404ab949d45c645391e06fa2904751db73ff560e935575bc5d59191",
+      "bytes": 13082,
+      "purpose": "Bounded actual stationary per-requester translation authority and token/lifecycle invariants."
+    },
+    {
+      "path": "akita/mem/vm/demandvisibility_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "9e241082990972a4669197ba42844f4e8a734e2291e764ed88a7df4a822c7082",
+      "bytes": 6574,
+      "purpose": "State/time/resource/identity/lifecycle/ABA focused tests."
+    },
+    {
+      "path": "akita/mem/vm/mmu/mmu.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "20025b950994e574c633d38ee7f342fc1dffb05fce585f2c7333070eba923a87",
+      "bytes": 12394,
+      "purpose": "Optional finite demand-visibility service after original walk, sender/queue pressure and observed proof."
+    },
+    {
+      "path": "akita/mem/vm/mmu/visibility_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "3e4eb04f1f9f047be2e6c0ccf3f6b55b91482faf6d5d57679906d54037ac4d8f",
+      "bytes": 3897,
+      "purpose": "Real MMU full queue/sender pressure, unrelated progress and exactly-once tests."
+    },
+    {
+      "path": "akita/mem/vm/observation.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "56a1ba6b9253a51e60fb2c627a195aa30fb9d8721b3628e97cb6340c3852a936",
+      "bytes": 1253,
+      "purpose": "Typed read-only visibility fault/grant/failure snapshots."
+    },
+    {
+      "path": "akita/mem/vm/pagetable.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "cc401378793e9b976bbe41f27e581e4a45570162a6136293128c902c101ca32d",
+      "bytes": 5309,
+      "purpose": "Native live allocation birth/mapping version and optional pre-mutation guard; original Page/interface retained."
+    },
+    {
+      "path": "akita/mem/vm/protocol.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "1cef742182536cd02ceb39fb257e5ab2c9ffb40f811406863d2463205e15ade0",
+      "bytes": 5780,
+      "purpose": "Write metadata, explicit failure and immutable visibility proof/token on existing translation messages."
+    },
+    {
+      "path": "akita/mem/vm/tlb/tlb.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "c3c0f24996b4a94e37537ac2990a42fede395b0c743d92ee7cf9d4ee7bf9d2ee",
+      "bytes": 10663,
+      "purpose": "Preserve R2 response correlation, validate current token, deny writes and propagate explicit negatives without false learning."
+    },
+    {
+      "path": "akita/mem/vm/tlb/tlbmshr.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "c1ee17bb294aac938515fa7c31b2d9e3976ef17bb85bd9d5586d1e27fde4e081",
+      "bytes": 2263,
+      "purpose": "Per-MSHR visibility token metadata for existing merge path."
+    },
+    {
+      "path": "akita/mem/vm/tlb/visibility_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "78933b65a9eda8e49ab57bcf0a6a4a5ee9ff762dfe9a9545434dcefa84254baf",
+      "bytes": 2312,
+      "purpose": "Matching-ID stale generation, legitimate response retention/backpressure and duplicate tests."
+    },
+    {
+      "path": "docs/libra/07B-integration-contract.md",
+      "status": "created",
+      "kind": "documentation",
+      "sha256": "f43e4f77605784dea365b56c77248ff0c7c262c20bba1909af1db8b823f0b64a",
+      "bytes": 5425,
+      "purpose": "Pre-code state ownership/interfaces/order/lifetime restrictions plus validated final details."
+    },
+    {
+      "path": "docs/libra/07B0-process-safe-allocator.md",
+      "status": "created",
+      "kind": "documentation",
+      "sha256": "013d59b7fe51cf82ac48380e1990dbd7c25ecee417359484f3b685b02fa9a1c8",
+      "bytes": 7478,
+      "purpose": "B0 contract, root causes, acceptance matrix, evidence and limitations."
+    },
+    {
+      "path": "docs/libra/07B1-demand-visibility.md",
+      "status": "created",
+      "kind": "documentation",
+      "sha256": "1f18fcb10d2a06f84ba51a7e88e3be54e17c846dbbb173ff4492d6b2a0ebbc4e",
+      "bytes": 22808,
+      "purpose": "B1 actual service/schema/connections, 20-case result map and timing/scientific limits."
+    },
+    {
+      "path": "docs/libra/08-entry-gate.md",
+      "status": "created",
+      "kind": "documentation",
+      "sha256": "9e369f1a4cce0d953a23c12436f606f5ab676c73f689037c57f1dff5ab9bcf7c",
+      "bytes": 13405,
+      "purpose": "Every Phase8 prerequisite, exact sources/dependencies/patch proposals/tests; no activation."
+    },
+    {
+      "path": "docs/libra/STATUS.md",
+      "status": "modified",
+      "kind": "documentation",
+      "sha256": "d637a4567a0485a0529e4b9152a1feba82b2516531d0fc13ac054e9c58d9f220",
+      "bytes": 50921,
+      "purpose": "Latest independently scoped B0/B1 gates; historical entries preserved."
+    },
+    {
+      "path": "mgpusim/driver/api.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "2be94adebdb19900c5daf9ceae13f0dd388d3d360b0073d579f5e78d33b9899e",
+      "bytes": 8026,
+      "purpose": "Actual registered process/context/base/buffer validation; atomic PID-aware full-buffer Free connection."
+    },
+    {
+      "path": "mgpusim/driver/driver.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "7e791cac40cc88f8eac4ec3c2d33884de71d0203c51b485760973bbf8ef251a9",
+      "bytes": 19211,
+      "purpose": "Optional checked memory-failure callback at real driver engine boundary."
+    },
+    {
+      "path": "mgpusim/driver/internal/allocation_repair_test.go",
+      "status": "modified",
+      "kind": "test",
+      "sha256": "05431ef15fd3067fbe62a83d1e3a80e0fd90fe5133e5bf171b03e26046927857",
+      "bytes": 5575,
+      "purpose": "Two reverse-map lookups updated to explicit PID keys; original R3 assertions retained."
+    },
+    {
+      "path": "mgpusim/driver/internal/architecture_diagnostic_test.go",
+      "status": "modified",
+      "kind": "test",
+      "sha256": "643bf287b7ac2c63d08d979a432642c2f94d608bcade4f1af64aee20c7aa69b2",
+      "bytes": 1236,
+      "purpose": "Convert saved original PID-collision bug diagnostic to strict permanent correctness check."
+    },
+    {
+      "path": "mgpusim/driver/internal/devicebuddymemstate.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "f51e4a2bcd6dcd093ad8b7f500050caafe9d8f0ddcf5304e79bc3aba7a65afae",
+      "bytes": 5176,
+      "purpose": "One-condition split-parent occupied-child correction; gofmt only otherwise."
+    },
+    {
+      "path": "mgpusim/driver/internal/memoryallocator.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "50f5636ca82993cecbf3e290a2739578457d6d6c6339864687a381566c1e4e78",
+      "bytes": 10009,
+      "purpose": "PID+VA reverse identity, atomic PID-aware range release, remap validation and stationary guard preflight."
+    },
+    {
+      "path": "mgpusim/driver/internal/process_identity_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "fc8695400dc122a248aa3c4d7aa789eac63fc6aa8119dd54df51a50fdbb3ee13",
+      "bytes": 3309,
+      "purpose": "Remap/PID/regular-buddy frame conservation and buddy live-sibling reproducer."
+    },
+    {
+      "path": "mgpusim/driver/internal/visibility_guard_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "801f7dc004681bc2b70fc4a1da72dbfabd137ecb6c356e81e83c32356884605d",
+      "bytes": 1702,
+      "purpose": "Regular/buddy no-reservation-leak lifecycle rejection and cold release capacity tests."
+    },
+    {
+      "path": "mgpusim/driver/mock_internal_test.go",
+      "status": "modified",
+      "kind": "test",
+      "sha256": "7e027f5a8c2cf32a765df4f9f2f21e5b8b394edbf95c70061540971b90b8a111",
+      "bytes": 5785,
+      "purpose": "Extend mock for new PID-aware release method."
+    },
+    {
+      "path": "mgpusim/driver/process_free_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "3515c5331760a6eeee6dd1a001a080bf49349a8465cf69d7ee4c97a9185825ca",
+      "bytes": 5426,
+      "purpose": "Actual driver cross-PID/free order/invalid buffer/atomic failure byte and frame tests."
+    },
+    {
+      "path": "mgpusim/research/libra/mmp/predictor.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "22228fcfee257bfe2c9d106119350d007cdfd564f8932e48489b2be32eeee288",
+      "bytes": 9354,
+      "purpose": "Typed Tier1 visibility trigger proof on original Prediction; MMAT/prediction algorithm unchanged."
+    },
+    {
+      "path": "mgpusim/research/libra/mmp/traceadapter/adapter.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "a9508822eabcba4386d173e6f39684e1271e206a7d1de7eb8f21d375d6c6e4e3",
+      "bytes": 10277,
+      "purpose": "Explicit Tier1 trigger mode in original stream; original L2 learning and provenance retained."
+    },
+    {
+      "path": "mgpusim/research/libra/pipeline/pipeline.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "36d543cdb21005cee5a57526ee58dc610dca42d9b714dc0302dc6c527a52ab98",
+      "bytes": 11726,
+      "purpose": "Causal stationary ownership proof into original connection/handoff."
+    },
+    {
+      "path": "mgpusim/research/libra/ppc/coordinator.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "f5bd063f0f18a035b06913e0840a3321de465d019bf85ef17433c7e4eec3c3f1",
+      "bytes": 12411,
+      "purpose": "Accept validated typed Tier1 source; original PPC algorithm/actions unchanged."
+    },
+    {
+      "path": "mgpusim/research/libra/replay/shadow.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "945e50749ea07068256f5f36fd80f4609e7dc64de5ba6767633b3ee6ede1d252",
+      "bytes": 14373,
+      "purpose": "Same explicit Tier1 trigger source in original captured-stream replay."
+    },
+    {
+      "path": "mgpusim/research/libra/trace/collector.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "adc28299cc37f93b23575a249242a6216cad771c25555d4e3dc0f5138fcab3dd",
+      "bytes": 14422,
+      "purpose": "Original ancestry/CU registry observes true visibility service and cached negative, no fake PTE on failure."
+    },
+    {
+      "path": "mgpusim/research/libra/trace/jsonkeys.go",
+      "status": "created",
+      "kind": "production",
+      "sha256": "66ac3ca25fab8fac6cf55e2c4f498d67db9eb6b4ae01ccdf7a0c9991bb4632f7",
+      "bytes": 2008,
+      "purpose": "Strict duplicate-key detection for nested new proof/token fields."
+    },
+    {
+      "path": "mgpusim/research/libra/trace/schema.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "9a65c38d98f1f037d24592a01543dc76784e6efb65dd26c34abac6710b988f21",
+      "bytes": 12471,
+      "purpose": "Version2 visibility evidence validation while preserving version1 output/replay."
+    },
+    {
+      "path": "mgpusim/research/libra/visibility_arch_experimental_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "02557f73b8446bb2eb4acdad32a86d0a163c34b2ebf0c7caf701f5ca0c7e60cc",
+      "bytes": 645,
+      "purpose": "Explicit opt-in expected paper-fault/CPU-first-touch capability failures."
+    },
+    {
+      "path": "mgpusim/research/libra/visibility_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "b69e52ec2c064f5d9f33135a700b7e58ea36242d117945d8f03c394fca28296b",
+      "bytes": 16887,
+      "purpose": "Complete real CU-port timed service, fault, original counted handoff, parity and noninterference fixtures."
+    },
+    {
+      "path": "mgpusim/research/libra/visibility_trace_test.go",
+      "status": "created",
+      "kind": "test",
+      "sha256": "d91e314e4c2c8079d34ccefd0798db868171d6d6e31821c34340f73c1c0a0d4c",
+      "bytes": 2126,
+      "purpose": "Real captured strict schema proof mutation negative tests."
+    },
+    {
+      "path": "mgpusim/samples/runner/platform.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "29fa2d9bc0fee850aa4a1ed1ba4ec90126ea88e2488edaac9160fbbb174e54ae",
+      "bytes": 3726,
+      "purpose": "Explicit cold opt-in setup across current MMU/TLB/CUs and checked manual/driver failure boundary."
+    },
+    {
+      "path": "mgpusim/timing/cu/computeunit.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "77bc86fe6dbfa95caec4b09725b9300d18a260f9601c3e92b1a0638990e2928a",
+      "bytes": 20189,
+      "purpose": "Optional real-send admission seal and explicit terminal fault handling."
+    },
+    {
+      "path": "mgpusim/timing/cu/memoryfault.go",
+      "status": "created",
+      "kind": "production",
+      "sha256": "57409e21c3a9ecdcc3135010808c5010bc2d271735153953c42134d07d014692",
+      "bytes": 1085,
+      "purpose": "Native root-correlated CU failed-terminal state and checker."
+    },
+    {
+      "path": "mgpusim/timing/rob/rob.go",
+      "status": "modified",
+      "kind": "production",
+      "sha256": "0a02805b35ab028a12ac7e26ca487ab746b1efd706e5856809886d5894e1c6d4",
+      "bytes": 6543,
+      "purpose": "Forward negative terminal preserving original CU root."
+    },
+    {
+      "path": "scripts/libra-phase7b-report.py",
+      "status": "created",
+      "kind": "script",
+      "sha256": "a4bc534d40c54dfa8340d2823722c7dae2d0f4c6944fdf8e67888b755ed0bbd7",
+      "bytes": 10700,
+      "purpose": "Independent counter/handoff/negative/case reconciliation and raw repeatability report."
+    },
+    {
+      "path": "scripts/libra-phase7b.py",
+      "status": "created",
+      "kind": "script",
+      "sha256": "e0d886a78158fabdb11313ddb2bb7f0f8653ddba4b55933d734ca6fd3ba0ba93",
+      "bytes": 6100,
+      "purpose": "Reproducible separately gated command cohorts, raw results/source/artifact hashes."
+    }
+  ],
+  "excluded": "User instruction, unrelated ZIPs, prior raw evidence and generated new raw artifacts are not source changes; evidence separately manifested."
+}

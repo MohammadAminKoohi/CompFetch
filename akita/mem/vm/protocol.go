@@ -11,6 +11,7 @@ type TranslationReq struct {
 	VAddr    uint64
 	PID      PID
 	DeviceID uint64
+	Write    bool
 }
 
 // Meta returns the meta data associated with the message.
@@ -25,7 +26,10 @@ type TranslationReqBuilder struct {
 	vAddr    uint64
 	pid      PID
 	deviceID uint64
+	write    bool
 }
+
+func (b TranslationReqBuilder) WithWrite(write bool) TranslationReqBuilder { b.write = write; return b }
 
 // WithSendTime sets the send time of the request to build.:w
 func (b TranslationReqBuilder) WithSendTime(
@@ -75,6 +79,7 @@ func (b TranslationReqBuilder) Build() *TranslationReq {
 	r.VAddr = b.vAddr
 	r.PID = b.pid
 	r.DeviceID = b.deviceID
+	r.Write = b.write
 	return r
 }
 
@@ -82,8 +87,10 @@ func (b TranslationReqBuilder) Build() *TranslationReq {
 // address.
 type TranslationRsp struct {
 	sim.MsgMeta
-	RespondTo string // The ID of the request it replies
-	Page      Page
+	RespondTo  string // The ID of the request it replies
+	Page       Page
+	Fault      string
+	Visibility *VisibilityToken
 }
 
 // Meta returns the meta data associated with the message.
@@ -98,10 +105,18 @@ func (r *TranslationRsp) GetRspTo() string {
 
 // TranslationRspBuilder can build translation requests
 type TranslationRspBuilder struct {
-	sendTime sim.VTimeInSec
-	src, dst sim.Port
-	rspTo    string
-	page     Page
+	sendTime   sim.VTimeInSec
+	src, dst   sim.Port
+	rspTo      string
+	page       Page
+	fault      string
+	visibility *VisibilityToken
+}
+
+func (b TranslationRspBuilder) WithFault(f string) TranslationRspBuilder { b.fault = f; return b }
+func (b TranslationRspBuilder) WithVisibility(t *VisibilityToken) TranslationRspBuilder {
+	b.visibility = t
+	return b
 }
 
 // WithSendTime sets the send time of the message to build.
@@ -145,6 +160,8 @@ func (b TranslationRspBuilder) Build() *TranslationRsp {
 	r.SendTime = b.sendTime
 	r.RespondTo = b.rspTo
 	r.Page = b.page
+	r.Fault = b.fault
+	r.Visibility = b.visibility
 	return r
 }
 

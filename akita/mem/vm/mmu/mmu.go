@@ -1,6 +1,7 @@
 package mmu
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 
@@ -39,6 +40,21 @@ type MMU struct {
 
 	toRemoveFromPTW        []int
 	PageAccessedByDeviceID map[uint64][]uint64
+	Visibility             *vm.DemandVisibility // nil means exactly the original MMU path.
+}
+
+// EnableDemandVisibility is setup-only on a cold serial platform. The platform
+// also binds the same authority to its existing TLBs; no new TLB level exists.
+func (mmu *MMU) EnableDemandVisibility(cfg vm.DemandVisibilityConfig) error {
+	if mmu.Visibility != nil || len(mmu.walkingTranslations) > 0 || mmu.isDoingMigration {
+		return fmt.Errorf("MMU is not cold")
+	}
+	v, err := vm.NewDemandVisibility(mmu.pageTable, cfg)
+	if err != nil {
+		return err
+	}
+	mmu.Visibility = v
+	return nil
 }
 
 // Tick defines how the MMU update state each cycle
@@ -46,6 +62,20 @@ func (mmu *MMU) Tick(now sim.VTimeInSec) bool {
 	madeProgress := false
 
 	madeProgress = mmu.topSender.Tick(now) || madeProgress
+	if mmu.Visibility != nil {
+		madeProgress = mmu.Visibility.Tick() || madeProgress
+		if mmu.topSender.CanSend(1) {
+			if req, proof, first := mmu.Visibility.Next(); req != nil {
+				page, _ := mmu.pageTable.Find(req.PID, req.VAddr)
+				if first && mmu.NumHooks() > 0 {
+					mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookVisibilityGrant, Item: vm.VisibilityObservation{Req: req, Proof: proof}})
+				}
+				mmu.topSender.Send(vm.TranslationRspBuilder{}.WithSendTime(now).WithSrc(mmu.topPort).WithDst(req.Src).WithRspTo(req.ID).WithPage(page).WithVisibility(proof.Token).Build())
+				tracing.TraceReqComplete(req, mmu)
+				madeProgress = true
+			}
+		}
+	}
 	madeProgress = mmu.sendMigrationToDriver(now) || madeProgress
 	madeProgress = mmu.walkPageTable(now) || madeProgress
 	madeProgress = mmu.processMigrationReturn(now) || madeProgress
@@ -83,6 +113,9 @@ func (mmu *MMU) finalizePageWalk(
 	walkingIndex int,
 ) bool {
 	req := mmu.walkingTranslations[walkingIndex].req
+	if mmu.Visibility != nil {
+		return mmu.finalizeVisibility(now, walkingIndex, req)
+	}
 	page, found := mmu.pageTable.Find(req.PID, req.VAddr)
 
 	if !found {
@@ -100,6 +133,44 @@ func (mmu *MMU) finalizePageWalk(
 	}
 
 	return mmu.doPageWalkHit(now, walkingIndex)
+}
+
+func (mmu *MMU) finalizeVisibility(now sim.VTimeInSec, index int, req *vm.TranslationReq) bool {
+	// Retain the walker until there is space for a ready/negative response. Do
+	// not admit a second time merely because the response buffer is full.
+	if !mmu.topSender.CanSend(1) {
+		return false
+	}
+	state, proof := mmu.Visibility.Admit(req)
+	if state == "retry" {
+		return false
+	}
+	if state == "pending" {
+		if proof != nil && mmu.NumHooks() > 0 {
+			mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookVisibilityFault, Item: vm.VisibilityObservation{Req: req, Proof: *proof}})
+		}
+	} else if state != "duplicate" {
+		// A rejected unknown PID must not reach Find: the stock page table
+		// lazily creates process tables even for failed lookups. Negative
+		// identity comes from the request and carries no owner/frame mapping.
+		page := vm.Page{PID: req.PID, VAddr: req.VAddr, PageSize: 4096}
+		if state != "failure" {
+			page, _ = mmu.pageTable.Find(req.PID, req.VAddr)
+		}
+		builder := vm.TranslationRspBuilder{}.WithSendTime(now).WithSrc(mmu.topPort).WithDst(req.Src).WithRspTo(req.ID).WithPage(page).WithVisibility(proof.Token)
+		if state == "failure" {
+			// Negative page identity is explicit, not a fabricated owner/frame.
+			builder = builder.WithFault(proof.Status)
+			if mmu.NumHooks() > 0 {
+				mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookVisibilityFailure, Item: vm.VisibilityObservation{Req: req, Proof: *proof}})
+			}
+		}
+		mmu.Visibility.CompleteReady(req, state == "failure")
+		mmu.topSender.Send(builder.Build())
+		tracing.TraceReqComplete(req, mmu)
+	}
+	mmu.toRemoveFromPTW = append(mmu.toRemoveFromPTW, index)
+	return true
 }
 
 func (mmu *MMU) addTransactionToMigrationQueue(walkingIndex int) bool {

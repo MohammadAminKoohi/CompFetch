@@ -1,5 +1,96 @@
 # LIBRA status
 
+**Latest gates: P7B0 PASS; P7B1 PASS within stationary Tier-1 demand-visibility scope.**
+**STOP after P7B for review. Phase8 entry NOT SATISFIED / NOT STARTED. Historical
+P3 remains PARTIAL for paper-equivalent far faults.**
+
+Branch `LIBRA`, HEAD and separately verified P7A design checkpoint
+`b95c85614566151996de6136083ba84902503db6`, parent/P7 checkpoint
+`8e7e05ee3430498c5b1f97a113a9938eecbede60`. One Git root owns both existing modules.
+P7A was committed separately only after its ten-file inventory and fresh16-command
+validation (both full suites, FIR2/4 and three explicit future failures) matched.
+Exactly11 small files were checkpointed. P7B source/tests/scripts/docs remain
+**uncommitted for review**; no branch switch, dependency upgrade or GRIT merge.
+
+**B0:** actual Driver.FreeMemory now supplies native PID and whole-buffer size to
+atomic `FreeRangeForPID`. Reverse mappings use PID+alignedVA. Wrong process,
+non-base/double free and unsafe known lifecycle states reject before mutation;
+legacy VA-only release fails closed on ambiguity. Both PID freeing orders and
+regular/buddy frame/data conservation pass. New conservation tests also exposed
+and repaired one buddy split-parent occupancy condition that allowed coalescing
+over live sibling frames. Original R3 rollback/cursor assertions remain intact.
+All8 authoritative B0 commands passed **before B1 began**; stage boundary is
+recorded in `results/libra/p07b1/initial.json`.
+
+**B1:** explicit cold setup binds one default-OFF bounded visibility authority to
+the existing L1/L2/MMU. Registered stationary non-unified GPU pages have native
+allocation/mapping plus process/registration tokens. Owner ready / remote absent
+state gates actual demand translation. A remote absence admits a32-cycle MMU
+service and holder-before-ACK grant; subsequent demand stays remote to the same
+owner/frame. No PMC copy or physical PPC action occurs. Negative translations
+reach the original CU root as explicit failed terminals; checked run boundaries
+report failure. Raw Engine.Run is not a checked success API. Registered pages
+reject free/remap/reset after admission; **only cold pre-use reset is supported**.
+This is no general post-use quiescence, ISA recovery or migration-lifetime repair.
+
+All B1-01..20 pass their scoped contracts: local/remote/merged CU roots/independent
+GPUs, backpressure, stale replies, dirty bytes/permissions, lifecycle rejection,
+strict v1/v2 parser, counted original Prediction handoff and live/offline parity.
+Final cohort:16 top-level expected outcomes plus46 nested P7 regression commands.
+Five tagged future-capability failures and one nested intentional incomplete CLI
+failure are preserved; they are **not passing implementations**. Both complete
+Go suites pass (Akita28 tested/21 no-tests, MGPUSim31/84); focused five repeats
+and targeted races pass. Original MMU/TLB repairs, allocation rollback, Figure8,
+maintenance regression, estimator/PPC, P6 replay and P7 shadow tests remain passing.
+FIR2/4 verifiers pass; workload/verify/final ns **12559/872/13431** and
+**15459/872/16331** in this cohort.
+
+**Connection evidence:**60 complete positive scoped captures plus20 expected
+negative captures; every captured stream has exact full live/offline audit/state
+parity.70 actual native Tier1 handoffs preserve the original Prediction, fault
+proof and request identity; five counted tests carry estimate4 and the same
+monitor provenance into existing PPC.240 new independent port-counter checks;
+the nested P7 cohort adds50 parity captures/185 counter equalities. Unknown
+ownership/cost/capacity/counts stay unknown/defer. No predictor or PPC replacement.
+
+**Timing:** OFF deterministic control2298ns/1716events matches P7; ON2330ns/1748events
+adds32 actual modeled service cycles. Enabled trace/shadow switches do not alter
+its physical data/owner/traffic/time. Five scoped repetitions retain matching
+counts, source/VPN/classification sequences and causal timestamps; raw numeric
+request IDs vary in some tests. Three-GPU engine event counts
+[3353,3353,3353,3349,3353], end3680ns each; two internal port messages shift1ns
+in run4 relative to run1, with identical message sequence/address/byte counts. Cause unresolved.
+FIR workload ns OFF[12558,12559,12559,12558,12521],
+trace[12535,12554,12559,12559,12559], native[12521,12559,12559,12559,12559].
+No trace was sorted/rewritten or scheduler changed. Analysis-only ID renaming
+compares causal graphs and never feeds replay/prediction. No speedup/calibration claim.
+
+**Reports:** [B0 repair](07B0-process-safe-allocator.md),
+[B1 service and twenty-case results](07B1-demand-visibility.md),
+[component contract](07B-integration-contract.md),
+[every Phase8 prerequisite and next task](08-entry-gate.md).
+Exact44-file inventory: [files-changed.json](../../results/libra/p07b1/files-changed.json).
+Raw evidence: `results/libra/p07b0/validated-final/`,
+`results/libra/p07b1/validated-reviewed/`; reconciled results:
+`results/libra/p07b1/summary-reviewed/`. Earlier cohorts/failures remain
+preserved. Identical new raw artifacts are hardlinked with hashes; historical
+results and review ZIPs are untouched.
+
+**Final review repair:** an opt-in negative ACK performed an unnecessary stock
+PageTable.Find after unknown-PID rejection, creating a lazy empty process table.
+A failing MMU lookup-probe regression now passes five repetitions; negatives no
+longer query global mappings. Full latest cohort `validated-reviewed/` was rerun
+after the fix. Earlier complete cohorts and their failures remain preserved.
+
+**Next separately authorized task:** P7C bounded epoch-correlated single-page
+migration transaction, pending/committed mapping, exact control/copy/restart ACK
+sets, source/destination identity and lifetime proof. Retain source frames/pinning;
+keep B1 registrations stationary. P7D retirement/repeated movement, P7E proactive
+mapping, P7F counters/executor, CPU backing and paper architecture remain future
+work. P7B did not implement active prefetch or Phase8.
+
+The entries below preserve historical phase reports and their then-current Git state.
+
 **Latest review gates: P7-Audit PASS; P7A-DESIGN PASS. STOP for approval.**
 Branch `LIBRA`. Verified P7 checkpoint:
 `8e7e05ee3430498c5b1f97a113a9938eecbede60`, parent

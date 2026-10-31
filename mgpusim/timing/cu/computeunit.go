@@ -19,6 +19,9 @@ import (
 // simulation of a GCN3 ComputeUnit
 type ComputeUnit struct {
 	*sim.TickingComponent
+	// Non-nil only after a failed opt-in memory request. No success bytes or ISA
+	// recovery are fabricated; the engine receives a correlated explicit error.
+	MemoryFault *mem.AccessFaultRsp
 
 	WfDispatcher WfDispatcher
 	Decoder      emu.Decoder
@@ -111,6 +114,9 @@ func (cu *ComputeUnit) LDSBytes() int {
 func (cu *ComputeUnit) Tick(now sim.VTimeInSec) bool {
 	cu.Lock()
 	defer cu.Unlock()
+	if cu.MemoryFault != nil {
+		return false
+	}
 
 	madeProgress := false
 
@@ -388,6 +394,10 @@ func (cu *ComputeUnit) processInputFromInstMem(now sim.VTimeInSec) bool {
 	if rsp == nil {
 		return false
 	}
+	if f, ok := rsp.(*mem.AccessFaultRsp); ok {
+		cu.failDemand(now, f)
+		return true
+	}
 
 	switch rsp := rsp.(type) {
 	case *mem.DataReadyRsp:
@@ -432,6 +442,10 @@ func (cu *ComputeUnit) processInputFromScalarMem(now sim.VTimeInSec) bool {
 	rsp := cu.ToScalarMem.Retrieve(now)
 	if rsp == nil {
 		return false
+	}
+	if f, ok := rsp.(*mem.AccessFaultRsp); ok {
+		cu.failDemand(now, f)
+		return true
 	}
 
 	switch rsp := rsp.(type) {
@@ -485,6 +499,10 @@ func (cu *ComputeUnit) processInputFromVectorMem(now sim.VTimeInSec) bool {
 	rsp := cu.ToVectorMem.Retrieve(now)
 	if rsp == nil {
 		return false
+	}
+	if f, ok := rsp.(*mem.AccessFaultRsp); ok {
+		cu.failDemand(now, f)
+		return true
 	}
 
 	switch rsp := rsp.(type) {

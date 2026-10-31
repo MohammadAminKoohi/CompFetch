@@ -274,6 +274,8 @@ func (b *ReorderBuffer) duplicateRsp(
 	rspTo string,
 ) mem.AccessRsp {
 	switch rsp := rsp.(type) {
+	case *mem.AccessFaultRsp:
+		return mem.NewAccessFaultRsp(0, nil, nil, rspTo, rsp.Fault)
 	case *mem.DataReadyRsp:
 		return b.duplicateDataReadyRsp(rsp, rspTo)
 	case *mem.WriteDoneRsp:

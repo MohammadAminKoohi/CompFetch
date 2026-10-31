@@ -2,6 +2,8 @@
 package internal
 
 import (
+	"fmt"
+	"math"
 	"sync"
 
 	"github.com/sarchlab/akita/v3/mem/vm"
@@ -14,6 +16,8 @@ type MemoryAllocator interface {
 	Allocate(pid vm.PID, byteSize uint64, deviceID int) uint64
 	AllocateUnified(pid vm.PID, byteSize uint64) uint64
 	Free(vAddr uint64)
+	// FreeRangeForPID validates the complete page range before releasing any frame.
+	FreeRangeForPID(pid vm.PID, vAddr, byteSize uint64) error
 	Remap(pid vm.PID, pageVAddr, byteSize uint64, deviceID int)
 	RemovePage(vAddr uint64)
 	AllocatePageWithGivenVAddr(
@@ -34,7 +38,7 @@ func NewMemoryAllocator(
 		totalStorageByteSize: 1 << log2PageSize, // Starting with a page to avoid 0 address.
 		log2PageSize:         log2PageSize,
 		processMemoryStates:  make(map[vm.PID]*processMemoryState),
-		vAddrToPageMapping:   make(map[uint64]vm.Page),
+		vAddrToPageMapping:   make(map[pageKey]vm.Page),
 		devices:              make(map[int]*Device),
 	}
 	return a
@@ -45,13 +49,19 @@ type processMemoryState struct {
 	nextVAddr uint64
 }
 
+// pageKey is process identity plus an aligned byte address, not a VPN or frame.
+type pageKey struct {
+	PID   vm.PID
+	VAddr uint64
+}
+
 // A memoryAllocatorImpl provides the default implementation for
 // memoryAllocator
 type memoryAllocatorImpl struct {
 	sync.Mutex
 	pageTable            vm.PageTable
 	log2PageSize         uint64
-	vAddrToPageMapping   map[uint64]vm.Page
+	vAddrToPageMapping   map[pageKey]vm.Page
 	processMemoryStates  map[vm.PID]*processMemoryState
 	devices              map[int]*Device
 	totalStorageByteSize uint64
@@ -165,7 +175,7 @@ func (a *memoryAllocatorImpl) allocatePages(
 		// fmt.Printf("page.addr is %x piage Device ID is %d \n", page.PAddr, page.DeviceID)
 		// debug.PrintStack()
 		a.pageTable.Insert(page)
-		a.vAddrToPageMapping[page.VAddr] = page
+		a.vAddrToPageMapping[pageKey{pid, page.VAddr}] = page
 	}
 
 	pState.nextVAddr += pageSize * uint64(numPages)
@@ -213,11 +223,24 @@ func (a *memoryAllocatorImpl) Remap(
 	defer a.Unlock()
 
 	pageSize := uint64(1 << a.log2PageSize)
-	addr := pageVAddr
-	vAddrs := make([]uint64, 0)
-	for addr < pageVAddr+byteSize {
-		vAddrs = append(vAddrs, addr)
-		addr += pageSize
+	if byteSize == 0 || pageVAddr%pageSize != 0 || pageVAddr > math.MaxUint64-(byteSize-1) {
+		panic("invalid remap range")
+	}
+	n := (byteSize-1)/pageSize + 1
+	if n > uint64(len(a.vAddrToPageMapping)) {
+		panic("remap range not allocated")
+	}
+	vAddrs := make([]uint64, 0, n)
+	for i := uint64(0); i < n; i++ {
+		vAddrs = append(vAddrs, pageVAddr+i*pageSize)
+	}
+	for _, va := range vAddrs {
+		if err := vm.CheckPageMutation(a.pageTable, pid, va); err != nil {
+			panic(err)
+		}
+		if _, ok := a.vAddrToPageMapping[pageKey{pid, va}]; !ok {
+			panic("page not found for PID")
+		}
 	}
 
 	a.allocateMultiplePagesWithGivenVAddrs(pid, deviceID, vAddrs, false)
@@ -231,17 +254,63 @@ func (a *memoryAllocatorImpl) RemovePage(vAddr uint64) {
 }
 
 func (a *memoryAllocatorImpl) removePage(vAddr uint64) {
-	page, ok := a.vAddrToPageMapping[vAddr]
-
-	if !ok {
+	var key pageKey
+	found := false
+	for k := range a.vAddrToPageMapping {
+		if k.VAddr == vAddr {
+			if found {
+				panic("ambiguous virtual address: PID required")
+			}
+			key, found = k, true
+		}
+	}
+	if !found {
 		panic("page not found")
 	}
+	if err := a.freeRangeForPID(key.PID, vAddr, 1); err != nil {
+		panic(err)
+	}
+}
 
-	deviceID := a.deviceIDByPAddr(page.PAddr)
-	dState := a.devices[deviceID].MemState
-	a.pageTable.Remove(page.PID, page.VAddr)
-	delete(a.vAddrToPageMapping, vAddr)
-	dState.addSinglePAddr(page.PAddr)
+// FreeRangeForPID releases rounded-up whole pages. The driver enforces allocation
+// base/size; allocator callers must own the full range and have quiesced its users.
+func (a *memoryAllocatorImpl) FreeRangeForPID(pid vm.PID, vAddr, byteSize uint64) error {
+	a.Lock()
+	defer a.Unlock()
+	return a.freeRangeForPID(pid, vAddr, byteSize)
+}
+
+func (a *memoryAllocatorImpl) freeRangeForPID(pid vm.PID, vAddr, byteSize uint64) error {
+	size := uint64(1) << a.log2PageSize
+	if pid == 0 || byteSize == 0 || vAddr%size != 0 || vAddr > math.MaxUint64-(byteSize-1) {
+		return fmt.Errorf("invalid PID or page range")
+	}
+	n := (byteSize-1)/size + 1
+	if n > uint64(len(a.vAddrToPageMapping)) {
+		return fmt.Errorf("page range not allocated")
+	}
+	pages := make([]vm.Page, 0, n)
+	for i := uint64(0); i < n; i++ {
+		key := pageKey{pid, vAddr + i*size}
+		if err := vm.CheckPageMutation(a.pageTable, pid, key.VAddr); err != nil {
+			return err
+		}
+		page, ok := a.vAddrToPageMapping[key]
+		if !ok {
+			return fmt.Errorf("page not allocated for PID %d at %#x", pid, key.VAddr)
+		}
+		current, ok := a.pageTable.Find(pid, key.VAddr)
+		if !ok || current.PAddr != page.PAddr || current.DeviceID != page.DeviceID || !current.Valid || current.IsMigrating {
+			return fmt.Errorf("page mapping inconsistent or migrating")
+		}
+		pages = append(pages, page)
+	}
+	for _, page := range pages {
+		a.pageTable.Remove(pid, page.VAddr)
+		delete(a.vAddrToPageMapping, pageKey{pid, page.VAddr})
+		a.devices[a.deviceIDByPAddr(page.PAddr)].MemState.addSinglePAddr(page.PAddr)
+	}
+	return nil
 }
 
 func (a *memoryAllocatorImpl) AllocatePageWithGivenVAddr(
@@ -263,6 +332,15 @@ func (a *memoryAllocatorImpl) allocatePageWithGivenVAddr(
 	isUnified bool,
 ) vm.Page {
 	pageSize := uint64(1 << a.log2PageSize)
+	if vAddr%pageSize != 0 {
+		panic("unaligned virtual address")
+	}
+	if err := vm.CheckPageMutation(a.pageTable, pid, vAddr); err != nil {
+		panic(err)
+	}
+	if _, ok := a.vAddrToPageMapping[pageKey{pid, vAddr}]; !ok {
+		panic("page not found for PID")
+	}
 
 	device := a.devices[deviceID]
 	pAddr := device.allocatePage()
@@ -276,7 +354,7 @@ func (a *memoryAllocatorImpl) allocatePageWithGivenVAddr(
 		DeviceID: uint64(deviceID),
 		Unified:  isUnified,
 	}
-	a.vAddrToPageMapping[page.VAddr] = page
+	a.vAddrToPageMapping[pageKey{pid, page.VAddr}] = page
 	a.pageTable.Update(page)
 
 	return page
@@ -303,7 +381,7 @@ func (a *memoryAllocatorImpl) allocateMultiplePagesWithGivenVAddrs(
 			DeviceID: uint64(deviceID),
 			Unified:  isUnified,
 		}
-		a.vAddrToPageMapping[page.VAddr] = page
+		a.vAddrToPageMapping[pageKey{pid, page.VAddr}] = page
 		a.pageTable.Update(page)
 		pages = append(pages, page)
 	}

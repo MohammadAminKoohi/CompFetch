@@ -88,6 +88,18 @@ func (mr *MockMemoryAllocatorMockRecorder) Free(arg0 interface{}) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Free", reflect.TypeOf((*MockMemoryAllocator)(nil).Free), arg0)
 }
 
+func (m *MockMemoryAllocator) FreeRangeForPID(pid vm.PID, va, size uint64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FreeRangeForPID", pid, va, size)
+	err, _ := ret[0].(error)
+	return err
+}
+
+func (mr *MockMemoryAllocatorMockRecorder) FreeRangeForPID(pid, va, size interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FreeRangeForPID", reflect.TypeOf((*MockMemoryAllocator)(nil).FreeRangeForPID), pid, va, size)
+}
+
 // GetDeviceIDByPAddr mocks base method.
 func (m *MockMemoryAllocator) GetDeviceIDByPAddr(arg0 uint64) int {
 	m.ctrl.T.Helper()

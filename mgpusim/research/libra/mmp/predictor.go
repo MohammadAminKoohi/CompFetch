@@ -2,6 +2,7 @@ package mmp
 
 import (
 	"fmt"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"math"
 	"sort"
 	"sync"
@@ -10,15 +11,32 @@ import (
 // TriggerKind preserves the scientific meaning of each logical trigger source.
 type TriggerKind string
 
+// ValidateTriggerEvidence keeps Tier-1 mapping absence separate from synthetic,
+// stock migration and the still-unimplemented paper far fault. No engine call.
+func ValidateTriggerEvidence(e Event, kind TriggerKind, proof *vm.VisibilityProof) error {
+	if kind == Tier1Visibility {
+		if proof == nil || e.PID > uint64(^uint32(0)) {
+			return fmt.Errorf("missing visibility proof")
+		}
+		return proof.ValidateFault(vm.PID(e.PID), e.VPN, uint64(e.GPU), e.RequestID)
+	}
+	if (kind != Synthetic && kind != StockMigration) || proof != nil {
+		return fmt.Errorf("unsupported trigger source %q: paper-equivalent genuine far faults unavailable", kind)
+	}
+	return nil
+}
+
 const (
 	Synthetic       TriggerKind = "synthetic"
 	StockMigration  TriggerKind = "stock_migration_trigger_proxy"
 	GenuineFarFault TriggerKind = "genuine_far_fault_unavailable"
+	Tier1Visibility TriggerKind = "tier1_demand_visibility_fault"
 )
 
 // FaultTrigger is independent of the MMU. UnavailableVPNs is an optional current
 // resident/pending snapshot supplied by the caller, never inferred from predictions.
 type FaultTrigger struct {
+	Visibility *vm.VisibilityProof `json:"visibility,omitempty"`
 	Event
 	Kind            TriggerKind `json:"trigger_source"`
 	UnavailableVPNs []uint64    `json:"unavailable_vpns,omitempty"`
@@ -44,6 +62,7 @@ type StridePrediction struct {
 // Prediction keeps the initiating page separate from canonical ascending future
 // candidates. A suppressed trigger has no initiating request or candidates.
 type Prediction struct {
+	Visibility *vm.VisibilityProof `json:"visibility,omitempty"`
 	Event
 	Kind                                      TriggerKind        `json:"trigger_source"`
 	Initiating                                *Candidate         `json:"initiating"`
@@ -153,8 +172,14 @@ func (p *Predictor) TriggerPrediction(t FaultTrigger) (Prediction, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	r := Prediction{Event: t.Event, Kind: t.Kind, Candidates: []Candidate{}, Strides: []StridePrediction{}}
-	if t.Kind != Synthetic && t.Kind != StockMigration {
-		return r, fmt.Errorf("unsupported trigger source %q: authentic far faults unavailable", t.Kind)
+	if err := ValidateTriggerEvidence(t.Event, t.Kind, t.Visibility); err != nil {
+		return r, err
+	}
+	if t.Visibility != nil {
+		copy := *t.Visibility
+		token := *copy.Token
+		copy.Token = &token
+		r.Visibility = &copy
 	}
 	if err := p.order(t.Event, 1); err != nil {
 		return r, err

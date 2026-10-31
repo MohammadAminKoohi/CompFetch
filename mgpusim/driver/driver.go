@@ -21,9 +21,10 @@ import (
 type Driver struct {
 	*sim.TickingComponent
 
-	memAllocator  internal.MemoryAllocator
-	distributor   distributor
-	globalStorage *mem.Storage
+	memAllocator       internal.MemoryAllocator
+	distributor        distributor
+	globalStorage      *mem.Storage
+	memoryFailureCheck func() error // setup-only, nil in baseline.
 
 	GPUs        []sim.Port
 	devices     []*internal.Device
@@ -123,6 +124,9 @@ func (d *Driver) runEngine() {
 	d.engineMutex.Lock()
 	defer d.engineMutex.Unlock()
 	err := d.Engine.Run()
+	if err == nil {
+		err = d.CheckMemoryFailures()
+	}
 	if err != nil {
 		panic(err)
 	}
@@ -130,6 +134,17 @@ func (d *Driver) runEngine() {
 	d.engineRunningMutex.Lock()
 	d.engineRunning = false
 	d.engineRunningMutex.Unlock()
+}
+
+// SetMemoryFailureCheck binds an opt-in GPU failure inspection at quiescent setup.
+// It schedules no work. The normal driver execution path and manual platform runs
+// use the same check; stock engine Handler error propagation is unchanged.
+func (d *Driver) SetMemoryFailureCheck(check func() error) { d.memoryFailureCheck = check }
+func (d *Driver) CheckMemoryFailures() error {
+	if d.memoryFailureCheck != nil {
+		return d.memoryFailureCheck()
+	}
+	return nil
 }
 
 // DeviceProperties defines the properties of a device
