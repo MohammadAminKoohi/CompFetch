@@ -383,6 +383,8 @@ func (b WriteDoneRspBuilder) Build() *WriteDoneRsp {
 // on the memory hierarchy. It is also used for resonpding the original
 // requester with the Done field.
 type ControlMsg struct {
+	Correlate bool
+	RespondTo string
 	sim.MsgMeta
 
 	DiscardTransations bool

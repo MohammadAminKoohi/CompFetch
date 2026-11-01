@@ -23,6 +23,7 @@ type TraceableComponent interface {
 
 // A Platform is a collection of the hardware under simulation.
 type Platform struct {
+	MigrationEpochs  *vm.MigrationEpochs
 	Engine           sim.Engine
 	Driver           *driver.Driver
 	GPUs             []*GPU

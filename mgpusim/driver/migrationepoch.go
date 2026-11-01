@@ -1,0 +1,216 @@
+package driver
+
+import (
+	"fmt"
+	"github.com/sarchlab/akita/v3/mem/vm"
+	"github.com/sarchlab/akita/v3/sim"
+	"github.com/sarchlab/mgpusim/v3/driver/internal"
+	"github.com/sarchlab/mgpusim/v3/protocol"
+)
+
+type epochControl interface {
+	sim.Msg
+	MigrationControlInfo() *protocol.MigrationControl
+}
+type epochDriverState struct {
+	root     *vm.PageMigrationReqToDriver
+	token    vm.MigrationToken
+	pending  vm.Page
+	expected map[string]map[string]sim.Port
+}
+
+// EnableMigrationEpochs binds the existing driver's opt-in authority. No new
+// controller or policy is introduced; visibility remains independently opt-in.
+func (d *Driver) EnableMigrationEpochs(m *vm.MigrationEpochs) error {
+	if m == nil || vm.MigrationAuthority(d.pageTable) != m || d.MigrationEpochs != nil || d.isCurrentlyHandlingMigrationReq {
+		return fmt.Errorf("invalid/cold driver migration binding")
+	}
+	if _, ok := d.memAllocator.(internal.MigrationAllocator); !ok {
+		return fmt.Errorf("allocator has no pending-destination capability")
+	}
+	d.MigrationEpochs = m
+	return nil
+}
+func (d *Driver) epochAllocator() internal.MigrationAllocator {
+	return d.memAllocator.(internal.MigrationAllocator)
+}
+func (d *Driver) acceptEpochMigration(now sim.VTimeInSec, r *vm.PageMigrationReqToDriver) bool {
+	active := d.MigrationEpochs.Active()
+	if r.Epoch == nil || active == nil || active.Token != *r.Epoch || r.ID == "" || active.ProtocolRequestID != r.ID || r.PID != r.Epoch.PID || r.PageSize != r.Epoch.PageBytes || r.CurrPageHostGPU != r.Epoch.SourceGPU || active.Stage != "admitted" {
+		d.RejectedMigrationACKs++
+		return true
+	}
+	d.currentPageMigrationReq = r
+	d.isCurrentlyHandlingMigrationReq = true
+	d.epochState = &epochDriverState{root: r, token: *r.Epoch, expected: map[string]map[string]sim.Port{}}
+	pending, e := d.epochAllocator().ReserveMigration(*r.Epoch, float64(now))
+	if e != nil {
+		if e = d.epochAllocator().AbortMigration(*r.Epoch, e.Error(), float64(now)); e != nil {
+			d.MigrationError = e
+			return true
+		}
+		d.observeEpoch()
+		d.queueEpochTerminal(now)
+		return true
+	}
+	d.epochState.pending = pending
+	d.observeEpoch()
+	if e := d.MigrationEpochs.StartSynchronization(*r.Epoch); e != nil {
+		d.MigrationError = e
+		return true
+	}
+	for _, port := range d.GPUs {
+		q := protocol.NewRDMADrainCmdFromDriver(now, d.gpuPort, port)
+		d.expectEpoch("drain", q, port)
+		d.requestsToSend = append(d.requestsToSend, q)
+	}
+	d.numRDMADrainACK = uint64(len(d.epochState.expected["drain"]))
+	return true
+}
+func (d *Driver) expectEpoch(stage string, q epochControl, port sim.Port) {
+	if q.Meta().ID == "" {
+		q.Meta().ID = sim.GetIDGenerator().Generate()
+	}
+	token := d.epochState.token
+	q.MigrationControlInfo().Migration = &token
+	if d.epochState.expected[stage] == nil {
+		d.epochState.expected[stage] = map[string]sim.Port{}
+	}
+	d.epochState.expected[stage][q.Meta().ID] = port
+}
+func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochControl) bool {
+	s := d.epochState
+	info := r.MigrationControlInfo()
+	if s == nil || info.Migration == nil || *info.Migration != s.token || info.RespondTo == "" || s.expected[stage][info.RespondTo] != r.Meta().Src {
+		d.RejectedMigrationACKs++
+		return true
+	}
+	if stage == "copy" && (info.Bytes != s.token.PageBytes || info.Failure != "") {
+		d.RejectedMigrationACKs++
+		if info.Failure != "" {
+			d.MigrationError = fmt.Errorf("native copy rejected: %s; source retained", info.Failure)
+		}
+		return true
+	}
+	delete(s.expected[stage], info.RespondTo)
+	left := uint64(len(s.expected[stage]))
+	switch stage {
+	case "drain":
+		d.numRDMADrainACK = left
+	case "shootdown":
+		d.numShootDownACK = left
+	case "copy":
+		d.numPagesMigratingACK = left
+	case "gpu_restart":
+		d.numRestartACK = left
+	case "rdma_restart":
+		d.numRDMARestartACK = left
+	}
+	if left != 0 {
+		return true
+	}
+	advance := func(next string, bytes uint64) bool {
+		if e := d.MigrationEpochs.Advance(s.token, next, float64(now), bytes); e != nil {
+			d.MigrationError = e
+			return false
+		}
+		d.observeEpoch()
+		return true
+	}
+	switch stage {
+	case "drain":
+		if !advance("drained", 0) {
+			return true
+		}
+		for _, port := range d.GPUs {
+			q := protocol.NewShootdownCommand(now, d.gpuPort, port, []uint64{s.token.VAddr}, s.token.PID)
+			d.expectEpoch("shootdown", q, port)
+			d.requestsToSend = append(d.requestsToSend, q)
+		}
+		d.numShootDownACK = uint64(len(s.expected["shootdown"]))
+	case "shootdown":
+		if !advance("invalidated", 0) {
+			return true
+		}
+		q := protocol.NewPageMigrationReqToCP(now, d.gpuPort, d.GPUs[s.token.DestinationGPU-1])
+		q.DestinationPMCPort = d.RemotePMCPorts[s.token.SourceGPU-1]
+		q.ToReadFromPhysicalAddress = s.token.SourcePA
+		q.ToWriteToPhysicalAddress = s.pending.PAddr
+		q.PageSize = s.token.PageBytes
+		d.expectEpoch("copy", q, q.Dst)
+		d.migrationReqToSendToCP = append(d.migrationReqToSendToCP, q)
+		d.numPagesMigratingACK = 1
+	case "copy":
+		d.isCurrentlyMigratingOnePage = false
+		if !advance("copy_complete", info.Bytes) {
+			return true
+		}
+		for _, port := range d.GPUs {
+			q := protocol.NewGPURestartReq(now, d.gpuPort, port)
+			d.expectEpoch("gpu_restart", q, port)
+			d.requestsToSend = append(d.requestsToSend, q)
+		}
+		d.numRestartACK = uint64(len(s.expected["gpu_restart"]))
+	case "gpu_restart":
+		if !advance("gpu_restarted", 0) {
+			return true
+		}
+		for _, port := range d.GPUs {
+			q := protocol.NewRDMARestartCmdFromDriver(now, d.gpuPort, port)
+			d.expectEpoch("rdma_restart", q, port)
+			d.requestsToSend = append(d.requestsToSend, q)
+		}
+		d.numRDMARestartACK = uint64(len(s.expected["rdma_restart"]))
+	case "rdma_restart":
+		if !advance("rdma_restarted", 0) {
+			return true
+		}
+		if _, e := d.epochAllocator().CommitMigration(s.token, float64(now)); e != nil {
+			d.MigrationError = e
+			return true
+		}
+		d.observeEpoch()
+		d.queueEpochTerminal(now)
+	}
+	return true
+}
+func (d *Driver) epochCopyIssued(now sim.VTimeInSec, q *protocol.PageMigrationReqToCP) {
+	if q.Migration == nil || d.epochState == nil || *q.Migration != d.epochState.token {
+		d.MigrationError = fmt.Errorf("uncorrelated physical copy issue")
+		return
+	}
+	if e := d.MigrationEpochs.Advance(*q.Migration, "copy_started", float64(now), 0); e != nil {
+		d.MigrationError = e
+	} else {
+		d.observeEpoch()
+	}
+}
+func (d *Driver) queueEpochTerminal(now sim.VTimeInSec) {
+	s := d.MigrationEpochs.Active()
+	if s == nil {
+		d.MigrationError = fmt.Errorf("missing migration terminal")
+		return
+	}
+	r := vm.NewPageMigrationRspFromDriver(now, d.mmuPort, d.epochState.root.Src)
+	r.ID = sim.GetIDGenerator().Generate()
+	token := s.Token
+	r.Epoch = &token
+	r.RespondTo = d.epochState.root.ID
+	r.VAddr = []uint64{token.VAddr}
+	r.RspToTop = true
+	r.Fault = s.Failure
+	d.toSendToMMU = r
+}
+func (d *Driver) finishEpochSend() {
+	d.currentPageMigrationReq = nil
+	d.isCurrentlyHandlingMigrationReq = false
+	d.epochState = nil
+}
+
+func (d *Driver) observeEpoch() {
+	if d.NumHooks() > 0 {
+		if s := d.MigrationEpochs.Active(); s != nil {
+			d.InvokeHook(sim.HookCtx{Domain: d, Pos: vm.HookMigrationEpoch, Item: *s})
+		}
+	}
+}

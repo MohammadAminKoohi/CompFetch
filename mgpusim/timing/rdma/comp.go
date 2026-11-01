@@ -66,6 +66,9 @@ func (c *Comp) processFromCtrlPort(now sim.VTimeInSec) bool {
 		return false
 	}
 
+	if r, ok := req.(*RestartReq); ok && r.Correlate {
+		return c.correlatedRestart(now, r)
+	}
 	req = c.CtrlPort.Retrieve(now)
 	switch req := req.(type) {
 	case *DrainReq:
@@ -106,6 +109,9 @@ func (c *Comp) drainRDMA(now sim.VTimeInSec) bool {
 			WithDst(c.currentDrainReq.Src).
 			Build()
 
+		if c.currentDrainReq.Correlate {
+			drainCompleteRsp.RespondTo = c.currentDrainReq.ID
+		}
 		err := c.CtrlPort.Send(drainCompleteRsp)
 		if err != nil {
 			return false
@@ -465,4 +471,21 @@ func (c *Comp) traceInsideOutEnd(trans transaction) {
 func (c *Comp) traceOutsideInEnd(trans transaction) {
 	tracing.TraceReqFinalize(trans.toInside, c)
 	tracing.TraceReqComplete(trans.fromOutside, c)
+}
+
+// Correlated restart retains the real request under response-port pressure.
+func (c *Comp) correlatedRestart(now sim.VTimeInSec, r *RestartReq) bool {
+	if c.currentDrainReq == nil || r.Migration == nil || c.currentDrainReq.Migration == nil || *r.Migration != *c.currentDrainReq.Migration {
+		c.CtrlPort.Retrieve(now)
+		return true
+	}
+	rsp := RestartRspBuilder{}.WithSendTime(now).WithSrc(c.CtrlPort).WithDst(r.Src).Build()
+	rsp.RespondTo = r.ID
+	if c.CtrlPort.Send(rsp) != nil {
+		return false
+	}
+	c.CtrlPort.Retrieve(now)
+	c.currentDrainReq = nil
+	c.pauseIncomingReqsFromL1 = false
+	return true
 }

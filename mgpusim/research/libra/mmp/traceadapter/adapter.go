@@ -32,6 +32,7 @@ const (
 	StockTriggers      TriggerMode = "stock_migration_trigger_proxy"
 	SyntheticFirstMiss TriggerMode = "synthetic_first_miss"
 	VisibilityTriggers TriggerMode = "tier1_demand_visibility"
+	VisibilityAndStock TriggerMode = "tier1_visibility_and_stock_migration"
 )
 
 // Config controls event selection; MaxRecords bounds input work, not the simulator.
@@ -49,7 +50,7 @@ func (c Config) Validate() error {
 	if c.Selection != Data && c.Selection != Vector && c.Selection != Scalar && c.Selection != Instruction && c.Selection != All {
 		return fmt.Errorf("unknown access selection %q", c.Selection)
 	}
-	if c.TriggerMode != NoTriggers && c.TriggerMode != StockTriggers && c.TriggerMode != SyntheticFirstMiss && c.TriggerMode != VisibilityTriggers {
+	if c.TriggerMode != NoTriggers && c.TriggerMode != StockTriggers && c.TriggerMode != SyntheticFirstMiss && c.TriggerMode != VisibilityTriggers && c.TriggerMode != VisibilityAndStock {
 		return fmt.Errorf("unsupported trigger mode %q; genuine far faults unavailable", c.TriggerMode)
 	}
 	if c.MaxRecords == 0 {
@@ -203,17 +204,17 @@ func (x *Stream) Process(r lt.Record) (err error) {
 		}
 	}
 	var kind mmp.TriggerKind
-	if cfg.TriggerMode == StockTriggers && r.Type == "migration_trigger" {
+	if (cfg.TriggerMode == StockTriggers || cfg.TriggerMode == VisibilityAndStock) && r.Type == "migration_trigger" {
 		kind = mmp.StockMigration
 	}
 	if cfg.TriggerMode == SyntheticFirstMiss && miss {
 		kind = mmp.Synthetic
 	}
-	if cfg.TriggerMode == VisibilityTriggers && r.Type == "visibility_fault" {
+	if (cfg.TriggerMode == VisibilityTriggers || cfg.TriggerMode == VisibilityAndStock) && r.Type == "visibility_fault" {
 		kind = mmp.Tier1Visibility
 	}
 	if kind != "" {
-		trigger := mmp.FaultTrigger{Event: e, Kind: kind}
+		trigger := mmp.FaultTrigger{Event: e, Kind: kind, Migration: r.Migration}
 		if kind == mmp.Tier1Visibility {
 			trigger.Visibility = r.Visibility
 		}

@@ -42,6 +42,7 @@ func NewPageTable(log2PageSize uint64) PageTable {
 
 // pageTableImpl is the default implementation of a Page Table
 type pageTableImpl struct {
+	migrations  *MigrationEpochs
 	bindings    map[bindingKey]bindingIdentity
 	birthSerial uint64
 	sync.Mutex

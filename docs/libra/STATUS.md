@@ -1,6 +1,92 @@
 # LIBRA status
 
-**Latest gates: P7B0 PASS; P7B1 PASS within stationary Tier-1 demand-visibility scope.**
+**Latest gate: P7C PARTIAL/BLOCKED — bounded opt-in migration epochs validated;
+post-control recovery, moving visibility and complete frame lifetime remain blocked.**
+**STOP after P7C. P7D reclamation/rearming is not safe to activate. Phase8 is not
+started or authorized. Historical P3 remains PARTIAL.**
+
+Branch `LIBRA`, HEAD/reviewed P7B checkpoint
+`37eb8c99622ac04ede52d0a2b4d85599ad8296c3`, parent/P7A
+`b95c85614566151996de6136083ba84902503db6`. P7B was checkpointed only after fresh
+B0/B1, prior repairs/components, both full suites and original FIR2/4 passed.
+One coherent57-file checkpoint avoids broken intermediate B0/B1 commits.
+P7C source/tests/scripts/docs remain **uncommitted for review**. No branch switch,
+dependency update, GRIT merge, scheduler or timing-parameter change.
+
+**Implemented:** explicit cold/default-OFF `EnableMigrationEpochs`; native
+PID/VA/allocation-birth/source-version/epoch tokens; actual parent/child ACK IDs
+and responder ports; private destination reservations; committed source ownership
+through all control/copy/restart barriers; atomic final publication; MMU waiter
+backpressure; unique64-write/4096byte accounting; stale/duplicate rejection;
+pre-control OOM/unused-reservation cleanup. Source retention and permanent pinning
+remain. TLB proof metadata follows resident ways; strict schema3 adds actual epoch
+and native-binding evidence while preserving historical schema1/2 captures.
+
+**Connected:** actual P3 observation → original P4 MMAT/MMP → original P5 estimator
+(count4 with explicit proxy provenance) → original Prediction including native
+epoch proof → original PPC/shadow. Native commit changes observed owner evidence,
+not shadow confirmation. Ten complete enabled final captures match full P6
+replay state and byte-identical audits; no active PPC action/executor exists.
+Allocation-birth change causes an explicit causal policy-only process reset,
+not physical page reuse or MMU reset. B1 stationary/non-unified pages coexist
+with unified migrations on different pages; moving a Ready registration remains
+rejected and BLOCKED.
+
+**Validation:** all17 final command groups pass with frozen Go/module hashes:
+
+- five fresh integrated epoch runs (12 top-level tests each), five state/driver
+  repetitions, targeted MMU/TLB/cache/CP/backpressure and race diagnostics;
+- old R1/R2/R3, process-safe regular/buddy allocators, P2/P3/B1/P7 and all original
+  MMP/estimator/PPC/replay/shadow tests, including Figure8/maintenance;
+- separate `go test -mod=readonly -count=1 ./...`: Akita28 and MGPUSim31 passing
+  test packages;
+- original FIR2/4, length1024/page4096 correctness: PASS. Workload end12523/15463ns,
+  verification872ns each, final13395/16335ns.
+
+Post-review adds one Akita unit test for waiters arriving during a pre-control
+abort; five repeats, targeted race and another full Akita suite pass (three
+supplemental groups). No production or MGPUSim source changed after the17-command
+cohort. See `results/libra/p07c/post-review/commands.json` and its scope manifest.
+
+C01–C24 results and scope are in the validation matrix:21 bounded PASS assertions;
+C14 moving registration, C16 post-control cleanup and C22 timing attribution are
+PARTIAL. Repeated movement is still BLOCKED even though C19 pin-preservation
+assertions pass. The incomplete-copy diagnostic receives63 valid ACKs/4032bytes,
+retains source/one outstanding write/demand, and fails checked completion;
+**recovery is BLOCKED**, not a successfully recovered migration.
+
+**Timing:** clean epoch admission→MMU release4759ns, dirty4770ns; actual copy
+issue→driver copy ACK1139ns, copy ACK→owner commit1659ns in the documented cohort.
+Committed owner stays1 until6575ns(clean)/8547ns(dirty), then becomes2.
+Twenty-five untraced migration controls span6438–6498ns; raw values retained.
+Engine tick variance also exists without tracing. Physical outputs/owners/PA/
+RDMA/PMC/migration counts and5524 port events match shadow modes; exact timing
+noninterference is unresolved. Deterministic OFF control stays2298ns/1716events.
+These are protocol observations, not LIBRA speedups or calibrated break-even costs.
+
+**Additional baseline defect found:** one earlier full MGPUSim run panicked in
+MCCL `needFlushing` reading buffer metadata. The reviewed P7B checkpoint itself
+reproduces a race between unchanged `driver/memorycopy.go:needFlushing` and
+`driver/api.go:AllocateMemory` in MCCL under `-race`. Final ordinary suites pass,
+but this failure is preserved and not dismissed. No unrelated concurrency repair
+was made. Separately authorize a complete Context.buffers locking/admission audit.
+
+**Next:** review P7C, then authorize read-only physical-frame reachability/holder
+retirement design and delayed-reference tests; do not free frames or unpin pages
+until that proof exists. Post-control cancellation and moving visibility need
+separate interfaces/barriers. Active Phase8, proactive PTE service, a physical
+PPC executor, CPU first-touch and paper fidelity remain unavailable.
+
+**Artifacts:** [contract](07C-migration-contract.md),
+[validation/C01–C24](07C-migration-validation.md), [updated Phase8 gate](08-entry-gate.md),
+[raw results](../../results/libra/p07c/),
+[final commands](../../results/libra/p07c/validated-final/commands.json),
+[analysis](../../results/libra/p07c/analysis.json),
+[changed-file inventory](../../results/libra/p07c/files-changed.json).
+
+## Preserved P7B report (historical, checkpointed above)
+
+**Historical gates: P7B0 PASS; P7B1 PASS within stationary Tier-1 demand-visibility scope.**
 **STOP after P7B for review. Phase8 entry NOT SATISFIED / NOT STARTED. Historical
 P3 remains PARTIAL for paper-equivalent far faults.**
 

@@ -5,11 +5,17 @@ import (
 	"reflect"
 
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
 // PageMigrationController control page migration
 type PageMigrationController struct {
+	Epochs               *vm.MigrationEpochs
+	epochWrites          map[string]epochWrite
+	epochPullSent        map[string]bool
+	epochBytes           uint64
+	RejectedEpochPackets uint64
 	*sim.TickingComponent
 
 	remotePort   sim.Port
@@ -131,6 +137,15 @@ func (e *PageMigrationController) processPageMigrationReqFromCtrlPort(
 		return false
 	}
 
+	if e.Epochs != nil {
+		if !e.validEpochCopy() {
+			e.rejectEpochCopy(now)
+			return true
+		}
+		e.epochWrites = map[string]epochWrite{}
+		e.epochPullSent = map[string]bool{}
+		e.epochBytes = 0
+	}
 	destination := e.currentMigrationRequest.PMCPortOfRemoteGPU
 	pageSize := e.currentMigrationRequest.PageSize
 
@@ -176,6 +191,9 @@ func (e *PageMigrationController) sendMigrationReqToAnotherPMC(
 		sendErr := e.remotePort.Send(sendPacket)
 		if sendErr == nil {
 			madeProgress = true
+			if e.Epochs != nil {
+				e.epochPullSent[sendPacket.ID] = true
+			}
 		} else {
 			newInPullFromAnotherPMC = append(
 				newInPullFromAnotherPMC, sendPacket)
@@ -341,6 +359,15 @@ func (e *PageMigrationController) processDataPullRsp(
 	}
 
 	for i := 0; i < len(e.receivedDataFromAnothePMC); i++ {
+		packet := e.receivedDataFromAnothePMC[i]
+		if e.Epochs != nil {
+			_, found := e.reqIDToWriteAddressMap[packet.ID]
+			if e.currentMigrationRequest == nil || !found || !e.epochPullSent[packet.ID] || uint64(len(packet.Data)) != e.onDemandPagingDataTransferSize || packet.Src != e.currentMigrationRequest.PMCPortOfRemoteGPU {
+				e.RejectedEpochPackets++
+				continue
+			}
+			delete(e.epochPullSent, packet.ID)
+		}
 		data := e.receivedDataFromAnothePMC[i].Data
 		address, found := e.reqIDToWriteAddressMap[e.receivedDataFromAnothePMC[i].ID]
 		if !found {
@@ -354,6 +381,9 @@ func (e *PageMigrationController) processDataPullRsp(
 			WithAddress(address).
 			Build()
 
+		if e.Epochs != nil {
+			e.epochWrites[req.ID] = epochWrite{uint64(len(req.Data)), req.Dst, false}
+		}
 		e.writeReqLocalMemPort = append(e.writeReqLocalMemPort, req)
 		delete(e.reqIDToWriteAddressMap, e.receivedDataFromAnothePMC[i].ID)
 	}
@@ -376,6 +406,11 @@ func (e *PageMigrationController) sendWriteReqLocalMemPort(
 		e.writeReqLocalMemPort[i].SendTime = now
 		err := e.localMemPort.Send(e.writeReqLocalMemPort[i])
 		if err == nil {
+			if e.Epochs != nil {
+				w := e.epochWrites[e.writeReqLocalMemPort[i].ID]
+				w.sent = true
+				e.epochWrites[e.writeReqLocalMemPort[i].ID] = w
+			}
 			//log.Printf("Sending write req to mem ctrl with ID %d", e.writeReqLocalMemPort[i].ID)
 			madeProgress = true
 		} else {
@@ -402,6 +437,17 @@ func (e *PageMigrationController) processWriteDoneRspFromMemCtrl(
 		return false
 	}
 
+	if e.Epochs != nil {
+		rsp := e.receivedWriteDoneFromMemCtrl
+		w, ok := e.epochWrites[rsp.RespondTo]
+		if !ok || !w.sent || w.source != rsp.Src {
+			e.RejectedEpochPackets++
+			e.receivedWriteDoneFromMemCtrl = nil
+			return true
+		}
+		delete(e.epochWrites, rsp.RespondTo)
+		e.epochBytes += w.bytes
+	}
 	e.numDataRspPendingForPageMigration--
 	e.receivedWriteDoneFromMemCtrl = nil
 
@@ -416,6 +462,16 @@ func (e *PageMigrationController) processWriteDoneRspFromMemCtrl(
 			WithDst(e.currentMigrationRequest.Src).
 			Build()
 
+		if e.Epochs != nil {
+			if e.currentMigrationRequest == nil || e.epochBytes != e.currentMigrationRequest.PageSize || len(e.epochWrites) != 0 || len(e.reqIDToWriteAddressMap) != 0 || len(e.epochPullSent) != 0 {
+				e.RejectedEpochPackets++
+				return true
+			}
+			token := *e.currentMigrationRequest.Migration
+			rsp.Migration = &token
+			rsp.RespondTo = e.currentMigrationRequest.ID
+			rsp.Bytes = e.epochBytes
+		}
 		e.toSendToCtrlPort = rsp
 		e.currentMigrationRequest = nil
 		e.numDataRspPendingForPageMigration = -1

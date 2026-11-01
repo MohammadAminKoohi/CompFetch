@@ -467,6 +467,10 @@ func (t *AddressTranslator) handleFlushReq(
 		ToNotifyDone().
 		Build()
 
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
+
 	err := t.ctrlPort.Send(rsp)
 	if err != nil {
 		return false
@@ -491,6 +495,10 @@ func (t *AddressTranslator) handleRestartReq(
 		WithSendTime(now).
 		ToNotifyDone().
 		Build()
+
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
 
 	err := t.ctrlPort.Send(rsp)
 

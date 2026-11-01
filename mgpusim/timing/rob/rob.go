@@ -73,6 +73,9 @@ func (b *ReorderBuffer) discardTransactions(
 		ToNotifyDone().
 		Build()
 
+	if msg.Correlate {
+		rsp.RespondTo = msg.ID
+	}
 	err := b.controlPort.Send(rsp)
 	if err != nil {
 		return false
@@ -99,6 +102,9 @@ func (b *ReorderBuffer) restart(
 		ToNotifyDone().
 		Build()
 
+	if msg.Correlate {
+		rsp.RespondTo = msg.ID
+	}
 	err := b.controlPort.Send(rsp)
 	if err != nil {
 		return false

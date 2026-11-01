@@ -1,0 +1,194 @@
+[
+  {
+    "id": "C01",
+    "name": "OFF migration",
+    "expected_and_actual": "Original clean/dirty/pending path and flags/completions unchanged",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: original `TestP2C`, `TestP2D`, `TestP2E_MMUQueue`, `TestP2RCorrelated`",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C02",
+    "name": "single move",
+    "expected_and_actual": "Source1\u2192pending2\u2192committed2, valid new PA; exactly one copy/epoch and no pending operation",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CPendingDestinationHidden`, `TestP7CCleanDirtyAndReadyTLB/clean`",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C03",
+    "name": "dirty bytes",
+    "expected_and_actual": "GPU1 writes full nonzero deterministic4096bytes; each copied chunk and all destination bytes agree",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CCleanDirtyAndReadyTLB/dirty`",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C04",
+    "name": "pending hidden",
+    "expected_and_actual": "Actual PTE sampled every event remains source before commit; early terminal rejected",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CPendingDestinationHidden`, `TestP7CRejectEarlyWrongAndDuplicateCompletions`",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C05",
+    "name": "commit barrier",
+    "expected_and_actual": "All drain/flush/invalidate/copy/restart ACKs before authoritative owner2; MMU release afterward",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: clean/dirty tests, `p7cValidateCopy`, actual epoch stage histories",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C06",
+    "name": "multiple waiters",
+    "expected_and_actual": "Three independently originating CU requests and supplemental MMU waiters complete once with final mapping; blocked sender retains terminal",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CConcurrentOrigins`, `TestP7CEpochMMUWaitersAndBackpressure`",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C07",
+    "name": "unrelated progress",
+    "expected_and_actual": "Other PID/page can finish an MMU walk during active migration; stationary page still serviced on mixed platform",
+    "result": "PASS in those scopes",
+    "evidence_and_scope": "PASS in those scopes: MMU waiter test; `TestP7CMixedStationaryVisibility`. Global native GPU drain still pauses GPU pipelines",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C08",
+    "name": "conflict",
+    "expected_and_actual": "Simultaneous GPU2 CU0/CU1 and GPU3 requests cannot create conflicting copies; loser uses final pinned owner remotely",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CConcurrentOrigins`, `TestMigrationEpochIdentityAndCommit`",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C09",
+    "name": "duplicate",
+    "expected_and_actual": "Duplicate native terminal and destination write ACK do not double-complete/copy/commit",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: reject-completion test, `TestP7CDuplicateCopyWriteACK`, state/CP tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C10",
+    "name": "old epoch",
+    "expected_and_actual": "Replay old actual terminal during another epoch; reject without changing current operation",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CSameVPNProcessesAndOldEpoch`, state tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C11",
+    "name": "PID isolation",
+    "expected_and_actual": "Same VA, different actual process frames, separate epochs; wrong-PID control cannot commit",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: same-VPN test, adversarial ACKs, state and reservation tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C12",
+    "name": "allocation ABA",
+    "expected_and_actual": "Remove/reinsert same PID/VA gets fresh birth; old finish/commit and old TLB response rejected, legitimate reply retained",
+    "result": "PASS for native lifetime boundary",
+    "evidence_and_scope": "PASS for native lifetime boundary: `TestMigrationEpochReallocationAndFailures`, `TestP7CEpochTLBRejectsOldAllocation`, `TestP7CNativeLifetimeResetPreservesOtherProcess`. General after-use GPU VA/PID reuse remains BLOCKED",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C13",
+    "name": "visibility during copy",
+    "expected_and_actual": "Unified request held by actual MMU; disjoint stationary visibility service can coexist; no grant of incomplete destination",
+    "result": "PASS in supported disjoint-page scope",
+    "evidence_and_scope": "PASS in supported disjoint-page scope: concurrent, hidden-destination and mixed-visibility tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C14",
+    "name": "previously Ready mapping",
+    "expected_and_actual": "Old unified source TLB is invalidated/refilled and former owner reads new owner remotely. Stationary Ready registration rejects conflicting remap/free",
+    "result": "PARTIAL",
+    "evidence_and_scope": "PARTIAL: both protections pass; moving a registered P7B1 page and revoking/granting a moving visibility token remain BLOCKED",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C15",
+    "name": "failure owner",
+    "expected_and_actual": "Actual MMU\u2192driver\u2192bounded allocator OOM returns one explicit negative; original source bytes/owner/version survive; new epoch retry can fail cleanly again",
+    "result": "PASS before controls",
+    "evidence_and_scope": "PASS before controls: `TestP7CNativeOOMCompletesExplicitly`, reservation invalid-destination tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C16",
+    "name": "cleanup",
+    "expected_and_actual": "Unused pre-command reservation abort releases destination once and permits later reservation; a translation arriving during aborted-before-terminal state gets one correlated negative",
+    "result": "PARTIAL",
+    "evidence_and_scope": "PARTIAL: regular/buddy cleanup and `TestP7CEpochMMUAbortWaiters` pass. After-control/partial-copy cancellation/restart/cleanup BLOCKED; fail-closed diagnostic retains outstanding state",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C17",
+    "name": "completions",
+    "expected_and_actual": "Every completed operation exactly once; malicious/truncated ACK cannot consume a legitimate completion",
+    "result": "PASS for completed supported operations; `TestP7CIncompleteCopyRetainsSourceDiagnostic` deliberately has zero completions and reports BLOCKED recovery",
+    "evidence_and_scope": "PASS for completed supported operations; `TestP7CIncompleteCopyRetainsSourceDiagnostic` deliberately has zero completions and reports BLOCKED recovery",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C18",
+    "name": "retention",
+    "expected_and_actual": "Source frame still consumes capacity after successful move; no virtual-address Free shortcut",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CReservationConservation` regular/buddy, typed source-retention and actual copy assertions",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C19",
+    "name": "pin",
+    "expected_and_actual": "Second migration is not enabled; new demand at former owner is remote",
+    "result": "PASS pin-preservation assertion",
+    "evidence_and_scope": "PASS pin-preservation assertion: clean/dirty, `TestP2G`, state test. Repeated-movement capability remains BLOCKED",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C20",
+    "name": "connected policy",
+    "expected_and_actual": "Actual live miss/proxy count4\u2192original MMAT/MMP Prediction with native epoch\u2192existing PPC, original estimates/provenance retained",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CCountedOriginalHandoff`, mixed visibility handoffs, all previous component suites",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C21",
+    "name": "replay",
+    "expected_and_actual": "Same complete trace+frames yields identical full state and byte-identical audit/hash, including native binding ledger",
+    "result": "PASS for complete enabled captures",
+    "evidence_and_scope": "PASS for complete enabled captures: original `p7Fixture.finish`, parser evidence mutations rejected. Incomplete diagnostic correctly cannot claim complete replay",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C22",
+    "name": "preservation/timing",
+    "expected_and_actual": "OFF deterministic control2298ns/1716events; OFF original migrations pass. Shadow ON/OFF data/mapping/migration/RDMA/PMC/physical-port counts equal",
+    "result": "PARTIAL for timing attribution",
+    "evidence_and_scope": "PARTIAL for timing attribution: physical assertions pass, but native migration engine ticks/end times vary even with no trace/shadow; equality is not established",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C23",
+    "name": "freeing",
+    "expected_and_actual": "PID-colliding frees/remaps and regular/buddy accounting/rollback remain correct",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7B0DriverCrossPID`, `TestP7B0DriverInvalidAndAtomic`, allocator identity/R3 and reservation tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  },
+  {
+    "id": "C24",
+    "name": "no policy action",
+    "expected_and_actual": "All physical copies are stock demand migrations, same with trace/shadow OFF; PPC confirmations0 and no executor",
+    "result": "PASS",
+    "evidence_and_scope": "PASS: `TestP7CFeatureOffAndShadowNoninterference`, complete native audits and original P7 physical conservation tests",
+    "commands": "validated-final/commands.json; supplemental post-review/commands.json"
+  }
+]

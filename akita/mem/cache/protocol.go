@@ -139,6 +139,7 @@ func (b FlushRspBuilder) Build() *FlushRsp {
 // RestartReq is the request send to a cache unit to request it unpause the
 // cache
 type RestartReq struct {
+	Correlate bool
 	sim.MsgMeta
 }
 

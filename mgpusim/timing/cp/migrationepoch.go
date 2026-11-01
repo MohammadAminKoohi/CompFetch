@@ -1,0 +1,162 @@
+package cp
+
+import (
+	"github.com/sarchlab/akita/v3/mem/cache"
+	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm/tlb"
+	"github.com/sarchlab/akita/v3/sim"
+	"github.com/sarchlab/mgpusim/v3/protocol"
+	"github.com/sarchlab/mgpusim/v3/timing/pagemigrationcontroller"
+	"github.com/sarchlab/mgpusim/v3/timing/rdma"
+)
+
+type epochCommand interface {
+	sim.Msg
+	MigrationControlInfo() *protocol.MigrationControl
+}
+type expectedControl struct {
+	kind   string
+	source sim.Port
+}
+
+// beginEpochCommand validates real authority/stage before a control can mutate
+// a GPU. Duplicate/stale commands do not repeat flush/restart/copy actions.
+func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q epochCommand) bool {
+	if p.MigrationEpochs == nil {
+		return true
+	}
+	v := q.MigrationControlInfo()
+	a := p.MigrationEpochs.Active()
+	want := map[string]string{"drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted"}[stage]
+	if v.Migration == nil || a == nil || a.Token != *v.Migration || a.Stage != want || q.Meta().ID == "" {
+		p.RejectedEpochControls++
+		p.ToDriver.Retrieve(now)
+		return false
+	}
+	if p.epochToken == nil || *p.epochToken != a.Token {
+		if len(p.epochExpected) > 0 {
+			p.RejectedEpochControls++
+			p.ToDriver.Retrieve(now)
+			return false
+		}
+		t := a.Token
+		p.epochToken = &t
+		p.epochParents = map[string]epochCommand{}
+	}
+	if p.epochParents[stage] != nil {
+		p.RejectedEpochControls++
+		p.ToDriver.Retrieve(now)
+		return false
+	}
+	p.epochParents[stage] = q
+	return true
+}
+func (p *CommandProcessor) trackEpochControl(q sim.Msg) {
+	if p.MigrationEpochs == nil {
+		return
+	}
+	kind := ""
+	switch r := q.(type) {
+	case *protocol.CUPipelineFlushReq:
+		r.Correlate = true
+		kind = "cu_flush"
+	case *protocol.CUPipelineRestartReq:
+		r.Correlate = true
+		kind = "cu_restart"
+	case *mem.ControlMsg:
+		r.Correlate = true
+		if r.Restart {
+			kind = "at_restart"
+		} else {
+			kind = "at_flush"
+		}
+	case *tlb.FlushReq:
+		r.Correlate = true
+		kind = "tlb_flush"
+	case *tlb.RestartReq:
+		r.Correlate = true
+		kind = "tlb_restart"
+	case *cache.FlushReq:
+		kind = "cache_flush"
+	case *cache.RestartReq:
+		r.Correlate = true
+		kind = "cache_restart"
+	case *rdma.DrainReq:
+		r.Correlate = true
+		r.Migration = p.epochToken
+		kind = "drain"
+	case *rdma.RestartReq:
+		r.Correlate = true
+		r.Migration = p.epochToken
+		kind = "rdma_restart"
+	case *pagemigrationcontroller.PageMigrationReqToPMC:
+		r.Migration = p.epochToken
+		kind = "copy"
+	}
+	if kind == "" {
+		panic("unclassified migration control")
+	}
+	if p.epochExpected == nil {
+		p.epochExpected = map[string]expectedControl{}
+	}
+	p.epochExpected[q.Meta().ID] = expectedControl{kind, q.Meta().Dst}
+}
+func (p *CommandProcessor) acceptEpochACK(now sim.VTimeInSec, kind string, q sim.Msg, port sim.Port) (ok, blocked bool) {
+	if p.MigrationEpochs == nil {
+		return true, false
+	}
+	id := ""
+	switch r := q.(type) {
+	case *protocol.CUPipelineFlushRsp:
+		id = r.RespondTo
+	case *protocol.CUPipelineRestartRsp:
+		id = r.RespondTo
+	case *tlb.FlushRsp:
+		id = r.RespondTo
+	case *tlb.RestartRsp:
+		id = r.RespondTo
+	case *mem.ControlMsg:
+		id = r.RespondTo
+	case *cache.FlushRsp:
+		id = r.RspTo
+	case *cache.RestartRsp:
+		id = r.RspTo
+	case *rdma.DrainRsp:
+		id = r.RespondTo
+	case *rdma.RestartRsp:
+		id = r.RespondTo
+	case *pagemigrationcontroller.PageMigrationRspFromPMC:
+		id = r.RespondTo
+		if r.Migration == nil || p.epochToken == nil || *r.Migration != *p.epochToken || r.Failure != "" || r.Bytes != p.epochToken.PageBytes {
+			p.RejectedEpochControls++
+			port.Retrieve(now)
+			return false, false
+		}
+	}
+	expected, found := p.epochExpected[id]
+	if !found || id == "" || expected.kind != kind || expected.source != q.Meta().Src {
+		p.RejectedEpochControls++
+		port.Retrieve(now)
+		return false, false
+	}
+	// Preserve the final real child response until the parent sender has room.
+	final := kind == "drain" || kind == "rdma_restart" || kind == "copy" || (kind == "tlb_flush" && p.numTLBAck == 1) || (kind == "cu_restart" && p.numCUAck == 1)
+	if final && !p.toDriverSender.CanSend(1) {
+		return false, true
+	}
+	delete(p.epochExpected, id)
+	return true, false
+}
+func (p *CommandProcessor) epochReply(stage string, r epochCommand) {
+	if p.MigrationEpochs == nil {
+		return
+	}
+	q := p.epochParents[stage]
+	if q == nil {
+		panic("missing correlated parent control")
+	}
+	v := r.MigrationControlInfo()
+	token := *q.MigrationControlInfo().Migration
+	v.Migration = &token
+	v.RespondTo = q.Meta().ID
+}

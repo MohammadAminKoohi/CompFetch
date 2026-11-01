@@ -58,6 +58,7 @@ type pageKey struct {
 // A memoryAllocatorImpl provides the default implementation for
 // memoryAllocator
 type memoryAllocatorImpl struct {
+	reservations map[uint64]migrationReservation
 	sync.Mutex
 	pageTable            vm.PageTable
 	log2PageSize         uint64

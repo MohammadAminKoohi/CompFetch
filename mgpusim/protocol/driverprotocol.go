@@ -151,6 +151,7 @@ func NewMemCopyD2HReq(
 // ShootDownCommand requests the GPU to perform a TLB shootdown and invalidate
 // the corresponding PTE's
 type ShootDownCommand struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -184,6 +185,7 @@ func NewShootdownCommand(
 
 // ShootDownCompleteRsp defines a respond
 type ShootDownCompleteRsp struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -210,6 +212,7 @@ func NewShootdownCompleteRsp(
 
 // RDMADrainCmdFromDriver is driver asking CP to drain local RDMA
 type RDMADrainCmdFromDriver struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -236,6 +239,7 @@ func NewRDMADrainCmdFromDriver(
 
 // RDMADrainRspToDriver is  a rsp to driver indicating completion of RDMA drain
 type RDMADrainRspToDriver struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -262,6 +266,7 @@ func NewRDMADrainRspToDriver(
 
 // RDMARestartCmdFromDriver is  a cmd to unpause the RDMA
 type RDMARestartCmdFromDriver struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -288,6 +293,7 @@ func NewRDMARestartCmdFromDriver(
 
 // GPURestartReq is  a req to GPU to start the pipeline and unpause all paused components
 type GPURestartReq struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -314,6 +320,7 @@ func NewGPURestartReq(
 
 // GPURestartRsp is  a rsp indicating the restart is complete
 type GPURestartRsp struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -340,6 +347,7 @@ func NewGPURestartRsp(
 
 // PageMigrationReqToCP is a request to CP to start the page migration process
 type PageMigrationReqToCP struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -371,6 +379,7 @@ func NewPageMigrationReqToCP(
 
 // PageMigrationRspToDriver is a rsp to driver indicating completion of Page Migration requests
 type PageMigrationRspToDriver struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec
@@ -397,6 +406,7 @@ func NewPageMigrationRspToDriver(
 
 // RDMARestartRspToDriver defines a respond
 type RDMARestartRspToDriver struct {
+	MigrationControl
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec

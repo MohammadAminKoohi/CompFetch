@@ -86,6 +86,7 @@ func (b TranslationReqBuilder) Build() *TranslationReq {
 // A TranslationRsp is the respond for a TranslationReq. It carries the physical
 // address.
 type TranslationRsp struct {
+	Mapping *MappingIdentity
 	sim.MsgMeta
 	RespondTo  string // The ID of the request it replies
 	Page       Page
@@ -173,6 +174,7 @@ type PageMigrationInfo struct {
 
 // PageMigrationReqToDriver is a req to driver from MMU to start page migration process
 type PageMigrationReqToDriver struct {
+	Epoch *MigrationToken
 	sim.MsgMeta
 
 	StartTime         sim.VTimeInSec
@@ -204,6 +206,9 @@ func NewPageMigrationReqToDriver(
 
 // PageMigrationRspFromDriver is a rsp from driver to MMU marking completion of migration
 type PageMigrationRspFromDriver struct {
+	Epoch     *MigrationToken
+	RespondTo string
+	Fault     string
 	sim.MsgMeta
 
 	StartTime sim.VTimeInSec

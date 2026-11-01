@@ -36,7 +36,8 @@ const (
 // FaultTrigger is independent of the MMU. UnavailableVPNs is an optional current
 // resident/pending snapshot supplied by the caller, never inferred from predictions.
 type FaultTrigger struct {
-	Visibility *vm.VisibilityProof `json:"visibility,omitempty"`
+	Migration  *vm.MigrationSnapshot `json:"migration,omitempty"`
+	Visibility *vm.VisibilityProof   `json:"visibility,omitempty"`
 	Event
 	Kind            TriggerKind `json:"trigger_source"`
 	UnavailableVPNs []uint64    `json:"unavailable_vpns,omitempty"`
@@ -62,7 +63,8 @@ type StridePrediction struct {
 // Prediction keeps the initiating page separate from canonical ascending future
 // candidates. A suppressed trigger has no initiating request or candidates.
 type Prediction struct {
-	Visibility *vm.VisibilityProof `json:"visibility,omitempty"`
+	Migration  *vm.MigrationSnapshot `json:"migration,omitempty"`
+	Visibility *vm.VisibilityProof   `json:"visibility,omitempty"`
 	Event
 	Kind                                      TriggerKind        `json:"trigger_source"`
 	Initiating                                *Candidate         `json:"initiating"`
@@ -175,6 +177,13 @@ func (p *Predictor) TriggerPrediction(t FaultTrigger) (Prediction, error) {
 	if err := ValidateTriggerEvidence(t.Event, t.Kind, t.Visibility); err != nil {
 		return r, err
 	}
+	if t.Migration != nil {
+		if err := ValidateMigrationCause(t.Event, t.Kind, t.Migration); err != nil {
+			return r, err
+		}
+		proof := t.Migration.Clone()
+		r.Migration = &proof
+	}
 	if t.Visibility != nil {
 		copy := *t.Visibility
 		token := *copy.Token
@@ -275,4 +284,16 @@ func advance(v uint64, s int64, min, max uint64) (uint64, bool) {
 		return 0, false
 	}
 	return v - d, true
+}
+
+// ValidateMigrationCause accepts only an actual admitted stock demand epoch,
+// independently of stationary visibility and the unavailable paper far fault.
+func ValidateMigrationCause(e Event, k TriggerKind, s *vm.MigrationSnapshot) error {
+	if s == nil {
+		return nil
+	}
+	if k != StockMigration || s.Stage != "admitted" || uint64(s.Token.PID) != e.PID || s.Token.VAddr/4096 != e.VPN || s.Token.RequestID != e.RequestID || s.Token.DestinationGPU != uint64(e.GPU) {
+		return fmt.Errorf("invalid native migration cause")
+	}
+	return s.ValidateEvidence(e.TimeS)
 }

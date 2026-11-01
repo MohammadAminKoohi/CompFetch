@@ -15,37 +15,46 @@ const Version = 1
 
 // Pointer fields deliberately encode unavailable observations as JSON null.
 type Record struct {
-	Visibility      *vm.VisibilityProof `json:"visibility,omitempty"`
-	SchemaVersion   int                 `json:"schema_version"`
-	EventID         uint64              `json:"event_id"`
-	Time            float64             `json:"sim_time_s"`
-	GPU             int                 `json:"gpu_id"`
-	CU              int                 `json:"sm_id"`
-	CUName          string              `json:"cu_name"`
-	PID             uint32              `json:"process_id"`
-	RequestID       string              `json:"request_id"`
-	RootID          string              `json:"root_request_id"`
-	RelatedID       *string             `json:"related_request_id"`
-	VA              uint64              `json:"virtual_address"`
-	VPN             uint64              `json:"vpn"`
-	PageBytes       uint64              `json:"page_bytes"`
-	Type            string              `json:"event_type"`
-	Level           *string             `json:"source_tlb_level"`
-	OwnerBefore     *uint64             `json:"page_owner_before"`
-	OwnerAfter      *uint64             `json:"page_owner_after"`
-	Write           *bool               `json:"is_write"`
-	Class           string              `json:"classification"`
-	PhysicalAddress *uint64             `json:"physical_address"`
-	Path            string              `json:"access_path"`
-	Component       string              `json:"component"`
+	Migration       *vm.MigrationSnapshot `json:"migration,omitempty"`
+	Mapping         *vm.MappingIdentity   `json:"mapping_identity,omitempty"`
+	Fault           *string               `json:"translation_failure,omitempty"`
+	Visibility      *vm.VisibilityProof   `json:"visibility,omitempty"`
+	SchemaVersion   int                   `json:"schema_version"`
+	EventID         uint64                `json:"event_id"`
+	Time            float64               `json:"sim_time_s"`
+	GPU             int                   `json:"gpu_id"`
+	CU              int                   `json:"sm_id"`
+	CUName          string                `json:"cu_name"`
+	PID             uint32                `json:"process_id"`
+	RequestID       string                `json:"request_id"`
+	RootID          string                `json:"root_request_id"`
+	RelatedID       *string               `json:"related_request_id"`
+	VA              uint64                `json:"virtual_address"`
+	VPN             uint64                `json:"vpn"`
+	PageBytes       uint64                `json:"page_bytes"`
+	Type            string                `json:"event_type"`
+	Level           *string               `json:"source_tlb_level"`
+	OwnerBefore     *uint64               `json:"page_owner_before"`
+	OwnerAfter      *uint64               `json:"page_owner_after"`
+	Write           *bool                 `json:"is_write"`
+	Class           string                `json:"classification"`
+	PhysicalAddress *uint64               `json:"physical_address"`
+	Path            string                `json:"access_path"`
+	Component       string                `json:"component"`
 }
 
-var types = map[string]bool{"demand_access": true, "tlb_hit": true, "tlb_miss": true, "tlb_merge": true, "page_walk": true, "pte_map": true, "remote_access": true, "migration_trigger": true, "migration_start": true, "migration_complete": true}
+var types = map[string]bool{"migration_epoch": true, "translation_failure": true, "demand_access": true, "tlb_hit": true, "tlb_miss": true, "tlb_merge": true, "page_walk": true, "pte_map": true, "remote_access": true, "migration_trigger": true, "migration_start": true, "migration_complete": true}
 
 func (r Record) Validate() error {
 	visibility := r.Type == "visibility_fault" || r.Type == "visibility_grant" || r.Type == "visibility_failure"
-	if (r.SchemaVersion != Version && r.SchemaVersion != 2) || visibility != (r.SchemaVersion == 2) || visibility != (r.Visibility != nil) {
+	if (r.SchemaVersion != Version && r.SchemaVersion != 2 && r.SchemaVersion != 3) || visibility != (r.SchemaVersion == 2) || visibility != (r.Visibility != nil) {
 		return fmt.Errorf("unsupported schema_version %d", r.SchemaVersion)
+	}
+	if r.SchemaVersion != 3 && (r.Migration != nil || r.Mapping != nil || r.Fault != nil) {
+		return fmt.Errorf("native epoch evidence requires schema3")
+	}
+	if e := validateMigrationRecord(r); e != nil {
+		return e
 	}
 	if visibility {
 		p := r.Visibility
@@ -200,6 +209,11 @@ func Read(reader io.Reader, visit func(Record) error) error {
 		if e := dec.Decode(&r); e != nil {
 			return fail(e)
 		}
+		if r.SchemaVersion == 3 {
+			if e := requiredMigrationFields(fields); e != nil {
+				return fail(e)
+			}
+		}
 		if r.SchemaVersion == 2 {
 			if e := requiredVisibilityFields(fields["visibility"]); e != nil {
 				return fail(e)
@@ -219,6 +233,8 @@ func Read(reader io.Reader, visit func(Record) error) error {
 // Validator is the same bounded causal validator used by Read, exposed for live
 // serial observation. It is fail-stop: discard it after any error.
 type Validator struct {
+	epochs               map[uint64]Record
+	lastEpoch            uint64
 	visibility           map[string]Record
 	previousID           uint64
 	previousTime         float64
@@ -230,6 +246,9 @@ func NewValidator() *Validator {
 	return &Validator{visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
 }
 func (v *Validator) Finish() error {
+	if len(v.epochs) > 0 {
+		return fmt.Errorf("trace ends with pending native epoch")
+	}
 	if len(v.visibility) > 0 {
 		return fmt.Errorf("trace ends with pending visibility service")
 	}
@@ -325,6 +344,9 @@ func (v *Validator) Process(r Record) error {
 			return fmt.Errorf("migration completion without matching start")
 		}
 		delete(v.active, *r.RelatedID)
+	}
+	if e := v.processEpoch(r); e != nil {
+		return e
 	}
 	v.previousID = r.EventID
 	v.previousTime = r.Time

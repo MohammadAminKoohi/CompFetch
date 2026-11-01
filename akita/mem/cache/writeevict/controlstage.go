@@ -121,6 +121,9 @@ func (s *controlStage) startCacheFlush(
 }
 
 func (s *controlStage) doCacheRestart(now sim.VTimeInSec, req *cache.RestartReq) bool {
+	if req.Correlate {
+		return s.correlatedCacheRestart(now, req)
+	}
 	s.cache.isPaused = false
 
 	s.ctrlPort.Retrieve(now)
@@ -149,4 +152,22 @@ func (s *controlStage) doCacheRestart(now sim.VTimeInSec, req *cache.RestartReq)
 
 func (s *controlStage) shouldWaitForInFlightTransactions() bool {
 	return !s.currFlushReq.DiscardInflight && len(s.cache.transactions) != 0
+}
+
+// Correlated control retains admission under ACK-port backpressure. The normal
+// unblocked restart uses the original cache/port reset and no added latency.
+func (s *controlStage) correlatedCacheRestart(now sim.VTimeInSec, req *cache.RestartReq) bool {
+	rsp := cache.RestartRspBuilder{}.WithSendTime(now).WithSrc(s.ctrlPort).WithDst(req.Src).WithRspTo(req.ID).Build()
+	if s.ctrlPort.Send(rsp) != nil {
+		return false
+	}
+	s.cache.isPaused = false
+	s.ctrlPort.Retrieve(now)
+	for s.cache.topPort.Peek() != nil {
+		s.cache.topPort.Retrieve(now)
+	}
+	for s.cache.bottomPort.Peek() != nil {
+		s.cache.bottomPort.Retrieve(now)
+	}
+	return true
 }

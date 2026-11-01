@@ -19,6 +19,10 @@ import (
 
 // Driver is an Akita component that controls the simulated GPUs
 type Driver struct {
+	MigrationEpochs       *vm.MigrationEpochs
+	epochState            *epochDriverState
+	MigrationError        error
+	RejectedMigrationACKs uint64
 	*sim.TickingComponent
 
 	memAllocator       internal.MemoryAllocator
@@ -141,6 +145,14 @@ func (d *Driver) runEngine() {
 // use the same check; stock engine Handler error propagation is unchanged.
 func (d *Driver) SetMemoryFailureCheck(check func() error) { d.memoryFailureCheck = check }
 func (d *Driver) CheckMemoryFailures() error {
+	if d.MigrationEpochs != nil {
+		if d.MigrationError != nil {
+			return d.MigrationError
+		}
+		if e := d.MigrationEpochs.CheckQuiescent(); e != nil {
+			return e
+		}
+	}
 	if d.memoryFailureCheck != nil {
 		return d.memoryFailureCheck()
 	}
@@ -242,6 +254,9 @@ func (d *Driver) processReturnReq(now sim.VTimeInSec) bool {
 }
 
 func (d *Driver) processNewCommand(now sim.VTimeInSec) bool {
+	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq {
+		return false
+	}
 	madeProgress := false
 
 	d.contextMutex.Lock()
@@ -562,6 +577,9 @@ func (d *Driver) parseFromMMU(now sim.VTimeInSec) bool {
 
 	switch req := req.(type) {
 	case *vm.PageMigrationReqToDriver:
+		if d.MigrationEpochs != nil {
+			return d.acceptEpochMigration(now, req)
+		}
 		d.currentPageMigrationReq = req
 		d.isCurrentlyHandlingMigrationReq = true
 		d.initiateRDMADrain(now)
@@ -588,6 +606,9 @@ func (d *Driver) processRDMADrainRsp(
 	now sim.VTimeInSec,
 	req *protocol.RDMADrainRspToDriver,
 ) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "drain", req)
+	}
 	d.numRDMADrainACK--
 
 	if d.numRDMADrainACK == 0 {
@@ -633,6 +654,9 @@ func (d *Driver) processShootdownCompleteRsp(
 	now sim.VTimeInSec,
 	req *protocol.ShootDownCompleteRsp,
 ) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "shootdown", req)
+	}
 	d.numShootDownACK--
 
 	if d.numShootDownACK == 0 {
@@ -738,6 +762,9 @@ func (d *Driver) sendMigrationReqToCP(now sim.VTimeInSec) bool {
 	if err == nil {
 		d.migrationReqToSendToCP = d.migrationReqToSendToCP[1:]
 		d.isCurrentlyMigratingOnePage = true
+		if d.MigrationEpochs != nil {
+			d.epochCopyIssued(now, req)
+		}
 		return true
 	}
 
@@ -748,6 +775,9 @@ func (d *Driver) processPageMigrationRspFromCP(
 	now sim.VTimeInSec,
 	rsp *protocol.PageMigrationRspToDriver,
 ) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "copy", rsp)
+	}
 	d.numPagesMigratingACK--
 	d.isCurrentlyMigratingOnePage = false
 
@@ -807,6 +837,9 @@ func (d *Driver) handleGPURestartRsp(
 	now sim.VTimeInSec,
 	req *protocol.GPURestartRsp,
 ) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "gpu_restart", req)
+	}
 	d.numRestartACK--
 	if d.numRestartACK == 0 {
 		d.prepareRDMARestartReqs(now)
@@ -826,6 +859,9 @@ func (d *Driver) prepareRDMARestartReqs(now sim.VTimeInSec) {
 func (d *Driver) processRDMARestartRspToDriver(
 	now sim.VTimeInSec,
 	rsp *protocol.RDMARestartRspToDriver) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "rdma_restart", rsp)
+	}
 	d.numRDMARestartACK--
 
 	if d.numRDMARestartACK == 0 {
@@ -845,6 +881,9 @@ func (d *Driver) sendToMMU(now sim.VTimeInSec) bool {
 	err := d.mmuPort.Send(req)
 	if err == nil {
 		d.toSendToMMU = nil
+		if d.MigrationEpochs != nil {
+			d.finishEpochSend()
+		}
 		return true
 	}
 

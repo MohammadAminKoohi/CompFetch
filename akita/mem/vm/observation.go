@@ -5,8 +5,9 @@ import "github.com/sarchlab/akita/v3/sim"
 // MigrationObservation is a synchronous, read-only snapshot. Observers must not
 // mutate Req or schedule work. These hooks do not define paper far faults.
 type MigrationObservation struct {
-	Req  *TranslationReq
-	Page Page
+	Epoch *MigrationSnapshot
+	Req   *TranslationReq
+	Page  Page
 }
 
 var HookMigrationTrigger = &sim.HookPos{Name: "VM migration trigger"}

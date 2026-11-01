@@ -51,15 +51,16 @@ type ShadowFrame struct {
 
 // ShadowState is an independent deep-copy snapshot for exact same-stream parity.
 type ShadowState struct {
-	Trace        traceadapter.Summary
-	Estimator    estimator.Stats
-	PPC          ppc.Stats
-	MMAT         []mmp.CUState
-	Pages        []ppc.PageState
-	Capacities   []ShadowCapacity
-	Incarnations map[uint64]uint64
-	AuditRecords uint64
-	AuditSHA256  string
+	NativeBindings []pipeline.NativeBinding `json:",omitempty"`
+	Trace          traceadapter.Summary
+	Estimator      estimator.Stats
+	PPC            ppc.Stats
+	MMAT           []mmp.CUState
+	Pages          []ppc.PageState
+	Capacities     []ShadowCapacity
+	Incarnations   map[uint64]uint64
+	AuditRecords   uint64
+	AuditSHA256    string
 }
 type ShadowCapacity struct {
 	GPU      int
@@ -96,7 +97,7 @@ func NewShadowSession(ctx context.Context, cfg ShadowConfig, emit func(pipeline.
 	if cfg.Mode != "native_observed" && cfg.Mode != "controlled_diagnostic" {
 		return nil, fmt.Errorf("unsupported shadow mode")
 	}
-	if (cfg.Mode == "native_observed" && cfg.Trace.TriggerMode != traceadapter.StockTriggers && cfg.Trace.TriggerMode != traceadapter.VisibilityTriggers) || (cfg.Mode == "controlled_diagnostic" && cfg.Trace.TriggerMode != traceadapter.SyntheticFirstMiss) {
+	if (cfg.Mode == "native_observed" && cfg.Trace.TriggerMode != traceadapter.StockTriggers && cfg.Trace.TriggerMode != traceadapter.VisibilityTriggers && cfg.Trace.TriggerMode != traceadapter.VisibilityAndStock) || (cfg.Mode == "controlled_diagnostic" && cfg.Trace.TriggerMode != traceadapter.SyntheticFirstMiss) {
 		return nil, fmt.Errorf("shadow mode/trigger mismatch")
 	}
 	if cfg.Proxy && cfg.Estimator.Label != mmp.Tier1DemandProxy {
@@ -364,7 +365,7 @@ func (s *ShadowSession) apply(stage string, o Operation) error {
 
 // State never exposes mutable component state. Hash covers the exact audit order.
 func (s *ShadowSession) State() ShadowState {
-	out := ShadowState{Trace: s.stream.Summary(), Estimator: s.connection.Estimator.Snapshot(), PPC: s.connection.PPC.SnapshotStats(), Incarnations: s.incarnations, AuditRecords: s.audit, AuditSHA256: hex.EncodeToString(s.hash.Sum(nil))}
+	out := ShadowState{NativeBindings: s.connection.NativeBindings(), Trace: s.stream.Summary(), Estimator: s.connection.Estimator.Snapshot(), PPC: s.connection.PPC.SnapshotStats(), Incarnations: s.incarnations, AuditRecords: s.audit, AuditSHA256: hex.EncodeToString(s.hash.Sum(nil))}
 	for source := range s.sources {
 		if v, ok := s.connection.MMP.Snapshot(source); ok {
 			out.MMAT = append(out.MMAT, v)

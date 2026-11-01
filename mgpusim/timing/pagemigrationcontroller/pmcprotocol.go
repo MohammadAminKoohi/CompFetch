@@ -1,11 +1,13 @@
 package pagemigrationcontroller
 
 import (
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
 // A PageMigrationReqToPMC asks the local GPU PMC to transfer a given page from another GPU PMC
 type PageMigrationReqToPMC struct {
+	Migration *vm.MigrationToken
 	sim.MsgMeta
 	ToReadFromPhysicalAddress uint64
 	ToWriteToPhysicalAddress  uint64
@@ -90,6 +92,10 @@ func (b PageMigrationReqToPMCBuilder) Build() *PageMigrationReqToPMC {
 
 // A PageMigrationRspFromPMC notifies the PMC controlling device of page transfer completion
 type PageMigrationRspFromPMC struct {
+	Migration *vm.MigrationToken
+	RespondTo string
+	Bytes     uint64
+	Failure   string
 	sim.MsgMeta
 }
 

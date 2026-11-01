@@ -54,6 +54,7 @@ type edge struct {
 	va              *uint64
 }
 type Collector struct {
+	platform *runner.Platform
 	edges    map[string]edge
 	mu       sync.Mutex
 	engine   sim.Engine
@@ -93,7 +94,7 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 	if p.Driver.Log2PageSize != 12 {
 		return nil, fmt.Errorf("Phase 3 schema requires actual 4096-byte pages")
 	}
-	c := &Collector{engine: p.Engine, cfg: cfg, enc: json.NewEncoder(cfg.Writer), links: map[string]node{}, levels: map[string]string{}, attached: map[tracing.NamedHookable]bool{}, stats: Summary{Observed: map[string]uint64{}, RecordedCounts: map[string]uint64{}}}
+	c := &Collector{platform: p, engine: p.Engine, cfg: cfg, enc: json.NewEncoder(cfg.Writer), links: map[string]node{}, levels: map[string]string{}, attached: map[tracing.NamedHookable]bool{}, stats: Summary{Observed: map[string]uint64{}, RecordedCounts: map[string]uint64{}}}
 	for gi, g := range p.GPUs {
 		for ci, component := range g.CUs {
 			unit := component.(*cu.ComputeUnit)
@@ -275,7 +276,11 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 		// Stock PageMigrationReqToDriver has no generated ID. The initiating
 		// translation's real ID is the stable start/completion correlation token.
 		related := &o.Req.ID
-		c.emit(n, kind, "stock_unified_on_demand_not_paper_far_fault", nil, before, after, related, &physical, mmu.Name())
+		if o.Epoch != nil {
+			c.emit(n, kind, "stock_unified_on_demand_not_paper_far_fault", nil, before, after, related, &physical, mmu.Name(), *o.Epoch)
+		} else {
+			c.emit(n, kind, "stock_unified_on_demand_not_paper_far_fault", nil, before, after, related, &physical, mmu.Name())
+		}
 	}})
 	mmu.AcceptHook(&hook{func(h sim.HookCtx) {
 		kind := ""
@@ -319,6 +324,8 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 		}
 		c.emit(n, kind, "tier1_stationary_demand_visibility_not_paper_far_fault", nil, before, after, related, pa, mmu.Name(), o.Proof)
 	}})
+	mmu.AcceptHook(&hook{func(h sim.HookCtx) { c.observeEpoch(h, mmu.Name()) }})
+	p.Driver.AcceptHook(&hook{func(h sim.HookCtx) { c.observeEpoch(h, p.Driver.Name()) }})
 	return c, nil
 }
 func (c *Collector) attach(component tracing.NamedHookable) {
@@ -347,7 +354,7 @@ func (c *Collector) missing() {
 		c.stats.Reason = "missing request ancestry"
 	}
 }
-func (c *Collector) emit(n node, kind, class string, level *string, before, after *uint64, related *string, physical *uint64, component string, proof ...vm.VisibilityProof) {
+func (c *Collector) emit(n node, kind, class string, level *string, before, after *uint64, related *string, physical *uint64, component string, proof ...interface{}) {
 	if c.stopped {
 		return
 	}
@@ -365,8 +372,25 @@ func (c *Collector) emit(n node, kind, class string, level *string, before, afte
 	}
 	r := Record{SchemaVersion: Version, EventID: c.stats.Recorded + 1, Time: float64(c.engine.CurrentTime()), GPU: n.origin.gpu, CU: n.origin.cu, CUName: n.origin.name, PID: n.origin.pid, RequestID: n.request, RootID: n.origin.id, RelatedID: related, VA: va, VPN: va / 4096, PageBytes: 4096, Type: kind, Level: level, OwnerBefore: before, OwnerAfter: after, Write: &n.origin.write, Class: class, PhysicalAddress: physical, Path: n.origin.path, Component: component}
 	if len(proof) > 0 {
-		r.SchemaVersion = 2
-		r.Visibility = &proof[0]
+		switch p := proof[0].(type) {
+		case vm.VisibilityProof:
+			r.SchemaVersion = 2
+			r.Visibility = &p
+		case vm.MigrationSnapshot:
+			r.SchemaVersion = 3
+			r.Migration = &p
+		case string:
+			r.SchemaVersion = 3
+			r.Fault = &p
+		default:
+			panic("unknown observation proof")
+		}
+	}
+	if c.platform != nil && c.platform.MigrationEpochs != nil && r.Visibility == nil {
+		if _, b, found := c.platform.MigrationEpochs.Lookup(vm.PID(r.PID), r.VA/4096*4096); found {
+			r.Mapping = &b
+			r.SchemaVersion = 3
+		}
 	}
 	if err := r.Validate(); err != nil {
 		c.err = err

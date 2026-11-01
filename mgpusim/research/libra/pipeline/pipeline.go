@@ -4,6 +4,7 @@ package pipeline
 
 import (
 	"fmt"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"reflect"
 	"sort"
 
@@ -35,12 +36,13 @@ type Handoff struct {
 
 // Connection owns only composition/lifecycle, never a duplicate MMAT/page table.
 type Connection struct {
-	MMP       *mmp.Predictor
-	Estimator *estimator.Estimator
-	PPC       *ppc.Coordinator
-	cfg       Config
-	emit      func(Audit) error
-	epoch     uint64
+	nativeBindings map[ppc.PageKey]vm.MappingIdentity
+	MMP            *mmp.Predictor
+	Estimator      *estimator.Estimator
+	PPC            *ppc.Coordinator
+	cfg            Config
+	emit           func(Audit) error
+	epoch          uint64
 }
 
 // New binds all components to the supplied real Phase 4 predictor.
@@ -244,6 +246,11 @@ func (c *Connection) ResetProcess(pid uint64, s mmp.Cause) error {
 			return e
 		}
 	}
+	for key := range c.nativeBindings {
+		if key.PID == pid {
+			delete(c.nativeBindings, key)
+		}
+	}
 	c.MMP.ResetProcess(pid)
 	if c.cfg.Enabled {
 		return c.PPC.ResetProcess(pid, s)
@@ -256,6 +263,7 @@ func (c *Connection) Reset(s mmp.Cause) error {
 	if e := c.Estimator.Reset(s); e != nil {
 		return e
 	}
+	c.nativeBindings = nil
 	c.MMP.Reset()
 	c.PPC.Reset()
 	c.epoch = 0
@@ -295,6 +303,9 @@ func (c *Connection) NewTraceStream(cfg traceadapter.Config, options TraceOption
 func (c *Connection) traceHooks(options TraceOptions) traceadapter.Hooks {
 	hooks := traceadapter.Hooks{}
 	hooks.BeforeRecord = func(r lt.Record) error {
+		if err := c.observeNativeBinding(r); err != nil {
+			return err
+		}
 		if options.BeforeRecord != nil {
 			if err := options.BeforeRecord(r); err != nil {
 				return err
@@ -306,6 +317,10 @@ func (c *Connection) traceHooks(options TraceOptions) traceadapter.Hooks {
 		e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}
 		s := fromEvent(e, "observed")
 		key := ppc.PageKey{PID: e.PID, VPN: e.VPN}
+		if !options.IgnoreObservedOwners && r.Type == "migration_epoch" && r.Migration != nil && (r.Migration.Stage == "committed" || r.Migration.Stage == "aborted" || r.Migration.Stage == "failed") {
+			owner := int(r.Migration.Committed.DeviceID)
+			return c.Owner(ppc.Ownership{Page: key, Owner: &owner, Cause: s, Evidence: "p3_native_epoch_committed_owner"})
+		}
 		if !options.IgnoreObservedOwners && r.Type == "visibility_fault" && r.Visibility != nil && r.Visibility.Token != nil {
 			owner := int(r.Visibility.Token.Owner)
 			return c.Owner(ppc.Ownership{Page: key, Owner: &owner, Cause: s, Evidence: "p3_tier1_visibility_stationary_owner_snapshot"})

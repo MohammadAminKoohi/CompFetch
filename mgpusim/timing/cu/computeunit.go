@@ -224,9 +224,16 @@ func (cu *ComputeUnit) handlePipelineResume(
 		WithDst(cu.currentRestartReq.Src).
 		WithSendTime(now).
 		Build()
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
 	err := cu.ToCP.Send(rsp)
 
 	if err != nil {
+		if req.Correlate {
+			cu.toSendToCP = rsp
+			return nil
+		}
 		cu.currentRestartReq = nil
 		log.Panicf("Unable to send restart rsp to CP")
 	}
@@ -277,6 +284,9 @@ func (cu *ComputeUnit) flushPipeline(now sim.VTimeInSec) bool {
 		WithSrc(cu.ToCP).
 		WithDst(cu.currentFlushReq.Src).
 		Build()
+	if cu.currentFlushReq.Correlate {
+		respondToCP.RespondTo = cu.currentFlushReq.ID
+	}
 	cu.toSendToCP = respondToCP
 	cu.currentFlushReq = nil
 	cu.isFlushing = false

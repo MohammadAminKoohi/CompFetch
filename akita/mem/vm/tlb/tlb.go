@@ -13,6 +13,9 @@ import (
 
 // A TLB is a cache that maintains some page information.
 type TLB struct {
+	Epochs        *vm.MigrationEpochs
+	epochMappings map[string]*vm.MappingIdentity
+	epochWayKeys  map[[2]int]string // At most one binding per resident modeled way.
 	*sim.TickingComponent
 
 	topPort     sim.Port
@@ -38,10 +41,14 @@ type TLB struct {
 }
 
 // CanEnableVisibility forbids activation over pre-existing translations/MSHRs.
+func (tlb *TLB) CanEnableEpochs() bool { return !tlb.translationObserved && tlb.Epochs == nil }
+
 func (tlb *TLB) CanEnableVisibility() bool { return !tlb.translationObserved && tlb.Visibility == nil }
 
 // Reset sets all the entries int he TLB to be invalid
 func (tlb *TLB) reset() {
+	tlb.epochMappings = nil
+	tlb.epochWayKeys = nil
 	tlb.Sets = make([]internal.Set, tlb.numSets)
 	for i := 0; i < tlb.numSets; i++ {
 		set := internal.NewSet(tlb.numWays)
@@ -89,7 +96,16 @@ func (tlb *TLB) respondMSHREntry(now sim.VTimeInSec) bool {
 		WithFault(mshrEntry.fault).
 		WithVisibility(mshrEntry.visibility).
 		Build()
-	if tlb.Visibility != nil && mshrEntry.fault == "" && !tlb.Visibility.Validate(req, mshrEntry.visibility) {
+	rspToTop.Mapping = mshrEntry.mapping
+	if tlb.Epochs != nil && (tlb.Visibility == nil || page.Unified) && mshrEntry.fault == "" && !tlb.Epochs.ValidateMapping(req, page, mshrEntry.mapping) {
+		a := tlb.Epochs.Active()
+		if a != nil && a.Token.PID == req.PID && a.Token.VAddr == req.VAddr {
+			return false
+		}
+		rspToTop.Fault = "stale_epoch_mapping"
+		rspToTop.Mapping = nil
+	}
+	if tlb.Visibility != nil && !(tlb.Epochs != nil && page.Unified) && mshrEntry.fault == "" && !tlb.Visibility.Validate(req, mshrEntry.visibility) {
 		rspToTop.Fault = "stale_or_permission"
 		if req.Write && mshrEntry.visibility != nil && !mshrEntry.visibility.Writable {
 			rspToTop.Fault = "write_permission"
@@ -131,7 +147,10 @@ func (tlb *TLB) lookup(now sim.VTimeInSec) bool {
 	set := tlb.Sets[setID]
 	wayID, page, found := set.Lookup(req.PID, req.VAddr)
 	if found && page.Valid {
-		if tlb.Visibility != nil {
+		if tlb.Epochs != nil && (tlb.Visibility == nil || page.Unified) && !tlb.Epochs.ValidateMapping(req, page, tlb.epochMappings[fmt.Sprintf("%d:%d", req.PID, req.VAddr)]) {
+			return tlb.handleTranslationMiss(now, req)
+		}
+		if tlb.Visibility != nil && !(tlb.Epochs != nil && page.Unified) {
 			key := fmt.Sprintf("%d:%d", req.PID, req.VAddr)
 			readCheck := *req
 			readCheck.Write = false
@@ -221,6 +240,9 @@ func (tlb *TLB) sendRspToTop(
 		WithRspTo(req.ID).
 		WithPage(page).
 		Build()
+	if tlb.Epochs != nil {
+		rsp.Mapping = tlb.epochMappings[fmt.Sprintf("%d:%d", req.PID, req.VAddr)]
+	}
 	if tlb.Visibility != nil {
 		rsp.Visibility = tlb.visibilityTokens[fmt.Sprintf("%d:%d", req.PID, req.VAddr)]
 	}
@@ -298,7 +320,11 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 		tlb.bottomPort.Retrieve(now)
 		return true
 	}
-	if tlb.Visibility != nil && rsp.Fault == "" && !tlb.Visibility.Validate(mshrEntry.reqToBottom, rsp.Visibility) {
+	if tlb.Epochs != nil && (tlb.Visibility == nil || page.Unified) && rsp.Fault == "" && !tlb.Epochs.ValidateMapping(mshrEntry.reqToBottom, page, rsp.Mapping) {
+		tlb.bottomPort.Retrieve(now)
+		return true
+	}
+	if tlb.Visibility != nil && !(tlb.Epochs != nil && page.Unified) && rsp.Fault == "" && !tlb.Visibility.Validate(mshrEntry.reqToBottom, rsp.Visibility) {
 		tlb.bottomPort.Retrieve(now)
 		return true // stale token cannot consume the legitimate outstanding miss.
 	}
@@ -323,6 +349,25 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 	tlb.respondingMSHREntry = mshrEntry
 	mshrEntry.page = page
 	mshrEntry.visibility = rsp.Visibility
+	mshrEntry.mapping = rsp.Mapping
+	if tlb.Epochs != nil {
+		if tlb.epochMappings == nil {
+			tlb.epochMappings = map[string]*vm.MappingIdentity{}
+			tlb.epochWayKeys = map[[2]int]string{}
+		}
+		key := fmt.Sprintf("%d:%d", page.PID, page.VAddr)
+		slot := [2]int{setID, wayID}
+		delete(tlb.epochMappings, tlb.epochWayKeys[slot])
+		// A stale duplicate modeled block can outlive its key after a refill.
+		// It must not later evict the binding of the current resident block.
+		for previous, k := range tlb.epochWayKeys {
+			if k == key {
+				delete(tlb.epochWayKeys, previous)
+			}
+		}
+		tlb.epochWayKeys[slot] = key
+		tlb.epochMappings[key] = rsp.Mapping
+	}
 	if tlb.Visibility != nil {
 		if tlb.visibilityTokens == nil {
 			tlb.visibilityTokens = map[string]*vm.VisibilityToken{}
@@ -370,12 +415,19 @@ func (tlb *TLB) handleTLBFlush(now sim.VTimeInSec, req *FlushReq) bool {
 		WithSendTime(now).
 		Build()
 
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
+
 	err := tlb.controlPort.Send(rsp)
 	if err != nil {
 		return false
 	}
 
 	for _, vAddr := range req.VAddr {
+		if tlb.Epochs != nil {
+			delete(tlb.epochMappings, fmt.Sprintf("%d:%d", req.PID, vAddr))
+		}
 		setID := tlb.vAddrToSetID(vAddr)
 		set := tlb.Sets[setID]
 		wayID, page, found := set.Lookup(req.PID, vAddr)
@@ -399,6 +451,10 @@ func (tlb *TLB) handleTLBRestart(now sim.VTimeInSec, req *RestartReq) bool {
 		WithSrc(tlb.controlPort).
 		WithDst(req.Src).
 		Build()
+
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
 
 	err := tlb.controlPort.Send(rsp)
 	if err != nil {

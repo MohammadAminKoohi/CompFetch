@@ -11,6 +11,8 @@ import (
 )
 
 type transaction struct {
+	binding   vm.MappingIdentity
+	fault     string
 	req       *vm.TranslationReq
 	page      vm.Page
 	cycleLeft int
@@ -19,6 +21,12 @@ type transaction struct {
 
 // MMU is the default mmu implementation. It is also an akita Component.
 type MMU struct {
+	Epochs                   *vm.MigrationEpochs
+	EpochGPUs                []uint64
+	EpochError               error
+	RejectedEpochCompletions uint64
+	epochRequestPending      *vm.PageMigrationReqToDriver
+	epochTranslationObserved bool
 	sim.TickingComponent
 
 	topPort       sim.Port
@@ -114,9 +122,19 @@ func (mmu *MMU) finalizePageWalk(
 ) bool {
 	req := mmu.walkingTranslations[walkingIndex].req
 	if mmu.Visibility != nil {
-		return mmu.finalizeVisibility(now, walkingIndex, req)
+		p, _, ok := vm.LookupPageBinding(mmu.pageTable, req.PID, req.VAddr)
+		if mmu.Epochs == nil || !ok || !p.Unified {
+			return mmu.finalizeVisibility(now, walkingIndex, req)
+		}
 	}
 	page, found := mmu.pageTable.Find(req.PID, req.VAddr)
+	if mmu.Epochs != nil && (!found || !page.Valid) {
+		if !mmu.sendEpochFault(now, mmu.walkingTranslations[walkingIndex], "global_unallocated") {
+			return false
+		}
+		mmu.toRemoveFromPTW = append(mmu.toRemoveFromPTW, walkingIndex)
+		return true
+	}
 
 	if !found {
 		panic("page not found")
@@ -179,16 +197,22 @@ func (mmu *MMU) addTransactionToMigrationQueue(walkingIndex int) bool {
 	}
 
 	mmu.toRemoveFromPTW = append(mmu.toRemoveFromPTW, walkingIndex)
+	if mmu.Epochs != nil {
+		_, b, _ := vm.LookupPageBinding(mmu.pageTable, mmu.walkingTranslations[walkingIndex].req.PID, mmu.walkingTranslations[walkingIndex].req.VAddr)
+		mmu.walkingTranslations[walkingIndex].binding = b
+	}
 	mmu.migrationQueue = append(mmu.migrationQueue,
 		mmu.walkingTranslations[walkingIndex])
 
 	page := mmu.walkingTranslations[walkingIndex].page
-	if mmu.NumHooks() > 0 && !page.IsMigrating && !mmu.pageHasActiveMigration(page) {
+	if mmu.Epochs == nil && mmu.NumHooks() > 0 && !page.IsMigrating && !mmu.pageHasActiveMigration(page) {
 		mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookMigrationTrigger,
 			Item: vm.MigrationObservation{Req: mmu.walkingTranslations[walkingIndex].req, Page: page}})
 	}
 	page.IsMigrating = true
-	mmu.pageTable.Update(page)
+	if mmu.Epochs == nil || !mmu.pageHasActiveMigration(page) {
+		mmu.pageTable.Update(page)
+	}
 
 	return true
 }
@@ -226,6 +250,10 @@ func (mmu *MMU) doPageWalkHit(
 		WithPage(walking.page).
 		Build()
 
+	if mmu.Epochs != nil {
+		_, b, _ := vm.LookupPageBinding(mmu.pageTable, walking.req.PID, walking.req.VAddr)
+		rsp.Mapping = &b
+	}
 	mmu.topSender.Send(rsp)
 	mmu.toRemoveFromPTW = append(mmu.toRemoveFromPTW, walkingIndex)
 
@@ -237,6 +265,9 @@ func (mmu *MMU) doPageWalkHit(
 func (mmu *MMU) sendMigrationToDriver(
 	now sim.VTimeInSec,
 ) (madeProgress bool) {
+	if mmu.Epochs != nil {
+		return mmu.sendEpochMigration(now)
+	}
 	if len(mmu.migrationQueue) == 0 {
 		return false
 	}
@@ -363,12 +394,19 @@ func (mmu *MMU) sendTranlationRsp(
 		WithRspTo(req.ID).
 		WithPage(page).
 		Build()
+	if mmu.Epochs != nil {
+		_, b, _ := vm.LookupPageBinding(mmu.pageTable, req.PID, req.VAddr)
+		rsp.Mapping = &b
+	}
 	mmu.topSender.Send(rsp)
 
 	return true
 }
 
 func (mmu *MMU) processMigrationReturn(now sim.VTimeInSec) bool {
+	if mmu.Epochs != nil {
+		return mmu.processEpochReturn(now)
+	}
 	item := mmu.migrationPort.Peek()
 	if item == nil {
 		return false
@@ -424,6 +462,7 @@ func (mmu *MMU) parseFromTop(now sim.VTimeInSec) bool {
 
 	switch req := req.(type) {
 	case *vm.TranslationReq:
+		mmu.epochTranslationObserved = true
 		mmu.startWalking(req)
 	default:
 		log.Panicf("MMU canot handle request of type %s", reflect.TypeOf(req))
