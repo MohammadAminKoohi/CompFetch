@@ -1,5 +1,53 @@
 # LIBRA status
 
+**Latest gate: P8P BLOCKED — native real-kernel activation lacks access-count
+evidence; no real-workload LIBRA physical action or speedup established.**
+
+Branch `LIBRA`, HEAD/P8 A–E reviewed checkpoint
+`639aa2fc4ed8243e29c97bb37f0b64b87bd285e7`, parent/P7C checkpoint
+`233983aae27f1fa17dfdf626b97e855f7311edbb`. P8P changes remain uncommitted.
+Historical P3, P7C and full P8 remain PARTIAL. Source retention, pinning and
+three failing lifecycle capability tests remain unchanged. Stop after P8P.
+
+Actual FIR ISA kernels on GPU1 and GPU2 verify every output against a CPU
+reference.70 independent matched trials (ten each OFF, TRACE, SHADOW,
+visibility-only, native requested PTE, proxy shadow and proxy requested PTE)
+and9 cost-sensitivity trials pass functional/state/completion assertions.
+Native5 visibility faults→5 original Predictions/4 future candidates→9 original
+PPC defers→original executor:0 issued/admitted/completed actions,0 pending.
+Count evidence is null. No synthetic trigger/count was inserted into native
+mode. Labeled proxy trials also cannot bootstrap GPU2's remote-first monitor;
+6 synthetic hit triggers yield no actionable remote proposal. No Go-driven
+physical fixture or stock demand migration is labeled a LIBRA benchmark.
+
+Primary median ns: OFF/TRACE/SHADOW26346; visibility-only/native26292.5.
+The54ns difference is not active prefetch benefit (zero actions and a matching
+visibility-only control). All individual times, negative control ratios,
+request ledgers, complete P3 traces and full original handoff equality are
+preserved. Same outputs, initial bindings/generations,19968 once-completed CU
+requests,272 RDMA transactions and0 PMC bytes in every stationary trial.
+Separate unified256-element real FIR diagnostic verifies one stock demand
+migration4096bytes, pinned owner2 and retained source. Explicit native request
+reissue links account for16 superseded IDs and1248 completed logical accesses;
+the earlier naive observer failures remain preserved. This proves neither
+PPC-induced migration nor general fault recovery.
+
+Fresh checkpoint and final regression runs each have22 successful command
+groups plus3 expected FAIL/BLOCKED lifecycle tests; both complete Go suites,
+five active repeats, focused race groups and five original FIR runs each on
+two/four GPUs PASS. A P8 test host-quiescence assumption was corrected before
+checkpoint and repeated ten times under race detection; no simulator change.
+
+Reports: [reproduction gap](08P-reproduction-gap.md),
+[real workload/timing](08P-first-real-workload.md).
+Evidence: `results/libra/p08p/`; compact checkpoint evidence:
+`results/libra/p08/checkpoint-reviewed/`.
+Recommended next task: causal local count acquisition and resident monitor
+selection through the existing estimator/MMAT, including the reproduced
+remote-first-monitor bootstrap limitation. No automatic next-phase approval.
+
+## Historical P8 report before the P8P review/checkpoint
+
 **Latest gate: P8 PARTIAL. Milestones A–E: bounded P8 PROTOTYPE PASS.
 Milestone F: frame retirement, repeated migration and post-control recovery BLOCKED.**
 STOP for review. Historical P3 and P7C remain PARTIAL. No paper evaluation.

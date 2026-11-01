@@ -33,6 +33,9 @@ type Context struct {
 	buffers      []*buffer
 }
 
+// ProcessID exposes the immutable native identity for opt-in experiment setup.
+func (c *Context) ProcessID() vm.PID { return c.pid }
+
 func (c *Context) markAllBuffersDirty() {
 	c.buffersMutex.Lock()
 	defer c.buffersMutex.Unlock()

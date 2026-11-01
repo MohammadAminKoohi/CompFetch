@@ -1,13 +1,37 @@
 # Phase8 entry and activation gates
 
+**Latest review: P8P BLOCKED.** Native real FIR kernels reach the original
+MMP/PPC/executor but all9 decisions defer for missing requester count evidence;
+no LIBRA physical action or active workload performance result is established.
+Historical P3/P7C/full P8 remain PARTIAL. Bounded P8 A–E checkpoint:
+`639aa2fc4ed8243e29c97bb37f0b64b87bd285e7` (parent233983a).
+P8P experimental changes remain uncommitted. See
+[08P-first-real-workload.md](08P-first-real-workload.md) and
+[08P-reproduction-gap.md](08P-reproduction-gap.md).
+
+| Immediate performance prerequisite | Fresh evidence | Gate |
+|---|---|---|
+| Real kernel and correct shared-input work |70 independent matched runs, ten/mode, all CPU outputs/state/completions correct; raw trials retained |Available |
+| Native trigger reaches original connected pipeline |5 real Tier-1 visibility faults,18 vector L2 learning events, full original Prediction/Decision equality to executor |Available; not paper-equivalent far faults |
+| Causal count evidence before remote decision |Native0 samples; proxy retains a remote first monitor and cannot use GPU1's separate local counts |BLOCKED; single next task is resident-monitor/count acquisition through existing components |
+| Physical LIBRA action on actual workload |0 proposals/issued/admitted/completed; PTE/migration/combined positive-action populations absent |BLOCKED; do not call demand grants or stock migration prefetches |
+| Measurable active benefit |OFF/TRACE/SHADOW medians26346ns; visibility control/native26292.5ns with0 actions; all variance/negative control ratios retained |No active speedup established |
+| Safe lifecycle/general activation |Three retained tagged capability tests still fail; source-PMC late reference, permanent pinning and incomplete-copy recovery unresolved |BLOCKED; no reclaim/unpin/recovery/Phase9 authorization |
+
+The reviewed P8 A–E prototype and its controlled physical-operation tests
+remain valid within their restrictions. Their positive results are not
+real-kernel policy activation or paper reproduction. Stop for P8P review.
+
+## P8 prototype record at the preceding gate
+
 **Current: P8 PARTIAL. A–E bounded prototype PASS; F BLOCKED.**
 The user explicitly authorized this limited active engineering exception, not
 unrestricted migration or paper evaluation. Historical P3/P7C remain PARTIAL.
 The original full Phase8/paper entry gate is still unsatisfied. Stop for review.
 
-Current reviewed P7C checkpoint: `233983aae27f1fa17dfdf626b97e855f7311edbb`
-(parent37eb8c). Phase8 changes remain uncommitted. Fresh checkpoint and milestone
-regressions are preserved under results/libra/p08/.
+The preceding P7C checkpoint was `233983aae27f1fa17dfdf626b97e855f7311edbb`
+(parent37eb8c). P8 A–E was subsequently reviewed/checkpointed at639aa2f;
+fresh P8P regression evidence is under results/libra/p08p/regressions/.
 
 | Prerequisite | Implemented / really validated now | Remaining gate, exact source paths and smallest safe next task |
 |---|---|---|
