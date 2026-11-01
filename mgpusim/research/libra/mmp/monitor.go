@@ -27,9 +27,16 @@ type EvidenceLabel string
 const (
 	SyntheticThreshold EvidenceLabel = "synthetic_counter_threshold"
 	Tier1DemandProxy   EvidenceLabel = "tier1_observed_demand_proxy"
+	Tier1LocalTLB      EvidenceLabel = "tier1_modeled_local_tlb_counter"
 )
 
-func (l EvidenceLabel) Valid() bool { return l == SyntheticThreshold || l == Tier1DemandProxy }
+func (l EvidenceLabel) Valid() bool {
+	return l == SyntheticThreshold || l == Tier1DemandProxy || l == Tier1LocalTLB
+}
+
+// PageLifetime is native allocation/mapping identity, independent of VM types.
+// Zero denotes unavailable identity, never a current native counter lease.
+type PageLifetime struct{ Allocation, Mapping uint64 }
 
 type wayKey struct {
 	Source
@@ -42,6 +49,8 @@ type MonitorToken struct {
 	Way        int    `json:"way"`
 	VPN        uint64 `json:"monitor_vpn"`
 	Generation uint64 `json:"generation"`
+	Allocation uint64 `json:"allocation_generation,omitempty"`
+	Mapping    uint64 `json:"mapping_version,omitempty"`
 }
 
 // MonitorEvidence travels with actual MMP candidates when runtime evidence exists.
@@ -114,7 +123,7 @@ func (p *Predictor) monitorEvidence(s Source, way int) *MonitorEvidence {
 
 // RegisterMonitor binds a valid existing way. Same selection is idempotent;
 // selecting a different page/evidence class retires the token and resets estimate.
-func (p *Predictor) RegisterMonitor(s Source, way int, vpn uint64, c Cause, label EvidenceLabel) (MonitorToken, error) {
+func (p *Predictor) RegisterMonitor(s Source, way int, vpn uint64, c Cause, label EvidenceLabel, lifetime ...PageLifetime) (MonitorToken, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if e := p.validSource(s); e != nil {
@@ -128,7 +137,17 @@ func (p *Predictor) RegisterMonitor(s Source, way int, vpn uint64, c Cause, labe
 		return MonitorToken{}, e
 	}
 	k := wayKey{s, way}
-	if old := p.monitors[k]; old != nil && old.Token.VPN == vpn && old.Label == label {
+	var life PageLifetime
+	if len(lifetime) > 1 {
+		return MonitorToken{}, fmt.Errorf("multiple native lifetimes")
+	}
+	if len(lifetime) == 1 {
+		life = lifetime[0]
+		if life.Allocation == 0 || life.Mapping == 0 {
+			return MonitorToken{}, fmt.Errorf("invalid native lifetime")
+		}
+	}
+	if old := p.monitors[k]; old != nil && old.Token.VPN == vpn && old.Label == label && old.Token.Allocation == life.Allocation && old.Token.Mapping == life.Mapping {
 		p.monitorWatermark = &c
 		return old.Token, nil
 	}
@@ -141,7 +160,7 @@ func (p *Predictor) RegisterMonitor(s Source, way int, vpn uint64, c Cause, labe
 		return MonitorToken{}, fmt.Errorf("monitor generation exhausted")
 	}
 	p.monitorSerial++
-	token := MonitorToken{Source: s, Way: way, VPN: vpn, Generation: p.monitorSerial}
+	token := MonitorToken{Source: s, Way: way, VPN: vpn, Generation: p.monitorSerial, Allocation: life.Allocation, Mapping: life.Mapping}
 	if p.monitors == nil {
 		p.monitors = map[wayKey]*monitorState{}
 	}
@@ -159,6 +178,19 @@ func (p *Predictor) MonitorValid(t MonitorToken) bool {
 	defer p.mu.Unlock()
 	m := p.monitors[wayKey{t.Source, t.Way}]
 	return m != nil && m.Token == t
+}
+
+// ReadAccessEstimate reads the existing live MMAT estimate without triggering,
+// training or manufacturing a prediction. Unknown evidence remains nil.
+func (p *Predictor) ReadAccessEstimate(s Source, way int) (*uint64, *MonitorEvidence) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	w := p.contexts[s]
+	if way < 0 || way >= len(w) || !w[way].Valid || !w[way].AccessKnown {
+		return nil, nil
+	}
+	n := w[way].AccessCount
+	return &n, p.monitorEvidence(s, way)
 }
 
 // ApplyAccessUpdate applies proven evidence to the authoritative MMAT count.
@@ -181,6 +213,9 @@ func (p *Predictor) validateAccessUpdate(u AccessUpdate) (string, error) {
 	}
 	if !u.Label.Valid() || (u.Kind != Increment && u.Kind != Age && u.Kind != Invalidate) || (u.Kind == Increment && (u.Delta == 0 || u.Shift != 0)) || (u.Kind != Increment && u.Delta != 0) || u.Shift > 63 {
 		return "rejected", fmt.Errorf("invalid access update")
+	}
+	if u.Label == Tier1LocalTLB && u.Kind == Increment && (u.Token.Allocation == 0 || u.Token.Mapping == 0) {
+		return "rejected", fmt.Errorf("modeled counter requires native page lifetime")
 	}
 	if old, ok := p.monitorUpdates[u.Cause.ID]; ok {
 		if old != u {

@@ -98,6 +98,17 @@ func (p *Predictor) closest(ways []Way, vpn uint64) int {
 	}
 	return best
 }
+
+// MatchObservedWay matches an already observed address to existing learning;
+// hits neither allocate ways nor change stride/last-VPN state.
+func (p *Predictor) MatchObservedWay(s Source, vpn uint64) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.validSource(s) != nil || !p.validVPN(vpn) {
+		return -1
+	}
+	return p.closest(p.contexts[s], vpn)
+}
 func (p *Predictor) emptyWays() []Way {
 	w := make([]Way, p.cfg.Ways)
 	for i := range w {

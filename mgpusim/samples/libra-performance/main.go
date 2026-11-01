@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -206,7 +207,9 @@ func commands(q *driver.CommandQueue) []driver.Command {
 	return a
 }
 func main() {
-	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte")
+	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
+	streaming := flag.Bool("stream", false, "fixed P8Q streaming FIR:65536 floats,1024-float tiles, striped initial input placement")
+	capture := flag.Bool("capture", true, "write full representative traces/ledgers; false retains assertions, action audit and metrics")
 	out := flag.String("out", "", "fresh result directory")
 	size := flag.Int("length", 4096, "FIR float count, multiple of256; fixed before experiments")
 	remote := flag.Uint64("remote-ns", 370, "separately calibrated raw remote service cost")
@@ -214,10 +217,13 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
-	require(allowed[*mode] && *size >= 256 && *size%256 == 0 && *size <= 4096 && *out != "", "invalid pilot configuration")
+	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled"} {
+		allowed[name] = true
+	}
+	require(allowed[*mode] && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)) && *out != "", "invalid pilot configuration")
 	_, e := os.Stat(*out)
 	require(os.IsNotExist(e), "output must be fresh")
 	must(os.MkdirAll(*out, 0755))
@@ -236,54 +242,93 @@ func main() {
 	for i := range coeff {
 		coeff[i] = float32(i%5 - 2)
 	}
-	history := make([]float32, 16)
+	tileSize := *size
+	if *streaming {
+		tileSize = 1024
+	}
+	tiles := *size / tileSize
+	history := make([]float32, tiles*16)
+	for tile := 0; tile < tiles; tile++ {
+		for j := 0; j < 16; j++ {
+			index := tile*tileSize - 16 + j
+			if index >= 0 {
+				history[tile*16+j] = input[index]
+			}
+		}
+	}
 	d.SelectGPU(c, 1)
 	var in driver.Ptr
-	if *unified {
+	if *streaming {
+		// Native initial allocation, never a remapped/moving visibility page.
+		for tile := 0; tile < tiles; tile++ {
+			d.SelectGPU(c, 1+tile%2)
+			ptr := d.AllocateMemory(c, 4096)
+			if tile == 0 {
+				in = ptr
+			}
+			require(uint64(ptr) == uint64(in)+uint64(tile*4096), "stream input allocations are not contiguous")
+		}
+		d.SelectGPU(c, 1)
+	} else if *unified {
 		in = d.AllocateUnifiedMemory(c, uint64(*size*4))
 	} else {
 		in = d.AllocateMemory(c, uint64(*size*4))
 	}
-	hist := d.AllocateMemory(c, 64)
+	hist := d.AllocateMemory(c, uint64(len(history)*4))
 	init := d.CreateCommandQueue(c)
-	d.EnqueueMemCopyH2D(init, in, input)
+	if *streaming {
+		for tile := 0; tile < tiles; tile++ {
+			d.EnqueueMemCopyH2D(init, in+driver.Ptr(tile*4096), input[tile*tileSize:(tile+1)*tileSize])
+		}
+	} else {
+		d.EnqueueMemCopyH2D(init, in, input)
+	}
 	d.EnqueueMemCopyH2D(init, hist, history)
 	co := kernels.LoadProgram("benchmarks/heteromark/fir/kernels.hsaco", "FIR")
 	require(co != nil, "missing original FIR kernel")
 	var queues []*driver.CommandQueue
 	var parked [][]driver.Command
+	var launchGPU, launchOffset []int
 	var outs []driver.Ptr
 	var maxVA uint64
 	for gpu := 1; gpu <= 2; gpu++ {
 		d.SelectGPU(c, gpu)
 		filter := d.AllocateMemory(c, 64)
-		dest := d.AllocateMemory(c, uint64(*size*4))
+		dest := d.AllocateMemory(c, uint64(tileSize*4))
 		outs = append(outs, dest)
 		q := d.CreateCommandQueue(c)
 		d.EnqueueMemCopyH2D(q, filter, coeff)
-		d.EnqueueMemCopyH2D(q, dest, make([]float32, *size))
-		args := fir.KernelArgs{Output: dest, Filter: filter, Input: in, History: hist, NumTaps: 16}
-		d.EnqueueLaunchKernel(q, co, [3]uint32{uint32(*size), 1, 1}, [3]uint16{256, 1, 1}, &args)
-		for _, cmd := range commands(q) {
-			if k, ok := cmd.(*driver.LaunchKernelCommand); ok {
-				if uint64(k.DPacket) > maxVA {
-					maxVA = uint64(k.DPacket)
+		d.EnqueueMemCopyH2D(q, dest, make([]float32, tileSize))
+		for tile := 0; tile < tiles; tile++ {
+			args := fir.KernelArgs{Output: dest, Filter: filter, Input: in + driver.Ptr(tile*tileSize*4), History: hist + driver.Ptr(tile*16*4), NumTaps: 16}
+			d.EnqueueLaunchKernel(q, co, [3]uint32{uint32(tileSize), 1, 1}, [3]uint16{256, 1, 1}, &args)
+			cmds := commands(q)
+			for _, cmd := range cmds {
+				if k, ok := cmd.(*driver.LaunchKernelCommand); ok {
+					if uint64(k.DPacket) > maxVA {
+						maxVA = uint64(k.DPacket)
+					}
 				}
 			}
-			if len(parked) <= gpu-1 {
-				parked = append(parked, nil)
-			}
-			parked[gpu-1] = append(parked[gpu-1], cmd)
+			parked = append(parked, cmds)
+			launchGPU = append(launchGPU, gpu)
+			launchOffset = append(launchOffset, tile*tileSize)
 		}
 		queues = append(queues, q)
 	}
-	visibility := *mode == "visibility" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
-	policyOn := *mode == "shadow" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
+	countMode := *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
+	countOn := countMode && *mode != "counter-disabled"
+	visibility := countMode || *mode == "visibility" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
+	policyOn := countMode || *mode == "shadow" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	proxy := *mode == "proxy-shadow" || *mode == "proxy-pte"
-	activeOn := *mode == "native" || *mode == "proxy-pte"
+	activeOn := *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled" || *mode == "native" || *mode == "proxy-pte"
 	var registrations []vm.VisibilityToken
 	if visibility {
-		must(p.EnableDemandVisibility(vm.DefaultDemandVisibilityConfig(2)))
+		visibilityConfig := vm.DefaultDemandVisibilityConfig(2)
+		if *streaming {
+			visibilityConfig.MaxPages = 512
+		}
+		must(p.EnableDemandVisibility(visibilityConfig))
 		for va := uint64(4096); va <= maxVA; va += 4096 {
 			page, _, ok := d.InspectBinding(pid, va)
 			if ok && !page.Unified {
@@ -300,6 +345,7 @@ func main() {
 	var executor *active.Executor
 	var collector *lt.Collector
 	var stream *traceadapter.Stream
+	var counter *pipeline.LocalCounter
 	var tr, pol, act *compressed
 	var synthetic uint64
 	var handoffs []pipeline.Handoff
@@ -311,15 +357,24 @@ func main() {
 		if proxy {
 			ec.Label = mmp.Tier1DemandProxy
 		}
+		if countMode {
+			ec.Label = mmp.Tier1LocalTLB
+		}
 		pc := ppc.DefaultConfig()
 		pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: *remote, Unit: "ns"}, Migration: ppc.Duration{Value: *migration, Unit: "ns"}, Evidence: "p08p_separate_calibration; sensitivity_parameters_not_paper"}
 		pol = output(*out, "pipeline")
 		enc := json.NewEncoder(pol.z)
 		conn, e = pipeline.New(predictor, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: proxy}, ec, pc, func(a pipeline.Audit) error { return enc.Encode(a) })
 		must(e)
+		counter, e = pipeline.NewLocalCounter(conn, pipeline.LocalCounterConfig{Enabled: countOn, MaxRequests: 200000, Inspect: d.InspectBinding})
+		must(e)
 		if activeOn {
 			act = output(*out, "actions")
-			executor, e = active.Attach(p, conn, active.Config{Enabled: true, PID: pid, MaxActions: 128, MaxObservations: 100000, Audit: act.z})
+			maxOrigins := 100000
+			if *streaming {
+				maxOrigins = 750000
+			}
+			executor, e = active.Attach(p, conn, active.Config{Enabled: true, PID: pid, MaxActions: 128, MaxObservations: maxOrigins, Audit: act.z})
 			must(e)
 		}
 		for gpu := 1; gpu <= 2; gpu++ {
@@ -332,7 +387,16 @@ func main() {
 		cfg.Selection = traceadapter.Vector
 		cfg.TriggerMode = traceadapter.VisibilityAndStock
 		cfg.MaxRecords = 100000
+		if countMode || *streaming {
+			cfg.MaxRecords = 1000000
+		}
+		if *mode == "prediction-disabled" {
+			cfg.TriggerMode = traceadapter.NoTriggers
+		}
 		options := pipeline.TraceOptions{}
+		if counter != nil {
+			options.BeforeRecord = counter.Process
+		}
 		if executor != nil {
 			options.HoldObservedPage = executor.HoldObservedPage
 		}
@@ -373,8 +437,20 @@ func main() {
 		must(e)
 	}
 	if policyOn || *mode == "trace" {
-		tr = output(*out, "trace")
-		collector, e = lt.Attach(p, lt.Config{Enabled: true, MaxRecords: 100000, MaxLinks: 1000000, Writer: tr.z, OnRecord: func(r lt.Record) error {
+		var writer io.Writer = io.Discard
+		if *capture {
+			tr = output(*out, "trace")
+			writer = tr.z
+		}
+		maxRecords := uint64(100000)
+		if countMode || *streaming {
+			maxRecords = 1000000
+		}
+		liveValidator := lt.NewValidator()
+		collector, e = lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: countMode, MaxRecords: maxRecords, MaxLinks: 3000000, Writer: writer, OnRecord: func(r lt.Record) error {
+			if err := liveValidator.Process(r); err != nil {
+				return err
+			}
 			if executor != nil {
 				if e := executor.Observe(r); e != nil {
 					return e
@@ -398,9 +474,13 @@ func main() {
 				Page    vm.Page
 				Binding vm.MappingIdentity
 			}{page, b})
+			if countMode {
+				must(conn.RecordNativePage(page, b, mmp.Cause{ID: fmt.Sprintf("cold_page_%d", va), Sequence: 1}))
+			}
 		}
 	}
 	write(*out, "config.json", map[string]interface{}{"mode": *mode, "length": *size, "taps": 16, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "workload.json", map[string]interface{}{"streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": "completed_L1_vector_TLB_hit_representatives", "counter_interrupt_latency_modeled": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
 		must(p.RunChecked())
@@ -410,15 +490,24 @@ func main() {
 	}
 	run() // Ordinary timed initialization; no CU event has occurred yet.
 	initNS := float64(p.Engine.CurrentTime()) * 1e9
-	for i, q := range queues {
-		for _, cmd := range parked[i] {
+	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
+	for i, cmds := range parked {
+		q := queues[launchGPU[i]-1]
+		for _, cmd := range cmds {
 			q.Enqueue(cmd)
 		}
 		run()
 		require(q.NumCommand() == 0, "kernel queue remains pending")
+		if *streaming {
+			gpu := launchGPU[i] - 1
+			offset := launchOffset[i]
+			d.EnqueueMemCopyD2H(q, streamResults[gpu][offset:offset+tileSize], outs[gpu])
+			run()
+			require(q.NumCommand() == 0, "stream output copy pending")
+		}
 	}
 	workNS := float64(p.Engine.CurrentTime()) * 1e9
-	require(len(m.Kernels) == 2, "not two real launches")
+	require(len(m.Kernels) == 2*tiles, "real launch count differs from work")
 	for _, k := range m.Kernels {
 		require(k.EndNS > k.BeginNS, "kernel did not complete")
 	}
@@ -439,8 +528,12 @@ func main() {
 	var hashes []string
 	for i, q := range queues {
 		result := make([]float32, *size)
-		d.EnqueueMemCopyD2H(q, result, outs[i])
-		run()
+		if *streaming {
+			result = streamResults[i]
+		} else {
+			d.EnqueueMemCopyD2H(q, result, outs[i])
+			run()
+		}
 		require(q.NumCommand() == 0, "verification queue pending")
 		for j, v := range result {
 			var expected float32
@@ -462,7 +555,11 @@ func main() {
 		page, _, ok := d.InspectBinding(pid, va)
 		require(ok && page.Valid, "missing input mapping")
 		if !*unified {
-			require(page.DeviceID == 1, "stationary input moved")
+			expected := uint64(1)
+			if *streaming {
+				expected = 1 + (va-uint64(in))/4096%2
+			}
+			require(page.DeviceID == expected, "stationary input moved")
 		}
 		pages = append(pages, page)
 	}
@@ -472,14 +569,16 @@ func main() {
 		must(e)
 		require(summary.Complete, "incomplete P3 capture")
 		require(summary.RecordedCounts["demand_access"] == uint64(completed), "CU/P3 demand count mismatch")
-		tr.close()
-		f, e := os.Open(filepath.Join(*out, "trace.jsonl.gz"))
-		must(e)
-		z, e := gzip.NewReader(f)
-		must(e)
-		must(lt.Read(z, nil))
-		must(z.Close())
-		must(f.Close())
+		if *capture {
+			tr.close()
+			f, e := os.Open(filepath.Join(*out, "trace.jsonl.gz"))
+			must(e)
+			z, e := gzip.NewReader(f)
+			must(e)
+			must(lt.Read(z, nil))
+			must(z.Close())
+			must(f.Close())
+		}
 	}
 	if pol != nil {
 		pol.close()
@@ -490,23 +589,94 @@ func main() {
 	if !*unified {
 		require(m.CopyPulls == 0 && m.CopyBytes == 0, "stationary experiment copied a page")
 	}
-	requests := output(*out, "requests")
-	enc := json.NewEncoder(requests.z)
-	ids := make([]string, 0, len(m.Requests))
-	for id := range m.Requests {
-		ids = append(ids, id)
+	var operationUses []map[string]interface{}
+	if executor != nil {
+		f, err := os.Open(filepath.Join(*out, "actions.jsonl.gz"))
+		must(err)
+		z, err := gzip.NewReader(f)
+		must(err)
+		dec := json.NewDecoder(z)
+		stages := map[string]map[string]float64{}
+		for {
+			// Audit contains live simulator Port interfaces. Decode only the
+			// scalar causal receipt fields used by this descriptive report.
+			var audit struct {
+				Stage   string
+				TimeS   float64
+				Request *struct {
+					ID, DecisionID, PredictionRequestID, Kind string
+					EventID, PID, VAddr, Requester            uint64
+					Expected                                  vm.MappingIdentity
+				}
+				Decision *ppc.Decision
+				Native   *struct{ Request *struct{ ID string } }
+			}
+			err = dec.Decode(&audit)
+			if err == io.EOF {
+				break
+			}
+			must(err)
+			id := ""
+			if audit.Request != nil {
+				id = audit.Request.ID
+			}
+			if audit.Native != nil && audit.Native.Request != nil {
+				id = audit.Native.Request.ID
+			}
+			if id != "" {
+				if stages[id] == nil {
+					stages[id] = map[string]float64{}
+				}
+				stages[id][audit.Stage] = audit.TimeS * 1e9
+			}
+			if audit.Stage != "confirmed" {
+				continue
+			}
+			q := audit.Request
+			physical, found := stages[q.ID]["native_completed"]
+			require(found, "confirmation lacks physical completion")
+			first := -1.0
+			later := 0
+			for _, request := range m.Requests {
+				if request.GPU == int(q.Requester) && request.VA/4096 == q.VAddr/4096 && request.Path != "instruction" {
+					if first < 0 || request.StartNS < first {
+						first = request.StartNS
+					}
+					if request.StartNS >= physical {
+						later++
+					}
+				}
+			}
+			operationUses = append(operationUses, map[string]interface{}{"native_request_id": q.ID, "decision_id": q.DecisionID, "prediction_request_id": q.PredictionRequestID, "event_id": q.EventID, "kind": q.Kind, "pid": q.PID, "requester": q.Requester, "vpn": q.VAddr / 4096, "native_binding": q.Expected, "stages_ns": stages[q.ID], "native_complete_ns": physical, "confirmed_ns": audit.TimeS * 1e9, "first_data_demand_ns": first, "later_data_demands": later, "timely_before_first_demand": first >= 0 && physical < first, "speculative": audit.Decision.Request.Speculative})
+		}
+		must(z.Close())
+		must(f.Close())
 	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		must(enc.Encode(struct {
-			ID string
-			*request
-		}{id, m.Requests[id]}))
+	if *capture {
+		requests := output(*out, "requests")
+		enc := json.NewEncoder(requests.z)
+		ids := make([]string, 0, len(m.Requests))
+		for id := range m.Requests {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		for _, id := range ids {
+			must(enc.Encode(struct {
+				ID string
+				*request
+			}{id, m.Requests[id]}))
+		}
+		requests.close()
 	}
-	requests.close()
 	m.Requests = nil
-	report := map[string]interface{}{"correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": m.Kernels[1].EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
+	lastKernel := m.Kernels[len(m.Kernels)-1]
+	report := map[string]interface{}{"correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
+	if counter != nil {
+		report["modeled_counter"] = counter.Snapshot()
+	}
 	report["cu_replayed_attempts"] = replayed
+	report["operation_uses"] = operationUses
+	report["full_trace_saved"] = *capture
 	report["cu_completed_logical_requests"] = terminal
 	if stream != nil {
 		report["stream"] = stream.Summary()
@@ -526,5 +696,5 @@ func main() {
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))
-	fmt.Printf("Passed real FIR kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d\n", *mode, workNS, m.Kernels[1].EndNS-m.Kernels[0].BeginNS, synthetic)
+	fmt.Printf("Passed real FIR kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic)
 }

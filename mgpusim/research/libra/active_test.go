@@ -37,6 +37,7 @@ type p8Fixture struct {
 }
 
 func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
+	modeledCounter := mode == "counter"
 	x := &p8Fixture{fixture: newFixture(t, false)}
 	allocate := func(gpu int, unified bool) driver.Ptr {
 		x.p.Driver.SelectGPU(x.ctx, gpu)
@@ -55,7 +56,7 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	x.q = allocate(2, false)
 	x.stridePage = allocate(2, false)
 	x.target = allocate(1, false)
-	if mode != "map" {
+	if mode != "map" && !modeledCounter {
 		x.u = allocate(1, true)
 	}
 	if e := x.fixture.p.EnableDemandVisibility(vm.DefaultDemandVisibilityConfig(2)); e != nil {
@@ -82,17 +83,20 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	ec := estimator.DefaultConfig()
 	ec.MaxVPN = max
 	ec.Label = mmp.Tier1DemandProxy
+	if modeledCounter {
+		ec.Label = mmp.Tier1LocalTLB
+	}
 	pc := ppc.DefaultConfig()
 	pc.MaxVPN = max
 	pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: 370, Unit: "ns"}, Migration: ppc.Duration{Value: 4759, Unit: "ns"}, Evidence: "p2r_remote_and_p7c_clean_controlled_diagnostic_not_paper_calibration"}
 	for _, edit := range edits {
 		edit(&pc)
 	}
-	x.c, e = pipeline.New(p, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: true}, ec, pc, func(a pipeline.Audit) error { return json.NewEncoder(&x.policy).Encode(a) })
+	x.c, e = pipeline.New(p, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: !modeledCounter}, ec, pc, func(a pipeline.Audit) error { return json.NewEncoder(&x.policy).Encode(a) })
 	if e != nil {
 		t.Fatal(e)
 	}
-	x.executor, e = active.Attach(x.fixture.p, x.c, active.Config{Enabled: true, AllowMigration: mode != "map", PID: x.pid, MaxActions: 32, MaxObservations: 10000, Audit: &x.audit})
+	x.executor, e = active.Attach(x.fixture.p, x.c, active.Config{Enabled: true, AllowMigration: mode != "map" && !modeledCounter, PID: x.pid, MaxActions: 32, MaxObservations: 10000, Audit: &x.audit})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -110,7 +114,11 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	}
 	cfg := traceadapter.DefaultConfig()
 	cfg.MaxRecords = 10000
-	stream, e := x.c.NewTraceStream(cfg, pipeline.TraceOptions{HoldObservedPage: x.executor.HoldObservedPage, AfterRecord: func(r lt.Record) error {
+	counter, e := pipeline.NewLocalCounter(x.c, pipeline.LocalCounterConfig{Enabled: modeledCounter, MaxRequests: 10000, Inspect: x.p.Driver.InspectBinding})
+	if e != nil {
+		t.Fatal(e)
+	}
+	stream, e := x.c.NewTraceStream(cfg, pipeline.TraceOptions{BeforeRecord: counter.Process, HoldObservedPage: x.executor.HoldObservedPage, AfterRecord: func(r lt.Record) error {
 		if !x.armed || r.Type != "tlb_hit" || r.Level == nil || *r.Level != "L1" || r.GPU != x.armGPU || r.CU != x.armCU || r.VA != x.armVA {
 			return nil
 		}
@@ -136,7 +144,7 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	if e != nil {
 		t.Fatal(e)
 	}
-	x.collector, e = lt.Attach(x.fixture.p, lt.Config{Enabled: true, MaxRecords: 10000, MaxLinks: 100000, Writer: &x.trace, OnRecord: func(r lt.Record) error {
+	x.collector, e = lt.Attach(x.fixture.p, lt.Config{Enabled: true, DemandCompletions: modeledCounter, MaxRecords: 10000, MaxLinks: 100000, Writer: &x.trace, OnRecord: func(r lt.Record) error {
 		if e := x.executor.Observe(r); e != nil {
 			return e
 		}
@@ -146,6 +154,36 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 		t.Fatal(e)
 	}
 	return x
+}
+
+// Controlled-trigger wiring test, NOT a genuine workload-performance trial.
+// Counts are obtained only from real completed local L1-hit representatives.
+func TestP8QModeledCounterOriginalPPCPhysicalMap(t *testing.T) {
+	x := p8New(t, "counter")
+	x.train(1, 0, x.target, 8, true)
+	x.train(2, 0, x.q, 8, false)
+	x.read(2, 0, x.stridePage, 0)
+	x.armed = true
+	x.armGPU = 2
+	x.armCU = 0
+	x.armVA = uint64(x.stridePage)
+	x.read(2, 0, x.stridePage, 64)
+	stats := x.executor.Stats()
+	if stats.MapCompleted != 1 || stats.MigrationBytes != 0 || x.c.PPC.SnapshotStats().Confirmed != 1 {
+		t.Fatal("original counted prediction failed real map", stats, x.c.PPC.SnapshotStats())
+	}
+	h := x.handoffs[len(x.handoffs)-1]
+	if len(h.Prediction.Candidates) != 1 || h.Prediction.Candidates[0].EstimateEvidence == nil || h.Prediction.Candidates[0].EstimateEvidence.Label != mmp.Tier1LocalTLB || h.Prediction.Candidates[0].EstimateEvidence.Token.Allocation == 0 {
+		t.Fatal("count identity/provenance lost", h)
+	}
+	before, _, _ := x.p.Driver.InspectBinding(x.pid, uint64(x.target))
+	faults := x.p.DemandVisibility.Snapshot().Faults
+	x.read(2, 0, x.target, 0)
+	after, _, _ := x.p.Driver.InspectBinding(x.pid, uint64(x.target))
+	if before != after || x.p.DemandVisibility.Snapshot().Faults != faults || len(x.events(0, isPull)) != 0 {
+		t.Fatal("mapped demand faulted or page moved")
+	}
+	x.finish()
 }
 
 func (x *p8Fixture) read(gpu, cu int, addr driver.Ptr, off uint64) {

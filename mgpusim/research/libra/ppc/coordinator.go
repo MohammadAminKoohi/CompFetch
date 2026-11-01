@@ -147,6 +147,49 @@ func (c *Coordinator) SetCapacity(v Capacity) error {
 }
 func fingerprint(v interface{}) string { return stringJSON(v) }
 
+// RecordLocalEstimate supplies causal owner-side MMAT evidence for an actually
+// completed local access. It never fills requester estimates or issues actions.
+// This default-unused Tier-1 report closes the GPU-resident initialization gap:
+// an owner may never generate a visibility fault/prediction for its own page.
+func (c *Coordinator) RecordLocalEstimate(page PageKey, source mmp.Source, value uint64, proof *mmp.MonitorEvidence, cause mmp.Cause) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.validPage(page) || !c.gpu(source.GPU) || source.PID != page.PID || source.CU < 0 || source.CU >= c.cfg.CUs || value > c.cfg.CountMax || proof == nil || proof.Label != mmp.Tier1LocalTLB || proof.Token.Source != source || proof.Token.Generation == 0 || proof.Token.Allocation == 0 || proof.Token.Mapping == 0 || proof.Cause.Validate() != nil || proof.Cause.Sequence > cause.Sequence || proof.Cause.TimeS > cause.TimeS {
+		return fmt.Errorf("invalid/future local owner estimate")
+	}
+	if err := cause.Validate(); err != nil {
+		return err
+	}
+	id := "local_count:" + cause.ID
+	fp := fingerprint(struct {
+		Page   PageKey
+		Source mmp.Source
+		Value  uint64
+		Proof  *mmp.MonitorEvidence
+		Cause  mmp.Cause
+	}{page, source, value, proof, cause})
+	if old, ok := c.ownerEvents[id]; ok {
+		if old != fp {
+			return fmt.Errorf("local owner count ID reused")
+		}
+		return nil
+	}
+	if len(c.ownerEvents) >= c.cfg.MaxRequests {
+		return fmt.Errorf("local owner evidence bound exceeded")
+	}
+	if err := c.order(cause); err != nil {
+		return err
+	}
+	r := c.pages[page]
+	if r == nil || r.Owner == nil || *r.Owner != source.GPU {
+		return fmt.Errorf("local count report lacks matching owner evidence")
+	}
+	r.Demands[source.GPU] = Estimate{Value: countCopy(&value), Evidence: string(mmp.Tier1LocalTLB), Monitor: clone(proof), Cause: cause, CU: source.CU}
+	c.ownerEvents[id] = fp
+	c.last = &cause
+	return nil
+}
+
 // SubmitPrediction accepts the actual MMP object. A known checkpoint estimate
 // without live monitor metadata needs an explicit synthetic fixture provenance.
 func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch, error) {
@@ -299,6 +342,10 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 	if owner != 0 {
 		if r.Demands[owner].Value == nil {
 			return finish(Defer, "insufficient_source_estimate")
+		}
+		if estimate := r.Demands[owner]; estimate.Monitor != nil && estimate.Monitor.Label == mmp.Tier1LocalTLB {
+			receipt := clone(estimate)
+			d.UsedSourceEvidence = &receipt
 		}
 		if c.cfg.Costs == nil {
 			return finish(Defer, "unknown_cost")

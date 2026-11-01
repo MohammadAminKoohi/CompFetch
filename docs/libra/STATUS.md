@@ -1,5 +1,69 @@
 # LIBRA status
 
+**Latest gate: P8Q MEASURED — real FIR kernels complete bounded timed PTE-only
+actions with causal Tier-1 modeled counts. Net performance remains slower than
+stock OFF. Historical P3/P7C/full P8 remain PARTIAL.**
+
+Branch `LIBRA`, HEAD/reviewed P8P checkpoint
+`0da609a9e06710123d1f0b69d0394a94482ffc32` (parent639aa2f).
+P8P's intended eight files were reviewed/checkpointed after fresh full/focused/
+race/physical/FIR validation. P8Q source and documentation remain uncommitted.
+
+The new default-OFF source joins actual successful L1 vector-TLB-hit
+representatives to real CU completions, verifies native locality/lifetimes,
+rebinds remote-first monitors only on eligible local observations, and uses the
+existing estimator→MMAT live-update path. Provenance is explicitly
+`tier1_modeled_local_tlb_counter`, not NVIDIA hardware interrupts. A missing
+owner-report handoff was also repaired: the owner's own current MMAT estimate
+is reported to original PPC only for an actually completed local access.
+Requester/owner counts remain distinct; unknowns still defer. Original
+Predictions/Decisions reach the existing physical executor unchanged.
+
+Final90 independent real-kernel runs:5/mode for the4096 pilot and10/mode for
+the fixed65536-float streaming FIR, with six matched modes including both
+ablations. All CPU outputs, initial native mappings, data/ownership and
+once-only completions verify. Native streaming active runs have50 real Tier-1
+visibility faults,33 count-bearing original predictions,26 PPC proposals and
+26 physical map-request confirmations. These include16 new proactive services,
+9 demand joins and1 redundant already-Ready request. Fifteen new prefetched
+pages are subsequently used, all before first demand;1 new prefetch is unused.
+No synthetic triggers. No data migrations/PMC bytes. RDMA remains4352 requests.
+Controls have65 faults. Missing counts still cause80 explicit deferrals.
+
+Streaming medians ns: OFF1404801; visibility/shadow1406899; active1406419.
+Active is480ns/about0.0341% faster than the matched visibility model, but1618ns/
+about0.115% slower than stock OFF. All ten paired active trials retain this
+direction; every raw time and negative ratio is preserved. Threshold/report/
+coordinator transport overhead and new control header bytes remain unmodeled;
+this small conditional gain is not paper-comparable performance.
+
+Original4096 pilot remains a valid negative control:287 samples arrive too late
+for its five fault predictions;9 deferrals and0 actions. No count was seeded.
+Exact shadow replay matches counter/estimator/PPC/stream state and the complete
+pipeline audit digest. Independent audit validates all90 final runs and full
+representative source/count/prediction/decision/native-ACK/later-demand links.
+
+Both full Go suites PASS (Akita28/MGPUSim31 test packages), focused repeated
+races and five physical repetitions PASS, original FIR2/4 verification PASS
+five times each. Three unchanged lifecycle capability tests remain FAIL/BLOCKED:
+frame retirement, repeated migration and post-control recovery. No reclamation,
+unpinning, scheduler/timing/dependency change or Phase9 work occurred.
+
+The preliminary overlapping cohort is explicitly excluded from pooled results
+because its scripts reused a temporary executable name. Raw runs remain intact.
+Final `validated/` has a stable SHA and is byte-identical to a fresh source
+rebuild; reproducibility scripts now isolate/check executables.
+
+Reports: [counter/monitor contract](08Q-causal-counter-and-monitor.md),
+[workload evidence](08Q-workload-evidence.md). Raw evidence:
+`results/libra/p08q/`, authoritative cohort `validated/`.
+Recommended single next task: model/bound timed counter/owner-report and
+coordinator delivery overhead, then repeat the same visibility/active experiment.
+Unified moving visibility/count support and all three lifecycle blockers remain
+separate prerequisites. **Stop after P8Q for review.**
+
+## Historical P8P report before the P8Q checkpoint
+
 **Latest gate: P8P BLOCKED — native real-kernel activation lacks access-count
 evidence; no real-workload LIBRA physical action or speedup established.**
 

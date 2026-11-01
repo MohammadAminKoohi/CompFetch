@@ -56,12 +56,13 @@ type Page struct {
 // Observation counts admitted sends/explicit synthetic accesses, never misses or
 // predictions. Owner=nil or a different owner prevents local-count admission.
 type Observation struct {
-	Page   Page
-	Origin mmp.Source
-	Cause  mmp.Cause
-	Delta  uint64
-	Owner  *int
-	Label  mmp.EvidenceLabel
+	Page     Page
+	Origin   mmp.Source
+	Cause    mmp.Cause
+	Delta    uint64
+	Owner    *int
+	Label    mmp.EvidenceLabel
+	Lifetime *mmp.PageLifetime `json:"native_lifetime,omitempty"`
 }
 
 // Result is an explicit admitted/ignored/rejected outcome with live MMP receipt.
@@ -114,6 +115,10 @@ func New(c Config, p *mmp.Predictor) (*Estimator, error) {
 	c.GPUs = append([]int(nil), c.GPUs...)
 	return &Estimator{cfg: c, p: p, bindings: map[mmp.MonitorToken]*binding{}, ways: map[scopeWay]mmp.MonitorToken{}, seen: map[string]seen{}}, nil
 }
+
+// EvidenceLabel identifies this instance's configured source; it cannot upgrade
+// a proxy or synthetic source to modeled hardware evidence after construction.
+func (e *Estimator) EvidenceLabel() mmp.EvidenceLabel { return e.cfg.Label }
 func (e *Estimator) gpu(g int) bool {
 	for _, v := range e.cfg.GPUs {
 		if v == g {
@@ -150,7 +155,7 @@ func (e *Estimator) tokens() []mmp.MonitorToken {
 
 // Bind selects the first learned page, or explicitly replaces a monitored page.
 // Residuals of a retired token cannot leak into a fresh monitoring generation.
-func (e *Estimator) Bind(s mmp.Source, way int, vpn uint64, c mmp.Cause) (mmp.MonitorToken, error) {
+func (e *Estimator) Bind(s mmp.Source, way int, vpn uint64, c mmp.Cause, lifetime ...mmp.PageLifetime) (mmp.MonitorToken, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if err := e.order(c); err != nil {
@@ -164,7 +169,7 @@ func (e *Estimator) Bind(s mmp.Source, way int, vpn uint64, c mmp.Cause) (mmp.Mo
 	if !exists && len(e.bindings) >= e.cfg.MaxMonitors {
 		return mmp.MonitorToken{}, fmt.Errorf("monitor capacity exhausted")
 	}
-	t, err := e.p.RegisterMonitor(s, way, vpn, c, e.cfg.Label)
+	t, err := e.p.RegisterMonitor(s, way, vpn, c, e.cfg.Label, lifetime...)
 	if err != nil {
 		return t, err
 	}
@@ -189,7 +194,29 @@ func (e *Estimator) Ensure(s mmp.Source, way int, c mmp.Cause) (mmp.MonitorToken
 	if state.Ways[way].MonitoringVPN != nil {
 		vpn = *state.Ways[way].MonitoringVPN
 	}
+	e.mu.Lock()
+	t, exists := e.ways[scopeWay{s, way}]
+	e.mu.Unlock()
+	if exists && e.p.MonitorValid(t) && t.Allocation != 0 && t.Mapping != 0 {
+		return e.Bind(s, way, vpn, c, mmp.PageLifetime{Allocation: t.Allocation, Mapping: t.Mapping})
+	}
 	return e.Bind(s, way, vpn, c)
+}
+
+// Retire drops an obsolete monitor and accounts residuals, without touching
+// learning. The next eligible local observation can acquire a new generation.
+func (e *Estimator) Retire(t mmp.MonitorToken, c mmp.Cause) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if err := e.order(c); err != nil {
+		return err
+	}
+	if _, err := e.p.ReleaseMonitor(t, c, e.cfg.Label); err != nil {
+		return err
+	}
+	e.drop(t)
+	e.last = &c
+	return nil
 }
 
 // Observe admits only proven local evidence and routes units to current monitors.
@@ -200,6 +227,9 @@ func (e *Estimator) Observe(o Observation) (Result, error) {
 	reject := func(err error) (Result, error) { e.stats.Rejected++; return Result{Status: "rejected"}, err }
 	if err := o.Cause.Validate(); err != nil {
 		return reject(err)
+	}
+	if o.Label == mmp.Tier1LocalTLB && (o.Lifetime == nil || o.Lifetime.Allocation == 0 || o.Lifetime.Mapping == 0) {
+		return reject(fmt.Errorf("modeled local count lacks native lifetime"))
 	}
 	if !e.gpu(o.Page.GPU) || o.Page.PID == 0 || o.Page.VPN > e.cfg.MaxVPN || o.Origin.GPU != o.Page.GPU || o.Origin.PID != o.Page.PID || o.Origin.CU < 0 || o.Origin.CU >= e.cfg.CUs || o.Delta == 0 || o.Delta > e.cfg.MaxDelta || o.Label != e.cfg.Label {
 		return reject(fmt.Errorf("invalid local observation"))
@@ -227,7 +257,7 @@ func (e *Estimator) Observe(o Observation) (Result, error) {
 	var fanout uint64
 	if o.Owner != nil && *o.Owner == o.Page.GPU {
 		for _, t := range e.tokens() {
-			if t.PID == o.Page.PID && t.GPU == o.Page.GPU && t.VPN == o.Page.VPN && e.p.MonitorValid(t) {
+			if e.matches(t, o) && e.p.MonitorValid(t) {
 				fanout++
 			}
 		}
@@ -247,7 +277,7 @@ func (e *Estimator) Observe(o Observation) (Result, error) {
 	}
 	var routed uint64
 	for _, t := range e.tokens() {
-		if t.PID != o.Page.PID || t.GPU != o.Page.GPU || t.VPN != o.Page.VPN {
+		if !e.matches(t, o) {
 			continue
 		}
 		if !e.p.MonitorValid(t) {
@@ -271,6 +301,16 @@ func (e *Estimator) Observe(o Observation) (Result, error) {
 	e.stats.InputUnits += o.Delta
 	e.stats.RoutedUnits += routed
 	return Result{Status: "admitted", Routed: routed}, nil
+}
+
+func (e *Estimator) matches(t mmp.MonitorToken, o Observation) bool {
+	if t.PID != o.Page.PID || t.GPU != o.Page.GPU || t.VPN != o.Page.VPN {
+		return false
+	}
+	if o.Label != mmp.Tier1LocalTLB {
+		return true
+	} // Existing explicit P5 proxy fanout.
+	return t.Source == o.Origin && o.Lifetime != nil && t.Allocation == o.Lifetime.Allocation && t.Mapping == o.Lifetime.Mapping
 }
 
 // Sample consumes exactly one threshold after enough causal observations.

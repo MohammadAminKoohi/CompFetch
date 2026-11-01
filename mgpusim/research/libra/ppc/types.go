@@ -148,6 +148,7 @@ type Decision struct {
 	NeedsRequesterMapping bool
 	RelatedPending        string
 	UsedRequesterEstimate *uint64
+	UsedSourceEvidence    *Estimate `json:"used_source_evidence,omitempty"`
 }
 
 // Batch is the exact multi-page handoff result, with duplicate requests explicit.

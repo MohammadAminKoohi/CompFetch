@@ -43,7 +43,7 @@ type Record struct {
 	Component       string                `json:"component"`
 }
 
-var types = map[string]bool{"migration_epoch": true, "translation_failure": true, "demand_access": true, "tlb_hit": true, "tlb_miss": true, "tlb_merge": true, "page_walk": true, "pte_map": true, "remote_access": true, "migration_trigger": true, "migration_start": true, "migration_complete": true}
+var types = map[string]bool{"demand_complete": true, "migration_epoch": true, "translation_failure": true, "demand_access": true, "tlb_hit": true, "tlb_miss": true, "tlb_merge": true, "page_walk": true, "pte_map": true, "remote_access": true, "migration_trigger": true, "migration_start": true, "migration_complete": true}
 
 func (r Record) Validate() error {
 	visibility := r.Type == "visibility_fault" || r.Type == "visibility_grant" || r.Type == "visibility_failure"
@@ -118,7 +118,7 @@ func (r Record) Validate() error {
 	if r.Path != "vector" && r.Path != "scalar" && r.Path != "instruction" {
 		return fmt.Errorf("invalid access_path")
 	}
-	if r.Type == "demand_access" {
+	if r.Type == "demand_access" || r.Type == "demand_complete" {
 		suffix := map[string]string{"vector": ".ToVectorMem", "scalar": ".ToScalarMem", "instruction": ".ToInstMem"}[r.Path]
 		if r.Component != r.CUName+suffix {
 			return fmt.Errorf("source port/access path mismatch")
@@ -233,6 +233,7 @@ func Read(reader io.Reader, visit func(Record) error) error {
 // Validator is the same bounded causal validator used by Read, exposed for live
 // serial observation. It is fail-stop: discard it after any error.
 type Validator struct {
+	completed            map[string]bool
 	epochs               map[uint64]Record
 	lastEpoch            uint64
 	visibility           map[string]Record
@@ -243,7 +244,7 @@ type Validator struct {
 }
 
 func NewValidator() *Validator {
-	return &Validator{visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
+	return &Validator{completed: map[string]bool{}, visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
 }
 func (v *Validator) Finish() error {
 	if len(v.epochs) > 0 {
@@ -283,6 +284,12 @@ func (v *Validator) Process(r Record) error {
 		if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN || *root.Write != *r.Write {
 			return fmt.Errorf("missing or inconsistent originating request")
 		}
+	}
+	if r.Type == "demand_complete" {
+		if r.RequestID != r.RootID || r.Class != "cu_memory_response_retrieved" || v.completed[r.RootID] {
+			return fmt.Errorf("duplicate or uncorrelated CU completion")
+		}
+		v.completed[r.RootID] = true
 	}
 	if r.Type == "tlb_miss" {
 		if len(v.downstream) >= 1000000 {

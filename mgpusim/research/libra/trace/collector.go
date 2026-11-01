@@ -17,7 +17,10 @@ import (
 )
 
 type Config struct {
-	Enabled              bool
+	Enabled bool
+	// DemandCompletions observes actual CU response retrieval. Opt-in P8Q
+	// counters need a causal terminal event; default P3 streams are unchanged.
+	DemandCompletions    bool
 	MaxRecords, MaxLinks uint64
 	Writer               io.Writer
 	// OnRecord is an optional synchronous read-only listener. It runs under
@@ -102,6 +105,23 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 				source := origin{gpu: gi + 1, cu: ci, name: unit.Name(), path: path}
 				originPort := port // Go 1.20 range variables are shared by closures.
 				port.AcceptHook(&hook{func(h sim.HookCtx) {
+					if cfg.DemandCompletions && h.Pos == sim.HookPosPortMsgRetrieve {
+						if rsp, ok := h.Item.(mem.AccessRsp); ok {
+							c.mu.Lock()
+							defer c.mu.Unlock()
+							if c.stopped {
+								return
+							}
+							n, found := c.resolve(rsp.GetRspTo() + "_req_out")
+							if !found {
+								c.missing()
+								return
+							}
+							n.request, n.va = rsp.GetRspTo(), n.origin.va
+							c.emit(n, "demand_complete", "cu_memory_response_retrieved", nil, nil, nil, nil, nil, originPort.Name())
+						}
+						return
+					}
 					if h.Pos != sim.HookPosPortMsgSend {
 						return
 					}

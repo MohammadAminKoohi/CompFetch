@@ -1,0 +1,429 @@
+=== RUN   TestP8QRemoteFirstLocalRebindThresholdAndRetention
+--- PASS: TestP8QRemoteFirstLocalRebindThresholdAndRetention (0.00s)
+=== RUN   TestP8QCounterExclusionsAndLifetimeReuse
+--- PASS: TestP8QCounterExclusionsAndLifetimeReuse (0.00s)
+=== RUN   TestP8QCounterSourceIsolationAndCausalTrigger
+--- PASS: TestP8QCounterSourceIsolationAndCausalTrigger (0.00s)
+=== RUN   TestP8QCounterDisabledAndMalformed
+--- PASS: TestP8QCounterDisabledAndMalformed (0.00s)
+=== RUN   TestP8QLongResidentMonitorContinuesCounting
+--- PASS: TestP8QLongResidentMonitorContinuesCounting (0.01s)
+=== RUN   TestP8QOwnerReportRemainsSeparateAndCausal
+--- PASS: TestP8QOwnerReportRemainsSeparateAndCausal (0.00s)
+=== RUN   TestP8QRemoteFirstLocalRebindThresholdAndRetention
+--- PASS: TestP8QRemoteFirstLocalRebindThresholdAndRetention (0.00s)
+=== RUN   TestP8QCounterExclusionsAndLifetimeReuse
+--- PASS: TestP8QCounterExclusionsAndLifetimeReuse (0.00s)
+=== RUN   TestP8QCounterSourceIsolationAndCausalTrigger
+--- PASS: TestP8QCounterSourceIsolationAndCausalTrigger (0.00s)
+=== RUN   TestP8QCounterDisabledAndMalformed
+--- PASS: TestP8QCounterDisabledAndMalformed (0.00s)
+=== RUN   TestP8QLongResidentMonitorContinuesCounting
+--- PASS: TestP8QLongResidentMonitorContinuesCounting (0.01s)
+=== RUN   TestP8QOwnerReportRemainsSeparateAndCausal
+--- PASS: TestP8QOwnerReportRemainsSeparateAndCausal (0.00s)
+=== RUN   TestP8QRemoteFirstLocalRebindThresholdAndRetention
+--- PASS: TestP8QRemoteFirstLocalRebindThresholdAndRetention (0.00s)
+=== RUN   TestP8QCounterExclusionsAndLifetimeReuse
+--- PASS: TestP8QCounterExclusionsAndLifetimeReuse (0.00s)
+=== RUN   TestP8QCounterSourceIsolationAndCausalTrigger
+--- PASS: TestP8QCounterSourceIsolationAndCausalTrigger (0.00s)
+=== RUN   TestP8QCounterDisabledAndMalformed
+--- PASS: TestP8QCounterDisabledAndMalformed (0.00s)
+=== RUN   TestP8QLongResidentMonitorContinuesCounting
+--- PASS: TestP8QLongResidentMonitorContinuesCounting (0.01s)
+=== RUN   TestP8QOwnerReportRemainsSeparateAndCausal
+--- PASS: TestP8QOwnerReportRemainsSeparateAndCausal (0.00s)
+=== RUN   TestP8QRemoteFirstLocalRebindThresholdAndRetention
+--- PASS: TestP8QRemoteFirstLocalRebindThresholdAndRetention (0.00s)
+=== RUN   TestP8QCounterExclusionsAndLifetimeReuse
+--- PASS: TestP8QCounterExclusionsAndLifetimeReuse (0.00s)
+=== RUN   TestP8QCounterSourceIsolationAndCausalTrigger
+--- PASS: TestP8QCounterSourceIsolationAndCausalTrigger (0.00s)
+=== RUN   TestP8QCounterDisabledAndMalformed
+--- PASS: TestP8QCounterDisabledAndMalformed (0.00s)
+=== RUN   TestP8QLongResidentMonitorContinuesCounting
+--- PASS: TestP8QLongResidentMonitorContinuesCounting (0.01s)
+=== RUN   TestP8QOwnerReportRemainsSeparateAndCausal
+--- PASS: TestP8QOwnerReportRemainsSeparateAndCausal (0.00s)
+=== RUN   TestP8QRemoteFirstLocalRebindThresholdAndRetention
+--- PASS: TestP8QRemoteFirstLocalRebindThresholdAndRetention (0.00s)
+=== RUN   TestP8QCounterExclusionsAndLifetimeReuse
+--- PASS: TestP8QCounterExclusionsAndLifetimeReuse (0.00s)
+=== RUN   TestP8QCounterSourceIsolationAndCausalTrigger
+--- PASS: TestP8QCounterSourceIsolationAndCausalTrigger (0.00s)
+=== RUN   TestP8QCounterDisabledAndMalformed
+--- PASS: TestP8QCounterDisabledAndMalformed (0.00s)
+=== RUN   TestP8QLongResidentMonitorContinuesCounting
+--- PASS: TestP8QLongResidentMonitorContinuesCounting (0.01s)
+=== RUN   TestP8QOwnerReportRemainsSeparateAndCausal
+--- PASS: TestP8QOwnerReportRemainsSeparateAndCausal (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/pipeline	1.116s
+=== RUN   TestFigure8
+    predictor_test.go:60: exact Figure 8 output:
+        {
+          "gpu_id": 1,
+          "sm_id": 0,
+          "process_id": 1,
+          "event_id": 1,
+          "sim_time_s": 0,
+          "request_id": "r1",
+          "vpn": 162,
+          "trigger_source": "synthetic",
+          "initiating": {
+            "vpn": 162,
+            "estimated_accesses": 28
+          },
+          "candidates": [
+            {
+              "vpn": 163,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 164,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 166,
+              "estimated_accesses": 28
+            }
+          ],
+          "way": 0,
+          "stride_predictions": [
+            {
+              "stride": 2,
+              "count": 48,
+              "total": 92,
+              "probability": 0.5217391304347826,
+              "depth": 2
+            },
+            {
+              "stride": 1,
+              "count": 32,
+              "total": 92,
+              "probability": 0.34782608695652173,
+              "depth": 1
+            },
+            {
+              "stride": -2,
+              "count": 5,
+              "total": 92,
+              "probability": 0.05434782608695652,
+              "depth": 0
+            },
+            {
+              "stride": -4,
+              "count": 7,
+              "total": 92,
+              "probability": 0.07608695652173914,
+              "depth": 0
+            }
+          ],
+          "suppressed": false,
+          "trigger_entry_evicted": false,
+          "Invalid": 0,
+          "Duplicates": 0,
+          "ZeroStride": 0,
+          "Filtered": 0
+        }
+--- PASS: TestFigure8 (0.00s)
+=== RUN   TestDuplicateTriggerAfterMaintenance
+--- PASS: TestDuplicateTriggerAfterMaintenance (0.00s)
+=== RUN   TestFigure8
+    predictor_test.go:60: exact Figure 8 output:
+        {
+          "gpu_id": 1,
+          "sm_id": 0,
+          "process_id": 1,
+          "event_id": 1,
+          "sim_time_s": 0,
+          "request_id": "r1",
+          "vpn": 162,
+          "trigger_source": "synthetic",
+          "initiating": {
+            "vpn": 162,
+            "estimated_accesses": 28
+          },
+          "candidates": [
+            {
+              "vpn": 163,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 164,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 166,
+              "estimated_accesses": 28
+            }
+          ],
+          "way": 0,
+          "stride_predictions": [
+            {
+              "stride": 2,
+              "count": 48,
+              "total": 92,
+              "probability": 0.5217391304347826,
+              "depth": 2
+            },
+            {
+              "stride": 1,
+              "count": 32,
+              "total": 92,
+              "probability": 0.34782608695652173,
+              "depth": 1
+            },
+            {
+              "stride": -2,
+              "count": 5,
+              "total": 92,
+              "probability": 0.05434782608695652,
+              "depth": 0
+            },
+            {
+              "stride": -4,
+              "count": 7,
+              "total": 92,
+              "probability": 0.07608695652173914,
+              "depth": 0
+            }
+          ],
+          "suppressed": false,
+          "trigger_entry_evicted": false,
+          "Invalid": 0,
+          "Duplicates": 0,
+          "ZeroStride": 0,
+          "Filtered": 0
+        }
+--- PASS: TestFigure8 (0.00s)
+=== RUN   TestDuplicateTriggerAfterMaintenance
+--- PASS: TestDuplicateTriggerAfterMaintenance (0.00s)
+=== RUN   TestFigure8
+    predictor_test.go:60: exact Figure 8 output:
+        {
+          "gpu_id": 1,
+          "sm_id": 0,
+          "process_id": 1,
+          "event_id": 1,
+          "sim_time_s": 0,
+          "request_id": "r1",
+          "vpn": 162,
+          "trigger_source": "synthetic",
+          "initiating": {
+            "vpn": 162,
+            "estimated_accesses": 28
+          },
+          "candidates": [
+            {
+              "vpn": 163,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 164,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 166,
+              "estimated_accesses": 28
+            }
+          ],
+          "way": 0,
+          "stride_predictions": [
+            {
+              "stride": 2,
+              "count": 48,
+              "total": 92,
+              "probability": 0.5217391304347826,
+              "depth": 2
+            },
+            {
+              "stride": 1,
+              "count": 32,
+              "total": 92,
+              "probability": 0.34782608695652173,
+              "depth": 1
+            },
+            {
+              "stride": -2,
+              "count": 5,
+              "total": 92,
+              "probability": 0.05434782608695652,
+              "depth": 0
+            },
+            {
+              "stride": -4,
+              "count": 7,
+              "total": 92,
+              "probability": 0.07608695652173914,
+              "depth": 0
+            }
+          ],
+          "suppressed": false,
+          "trigger_entry_evicted": false,
+          "Invalid": 0,
+          "Duplicates": 0,
+          "ZeroStride": 0,
+          "Filtered": 0
+        }
+--- PASS: TestFigure8 (0.00s)
+=== RUN   TestDuplicateTriggerAfterMaintenance
+--- PASS: TestDuplicateTriggerAfterMaintenance (0.00s)
+=== RUN   TestFigure8
+    predictor_test.go:60: exact Figure 8 output:
+        {
+          "gpu_id": 1,
+          "sm_id": 0,
+          "process_id": 1,
+          "event_id": 1,
+          "sim_time_s": 0,
+          "request_id": "r1",
+          "vpn": 162,
+          "trigger_source": "synthetic",
+          "initiating": {
+            "vpn": 162,
+            "estimated_accesses": 28
+          },
+          "candidates": [
+            {
+              "vpn": 163,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 164,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 166,
+              "estimated_accesses": 28
+            }
+          ],
+          "way": 0,
+          "stride_predictions": [
+            {
+              "stride": 2,
+              "count": 48,
+              "total": 92,
+              "probability": 0.5217391304347826,
+              "depth": 2
+            },
+            {
+              "stride": 1,
+              "count": 32,
+              "total": 92,
+              "probability": 0.34782608695652173,
+              "depth": 1
+            },
+            {
+              "stride": -2,
+              "count": 5,
+              "total": 92,
+              "probability": 0.05434782608695652,
+              "depth": 0
+            },
+            {
+              "stride": -4,
+              "count": 7,
+              "total": 92,
+              "probability": 0.07608695652173914,
+              "depth": 0
+            }
+          ],
+          "suppressed": false,
+          "trigger_entry_evicted": false,
+          "Invalid": 0,
+          "Duplicates": 0,
+          "ZeroStride": 0,
+          "Filtered": 0
+        }
+--- PASS: TestFigure8 (0.00s)
+=== RUN   TestDuplicateTriggerAfterMaintenance
+--- PASS: TestDuplicateTriggerAfterMaintenance (0.00s)
+=== RUN   TestFigure8
+    predictor_test.go:60: exact Figure 8 output:
+        {
+          "gpu_id": 1,
+          "sm_id": 0,
+          "process_id": 1,
+          "event_id": 1,
+          "sim_time_s": 0,
+          "request_id": "r1",
+          "vpn": 162,
+          "trigger_source": "synthetic",
+          "initiating": {
+            "vpn": 162,
+            "estimated_accesses": 28
+          },
+          "candidates": [
+            {
+              "vpn": 163,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 164,
+              "estimated_accesses": 28
+            },
+            {
+              "vpn": 166,
+              "estimated_accesses": 28
+            }
+          ],
+          "way": 0,
+          "stride_predictions": [
+            {
+              "stride": 2,
+              "count": 48,
+              "total": 92,
+              "probability": 0.5217391304347826,
+              "depth": 2
+            },
+            {
+              "stride": 1,
+              "count": 32,
+              "total": 92,
+              "probability": 0.34782608695652173,
+              "depth": 1
+            },
+            {
+              "stride": -2,
+              "count": 5,
+              "total": 92,
+              "probability": 0.05434782608695652,
+              "depth": 0
+            },
+            {
+              "stride": -4,
+              "count": 7,
+              "total": 92,
+              "probability": 0.07608695652173914,
+              "depth": 0
+            }
+          ],
+          "suppressed": false,
+          "trigger_entry_evicted": false,
+          "Invalid": 0,
+          "Duplicates": 0,
+          "ZeroStride": 0,
+          "Filtered": 0
+        }
+--- PASS: TestFigure8 (0.00s)
+=== RUN   TestDuplicateTriggerAfterMaintenance
+--- PASS: TestDuplicateTriggerAfterMaintenance (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/mmp	1.024s
+testing: warning: no tests to run
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/ppc	1.012s [no tests to run]
+=== RUN   TestP8QStrictCUCompletion
+--- PASS: TestP8QStrictCUCompletion (0.00s)
+=== RUN   TestP8QStrictCUCompletion
+--- PASS: TestP8QStrictCUCompletion (0.00s)
+=== RUN   TestP8QStrictCUCompletion
+--- PASS: TestP8QStrictCUCompletion (0.00s)
+=== RUN   TestP8QStrictCUCompletion
+--- PASS: TestP8QStrictCUCompletion (0.00s)
+=== RUN   TestP8QStrictCUCompletion
+--- PASS: TestP8QStrictCUCompletion (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/trace	1.033s

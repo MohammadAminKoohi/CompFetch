@@ -8,6 +8,33 @@ import (
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
 )
 
+// InvalidateMonitor withdraws estimates whose actual local monitor was retired.
+// It creates no replacement count or action and changes no authoritative owner.
+func (c *Coordinator) InvalidateMonitor(t mmp.MonitorToken, cause mmp.Cause) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.order(cause); err != nil {
+		return err
+	}
+	for _, r := range c.pages {
+		changed := false
+		for gpu, estimate := range r.Demands {
+			if estimate.Monitor != nil && estimate.Monitor.Token == t {
+				estimate.Value = nil
+				estimate.Evidence = "retired_local_monitor"
+				estimate.Cause = cause
+				r.Demands[gpu] = estimate
+				changed = true
+			}
+		}
+		if changed && r.Pending != nil {
+			c.cancelPending(r, "retired_local_monitor")
+		}
+	}
+	c.last = &cause
+	return nil
+}
+
 func (c *Coordinator) release(d *Decision) {
 	if d.Action == Migrate {
 		c.capacities[d.To].Reserved--

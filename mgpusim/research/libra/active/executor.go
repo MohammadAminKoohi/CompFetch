@@ -66,7 +66,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || len(p.GPUs) != 2 || p.MigrationEpochs == nil || cfg.MaxActions < 1 || cfg.MaxActions > 256 || cfg.MaxObservations < 1 || cfg.MaxObservations > 100000 {
+	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || len(p.GPUs) != 2 || p.MigrationEpochs == nil || cfg.MaxActions < 1 || cfg.MaxActions > 256 || cfg.MaxObservations < 1 || cfg.MaxObservations > 1000000 {
 		return nil, fmt.Errorf("invalid bounded active configuration")
 	}
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok {
@@ -275,6 +275,23 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 		x.log(Audit{Stage: "cancelled_before_issue", Decision: &op.decision, Request: op.request})
 		x.queue = x.queue[1:]
 		return true
+	}
+	// A new modeled local count carries its own native monitor lifetime. A
+	// current candidate binding cannot revive retired/changed monitor evidence.
+	proofs := []*mmp.MonitorEvidence{op.handoff.Prediction.Initiating.EstimateEvidence}
+	if op.decision.UsedSourceEvidence != nil {
+		proofs = append(proofs, op.decision.UsedSourceEvidence.Monitor)
+	}
+	for _, proof := range proofs {
+		if proof != nil && proof.Label == mmp.Tier1LocalTLB {
+			t := proof.Token
+			page, identity, ok := x.p.Driver.InspectBinding(vm.PID(t.PID), t.VPN*4096)
+			if !x.c.MMP.MonitorValid(t) || !ok || !page.Valid || page.IsMigrating || page.DeviceID != uint64(t.GPU) || identity.Allocation != t.Allocation || identity.Version != t.Mapping {
+				x.err = x.fail(op, "stale_local_counter_monitor")
+				x.queue = x.queue[1:]
+				return true
+			}
+		}
 	}
 	p, b, found := x.p.Driver.InspectBinding(x.cfg.PID, op.request.VAddr)
 	if !found || b != op.request.Expected || p.DeviceID != op.request.Owner || p.IsMigrating {
