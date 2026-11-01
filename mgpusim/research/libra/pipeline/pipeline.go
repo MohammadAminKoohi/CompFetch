@@ -36,6 +36,7 @@ type Handoff struct {
 
 // Connection owns only composition/lifecycle, never a duplicate MMAT/page table.
 type Connection struct {
+	actionSink     func(Handoff) error // nil preserves every standalone/shadow path
 	nativeBindings map[ppc.PageKey]vm.MappingIdentity
 	MMP            *mmp.Predictor
 	Estimator      *estimator.Estimator
@@ -149,7 +150,23 @@ func (c *Connection) Handoff(p mmp.Prediction, fallback string) (Handoff, error)
 		}
 		h.Batch = &b
 	}
-	return h, c.log("handoff", fromEvent(p.Event, "handoff"), h)
+	if e := c.log("handoff", fromEvent(p.Event, "handoff"), h); e != nil {
+		return h, e
+	}
+	if c.actionSink != nil {
+		return h, c.actionSink(h)
+	}
+	return h, nil
+}
+
+// SetActionSink attaches one explicitly enabled physical consumer to the actual
+// original handoff. Shadow/replay never call this method.
+func (c *Connection) SetActionSink(sink func(Handoff) error) error {
+	if sink == nil || c.actionSink != nil {
+		return fmt.Errorf("invalid/repeated action sink")
+	}
+	c.actionSink = sink
+	return nil
 }
 
 // Owner and Capacity accept explicit evidence without executing any intention.
@@ -280,6 +297,7 @@ func (c *Connection) TraceFile(file, manifest, format string, cfg traceadapter.C
 // IgnoreObservedOwners is only for explicitly labeled counterfactual runs whose
 // hypothetical ownership is supplied independently. It never changes records.
 type TraceOptions struct {
+	HoldObservedPage     func(lt.Record) bool // Active receipt pending: retain raw observation, defer locality updates.
 	IgnoreObservedOwners bool
 	// Live observers conservatively withdraw locality evidence at admission,
 	// before the queued migration is sent. Default false preserves P6 results.
@@ -312,6 +330,9 @@ func (c *Connection) traceHooks(options TraceOptions) traceadapter.Hooks {
 			}
 		}
 		if !c.cfg.Enabled {
+			return nil
+		}
+		if options.HoldObservedPage != nil && options.HoldObservedPage(r) {
 			return nil
 		}
 		e := mmp.Event{Source: mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}, Sequence: r.EventID, TimeS: r.Time, RequestID: r.RequestID, VPN: r.VPN}

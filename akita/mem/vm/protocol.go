@@ -7,6 +7,7 @@ import (
 
 // A TranslationReq asks the receiver component to translate the request.
 type TranslationReq struct {
+	PolicyAction string // native control-request ID; empty on every GPU demand
 	sim.MsgMeta
 	VAddr    uint64
 	PID      PID

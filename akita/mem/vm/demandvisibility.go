@@ -79,6 +79,7 @@ type DemandVisibility struct {
 	serial                                                   uint64
 	waiters                                                  int
 	Faults, Grants, Completed, Failures, Retries, Duplicates uint64
+	ProactiveServices                                        uint64
 }
 
 func NewDemandVisibility(pt PageTable, cfg DemandVisibilityConfig) (*DemandVisibility, error) {
@@ -266,7 +267,11 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 	p := VisibilityProof{&t, req.DeviceID, req.ID, fmt.Sprintf("visibility-%d", v.serial), "absent_admitted", true}
 	v.queue = append(v.queue, &visibilityPending{k, p, []*TranslationReq{req}, v.cfg.LatencyCycles})
 	v.waiters++
-	v.Faults++
+	if req.PolicyAction == "" {
+		v.Faults++
+	} else {
+		v.ProactiveServices++
+	}
 	return "pending", &p
 }
 

@@ -1,4 +1,38 @@
-# Phase8 entry gate — NOT SATISFIED / NOT STARTED
+# Phase8 entry and activation gates
+
+**Current: P8 PARTIAL. A–E bounded prototype PASS; F BLOCKED.**
+The user explicitly authorized this limited active engineering exception, not
+unrestricted migration or paper evaluation. Historical P3/P7C remain PARTIAL.
+The original full Phase8/paper entry gate is still unsatisfied. Stop for review.
+
+Current reviewed P7C checkpoint: `233983aae27f1fa17dfdf626b97e855f7311edbb`
+(parent37eb8c). Phase8 changes remain uncommitted. Fresh checkpoint and milestone
+regressions are preserved under results/libra/p08/.
+
+| Prerequisite | Implemented / really validated now | Remaining gate, exact source paths and smallest safe next task |
+|---|---|---|
+| Original connected policy | Original P3→MMP→estimator/MMAT→PPC→new single physical executor; one original prediction maps one candidate and migrates another. Old P6/P7 shadow replay equivalence still passes | Paper-equivalent trigger/count source missing. Keep original `research/libra/{trace,pipeline,mmp,estimator,ppc,active}` and native receipts. No alternate implementation. |
+| Native process/allocation identity | PID-aware regular/buddy allocator/free/rollback preserved; active request carries native allocation birth/mapping version and original GPU/CU/request IDs. Coherent Context.buffers locking repairs reproduced MCCL race | General concurrent same-allocation use/free and PID/workload teardown/reuse remain unsupported. `driver/{api,context,pageinspection}.go`, allocator and VM. Need admission closure/holder invalidation before recycling identity. |
+| Pending vs committed ownership | P7C actual one-shot private reservation/copy/restart/commit reused by PPC physical migration. Owner1 sampled until commit; owner2/pin/source-retained after;64 unique ACKs/4096bytes | No safe post-control cancellation. `driver/migrationepoch.go`, `vm/{migrationepoch,mmu/migrationepoch}.go`. Preserve fail-stop; design cancel/drain/late-response/restart barriers before general use. |
+| Active mapping | Actual PPC map decision reaches typed MMU endpoint and existing P7B1 service;32 cycles, demand merge, real ACK, no copy, owner/frame unchanged. Capacity/stale/PID/duplicate guards tested | Stationary non-unified registered pages only, not TLB preload or moving PTE service. `vm/{demandvisibility,pageaction}.go`, `vm/mmu/pageaction.go`. Moving registration requires epoch-bound revoke/grant/ACK and late-grant tests. Explicit reject remains. |
+| Physical action executor | Existing Handoff sink, whole original Prediction/Decision preserved; original PPC confirms only after native ACK/proof; duplicate/defer/cancel-before-issue tested | Bounded serial two-GPU/one-PID pilot, ≤256 decisions, no post-issue cancel/retry. `research/libra/active/executor.go`, pipeline, native action protocol. General lifecycle needs failure recovery; new control header bytes unmodeled. |
+| Capacity/reservation | Locked real regular/buddy free-page snapshots; native P7C destination reservation/revalidation; pre-control OOM/rollback regressions pass | No eviction/fallback/oversubscription; retained sources consume capacity. `driver/internal/{capacityinspection,memoryallocator,migrationreservation}.go`. Conservation across quarantined frames required before recycling. |
+| Physical frame lifetime | Source retained, native allocation/mapping generation and destination copy-ID checks preserve tested one-shot behavior | F BLOCKED: old source physical pull still served after commit. `mem/vm/addresstranslator`, `mem/mem/protocol.go`, caches, DRAM, `timing/rdma/comp.go`, `timing/pagemigrationcontroller`. Define frame identity/reference admission and holder retirement across every domain; delayed old read/write/fill/grant tests with eventual distinct-byte frame reuse. No release before proof. |
+| Frame reclamation | NOT IMPLEMENTED. No retained source freed; actual late-source test demonstrates need | Full Tier-1 gate. Allocator quarantine/retire API after reference proof; never Free(remappedVA) to free source. Test free+live+reserved+quarantined conservation, delayed references and double release. |
+| Repeated migration | NOT IMPLEMENTED. Tagged test fails owner2,pinned=true,migrations1 after former owner access | Lifetime, mapping invalidation, capacity conservation, recovery dependencies. Keep pin in MMU. Only later authorize per-attempt rearming and GPU1→2→1 dirty/stale/concurrent tests. |
+| Post-control recovery | Fail-stop implemented/tested: incomplete copy never commits or confirms; checked engine run errors | F BLOCKED. `driver/migrationepoch.go`, CP/PMC, VM and allocator. Need cancellation ACKs, drain outstanding writes/grants, rollback/restart proof and exactly-once resource cleanup. Test missing ACK/partial copy/late responses/retry; no speculative release. |
+| Genuine far faults/access counters | Historical P3 PARTIAL, P7B1 genuine Tier-1 visibility faults distinct from paper faults. Tests use explicit synthetic triggers and observed local-send proxy | Before paper/timed full mechanism: per-GPU table visibility and authentic completed-local counter/interrupt semantics. CU/AT/trace/MMU/estimator source changes require explicit scope and reconciliation tests. |
+| CPU first touch / paper hierarchy | Existing4KiB GPU-resident initialization, shared MMU, existing L1/L2 TLBs,64 CUs/GPU and network preserved | CPU demand migration, paper L3/per-GPU GMMUs/108SM/NVLink and workloads not matched. Separate architecture task, not an active-prototype success condition. |
+| Timing/evaluation | Full suites/FIR preserve default-OFF behavior; original2298ns/1716-event deterministic control passes. Active map repeats identical; migration/FIR raw variability preserved | Copy completion varies with same admission sequence; cause remains unproven. No scheduler/timing change, fitted200-access ratio or speedup claim. Need controlled causality/accounting study before performance comparisons. |
+| Final gate | A–E controlled actual operations and regressions pass | F mandatory safety requirements fail/blocked. No unrestricted active execution or final paper evaluation. Precise next task is frame reference retirement contract/probes, then reviewed bounded lifecycle changes. |
+
+See [08-active-integration.md](08-active-integration.md),
+[08-timing-validation.md](08-timing-validation.md),
+[final commands and explicit failures](../../results/libra/p08/validated/commands.json).
+
+## Preserved P7C assessment (historical, before limited Phase8 authorization)
+
+### P7C-era Phase8 gate — not yet authorized
 
 This is a readiness checklist, not Phase8 implementation or authorization.
 The original roadmap requires P7 PASS, validated P2 migration/PTE-only paths and

@@ -21,6 +21,12 @@ type transaction struct {
 
 // MMU is the default mmu implementation. It is also an akita Component.
 type MMU struct {
+	actionPort               sim.Port
+	actionSender             sim.BufferedSender
+	actionPID                vm.PID
+	actionLimit              int
+	actions                  map[string]*vm.PageActionReq
+	actionTerminal           map[string]bool
 	Epochs                   *vm.MigrationEpochs
 	EpochGPUs                []uint64
 	EpochError               error
@@ -70,11 +76,18 @@ func (mmu *MMU) Tick(now sim.VTimeInSec) bool {
 	madeProgress := false
 
 	madeProgress = mmu.topSender.Tick(now) || madeProgress
+	if mmu.actionPort != nil {
+		madeProgress = mmu.actionSender.Tick(now) || madeProgress
+	}
 	if mmu.Visibility != nil {
 		madeProgress = mmu.Visibility.Tick() || madeProgress
-		if mmu.topSender.CanSend(1) {
+		if mmu.topSender.CanSend(1) && (mmu.actionSender == nil || mmu.actionSender.CanSend(1)) {
 			if req, proof, first := mmu.Visibility.Next(); req != nil {
 				page, _ := mmu.pageTable.Find(req.PID, req.VAddr)
+				if req.PolicyAction != "" {
+					mmu.replyAction(now, req.ID, page, proof.Token, "")
+					return true
+				}
 				if first && mmu.NumHooks() > 0 {
 					mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookVisibilityGrant, Item: vm.VisibilityObservation{Req: req, Proof: proof}})
 				}
@@ -83,6 +96,9 @@ func (mmu *MMU) Tick(now sim.VTimeInSec) bool {
 				madeProgress = true
 			}
 		}
+	}
+	if mmu.actionPort != nil {
+		madeProgress = mmu.parsePageAction(now) || madeProgress
 	}
 	madeProgress = mmu.sendMigrationToDriver(now) || madeProgress
 	madeProgress = mmu.walkPageTable(now) || madeProgress
@@ -383,6 +399,9 @@ func (mmu *MMU) sendTranlationRsp(
 ) (madeProgress bool) {
 	req := trans.req
 	page := trans.page
+	if req.PolicyAction != "" {
+		return mmu.replyAction(now, req.ID, page, nil, "")
+	}
 	if !mmu.topSender.CanSend(1) {
 		return false
 	}

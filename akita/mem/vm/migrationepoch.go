@@ -50,6 +50,7 @@ func DefaultMigrationConfig(gpus int) MigrationConfig { return MigrationConfig{g
 // MigrationSnapshot is a value copy suitable for read-only native observations.
 // Times are simulated seconds. Pending is not an authoritative mapping.
 type MigrationSnapshot struct {
+	ActionID          string `json:",omitempty"` // Absent on stock demand migrations.
 	ProtocolRequestID string
 	Token             MigrationToken
 	Stage             string
@@ -366,5 +367,15 @@ func (m *MigrationEpochs) BindProtocol(t MigrationToken, id string) error {
 		return fmt.Errorf("invalid migration protocol identity")
 	}
 	m.active.ProtocolRequestID = id
+	return nil
+}
+
+func (m *MigrationEpochs) BindAction(t MigrationToken, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.matches(t) || m.active.Stage != "admitted" || id == "" || m.active.ActionID != "" {
+		return fmt.Errorf("invalid action binding")
+	}
+	m.active.ActionID = id
 	return nil
 }

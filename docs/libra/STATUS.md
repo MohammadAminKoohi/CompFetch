@@ -1,5 +1,88 @@
 # LIBRA status
 
+**Latest gate: P8 PARTIAL. Milestones A–E: bounded P8 PROTOTYPE PASS.
+Milestone F: frame retirement, repeated migration and post-control recovery BLOCKED.**
+STOP for review. Historical P3 and P7C remain PARTIAL. No paper evaluation.
+
+Branch `LIBRA`, reviewed/checkpointed HEAD
+`233983aae27f1fa17dfdf626b97e855f7311edbb`, parent/P7B checkpoint
+`37eb8c99622ac04ede52d0a2b4d85599ad8296c3`. P7C was reviewed and checkpointed
+as PARTIAL after six fresh validation groups (focused/full Akita/MGPUSim/FIR2/4).
+100 intended compact files committed; ZIPs/binaries/unrelated files excluded.
+Phase8 work remains **uncommitted**. No history rewrite, dependency upgrade or GRIT merge.
+
+**A:** reproduced the original MCCL Context.buffers race and a freed-buffer
+compaction panic. Coherent per-context read/write locking covers allocation,
+free, dirty metadata, flush checks and compaction. Original MCCL and targeted
+real-copy/disjoint allocation/free race tests pass. Host code must still
+synchronize same-allocation use/free, GPU selection and context lifetime.
+
+**B–E connected and physically tested:** authentic P3 events → original MMP →
+original local-demand proxy estimator/MMAT → original Prediction → original
+PPC decision → one default-OFF active executor → actual timed native MMU mapping
+or existing P7C driver/CP/PMC migration → validated physical ACK → existing PPC
+Outcome. No duplicate predictor/coordinator/controller or VPN-list reconstruction.
+Original GPU/CU/PID, event/request IDs, candidate estimates/monitor provenance,
+proposal ID, native allocation/mapping identity and migration epoch remain
+correlated in complete traces/action audits. Controlled synthetic triggers are
+explicit; no genuine far fault or hardware-counter interrupt is fabricated.
+
+Stationary proactive map:32ns native service,36ns proposal→confirmation; owner1
+and physical frame unchanged, later GPU2 reads remotely, zero PMC bytes. A demand
+can join pending service safely. Unified one-shot dirty migration copies64 chunks /
+4096bytes, commits only after native drain/flush/invalidation/copy/restart barriers,
+then PPC confirms on real receipt. Source remains retained and destination pinned.
+One original Prediction successfully causes a map(P) and a migration(U), with
+actual estimates28, two physical completions and two PPC confirmations.
+
+**F stopping invariant:** a captured old PMC physical request, replayed after
+commit through the real network/DRAM path, still reads the retained source. The
+late destination response is rejected. This does not prove ordinary translated
+demand is unsafe, but commit/copy completion is not a frame-retirement proof.
+Do not release/reuse source frames or unpin pages. Missing-copy-ACK diagnostic
+retains owner1,4032 acknowledged bytes/one pending write, no PPC confirmation,
+and explicit incomplete termination. Recovery is BLOCKED, not successful rollback.
+
+**Review repair:** an unobserved candidate remap (version1→2) initially allowed
+dispatch with fresh native identity and old observation evidence; native MMU
+rejected it, no false confirmation. A failing-first reproducer now passes: the
+executor compares the existing pipeline.NativeBindings ledger before any issue.
+Final validated/ evidence is generated after this repair; earlier final/ remains.
+
+**Final validation:**22 successful command groups; three explicit tagged future
+capability failures recorded as BLOCKED. Five fresh active repetitions pass;
+active, MMU/VM, driver/allocator and original MCCL race groups pass. Both full
+`go test -mod=readonly -count=1 ./...` suites pass separately: Akita28 and
+MGPUSim31 test packages. All original repairs, process-safe/buddy rollback,
+P3 parser/CU identity, Figure8, duplicate-trigger-maintenance, estimator/PPC,
+P6 replay and P7 shadow equivalence/noninterference assertions remain passing.
+Ten original FIR checks (five2-GPU/five4-GPU) all pass. Unchanged dependency/source
+hash validation and every changed file are in results/libra/p08/.
+
+**Timing:** five map-before-demand traces are identical including normalized
+request correlation/order/time; whole fixtures7610ns each. Dirty migration
+admission→MMU completion4773,4769,4811,4765,4773ns; data-copy portions
+1143,1139,1181,1135,1143ns. Combined migration4759,4801,4801,4801,4801ns.
+First aggregate difference in this fixture is copy completion, not admission.
+FIR2 workload12532,12559,12559,12559,12559ns; FIR4
+15460,15460,15460,15463,15460ns. Known event-order/timing uncertainty remains.
+No GPU speedup or paper-calibrated access-break-even claim.
+
+**Next task:** review the physical-frame token/admission/quarantine→retirement
+contract across TLB/AT, caches/writebacks, RDMA/network, DRAM, PMC and late grants,
+starting with the preserved old-source probe. Implement bounded retirement only
+after all delayed-reference/capacity tests establish the lifetime proof. Repeated
+migration and post-control cancellation depend on it. Full Tier-1 and paper
+integration remain gated; no automatic continuation.
+
+**Current artifacts:** [active interfaces/results](08-active-integration.md),
+[timing/counts](08-timing-validation.md), [entry gate](08-entry-gate.md),
+[exact commands](../../results/libra/p08/validated/commands.json),
+[raw analysis](../../results/libra/p08/validated/analysis.json),
+[changed files](../../results/libra/p08/files-changed.json).
+
+## Preserved P7C report (historical, now checkpointed)
+
 **Latest gate: P7C PARTIAL/BLOCKED — bounded opt-in migration epochs validated;
 post-control recovery, moving visibility and complete frame lifetime remain blocked.**
 **STOP after P7C. P7D reclamation/rearming is not safe to activate. Phase8 is not

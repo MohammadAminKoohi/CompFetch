@@ -24,6 +24,9 @@ func (m *MMU) EnableMigrationEpochs(cfg vm.MigrationConfig) error {
 	return nil
 }
 func (m *MMU) sendEpochFault(now sim.VTimeInSec, t transaction, reason string) bool {
+	if t.req.PolicyAction != "" {
+		return m.replyAction(now, t.req.ID, vm.Page{}, nil, reason)
+	}
 	if !m.topSender.CanSend(1) {
 		return false
 	}
@@ -95,6 +98,12 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 		m.markPageAsNotMigratingIfNotInTheMigrationQueue(p)
 		return true
 	}
+	if q.PolicyAction != "" {
+		if e := m.Epochs.BindAction(token, m.actions[q.PolicyAction].DecisionID); e != nil {
+			m.EpochError = e
+			return false
+		}
+	}
 	r := vm.NewPageMigrationReqToDriver(now, m.migrationPort, m.MigrationServiceProvider)
 	r.ID = sim.GetIDGenerator().Generate()
 	if e := m.Epochs.BindProtocol(token, r.ID); e != nil {
@@ -129,7 +138,7 @@ func (m *MMU) tryEpochRequest(now sim.VTimeInSec) bool {
 		return false
 	}
 	m.epochRequestPending = nil
-	if m.NumHooks() > 0 {
+	if m.NumHooks() > 0 && m.currentOnDemandMigration.req.PolicyAction == "" {
 		s := m.Epochs.Active()
 		o := vm.MigrationObservation{Req: m.currentOnDemandMigration.req, Page: m.currentOnDemandMigration.page, Epoch: s}
 		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationTrigger, Item: o})
@@ -155,6 +164,9 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 		m.RejectedEpochCompletions++
 		return true
 	}
+	if t.req.PolicyAction != "" && !m.actionSender.CanSend(1) {
+		return false
+	}
 	if !m.topSender.CanSend(1) {
 		return false
 	}
@@ -165,7 +177,7 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 	}
 	t.page = s.Committed
 	if r.Fault != "" {
-		if m.NumHooks() > 0 {
+		if m.NumHooks() > 0 && t.req.PolicyAction == "" {
 			m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: s})
 		}
 		for i, x := range m.migrationQueue {
@@ -175,7 +187,7 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 		}
 		m.sendEpochFault(now, t, r.Fault)
 	} else {
-		if m.NumHooks() > 0 {
+		if m.NumHooks() > 0 && t.req.PolicyAction == "" {
 			m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationComplete, Item: vm.MigrationObservation{Req: t.req, Page: s.Committed, Epoch: &s}})
 		}
 		m.sendTranlationRsp(now, t)

@@ -1,0 +1,42 @@
+=== RUN   TestP8FSourceFrameReachabilityDiagnostic
+    active_lifetime_test.go:85: BLOCKED retirement: old source physical address remains serviceable; retained source and destination correlation guard preserve correctness
+--- PASS: TestP8FSourceFrameReachabilityDiagnostic (5.24s)
+=== RUN   TestP8BActualPPCMapBeforeDemand
+--- PASS: TestP8BActualPPCMapBeforeDemand (3.46s)
+=== RUN   TestP8BDemandJoinsProactivePending
+--- PASS: TestP8BDemandJoinsProactivePending (3.57s)
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/stale_generation
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/wrong_process
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/moving_page
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/invalid_requester
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/duplicate
+--- PASS: TestP8BNativeIdentityAndDuplicateGuards (16.73s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/stale_generation (3.32s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/wrong_process (3.23s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/moving_page (3.28s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/invalid_requester (3.56s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/duplicate (3.34s)
+=== RUN   TestP8BOwnerTransitionDuringPendingIsRejected
+--- PASS: TestP8BOwnerTransitionDuringPendingIsRejected (3.25s)
+=== RUN   TestP8BDisabledExecutorDoesNothing
+--- PASS: TestP8BDisabledExecutorDoesNothing (0.00s)
+=== RUN   TestP8DOriginalPPCDirtyMigration
+--- PASS: TestP8DOriginalPPCDirtyMigration (6.09s)
+=== RUN   TestP8CUnknownEvidenceNeverExecutes
+=== RUN   TestP8CUnknownEvidenceNeverExecutes/unknown_count
+=== RUN   TestP8CUnknownEvidenceNeverExecutes/unknown_cost
+--- PASS: TestP8CUnknownEvidenceNeverExecutes (6.68s)
+    --- PASS: TestP8CUnknownEvidenceNeverExecutes/unknown_count (3.41s)
+    --- PASS: TestP8CUnknownEvidenceNeverExecutes/unknown_cost (3.27s)
+=== RUN   TestP8CCancelBeforeIssuePreventsPhysicalAction
+--- PASS: TestP8CCancelBeforeIssuePreventsPhysicalAction (3.41s)
+=== RUN   TestP8EOnePredictionMapsAndMigrates
+--- PASS: TestP8EOnePredictionMapsAndMigrates (5.41s)
+=== RUN   TestP8DIncompleteCopyIsFatalDiagnostic
+    active_test.go:661: PASS fail-stop assertions; post-control recovery remains BLOCKED, not implemented
+--- PASS: TestP8DIncompleteCopyIsFatalDiagnostic (4.32s)
+=== RUN   TestP8CChangedObservedGenerationRejectsAction
+--- PASS: TestP8CChangedObservedGenerationRejectsAction (4.07s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	63.425s

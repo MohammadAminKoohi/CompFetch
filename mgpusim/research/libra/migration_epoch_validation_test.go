@@ -10,6 +10,14 @@ import (
 // The old single-source helper remains unchanged. P7C shoots down all GPUs;
 // each real CP independently orders its own dirty flush before its TLB flush.
 func p7cValidateCopy(t *testing.T, x *p7Fixture, from int, expected []byte) {
+	validateCopyWithRelease(t, x.fixture, from, expected, func(e event) bool {
+		return e.Type == "*vm.TranslationRsp" && e.Action == "send" && e.Port == "MMU.ToTop"
+	})
+}
+
+// One physical copy validator, with the actual caller's correlated release
+// endpoint. The P7C wrapper retains its original demand-response predicate.
+func validateCopyWithRelease(t *testing.T, x *fixture, from int, expected []byte, isRelease func(event) bool) {
 	t.Helper()
 	page := x.snapshot().Page
 	pulls := x.events(from, isPull)
@@ -103,7 +111,7 @@ func p7cValidateCopy(t *testing.T, x *p7Fixture, from int, expected []byte) {
 		if e.Type == "*protocol.RDMARestartRspToDriver" && e.Action == "retrieve" && e.NS > lastRestart {
 			lastRestart = e.NS
 		}
-		if e.Type == "*vm.TranslationRsp" && e.Action == "send" && e.Port == "MMU.ToTop" && firstMap < 0 {
+		if isRelease(e) && firstMap < 0 {
 			firstMap = e.NS
 		}
 	}

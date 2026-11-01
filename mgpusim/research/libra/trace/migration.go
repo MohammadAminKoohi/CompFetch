@@ -30,6 +30,9 @@ func (c *Collector) observeEpoch(h sim.HookCtx, component string) {
 		return
 	}
 	s := h.Item.(vm.MigrationSnapshot)
+	if s.ActionID != "" {
+		return
+	} // Proactive actions are audited by their native executor, never as demand faults.
 	n, ok := c.resolve(s.Token.RequestID + "_req_out")
 	if !ok {
 		c.missing()
@@ -66,6 +69,9 @@ func validateMigrationRecord(r Record) error {
 		return fmt.Errorf("epoch record lacks proof")
 	}
 	if s := r.Migration; s != nil {
+		if s.ActionID != "" {
+			return fmt.Errorf("policy epoch cannot be classified as a stock demand event")
+		}
 		if r.Type != "migration_epoch" && r.Type != "migration_trigger" && r.Type != "migration_start" && r.Type != "migration_complete" {
 			return fmt.Errorf("epoch on unsupported observation")
 		}

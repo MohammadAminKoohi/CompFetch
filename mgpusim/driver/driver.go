@@ -392,7 +392,6 @@ func (d *Driver) processLaunchKernelCommand(
 
 	d.requestsToSend = append(d.requestsToSend, req)
 
-	queue.Context.l2Dirty = true
 	queue.Context.markAllBuffersDirty()
 
 	d.logTaskToGPUInitiate(now, cmd, req)
@@ -445,7 +444,6 @@ func (d *Driver) processUnifiedMultiGPULaunchKernelCommand(
 
 		d.requestsToSend = append(d.requestsToSend, req)
 
-		queue.Context.l2Dirty = true
 		queue.Context.markAllBuffersDirty()
 
 		d.logTaskToGPUInitiate(now, cmd, req)

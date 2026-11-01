@@ -135,6 +135,8 @@ func (d *Driver) AllocateMemory(
 	ctx *Context,
 	byteSize uint64,
 ) Ptr {
+	ctx.buffersMutex.Lock()
+	defer ctx.buffersMutex.Unlock()
 	ptr := d.memAllocator.Allocate(ctx.pid, byteSize, ctx.currentGPUID)
 
 	ctx.buffers = append(ctx.buffers, &buffer{
@@ -153,6 +155,8 @@ func (d *Driver) AllocateUnifiedMemory(
 	ctx *Context,
 	byteSize uint64,
 ) Ptr {
+	ctx.buffersMutex.Lock()
+	defer ctx.buffersMutex.Unlock()
 	ptr := Ptr(d.memAllocator.AllocateUnified(ctx.pid, byteSize))
 
 	ctx.buffers = append(ctx.buffers, &buffer{
@@ -222,6 +226,21 @@ func (d *Driver) FreeMemory(ctx *Context, ptr Ptr) error {
 	if !registered || ctx == nil {
 		return fmt.Errorf("invalid allocation context")
 	}
+	// The engine lock excludes queue execution; registry order fixes the order
+	// for multiple contexts sharing a PID. Retain locks through physical release
+	// and the freed flag, so no metadata reader observes a partial transaction.
+	var locked []*Context
+	for _, c := range d.contexts {
+		if c.pid == ctx.pid {
+			c.buffersMutex.Lock()
+			locked = append(locked, c)
+		}
+	}
+	defer func() {
+		for i := len(locked) - 1; i >= 0; i-- {
+			locked[i].buffersMutex.Unlock()
+		}
+	}()
 	var target *buffer
 	for _, c := range d.contexts {
 		if c.pid != ctx.pid {

@@ -132,6 +132,8 @@ func (m *defaultMemoryCopyMiddleware) needFlushing(
 	vAddr Ptr,
 	size uint64,
 ) bool {
+	ctx.buffersMutex.RLock()
+	defer ctx.buffersMutex.RUnlock()
 	startAddr := uint64(vAddr)
 	endAddr := uint64(vAddr) + size
 	for _, buf := range ctx.buffers {
