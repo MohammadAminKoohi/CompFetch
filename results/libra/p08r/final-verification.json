@@ -1,0 +1,26 @@
+{
+  "gate": "P8R PARTIAL",
+  "checkpoint": "b437b17a2d6bf782cd9503e95067c475668a0751",
+  "branch": "LIBRA",
+  "package_counts": {
+    "checkpoint/regressions/akita-all.log": 28,
+    "checkpoint/regressions/mgpusim-all.log": 31,
+    "final-regressions/akita-all.log": 28,
+    "final-regressions/mgpusim-all.log": 31,
+    "final-regressions/mgpusim-after-final-test-review.log": 31
+  },
+  "original_90_runs_independently_validated": true,
+  "new_matched_processes": 12,
+  "new_diagnostics_pass_per_final_race_cohort": 10,
+  "analysis_unit_tests": 6,
+  "moving_visibility": "FAIL/BLOCKED; preserved new tagged reproducer",
+  "original_lifecycle_capabilities": "3 FAIL/BLOCKED, original source preserved",
+  "native_real_workload_migrations": 0,
+  "production_changes": [],
+  "p8q_production_test_hashes_preserved": true,
+  "scientific_result": "480ns vs visibility-only; 1618ns slower than stock OFF; no net stock speedup",
+  "next_task": "bounded epoch-aware unified requester-local visibility while retaining source and permanent pin",
+  "analysis_outputs_repeat_identically": true,
+  "large_captures_losslessly_compressed": 109,
+  "p8r_committed": false
+}

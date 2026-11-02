@@ -1,0 +1,20 @@
+{
+  "identical": true,
+  "output_sha256": {
+    "actual-ppc-costs.json": "04f619d154501c514bb07ced285d982fd9518e767f25b525d91ce600cd8ed0c6",
+    "cu-latency-populations.json": "5240150a0fcc39cdcf0791a90be55eb4dc790e9ee23ea1cd8efdbda0220b110f",
+    "mapping-observations.json": "961ae730d68452cc44fce9cbd7887d237a42e1e975cb20adfa13990879565308",
+    "opportunity-summary.json": "b1a9a313c83a2f817ff76bce42a409c18616d085bd41696d87aca3154971e203",
+    "overhead-sensitivity.json": "4a2fb9a3dbabe4a4eb908c353812a68e49f32029944001f2a319b0e226c0f1d8",
+    "owner-report-audit.json": "2a5faabefaa99a9e8a652fe2be2bf798d9b1ed42ea16ba7c0dbb072ffdb08783",
+    "per-page-opportunities.json": "f5b16d721eace0b13abf202ce8b2336b93aed3f767b153d38e33b5c56d381cd7",
+    "timing-populations.json": "1f612983d29fd580ba7f7ade32a6ea81c9a6d4e14c7c60c26e172ec3f3fee89a"
+  },
+  "stdout": "PASS P8R descriptive analysis: 65 remote pages; {'B': 33, 'C': 32} ; reports 22029 -> 3214 distinct proofs\n",
+  "command": [
+    "python3",
+    "scripts/libra-phase8r-analyze.py",
+    "--out",
+    "results/libra/p08r/analysis"
+  ]
+}

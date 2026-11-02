@@ -1,5 +1,75 @@
 # LIBRA status
 
+**Latest gate: P8R PARTIAL — overhead and real migration opportunities
+characterized; safe visibility-triggered workload migration remains blocked.
+No net speedup over stock MGPUSim has been demonstrated.**
+
+Branch `LIBRA`, reviewed P8Q checkpoint/current HEAD
+`b437b17a2d6bf782cd9503e95067c475668a0751`, parent
+`0da609a9e06710123d1f0b69d0394a94482ffc32`. Before committing41 intended compact
+files, fresh full Akita/MGPUSim suites,22 successful regression groups, five
+physical repetitions, Figure8/maintenance/counter race tests, FIR2/4, frozen
+source/executable hashes, all90 recorded-run audits and full shadow replay parity
+were verified. Three lifecycle capability tests remained FAIL/BLOCKED. No large
+captures, binaries, archives or unrelated changes entered the checkpoint.
+
+P8R changes are uncommitted: two integrated diagnostic/capability tests, a small
+retrospective analysis with six tests, task-specific evidence helpers, two reports
+and this status. **No production simulator, predictor, estimator, PPC, executor,
+timing, scheduler, allocation, migration or dependency code changed.**
+
+Audit: threshold/MMAT/owner-report/PPC delivery remains untimed host bookkeeping;
+native action ports, backpressure,32-cycle mapping and ACKs are timed.22029 owner
+reports include18815 identical full-proof repetitions, leaving3214 distinct
+per-page transitions; they are not22029 CPU interrupts. PID1/GPU2/VPN65 had a
+real demand Ready grant at729829ns but a redundant policy request at1070497ns,
+because observed demand mappings are not fed into the existing PPC mapping ledger.
+Narrow coalescing and ledger synchronization corrections are proposed, not applied.
+
+Analytical sensitivity:480ns is the additional **exposed critical-path** budget
+before the visibility-relative gain vanishes; the stock-relative deficit is
+already1618ns. Useful prefetch lead is about170–340us, allowing some overlapping
+delivery/processing cost, but that is not measured hardware overhead or a new
+GPU runtime. Batching/queueing/control serialization scenarios are explicit and
+separate from simulated timings.
+
+Twelve fresh fixed streaming FIR processes (three/mode) all verify identical work,
+initial453 native bindings and output hashes. Medians ns: OFF1404801,
+visibility1406899, shadow1406815, active1406419. All3 active runs complete26 real
+map requests with15 useful timely new mappings;0 migrations and4352 RDMA data
+transactions/278528 payload bytes in every mode. All raw times, including stock
+losses, remain saved. The prior90-run cohort is preserved separately.
+
+Retrospective analysis of65 remote-data pages finds33 potential one-shot handoffs
+after source last use,32 pages whose remote phase would require a later move back;
+the388 other allocated pages have no observed remote-data opportunity. Fifteen
+one-shot pages have early original MMP candidates. These are independent-page
+oracle bounds, never online counts or GPU speedups. Actual98 known PPC comparisons
+all have requester≤owner;26 mapping proposals,72 NoOps,80 unknown deferrals and
+zero migration proposals. Existing remote caches also matter: one cold remote
+line plus eight correct repeated CU reads emits only one RDMA transaction.
+
+Two integrated diagnostics pass five race-enabled repetitions each. A new tagged
+capability test deliberately FAILS: the genuine stationary visibility service
+rejects unified migration-eligible pages. Actual stock unified migration and
+stationary visibility work on separate pages, not on the same moving registration.
+No guard was removed and the dependent real migration experiment is BLOCKED.
+Both full suites pass again after diagnostics, including a final reviewed MGPUSim
+run. Original FIR2 workloads12523,12558,12558,12559,12559ns; FIR4
+15461,15460,15459,15460,15458ns, all verified. Source retirement, repeated migration
+and post-control recovery retain their original failing capability tests.
+
+Reports: [performance fidelity](08R-performance-fidelity.md),
+[migration feasibility](08R-migration-feasibility.md).
+Evidence/commands/inventory: `results/libra/p08r/`.
+Single next safety task: bounded epoch-aware requester visibility for one-shot
+unified pages, with grant closure/invalidation and committed-generation release,
+reusing P7C and retaining frames/pins. Counter leases must follow that contract
+before enabling native migration in the real caller. Historical P3/P7C/full P8
+remain PARTIAL. **STOP after P8R; no Phase9 or automatic architectural repair.**
+
+## Historical P8Q report before the P8R review/checkpoint
+
 **Latest gate: P8Q MEASURED — real FIR kernels complete bounded timed PTE-only
 actions with causal Tier-1 modeled counts. Net performance remains slower than
 stock OFF. Historical P3/P7C/full P8 remain PARTIAL.**
