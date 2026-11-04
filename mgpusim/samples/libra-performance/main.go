@@ -209,6 +209,8 @@ func commands(q *driver.CommandQueue) []driver.Command {
 func main() {
 	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
 	epochVisibility := flag.Bool("epoch-visibility", false, "P8S opt-in epoch-aware unified visibility; does not convert stationary allocations")
+	maintenanceNS := flag.Uint64("maintenance-ns", 0, "experimental PPC maintenance period in ns;0 disables; not specified by paper")
+	maintenanceScope := flag.String("maintenance-scope", "ppc", "ppc preserves MMAT; coupled is the existing MMAT-aging diagnostic")
 	streaming := flag.Bool("stream", false, "fixed P8Q streaming FIR:65536 floats,1024-float tiles, striped initial input placement")
 	capture := flag.Bool("capture", true, "write full representative traces/ledgers; false retains assertions, action audit and metrics")
 	out := flag.String("out", "", "fresh result directory")
@@ -218,13 +220,14 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
 	require(allowed[*mode] && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)) && *out != "", "invalid pilot configuration")
+	require(*maintenanceScope == "ppc" || *maintenanceScope == "coupled", "invalid maintenance scope")
 	_, e := os.Stat(*out)
 	require(os.IsNotExist(e), "output must be fresh")
 	must(os.MkdirAll(*out, 0755))
@@ -400,7 +403,12 @@ func main() {
 		}
 		options := pipeline.TraceOptions{}
 		if counter != nil {
-			options.BeforeRecord = counter.Process
+			options.BeforeRecord = func(r lt.Record) error {
+				if err := conn.MaintenanceAtObservation(r, *maintenanceNS, *maintenanceScope == "coupled"); err != nil {
+					return err
+				}
+				return counter.Process(r)
+			}
 		}
 		if executor != nil {
 			options.HoldObservedPage = executor.HoldObservedPage
@@ -484,8 +492,9 @@ func main() {
 			}
 		}
 	}
-	write(*out, "config.json", map[string]interface{}{"epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": 16, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": 16, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	write(*out, "workload.json", map[string]interface{}{"streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": "completed_L1_vector_TLB_hit_representatives", "counter_interrupt_latency_modeled": false})
+	write(*out, "maintenance.json", map[string]interface{}{"period_ns": *maintenanceNS, "scope": *maintenanceScope, "delivery": "before actual P3 record at or after deadline", "simulated_control_latency": false, "paper_period_known": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
 		must(p.RunChecked())

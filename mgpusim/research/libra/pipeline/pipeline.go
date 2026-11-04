@@ -5,6 +5,7 @@ package pipeline
 import (
 	"fmt"
 	"github.com/sarchlab/akita/v3/mem/vm"
+	"math"
 	"reflect"
 	"sort"
 
@@ -204,6 +205,17 @@ func (c *Connection) Outcome(o ppc.Outcome) (ppc.OutcomeResult, error) {
 // Maintenance applies each logical epoch once: age, PPC flags/eviction, optional
 // monitor retirement, then existing Triggered Table maintenance.
 func (c *Connection) Maintenance(epoch uint64, s mmp.Cause, clearMonitors, clearTriggers bool) error {
+	return c.maintain(epoch, s, clearMonitors, clearTriggers, true)
+}
+
+// PPCMaintenance applies the paper's PPC decay/flags/eviction and optional
+// Triggered Table clearing, without the legacy approximation of MMAT aging.
+// Caller supplies causal logical epochs; no hardware period is implied.
+func (c *Connection) PPCMaintenance(epoch uint64, s mmp.Cause, clearTriggers bool) error {
+	return c.maintain(epoch, s, false, clearTriggers, false)
+}
+
+func (c *Connection) maintain(epoch uint64, s mmp.Cause, clearMonitors, clearTriggers, ageMMAT bool) error {
 	if epoch == 0 || epoch < c.epoch {
 		return fmt.Errorf("invalid maintenance epoch")
 	}
@@ -213,17 +225,22 @@ func (c *Connection) Maintenance(epoch uint64, s mmp.Cause, clearMonitors, clear
 	if err := c.MMP.CheckMaintenanceEpoch(epoch); err != nil {
 		return err
 	}
+	if !ageMMAT {
+		if err := c.MMP.CheckMonitorCause(s); err != nil {
+			return err
+		}
+	}
 	if c.cfg.Enabled {
 		if err := c.PPC.CheckMaintenance(epoch, s); err != nil {
 			return err
 		}
 	}
-	if c.cfg.Enabled && c.cfg.Monitoring {
+	if c.cfg.Enabled && c.cfg.Monitoring && ageMMAT {
 		if err := c.Estimator.CheckMaintenance(s); err != nil {
 			return err
 		}
 	}
-	if c.cfg.Enabled && c.cfg.Monitoring {
+	if c.cfg.Enabled && c.cfg.Monitoring && ageMMAT {
 		if e := c.Estimator.Maintenance(s, false); e != nil {
 			return e
 		}
@@ -242,7 +259,47 @@ func (c *Connection) Maintenance(epoch uint64, s mmp.Cause, clearMonitors, clear
 		return e
 	}
 	c.epoch = epoch
-	return c.log("maintenance", s, epoch)
+	kind := "maintenance"
+	if !ageMMAT {
+		kind = "ppc_maintenance"
+	}
+	return c.log(kind, s, epoch)
+}
+
+// MaintenanceAtObservation delivers explicit experimental deadlines at the
+// first real record at/after each deadline. It adds no simulator event, latency
+// or future input. A zero period disables it. The period is a modeling choice,
+// not a value specified by LIBRA. Replay uses exactly the same delivery boundary.
+func (c *Connection) MaintenanceAtObservation(r lt.Record, periodNS uint64, ageMMAT bool) error {
+	if periodNS == 0 {
+		return nil
+	}
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	if r.Time >= float64(^uint64(0))/1e9 {
+		return fmt.Errorf("maintenance time overflow")
+	}
+	// Correct a single floating-point ULP at an exact boundary, rather than
+	// rounding fractional nanoseconds and delivering maintenance prematurely.
+	due := uint64(math.Floor(math.Nextafter(r.Time*1e9/float64(periodNS), math.Inf(1))))
+	if due < c.epoch || due-c.epoch > 1024 {
+		return fmt.Errorf("invalid/excessive maintenance deadline backlog")
+	}
+	for c.epoch < due {
+		next := c.epoch + 1
+		cause := mmp.Cause{ID: fmt.Sprintf("observed-maintenance:%d", next), Sequence: r.EventID, TimeS: r.Time}
+		var err error
+		if ageMMAT {
+			err = c.Maintenance(next, cause, false, true)
+		} else {
+			err = c.PPCMaintenance(next, cause, true)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ResetProcess is an explicit synchronized logical lifetime boundary.

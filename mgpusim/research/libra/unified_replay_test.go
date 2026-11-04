@@ -44,11 +44,20 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 	}
 	var capacities []ppc.Capacity
 	outcomes := map[uint64][]ppc.Outcome{}
+	// Explicit controlled post-record maintenance inputs, preserving their
+	// original cause and scope. They are not inferred from future trace rows.
+	type maintenanceInput struct {
+		Kind  string
+		Cause mmp.Cause
+		Epoch uint64
+	}
+	maintenance := map[uint64][]maintenanceInput{}
 	decoder := json.NewDecoder(bytes.NewReader(x.policy.Bytes()))
 	for decoder.More() {
 		var row struct {
-			Kind string          `json:"kind"`
-			Data json.RawMessage `json:"data"`
+			Kind  string          `json:"kind"`
+			Cause mmp.Cause       `json:"cause"`
+			Data  json.RawMessage `json:"data"`
 		}
 		if err = decoder.Decode(&row); err != nil {
 			t.Fatal(err)
@@ -66,6 +75,13 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 				t.Fatal(err)
 			}
 			outcomes[o.Input.Cause.Sequence] = append(outcomes[o.Input.Cause.Sequence], o.Input)
+		}
+		if row.Kind == "maintenance" || row.Kind == "ppc_maintenance" {
+			var epoch uint64
+			if err = json.Unmarshal(row.Data, &epoch); err != nil {
+				t.Fatal(err)
+			}
+			maintenance[row.Cause.Sequence] = append(maintenance[row.Cause.Sequence], maintenanceInput{row.Kind, row.Cause, epoch})
 		}
 	}
 	for _, cap := range capacities {
@@ -125,6 +141,19 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 				t.Fatal("backdated native receipt")
 			}
 			if _, err := c.Outcome(o); err != nil {
+				return err
+			}
+		}
+		for _, o := range maintenance[r.EventID] {
+			if o.Cause.TimeS < r.Time {
+				t.Fatal("backdated maintenance input")
+			}
+			if o.Kind == "maintenance" {
+				err = c.Maintenance(o.Epoch, o.Cause, false, true)
+			} else {
+				err = c.PPCMaintenance(o.Epoch, o.Cause, true)
+			}
+			if err != nil {
 				return err
 			}
 		}

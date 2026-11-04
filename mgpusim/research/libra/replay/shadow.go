@@ -268,7 +268,7 @@ func (s *ShadowSession) apply(stage string, o Operation) error {
 	if o.Stage != stage || o.Cause.Sequence != r.EventID || o.Cause.TimeS != r.Time || o.Cause.ID == "" {
 		return fmt.Errorf("shadow operation causal mismatch")
 	}
-	if o.Kind != "maintenance" && (o.ClearMonitors || o.ClearTriggers) {
+	if o.Kind != "maintenance" && o.Kind != "ppc_maintenance" && (o.ClearMonitors || o.ClearTriggers) {
 		return fmt.Errorf("maintenance flags on unrelated operation")
 	}
 	if s.auxIDs[o.Cause.ID] {
@@ -338,6 +338,11 @@ func (s *ShadowSession) apply(stage string, o Operation) error {
 			return fmt.Errorf("invalid shadow maintenance")
 		}
 		return s.connection.Maintenance(o.Epoch, o.Cause, o.ClearMonitors, o.ClearTriggers)
+	case "ppc_maintenance":
+		if !life || o.Epoch == 0 || o.ClearMonitors {
+			return fmt.Errorf("invalid PPC-only shadow maintenance")
+		}
+		return s.connection.PPCMaintenance(o.Epoch, o.Cause, o.ClearTriggers)
 	case "reset_process":
 		if !life || o.PID == 0 {
 			return fmt.Errorf("invalid shadow process reset")

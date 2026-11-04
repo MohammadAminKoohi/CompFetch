@@ -1,5 +1,103 @@
 # LIBRA status
 
+**Latest gate: P8T PARTIAL — paper-scoped maintenance and causal count
+diagnostics validated; no real-workload migration or net stock speedup.**
+
+Branch `LIBRA`, reviewed P8S checkpoint/current HEAD
+`3501640c960a095df5028c82fea05ea7a35c9c7b`, parent
+`63e23a5f75801981c196e1cfd40dba1ef52457cc`. P8S was independently rebuilt,
+retested and checkpointed before T production edits. All32 intended source/
+test/script/doc hashes, identical executable, original18-run analysis, complete
+shadow replay, full suites, native race repetitions and FIR2/4 passed. No large
+capture, binary or unrelated file entered the checkpoint. P8T is uncommitted.
+
+The original paper specifies periodic PPC right shifts/recent-bit clearing/
+unused-entry reclamation and Triggered Table clearing, without a numeric period.
+The previous Connection maintenance also aged MMAT. A small scoped entry point
+now reuses that same maintenance implementation with MMAT aging disabled;
+the legacy entry point and its tests are unchanged. Explicit experimental
+periods0/100000/400000ns were declared before results. Delivery uses the first
+actual observation at/after each deadline, before its counter/learning/trigger
+work, with no scheduler event or invented hardware latency. Default period0.
+The original replay operation/frame consumer supports the same scoped action.
+
+VPN35's historical source255 is an authentic saturated GPU1/CU8/way0 estimate
+from monitored VPN3, not255 proven future accesses to35. GPU2/CU8's12 comes from
+its local VPN261 monitor. All65 original shadow predictions and34 native leases
+use way0; the453-page footprint does not separate the input/output regions under
+the unchanged512-VPN rule. A separate population audit finds GPU2/CU8 only64
+local vector completions, all to261, versus301 remote vector completions each
+to3/19/35/51. There is no overlooked local input count to borrow or rebind.
+Future remaining accesses are retrospective diagnostics only. No wrong GPU,
+native lifetime or numerical Equation2 error was found.
+
+Controlled actual CU requests demonstrate native policy response: source128/
+requester96 maps without maintenance; PPC-only aging64/96 selects a real4096-byte
+one-shot migration; continuing source observations prevent it. A saturated255→127
+source with requester192 also migrates. Destination data is subsequently local,
+the source remains retained, pinning stays set, and full original live/offline
+MMAT/estimator/counter/PPC/native audit equality passes. Controlled trigger inputs
+are explicitly synthetic; these are not actual-kernel migration speedups.
+
+On the unchanged real FIR, all24 independent matched processes are correct,
+share identical453 initial bindings/output hashes and319488 completed requests,
+and use the frozen T binary/source. Primary100µs maintenance yields65 genuine
+Tier-1 triggers,48 known-estimate predictions, zero mappings/migrations and250
+safe deferrals. Entries lose owner/source evidence before the later handoff.
+At400µs shadow has17 logical mappings, zero migrations, and all89 known
+comparisons still favor the owner. Missing maintenance explains persistence of
+old values, but adding it alone does not produce profitable native migration.
+
+Full-ROI raw medians ns: OFF1404801; visibility1406655; shadow100µs1406899;
+PTE100µs1406815; migration-only100µs1406791; combined100µs1406899;
+shadow400µs1406759; combined0ns1406473. The no-maintenance combined control
+still completes26 mappings (16 new,15 useful/timely), but is1672ns slower than
+stock and182ns faster than this variable visibility control. No stock speedup
+is claimed. Zero-action timing differences are not maintenance performance gains.
+Every individual time, kernel span and end-to-end time is retained.
+
+Primary100µs prediction accuracy33/95; default-control33/80. PTE accuracy is
+N/A at100µs and15/16 at0ns. Data-prefetch accuracy remains0/0=N/A, timely local
+data coverage0/65 pages and0/80896 baseline remote-owner CU accesses; native
+migration-eligible stationary pages are0. All runs retain4352 RDMA transactions,
+278528 payload bytes and zero PMC bytes.4GiB/GPU capacity and layout are unchanged
+with negligible pressure. A remote PTE never counts as local data.
+
+Original Matrix Transpose256 is the strongest available alternative with true
+two-GPU partitioning:192 vector L2 misses and2048 vector RDMA transactions.
+Three OFF and three traced trials verify original outputs. Its cold Distribute
+sets mapping version2, rejected by stationary visibility's lifetime guard.
+Active modes are BLOCKED; the passing boundary diagnostic reproduces that
+limitation. BFS explicitly rejects two GPUs; SpMV launches on only its last
+selected GPU. No benchmark or placement was silently repaired.
+
+Fresh final validation:22 successful regression groups, both full uncached/
+read-only Go suites, five native repetitions, active/VM/driver/MCCL races,
+Figure8/duplicate-trigger/estimator/PPC/replay/shadow/epoch tests and original
+FIR2/4 five times each PASS. Seven new T families pass; focused pipeline/replay/
+MMP race checks pass five times. The new deadline test first failed99.6ns versus
+100ns and now passes after replacing premature rounding. Both100/400µs live
+shadow captures exactly match the entire original offline audit and component
+state. The three retirement/repeated-migration/recovery capability tests remain
+FAIL/BLOCKED. Historical P3/P7C/full Phase8 remain PARTIAL.
+
+Reports: [count/recency contract](08T-count-recency-and-maintenance.md),
+[workload selection/boundary](08T-workload-selection.md),
+[raw performance/test results and answers](08T-performance-results.md).
+Evidence: `results/libra/p08t/`, including checkpoint review, exact commands,
+frozen source/binary hashes,24 raw timings, complete representative captures,
+strict offline diagnostics, native repeated latencies and lossless compression
+index. Existing P2–8S artifacts remain preserved.
+
+Next recommended task, requiring separate approval: one fixed, bounded unified
+real-kernel handoff profile in the existing harness, with genuine Tier-1 faults
+and causal local training, to test whether the original online policy can select
+and physically complete migration during actual kernel execution. Do not force
+a decision or change the original streaming FIR. No new policy, frame retirement,
+unpinning, post-control recovery or Phase9 is authorized. **STOP after P8T.**
+
+## Historical P8S record before the independent P8T checkpoint
+
 **Latest gate: 8S VISIBILITY PASS — bounded one-shot epoch-aware visibility
 validated. 8S REAL MIGRATION PERFORMANCE: NO ONLINE MIGRATION. No net speedup
 over stock MGPUSim. Full Phase8/P3/P7C remain historically PARTIAL.**

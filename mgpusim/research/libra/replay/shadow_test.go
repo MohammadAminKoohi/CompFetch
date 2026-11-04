@@ -93,6 +93,39 @@ func TestP7ShadowReplayStrictParity(t *testing.T) {
 	}
 }
 
+func TestP8TPPCMaintenanceShadowParity(t *testing.T) {
+	cfg, records, _, _, _ := shadowFixture(t)
+	for _, invalid := range []bool{false, true} {
+		s, err := NewShadowSession(context.Background(), cfg, nil)
+		check(t, err)
+		var tr, fr bytes.Buffer
+		for i, r := range records {
+			f, err := s.Push(r, func(stage string, r lt.Record) ([]Operation, error) {
+				if i != 1 || stage != "before" {
+					return nil, nil
+				}
+				return []Operation{{Kind: "ppc_maintenance", Origin: "shadow_lifecycle", Stage: stage, Epoch: 1, ClearTriggers: true, ClearMonitors: invalid, Cause: mmp.Cause{ID: "observed-maintenance", Sequence: r.EventID, TimeS: r.Time}}}, nil
+			})
+			if invalid && i == 1 {
+				if err == nil {
+					t.Fatal("paper scope retired monitor")
+				}
+				break
+			}
+			check(t, err)
+			check(t, json.NewEncoder(&tr).Encode(r))
+			check(t, json.NewEncoder(&fr).Encode(f))
+		}
+		if !invalid {
+			got, err := ReplayShadow(context.Background(), cfg, bytes.NewReader(tr.Bytes()), bytes.NewReader(fr.Bytes()), nil)
+			check(t, err)
+			if !reflect.DeepEqual(got, s.State()) {
+				t.Fatal("maintenance lost in complete live/offline replay")
+			}
+		}
+	}
+}
+
 func TestP7ShadowAuxSafety(t *testing.T) {
 	c, records, _, _, _ := shadowFixture(t)
 	for _, kind := range []string{"success", "future", "duplicate", "ambiguous", "native_synthetic", "learn", "overflow", "bytes", "audit_bytes", "maintenance_flags", "unrelated_snapshot"} {

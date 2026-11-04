@@ -234,7 +234,7 @@ func (e *engine) apply(o Operation) error {
 		}
 	}
 	want := 1
-	if o.Kind == "maintenance" || o.Kind == "reset_process" || o.Kind == "reset" {
+	if o.Kind == "maintenance" || o.Kind == "ppc_maintenance" || o.Kind == "reset_process" || o.Kind == "reset" {
 		want = 0
 	}
 	if payloads != want {
@@ -307,6 +307,11 @@ func (e *engine) apply(o Operation) error {
 		return e.audit("explicit_resume", "synthetic_fixture", o.Cause, r)
 	case "maintenance":
 		return e.c.Maintenance(o.Epoch, o.Cause, o.ClearMonitors, o.ClearTriggers)
+	case "ppc_maintenance":
+		if o.ClearMonitors {
+			return fmt.Errorf("PPC-only maintenance cannot clear monitors")
+		}
+		return e.c.PPCMaintenance(o.Epoch, o.Cause, o.ClearTriggers)
 	case "reset_process":
 		if e.model != nil {
 			return fmt.Errorf("counterfactual process lifetime requires an independent fresh run")
