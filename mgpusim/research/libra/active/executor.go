@@ -20,6 +20,7 @@ import (
 
 type Config struct {
 	Enabled, AllowMigration     bool
+	MigrationOnly               bool // diagnostic action mask: mapping proposals stay unexecuted.
 	PID                         vm.PID
 	MaxActions, MaxObservations int
 	Audit                       io.Writer
@@ -170,6 +171,11 @@ func (x *Executor) enqueue(h pipeline.Handoff) error {
 	}
 	for _, d := range frozen.Batch.Entries {
 		x.stats.Offered++
+		if x.cfg.MigrationOnly && d.Action == ppc.MapRemotePTEOnly {
+			x.stats.NoAction++
+			x.log(Audit{Stage: "mode_withheld_mapping", Handoff: &frozen, Decision: &d})
+			continue
+		}
 		if d.Action != ppc.Migrate && d.Action != ppc.MapRemotePTEOnly {
 			switch d.Action {
 			case ppc.Defer:

@@ -12,10 +12,11 @@ import (
 type DemandVisibilityConfig struct {
 	GPUs, MaxPages, MaxServices, MaxWaiters, MaxRequests int
 	LatencyCycles                                        int
+	UnifiedEpochs                                        bool // default OFF; registered unified pages require native epochs.
 }
 
 func DefaultDemandVisibilityConfig(gpus int) DemandVisibilityConfig {
-	return DemandVisibilityConfig{gpus, 256, 16, 64, 10000, 32}
+	return DemandVisibilityConfig{GPUs: gpus, MaxPages: 256, MaxServices: 16, MaxWaiters: 64, MaxRequests: 10000, LatencyCycles: 32}
 }
 
 // VisibilityToken names an immutable stationary mapping and its permitted access.
@@ -25,26 +26,56 @@ type VisibilityToken struct {
 	PID                                                     PID
 	VAddr, PAddr, PageBytes, Owner, Incarnation, Generation uint64
 	Writable                                                bool
+	Unified                                                 bool   `json:",omitempty"`
+	Epoch                                                   uint64 `json:",omitempty"`
 }
 
 // VisibilityProof is actual admitted-service evidence. Token=nil explicitly
 // denotes unavailable allocation evidence for a correlated negative response.
 type VisibilityProof struct {
-	Token     *VisibilityToken `json:"token"`
-	Requester uint64           `json:"requester_gpu"`
-	RequestID string           `json:"translation_request_id"`
-	ServiceID string           `json:"service_id"`
-	Status    string           `json:"status"`
-	Missing   bool             `json:"requester_was_absent"`
+	Token     *VisibilityToken   `json:"token"`
+	Requester uint64             `json:"requester_gpu"`
+	RequestID string             `json:"translation_request_id"`
+	ServiceID string             `json:"service_id"`
+	Status    string             `json:"status"`
+	Missing   bool               `json:"requester_was_absent"`
+	Previous  *VisibilityToken   `json:"previous_token,omitempty"`
+	Migration *MigrationSnapshot `json:"migration,omitempty"`
 }
 
 func (p VisibilityProof) ValidateFault(pid PID, vpn, gpu uint64, request string) error {
 	t := p.Token
-	if t != nil && (t.Allocation == 0 || t.Mapping != 1) {
+	if t != nil && (t.Allocation == 0 || t.Mapping == 0 || t.Mapping != 1 && (!t.Unified || t.Epoch == 0)) {
 		return fmt.Errorf("missing or unsupported native binding lifetime")
 	}
 	if pid == 0 || request == "" || gpu < 1 || gpu > 8 || t == nil || t.PID != pid || t.PageBytes != 4096 || t.VAddr%4096 != 0 || t.VAddr/4096 != vpn || t.PAddr == 0 || t.PAddr%4096 != 0 || t.Owner < 1 || t.Owner > 8 || t.Owner == gpu || t.Incarnation == 0 || t.Generation == 0 || p.Requester != gpu || p.RequestID != request || p.ServiceID == "" || !p.Missing || p.Status != "absent_admitted" {
 		return fmt.Errorf("invalid Tier-1 visibility-fault proof")
+	}
+	if t.Epoch != 0 {
+		if p.Migration == nil {
+			return fmt.Errorf("missing completed visibility epoch")
+		}
+		return p.ValidateEpochEvidence(p.Migration.Times["complete"])
+	}
+	return nil
+}
+
+// ValidateEpochEvidence checks the actual committed bridge; retained source
+// storage alone cannot certify a new owner, grant, or old-token replacement.
+func (p VisibilityProof) ValidateEpochEvidence(now float64) error {
+	t := p.Token
+	if t == nil || t.Epoch == 0 {
+		if p.Previous != nil || p.Migration != nil {
+			return fmt.Errorf("unexpected visibility epoch proof")
+		}
+		return nil
+	}
+	s := p.Migration
+	if !t.Unified || s == nil || s.Stage != "complete" || s.ValidateEvidence(now) != nil || s.Token.PID != t.PID || s.Token.VAddr != t.VAddr || s.Token.Allocation != t.Allocation || s.Token.Mapping+1 != t.Mapping || s.Token.Epoch != t.Epoch || s.Committed.PAddr != t.PAddr || s.Committed.DeviceID != t.Owner || s.Bytes != 4096 || !s.SourceRetained {
+		return fmt.Errorf("invalid completed visibility epoch")
+	}
+	if old := p.Previous; old != nil && (!old.Unified || old.PID != t.PID || old.VAddr != t.VAddr || old.Allocation != t.Allocation || old.Mapping != s.Token.Mapping || old.Owner != s.Token.SourceGPU || old.PAddr != s.Token.SourcePA || old.Generation >= t.Generation || old.Incarnation != t.Incarnation) {
+		return fmt.Errorf("invalid previous visibility token")
 	}
 	return nil
 }
@@ -56,12 +87,16 @@ type visibilityKey struct {
 type visibilityPage struct {
 	token          VisibilityToken
 	ready, holders map[uint64]bool
+	closing        *MigrationToken
+	nextGeneration uint64
+	completed      *MigrationSnapshot
 }
 type visibilityPending struct {
-	key       visibilityKey
-	proof     VisibilityProof
-	req       []*TranslationReq
-	remaining int
+	key           visibilityKey
+	proof         VisibilityProof
+	req           []*TranslationReq
+	remaining     int
+	faultObserved bool
 }
 
 // DemandVisibility owns only stationary translation readiness and finite service.
@@ -92,6 +127,7 @@ func NewDemandVisibility(pt PageTable, cfg DemandVisibilityConfig) (*DemandVisib
 	}
 	v := &DemandVisibility{pt: pt, cfg: cfg, pages: map[visibilityKey]*visibilityPage{}, inc: map[PID]uint64{}, sealed: map[PID]bool{}, done: map[string]bool{}}
 	concrete.mutationGuard = v.CheckMutation
+	concrete.visibility = v
 	return v, nil
 }
 
@@ -109,7 +145,7 @@ func (v *DemandVisibility) RegisterPage(pid PID, va uint64, writable bool) (Visi
 		return VisibilityToken{}, fmt.Errorf("page already registered")
 	}
 	p, ok := v.pt.Find(pid, va)
-	if !ok || !p.Valid || p.Unified || p.IsMigrating || p.IsPinned || p.PageSize != 4096 || p.PAddr%4096 != 0 || p.DeviceID < 1 || p.DeviceID > uint64(v.cfg.GPUs) {
+	if !ok || !p.Valid || p.Unified && (!v.cfg.UnifiedEpochs || v.cfg.GPUs != 2 || v.pt.(*pageTableImpl).migrations == nil) || p.IsMigrating || p.IsPinned || p.PageSize != 4096 || p.PAddr%4096 != 0 || p.DeviceID < 1 || p.DeviceID > uint64(v.cfg.GPUs) {
 		return VisibilityToken{}, fmt.Errorf("unsupported stationary page")
 	}
 	binding := v.pt.(*pageTableImpl).binding(pid, va)
@@ -123,8 +159,8 @@ func (v *DemandVisibility) RegisterPage(pid PID, va uint64, writable bool) (Visi
 		v.inc[pid] = 1
 	}
 	v.serial++
-	t := VisibilityToken{PID: pid, VAddr: va, PAddr: p.PAddr, PageBytes: 4096, Owner: p.DeviceID, Incarnation: v.inc[pid], Generation: v.serial, Writable: writable, Allocation: binding.allocation, Mapping: binding.version}
-	v.pages[key] = &visibilityPage{t, map[uint64]bool{p.DeviceID: true}, map[uint64]bool{}}
+	t := VisibilityToken{PID: pid, VAddr: va, PAddr: p.PAddr, PageBytes: 4096, Owner: p.DeviceID, Incarnation: v.inc[pid], Generation: v.serial, Writable: writable, Allocation: binding.allocation, Mapping: binding.version, Unified: p.Unified}
+	v.pages[key] = &visibilityPage{token: t, ready: map[uint64]bool{p.DeviceID: true}, holders: map[uint64]bool{}}
 	return t, nil
 }
 
@@ -198,18 +234,24 @@ func (v *DemandVisibility) current(req *TranslationReq) (*visibilityPage, string
 		return nil, "unregistered_or_unsupported"
 	}
 	t := r.token
-	binding := v.pt.(*pageTableImpl).binding(req.PID, req.VAddr)
-	if binding.allocation != t.Allocation || binding.version != t.Mapping {
-		return nil, "stale_or_unsupported_mapping"
-	}
-	if !p.Valid || p.Unified || p.IsMigrating || p.IsPinned || p.PAddr != t.PAddr || p.DeviceID != t.Owner || p.PageSize != t.PageBytes || v.inc[req.PID] != t.Incarnation {
-		return nil, "stale_or_unsupported_mapping"
-	}
 	if req.DeviceID < 1 || req.DeviceID > uint64(v.cfg.GPUs) {
 		return nil, "invalid_requester"
 	}
 	if req.Write && !t.Writable {
 		return nil, "write_permission"
+	}
+	binding := v.pt.(*pageTableImpl).binding(req.PID, req.VAddr)
+	if r.closing != nil {
+		if binding.allocation != t.Allocation {
+			return nil, "stale_allocation"
+		}
+		return r, "migration_pending"
+	}
+	if binding.allocation != t.Allocation || binding.version != t.Mapping {
+		return nil, "stale_or_unsupported_mapping"
+	}
+	if !p.Valid || p.Unified != t.Unified || p.Unified && !v.cfg.UnifiedEpochs || p.IsMigrating || p.IsPinned && !t.Unified || p.PAddr != t.PAddr || p.DeviceID != t.Owner || p.PageSize != t.PageBytes || v.inc[req.PID] != t.Incarnation {
+		return nil, "stale_or_unsupported_mapping"
 	}
 	return r, ""
 }
@@ -228,14 +270,14 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 		return "duplicate", nil
 	}
 	r, why := v.current(req)
-	if why != "" {
+	if why != "" && why != "migration_pending" {
 		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: why}
 	}
 	if len(v.done)+v.waiters >= v.cfg.MaxRequests {
 		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "request_ledger_bound"}
 	}
 	t := r.token
-	if r.ready[req.DeviceID] {
+	if why == "" && r.ready[req.DeviceID] {
 		return "ready", &VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, Status: "ready"}
 	}
 	k := visibilityKey{req.PID, req.VAddr, req.DeviceID}
@@ -264,9 +306,12 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "generation_exhausted"}
 	}
 	v.serial++
-	p := VisibilityProof{&t, req.DeviceID, req.ID, fmt.Sprintf("visibility-%d", v.serial), "absent_admitted", true}
-	v.queue = append(v.queue, &visibilityPending{k, p, []*TranslationReq{req}, v.cfg.LatencyCycles})
+	p := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: fmt.Sprintf("visibility-%d", v.serial), Status: "absent_admitted", Missing: true, Migration: r.completed}
+	v.queue = append(v.queue, &visibilityPending{key: k, proof: p, req: []*TranslationReq{req}, remaining: v.cfg.LatencyCycles, faultObserved: why == "" && req.PolicyAction == ""})
 	v.waiters++
+	if why == "migration_pending" {
+		return "pending", nil
+	}
 	if req.PolicyAction == "" {
 		v.Faults++
 	} else {
@@ -281,6 +326,9 @@ func (v *DemandVisibility) Tick() bool {
 	defer v.mu.Unlock()
 	progress := false
 	for _, s := range v.queue {
+		if p := v.pages[visibilityKey{s.key.pid, s.key.va, 0}]; p != nil && p.closing != nil {
+			continue
+		}
 		if s.remaining > 0 {
 			s.remaining--
 			progress = true
@@ -298,14 +346,38 @@ func (v *DemandVisibility) Next() (*TranslationReq, VisibilityProof, bool) {
 		if s.remaining != 0 {
 			continue
 		}
-		r := v.pages[visibilityKey{s.key.pid, s.key.va, 0}]
 		q := s.req[0]
+		r, why := v.current(q)
+		if why == "migration_pending" {
+			continue
+		}
 		p := s.proof
 		p.RequestID = q.ID
 		p.Status = "ready_grant"
-		first := !r.ready[q.DeviceID]
-		r.ready[q.DeviceID] = true
-		r.holders[q.DeviceID] = true
+		first := false
+		if why == "" && q.PolicyAction != "" && p.Token != nil && *p.Token != r.token {
+			why = "stale_pending_proactive_mapping"
+		}
+		if why != "" {
+			p.Status = why
+			p.Missing = false
+			p.Token = nil
+			v.Failures++
+		} else {
+			first = !r.ready[q.DeviceID]
+			if r.token.Unified {
+				first = s.faultObserved && q.ID == s.proof.RequestID
+			}
+			if p.Token != nil && *p.Token != r.token {
+				old := *p.Token
+				p.Previous = &old
+				p.Migration = r.completed
+			}
+			t := r.token
+			p.Token = &t
+			r.ready[q.DeviceID] = true
+			r.holders[q.DeviceID] = true
+		}
 		if first {
 			v.Grants++
 		}

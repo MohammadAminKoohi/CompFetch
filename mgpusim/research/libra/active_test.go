@@ -24,7 +24,12 @@ import (
 
 type p8Fixture struct {
 	*fixture
-	c                        *pipeline.Connection
+	c             *pipeline.Connection
+	localCounter  *pipeline.LocalCounter
+	initialNative map[uint64]struct {
+		Page    vm.Page
+		Binding vm.MappingIdentity
+	}
 	executor                 *active.Executor
 	collector                *lt.Collector
 	trace, audit, policy     bytes.Buffer
@@ -37,7 +42,8 @@ type p8Fixture struct {
 }
 
 func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
-	modeledCounter := mode == "counter"
+	modeledCounter := mode == "counter" || mode == "epoch-counter"
+	epochVisibility := mode == "epoch" || mode == "epoch-counter"
 	x := &p8Fixture{fixture: newFixture(t, false)}
 	allocate := func(gpu int, unified bool) driver.Ptr {
 		x.p.Driver.SelectGPU(x.ctx, gpu)
@@ -56,10 +62,12 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	x.q = allocate(2, false)
 	x.stridePage = allocate(2, false)
 	x.target = allocate(1, false)
-	if mode != "map" && !modeledCounter {
+	if mode != "map" && (!modeledCounter || epochVisibility) {
 		x.u = allocate(1, true)
 	}
-	if e := x.fixture.p.EnableDemandVisibility(vm.DefaultDemandVisibilityConfig(2)); e != nil {
+	visibilityConfig := vm.DefaultDemandVisibilityConfig(2)
+	visibilityConfig.UnifiedEpochs = epochVisibility
+	if e := x.fixture.p.EnableDemandVisibility(visibilityConfig); e != nil {
 		t.Fatal(e)
 	}
 	for _, a := range []driver.Ptr{x.q, x.stridePage, x.target} {
@@ -70,9 +78,28 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	if e := x.fixture.p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)); e != nil {
 		t.Fatal(e)
 	}
+	if epochVisibility {
+		if _, e := x.p.DemandVisibility.RegisterPage(x.pid, uint64(x.u), true); e != nil {
+			t.Fatal(e)
+		}
+	}
 	max := uint64(x.target) / 4096
 	if x.u != 0 {
 		max = uint64(x.u) / 4096
+	}
+	if epochVisibility {
+		x.initialNative = map[uint64]struct {
+			Page    vm.Page
+			Binding vm.MappingIdentity
+		}{}
+		for va := uint64(4096); va <= max*4096; va += 4096 {
+			if p, b, ok := x.p.Driver.InspectBinding(x.pid, va); ok {
+				x.initialNative[va] = struct {
+					Page    vm.Page
+					Binding vm.MappingIdentity
+				}{p, b}
+			}
+		}
 	}
 	mc := mmp.DefaultConfig()
 	mc.MaxVPN = max
@@ -96,7 +123,7 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	if e != nil {
 		t.Fatal(e)
 	}
-	x.executor, e = active.Attach(x.fixture.p, x.c, active.Config{Enabled: true, AllowMigration: mode != "map" && !modeledCounter, PID: x.pid, MaxActions: 32, MaxObservations: 10000, Audit: &x.audit})
+	x.executor, e = active.Attach(x.fixture.p, x.c, active.Config{Enabled: true, AllowMigration: mode != "map" && (!modeledCounter || epochVisibility), PID: x.pid, MaxActions: 32, MaxObservations: 10000, Audit: &x.audit})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -114,7 +141,8 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	}
 	cfg := traceadapter.DefaultConfig()
 	cfg.MaxRecords = 10000
-	counter, e := pipeline.NewLocalCounter(x.c, pipeline.LocalCounterConfig{Enabled: modeledCounter, MaxRequests: 10000, Inspect: x.p.Driver.InspectBinding})
+	counter, e := pipeline.NewLocalCounter(x.c, pipeline.LocalCounterConfig{Enabled: modeledCounter, MaxRequests: 10000, Inspect: x.p.Driver.InspectBinding, UnifiedBinding: x.p.DemandVisibility.CommittedBinding})
+	x.localCounter = counter
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -144,7 +172,7 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 	if e != nil {
 		t.Fatal(e)
 	}
-	x.collector, e = lt.Attach(x.fixture.p, lt.Config{Enabled: true, DemandCompletions: modeledCounter, MaxRecords: 10000, MaxLinks: 100000, Writer: &x.trace, OnRecord: func(r lt.Record) error {
+	x.collector, e = lt.Attach(x.fixture.p, lt.Config{Enabled: true, DemandCompletions: modeledCounter, PolicyEpochs: epochVisibility, MaxRecords: 10000, MaxLinks: 100000, Writer: &x.trace, OnRecord: func(r lt.Record) error {
 		if e := x.executor.Observe(r); e != nil {
 			return e
 		}
@@ -633,9 +661,13 @@ func TestP8EOnePredictionMapsAndMigrates(t *testing.T) {
 	x.finish()
 }
 
-func p8IncompleteCopy(t *testing.T) *p8Fixture {
+func p8IncompleteCopy(t *testing.T, modes ...string) *p8Fixture {
 	t.Helper()
-	x := p8New(t, "migrate")
+	mode := "migrate"
+	if len(modes) > 0 {
+		mode = modes[0]
+	}
+	x := p8New(t, mode)
 	x.addr = x.u
 	x.r.Initial = x.snapshot()
 	x.train(1, 1, x.u, 4, true)

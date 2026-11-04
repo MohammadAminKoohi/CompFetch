@@ -67,11 +67,25 @@ func requiredVisibilityFields(raw json.RawMessage) error {
 			return fmt.Errorf("missing/null visibility field %s", k)
 		}
 	}
+	if m, ok := p["migration"]; ok {
+		if e := requiredMigrationFields(map[string]json.RawMessage{"migration": m}); e != nil {
+			return e
+		}
+	}
 	if bytes.Equal(p["token"], []byte("null")) {
 		return nil
 	}
+	if previous, ok := p["previous_token"]; ok {
+		if e := requiredVisibilityToken(previous); e != nil {
+			return e
+		}
+	}
+	return requiredVisibilityToken(p["token"])
+}
+
+func requiredVisibilityToken(raw json.RawMessage) error {
 	var token map[string]json.RawMessage
-	if e := json.Unmarshal(p["token"], &token); e != nil {
+	if e := json.Unmarshal(raw, &token); e != nil {
 		return e
 	}
 	for _, k := range []string{"Allocation", "Mapping", "PID", "VAddr", "PAddr", "PageBytes", "Owner", "Incarnation", "Generation", "Writable"} {

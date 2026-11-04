@@ -21,6 +21,7 @@ type Config struct {
 	// DemandCompletions observes actual CU response retrieval. Opt-in P8Q
 	// counters need a causal terminal event; default P3 streams are unchanged.
 	DemandCompletions    bool
+	PolicyEpochs         bool // actual proactive epoch observations; never demand faults.
 	MaxRecords, MaxLinks uint64
 	Writer               io.Writer
 	// OnRecord is an optional synchronous read-only listener. It runs under
@@ -178,7 +179,11 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 						n.request = o.Req.ID
 						n.va = o.Req.VAddr
 						owner, pa := o.Proof.Token.Owner, o.Proof.Token.PAddr
-						c.emit(n, "visibility_failure", "tier1_stationary_demand_visibility_not_paper_far_fault", &level, &owner, nil, nil, &pa, name, o.Proof)
+						class := "tier1_stationary_demand_visibility_not_paper_far_fault"
+						if o.Proof.Token.Unified {
+							class = "tier1_epoch_demand_visibility_not_paper_far_fault"
+						}
+						c.emit(n, "visibility_failure", class, &level, &owner, nil, nil, &pa, name, o.Proof)
 					}})
 					component.AcceptHook(&hook{func(h sim.HookCtx) {
 						kind, class := "", ""
@@ -342,8 +347,37 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 			id := o.Proof.ServiceID
 			related = &id
 		}
-		c.emit(n, kind, "tier1_stationary_demand_visibility_not_paper_far_fault", nil, before, after, related, pa, mmu.Name(), o.Proof)
+		classification := "tier1_stationary_demand_visibility_not_paper_far_fault"
+		if o.Proof.Token != nil && o.Proof.Token.Unified {
+			classification = "tier1_epoch_demand_visibility_not_paper_far_fault"
+		}
+		c.emit(n, kind, classification, nil, before, after, related, pa, mmu.Name(), o.Proof)
 	}})
+	if cfg.PolicyEpochs {
+		mmu.AcceptHook(&hook{func(h sim.HookCtx) {
+			if h.Pos != vm.HookPageAction {
+				return
+			}
+			o := h.Item.(vm.PageActionObservation)
+			if o.Stage != "admitted" || o.Request.Kind != "migrate" {
+				return
+			}
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			n, ok := c.resolve(o.Request.PredictionRequestID + "_req_out")
+			if !ok {
+				c.missing()
+				return
+			}
+			if uint64(n.origin.gpu) != o.Request.Requester || uint64(n.origin.cu) != o.Request.CU || vm.PID(n.origin.pid) != o.Request.PID {
+				c.missing()
+				return
+			}
+			n.va = o.Request.VAddr
+			n.request = o.Request.ID
+			c.link(o.Request.ID+"_req_out", n)
+		}})
+	}
 	mmu.AcceptHook(&hook{func(h sim.HookCtx) { c.observeEpoch(h, mmu.Name()) }})
 	p.Driver.AcceptHook(&hook{func(h sim.HookCtx) { c.observeEpoch(h, p.Driver.Name()) }})
 	return c, nil

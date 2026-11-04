@@ -105,7 +105,7 @@ func (tlb *TLB) respondMSHREntry(now sim.VTimeInSec) bool {
 		rspToTop.Fault = "stale_epoch_mapping"
 		rspToTop.Mapping = nil
 	}
-	if tlb.Visibility != nil && !(tlb.Epochs != nil && page.Unified) && mshrEntry.fault == "" && !tlb.Visibility.Validate(req, mshrEntry.visibility) {
+	if tlb.Visibility != nil && (!(tlb.Epochs != nil && page.Unified) || tlb.Visibility.HandlesUnified(page.PID, page.VAddr)) && mshrEntry.fault == "" && !tlb.Visibility.Validate(req, mshrEntry.visibility) {
 		rspToTop.Fault = "stale_or_permission"
 		if req.Write && mshrEntry.visibility != nil && !mshrEntry.visibility.Writable {
 			rspToTop.Fault = "write_permission"
@@ -150,7 +150,7 @@ func (tlb *TLB) lookup(now sim.VTimeInSec) bool {
 		if tlb.Epochs != nil && (tlb.Visibility == nil || page.Unified) && !tlb.Epochs.ValidateMapping(req, page, tlb.epochMappings[fmt.Sprintf("%d:%d", req.PID, req.VAddr)]) {
 			return tlb.handleTranslationMiss(now, req)
 		}
-		if tlb.Visibility != nil && !(tlb.Epochs != nil && page.Unified) {
+		if tlb.Visibility != nil && (!(tlb.Epochs != nil && page.Unified) || tlb.Visibility.HandlesUnified(page.PID, page.VAddr)) {
 			key := fmt.Sprintf("%d:%d", req.PID, req.VAddr)
 			readCheck := *req
 			readCheck.Write = false
@@ -324,7 +324,7 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 		tlb.bottomPort.Retrieve(now)
 		return true
 	}
-	if tlb.Visibility != nil && !(tlb.Epochs != nil && page.Unified) && rsp.Fault == "" && !tlb.Visibility.Validate(mshrEntry.reqToBottom, rsp.Visibility) {
+	if tlb.Visibility != nil && (!(tlb.Epochs != nil && page.Unified) || tlb.Visibility.HandlesUnified(page.PID, page.VAddr)) && rsp.Fault == "" && !tlb.Visibility.Validate(mshrEntry.reqToBottom, rsp.Visibility) {
 		tlb.bottomPort.Retrieve(now)
 		return true // stale token cannot consume the legitimate outstanding miss.
 	}

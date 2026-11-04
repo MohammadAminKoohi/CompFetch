@@ -75,7 +75,7 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 	t.ID = q.ID
 	t.PolicyAction = q.ID
 	if q.Kind == "map" {
-		if m.Visibility == nil || p.Unified || q.Destination != p.DeviceID {
+		if m.Visibility == nil || p.Unified && !m.Visibility.HandlesUnified(q.PID, q.VAddr) || q.Destination != p.DeviceID {
 			return reject("stationary_mapping_required")
 		}
 		state, proof := m.Visibility.Admit(t)

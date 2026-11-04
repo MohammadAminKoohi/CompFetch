@@ -1,5 +1,87 @@
 # LIBRA status
 
+**Latest gate: 8S VISIBILITY PASS — bounded one-shot epoch-aware visibility
+validated. 8S REAL MIGRATION PERFORMANCE: NO ONLINE MIGRATION. No net speedup
+over stock MGPUSim. Full Phase8/P3/P7C remain historically PARTIAL.**
+
+Branch `LIBRA`, HEAD/reviewed P8R checkpoint
+`63e23a5f75801981c196e1cfd40dba1ef52457cc`, parent
+`b437b17a2d6bf782cd9503e95067c475668a0751`. P8R was independently revalidated
+(full Go suites/FIR, five race repeats, source hashes and identical repeated
+analysis) and checkpointed as PARTIAL before P8S production changes. Only
+reviewed code/docs/compact evidence were committed. P8S remains uncommitted.
+
+The existing requester visibility service now admits explicitly registered
+unified pages only with `UnifiedEpochs=true`, default OFF. Native Begin closes
+old Ready/pending grants; real P7C barriers commit the destination; Finish
+reopens current-version grants. Pending demand identities survive, stale
+proactive versions fail, and TLBs check both native epoch and grant identity.
+The original local counter retires old monitor/residual/known evidence and
+rebinds on later real completed local hits. Original MMP/estimator/MMAT/PPC/
+physical executor/replay remain connected; no replacement component exists.
+Native admission freezes the pending PPC operation while counts retire, and
+actual outcome clears the in-flight marker. Whole-audit replay found and
+verified that cleanup repair. No proposal changes physical ownership.
+
+Controlled actual CU tests pass clean/dirty4096B movement,64 unique chunks,
+commit-before-release, pending CUs, native counter rebind, PTE-only zero-copy,
+stale grant/fill/counter/control rejection and full original live/offline
+audit/state equality. Positive-action fixtures explicitly use controlled
+synthetic triggers; they are not benchmark migration results. A separate
+actual1024-float unified FIR reaches the new genuine Tier-1 visibility-fault
+path and original pipeline without synthetic triggers, but all6 PPC entries
+defer for unknown requester counts. No physical operation is forced.
+
+Unchanged fixed streaming FIR:18 processes,3/mode, identical453 native bindings,
+131072 useful outputs and319488 exactly-once requests/process. Raw medians ns:
+OFF1404801; visibility1406791; shadow1406899; PTE1406419; migration-only1406899;
+combined1406419. Active remains1618ns slower than stock,372ns faster than this
+cohort's visibility median. All raw times and negative comparisons are retained.
+PTE/combined each have50 genuine Tier-1 triggers,33 known-estimate predictions,
+26 actual mapping completions,16 new proactive services,15 useful/timely,9 joins
+and1 redundant already-Ready request. All modes retain4352 RDMA requests/278528
+payload bytes and zero PMC bytes/migrations.
+
+Distinct metrics: active unique prediction accuracy33/80=41.25%, instance future
+hits43/128=33.59375%, PTE accuracy/timeliness15/16=93.75%, speculative data
+accuracy0/0=N/A, timely local-data coverage0/65 pages and0/80896 remote-owner
+data CU demands. A remote PTE is not local data. All98 known online PPC
+comparisons still favor the historical owner. VPN35 is predicted170145ns early
+but source255 exceeds requester12; its saturated representative way monitor
+and absence of scheduled maintenance explain the causal difference from
+retrospective remaining access counts. No future information drives policy.
+No equation, thresholds, learning, maintenance cadence or placement was changed.
+Original regular streaming allocations remain stationary; the new unified
+capability was verified separately, without covert conversion.
+
+Capacity is unchanged4GiB/GPU: GPU1 allocated929792B/227 pages, GPU2
+925696B/226 pages; free1048349/1048350 frames. No pressure, fallback or eviction
+occurs. Source retention, pinning and fail-stop remain mandatory. Three original
+lifecycle tests still FAIL/BLOCKED (retirement, repeated migration, recovery).
+Paper far faults/counters, CPU first touch, L3/per-GPU GMMUs, timing fidelity and
+uncached-remote paper semantics remain missing/different. No Phase9 is justified.
+
+Fresh final regression:22 successful groups,3 preserved expected capability
+failures; both full uncached/read-only Go suites PASS, VM/driver/MCCL races PASS,
+all original two-/four-GPU FIR checks PASS. Seven new integrated P8S families
+pass five uncached repetitions plus race; native/PPC/parser cases pass five
+race repetitions. All previous MMU/TLB/allocator, Figure8, maintenance,
+estimator/PPC, replay, shadow and active assertions are preserved. Entire real
+FIR shadow audit/state replay matches. Runtime binary rebuilt identically and
+all snapshotted source/dependency hashes agree.
+
+Reports: [unified contract/test matrix](08S-unified-visibility.md),
+[metrics contract](08S-metrics-contract.md),
+[raw workload outcomes and causal timeline](08S-workload-results.md).
+Evidence: `results/libra/p08s/` (command manifests, frozen source/binary hashes,
+raw captures/timings, lossless compression index and final verification).
+Next proposed task: separately specify/test causal estimate recency and
+maintenance without changing Equation2 or using future counts; later choose
+an explicitly matched unified workload profile. No retirement/unpinning/recovery
+or further phase has been implemented. **STOP after P8S.**
+
+## Historical P8R record before the independent P8S checkpoint
+
 **Latest gate: P8R PARTIAL — overhead and real migration opportunities
 characterized; safe visibility-triggered workload migration remains blocked.
 No net speedup over stock MGPUSim has been demonstrated.**

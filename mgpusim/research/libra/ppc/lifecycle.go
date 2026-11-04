@@ -8,6 +8,30 @@ import (
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
 )
 
+// RecordPhysicalAdmission freezes an already proposed migration while the
+// authentic native operation is active. Counts may retire without canceling
+// that physical operation. It neither changes owner nor confirms completion.
+func (c *Coordinator) RecordPhysicalAdmission(page PageKey, decision, native string, from, to int, cause mmp.Cause) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := c.pages[page]
+	if r == nil || r.Pending == nil || r.Pending.ID != decision || r.Pending.Action != Migrate || r.Pending.From == nil || *r.Pending.From != from || r.Pending.To != to || native == "" {
+		return fmt.Errorf("native admission does not match original proposal")
+	}
+	if r.PhysicalRequest != "" {
+		if r.PhysicalRequest == native {
+			return nil
+		}
+		return fmt.Errorf("conflicting physical admission")
+	}
+	if err := c.order(cause); err != nil {
+		return err
+	}
+	r.PhysicalRequest = native
+	c.last = &cause
+	return nil
+}
+
 // InvalidateMonitor withdraws estimates whose actual local monitor was retired.
 // It creates no replacement count or action and changes no authoritative owner.
 func (c *Coordinator) InvalidateMonitor(t mmp.MonitorToken, cause mmp.Cause) error {
@@ -27,7 +51,7 @@ func (c *Coordinator) InvalidateMonitor(t mmp.MonitorToken, cause mmp.Cause) err
 				changed = true
 			}
 		}
-		if changed && r.Pending != nil {
+		if changed && r.Pending != nil && r.PhysicalRequest == "" {
 			c.cancelPending(r, "retired_local_monitor")
 		}
 	}
@@ -43,6 +67,7 @@ func (c *Coordinator) release(d *Decision) {
 func (c *Coordinator) cancelPending(r *record, why string) {
 	d := r.Pending
 	c.release(d)
+	r.PhysicalRequest = ""
 	c.terminals[d.ID] = terminal{Status: why}
 	r.Pending = nil
 	c.stats.Cancelled++
@@ -96,6 +121,7 @@ func (c *Coordinator) Resolve(o Outcome) (OutcomeResult, error) {
 		}
 	}
 	c.release(d)
+	r.PhysicalRequest = ""
 	switch o.Status {
 	case "success":
 		c.stats.Confirmed++

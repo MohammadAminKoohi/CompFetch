@@ -190,6 +190,7 @@ type PageState struct {
 	Pending                    *Decision
 	Waiting                    []Request
 	Mappings                   map[int]uint64
+	PhysicalRequest            string `json:",omitempty"` // native admission, not a new decision.
 }
 
 // Stats permits conservation checks without treating proposals as migrations.

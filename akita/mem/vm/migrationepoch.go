@@ -145,6 +145,11 @@ func (m *MigrationEpochs) Begin(pid PID, va, dst uint64, request string, now flo
 	if e := t.Validate(); e != nil {
 		return MigrationToken{}, e
 	}
+	if v := m.pt.visibility; v != nil {
+		if e := v.closeEpoch(t); e != nil {
+			return MigrationToken{}, e
+		}
+	}
 	m.serial++
 	m.controlsIssued = false
 	p.IsMigrating = true
@@ -313,6 +318,11 @@ func (m *MigrationEpochs) Finish(t MigrationToken, now float64) (MigrationSnapsh
 		s.Times["failed"] = now
 	}
 	out := s.Clone()
+	if v := m.pt.visibility; v != nil {
+		if e := v.reopenEpoch(out); e != nil {
+			return MigrationSnapshot{}, e
+		}
+	}
 	m.terminal = append(m.terminal, out)
 	m.active = nil
 	return out, nil

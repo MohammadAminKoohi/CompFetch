@@ -61,8 +61,13 @@ func (r Record) Validate() error {
 		if r.Level != nil && *r.Level != "L1" && *r.Level != "L2" {
 			return fmt.Errorf("invalid visibility source TLB level")
 		}
-		if p.Token != nil && (p.Token.Allocation == 0 || p.Token.Mapping != 1) {
+		if p.Token != nil && (p.Token.Allocation == 0 || p.Token.Mapping == 0 || p.Token.Mapping != 1 && (!p.Token.Unified || p.Token.Epoch == 0)) {
 			return fmt.Errorf("missing or unsupported native binding lifetime")
+		}
+		if r.Type != "visibility_failure" {
+			if err := p.ValidateEpochEvidence(r.Time); err != nil {
+				return err
+			}
 		}
 		if p.Requester != uint64(r.GPU) || p.RequestID != r.RequestID {
 			return fmt.Errorf("visibility source correlation")
@@ -84,7 +89,11 @@ func (r Record) Validate() error {
 		if r.Type == "visibility_failure" && (p.Status == "" || p.Missing) {
 			return fmt.Errorf("invalid negative visibility evidence")
 		}
-		if r.Class != "tier1_stationary_demand_visibility_not_paper_far_fault" {
+		expectedClass := "tier1_stationary_demand_visibility_not_paper_far_fault"
+		if p.Token != nil && p.Token.Unified {
+			expectedClass = "tier1_epoch_demand_visibility_not_paper_far_fault"
+		}
+		if r.Class != expectedClass {
 			return fmt.Errorf("incorrect visibility classification")
 		}
 		if p.Token != nil && (r.PhysicalAddress == nil || *r.PhysicalAddress != p.Token.PAddr) {
@@ -281,7 +290,8 @@ func (v *Validator) Process(r Record) error {
 		v.roots[r.RootID] = r
 	} else {
 		root, ok := v.roots[r.RootID]
-		if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN || *root.Write != *r.Write {
+		policyPage := r.Type == "migration_epoch" && r.Migration != nil && r.Migration.ActionID != "" && r.Class == "policy_single_migration_epoch"
+		if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN && !policyPage || *root.Write != *r.Write {
 			return fmt.Errorf("missing or inconsistent originating request")
 		}
 	}
@@ -325,12 +335,17 @@ func (v *Validator) Process(r Record) error {
 	}
 	if r.Type == "visibility_grant" {
 		f, ok := v.visibility[r.Visibility.ServiceID]
-		if !ok || f.RootID != r.RootID || f.RequestID != r.RequestID || *f.Visibility.Token != *r.Visibility.Token {
+		matching := ok && r.Visibility.Token != nil && *f.Visibility.Token == *r.Visibility.Token
+		if ok && r.Visibility.Previous != nil && *f.Visibility.Token == *r.Visibility.Previous && r.Visibility.ValidateEpochEvidence(r.Time) == nil {
+			matching = true
+		}
+		if !matching || f.RootID != r.RootID || f.RequestID != r.RequestID {
 			return fmt.Errorf("visibility grant without matching fault/token")
 		}
 		delete(v.visibility, r.Visibility.ServiceID)
 	}
 	if r.Type == "visibility_failure" {
+		delete(v.visibility, r.Visibility.ServiceID)
 		if _, ok := v.walks[r.RequestID]; !ok && (r.Level == nil || (*r.Level != "L1" && *r.Level != "L2") || r.Visibility.Status != "write_permission") {
 			return fmt.Errorf("negative mapping without walk")
 		}

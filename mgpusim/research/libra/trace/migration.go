@@ -30,7 +30,7 @@ func (c *Collector) observeEpoch(h sim.HookCtx, component string) {
 		return
 	}
 	s := h.Item.(vm.MigrationSnapshot)
-	if s.ActionID != "" {
+	if s.ActionID != "" && !c.cfg.PolicyEpochs {
 		return
 	} // Proactive actions are audited by their native executor, never as demand faults.
 	n, ok := c.resolve(s.Token.RequestID + "_req_out")
@@ -42,7 +42,11 @@ func (c *Collector) observeEpoch(h sim.HookCtx, component string) {
 	n.request = s.Token.RequestID
 	owner, pa := s.Committed.DeviceID, s.Committed.PAddr
 	id := s.Token.RequestID
-	c.emit(n, "migration_epoch", "stock_single_demand_migration_epoch", nil, &owner, nil, &id, &pa, component, s)
+	classification := "stock_single_demand_migration_epoch"
+	if s.ActionID != "" {
+		classification = "policy_single_migration_epoch"
+	}
+	c.emit(n, "migration_epoch", classification, nil, &owner, nil, &id, &pa, component, s)
 }
 
 func validateMigrationRecord(r Record) error {
@@ -69,7 +73,7 @@ func validateMigrationRecord(r Record) error {
 		return fmt.Errorf("epoch record lacks proof")
 	}
 	if s := r.Migration; s != nil {
-		if s.ActionID != "" {
+		if s.ActionID != "" && (r.Type != "migration_epoch" || r.Class != "policy_single_migration_epoch") {
 			return fmt.Errorf("policy epoch cannot be classified as a stock demand event")
 		}
 		if r.Type != "migration_epoch" && r.Type != "migration_trigger" && r.Type != "migration_start" && r.Type != "migration_complete" {
@@ -92,7 +96,7 @@ func validateMigrationRecord(r Record) error {
 		if (r.Type == "migration_trigger" || r.Type == "migration_start") && s.Stage != "admitted" || r.Type == "migration_complete" && s.Stage != "complete" {
 			return fmt.Errorf("wrong migration observation stage")
 		}
-		if r.Type == "migration_epoch" && r.Class != "stock_single_demand_migration_epoch" {
+		if r.Type == "migration_epoch" && r.Class != "stock_single_demand_migration_epoch" && !(s.ActionID != "" && r.Class == "policy_single_migration_epoch") {
 			return fmt.Errorf("incorrect epoch classification")
 		}
 		if r.PhysicalAddress == nil || *r.PhysicalAddress != s.Committed.PAddr {
@@ -126,7 +130,7 @@ func (v *Validator) processEpoch(r Record) error {
 	if v.epochs == nil {
 		v.epochs = map[uint64]Record{}
 	}
-	if r.Type == "migration_start" {
+	if r.Type == "migration_start" || s.ActionID != "" && r.Type == "migration_epoch" && s.Stage == "admitted" {
 		if s.Token.Epoch <= v.lastEpoch || len(v.epochs) != 0 {
 			return fmt.Errorf("duplicate, stale or conflicting native epoch")
 		}

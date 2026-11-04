@@ -15,9 +15,10 @@ import (
 // representatives of successful L1 vector-TLB hits on stationary local pages.
 // The inspector is read-only on the serial simulator event thread.
 type LocalCounterConfig struct {
-	Enabled     bool
-	MaxRequests int
-	Inspect     func(vm.PID, uint64) (vm.Page, vm.MappingIdentity, bool)
+	Enabled        bool
+	MaxRequests    int
+	Inspect        func(vm.PID, uint64) (vm.Page, vm.MappingIdentity, bool)
+	UnifiedBinding func(vm.Page, vm.MappingIdentity) bool // same native visibility authority, optional.
 }
 type LocalCounterStats struct {
 	Hits, Completed, Counted, Unmonitored, LocalReports, Remote, Unproven, Unmatched, Stale, Duplicate, Rebound, Retired uint64
@@ -56,7 +57,7 @@ func NewLocalCounter(c *Connection, cfg LocalCounterConfig) (*LocalCounter, erro
 
 func (x *LocalCounter) current(pid uint64, vpn uint64) (vm.Page, vm.MappingIdentity, bool) {
 	p, b, ok := x.cfg.Inspect(vm.PID(pid), vpn*4096)
-	return p, b, ok && p.Valid && !p.Unified && !p.IsMigrating && p.PageSize == 4096 && p.PID == vm.PID(pid) && p.VAddr == vpn*4096 && b.Allocation > 0 && b.Version > 0
+	return p, b, ok && p.Valid && (!p.Unified || x.cfg.UnifiedBinding != nil && x.cfg.UnifiedBinding(p, b)) && !p.IsMigrating && p.PageSize == 4096 && p.PID == vm.PID(pid) && p.VAddr == vpn*4096 && b.Allocation > 0 && b.Version > 0
 }
 func (x *LocalCounter) stamp(r lt.Record, what string) mmp.Cause {
 	return mmp.Cause{ID: fmt.Sprintf("local-tlb:%d:%s:%s", r.EventID, r.RootID, what), Sequence: r.EventID, TimeS: r.Time}
@@ -191,6 +192,11 @@ func (x *LocalCounter) Process(r lt.Record) error {
 		// own live MMAT way. Never prepopulate unseen future candidate counts.
 		value, proof := x.c.MMP.ReadAccessEstimate(source, way)
 		if value != nil && proof != nil {
+			// A native accepted migration uses frozen admission evidence. Do not
+			// publish a new logical owner before its actual physical receipt.
+			if state, ok := x.c.PPC.Snapshot(ppc.PageKey{PID: uint64(r.PID), VPN: r.VPN}); ok && state.PhysicalRequest != "" {
+				return nil
+			}
 			cause := x.stamp(r, "local_owner_estimate")
 			owner := r.GPU
 			if err = x.c.Owner(ppc.Ownership{Page: ppc.PageKey{PID: uint64(r.PID), VPN: r.VPN}, Owner: &owner, Cause: cause, Evidence: "actual_completed_local_tlb_hit_binding"}); err != nil {

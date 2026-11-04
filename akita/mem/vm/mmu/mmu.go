@@ -85,13 +85,26 @@ func (mmu *MMU) Tick(now sim.VTimeInSec) bool {
 			if req, proof, first := mmu.Visibility.Next(); req != nil {
 				page, _ := mmu.pageTable.Find(req.PID, req.VAddr)
 				if req.PolicyAction != "" {
-					mmu.replyAction(now, req.ID, page, proof.Token, "")
+					fault := ""
+					if proof.Status != "ready_grant" {
+						fault = proof.Status
+						page = vm.Page{}
+					}
+					mmu.replyAction(now, req.ID, page, proof.Token, fault)
 					return true
 				}
 				if first && mmu.NumHooks() > 0 {
 					mmu.InvokeHook(sim.HookCtx{Domain: mmu, Pos: vm.HookVisibilityGrant, Item: vm.VisibilityObservation{Req: req, Proof: proof}})
 				}
-				mmu.topSender.Send(vm.TranslationRspBuilder{}.WithSendTime(now).WithSrc(mmu.topPort).WithDst(req.Src).WithRspTo(req.ID).WithPage(page).WithVisibility(proof.Token).Build())
+				rsp := vm.TranslationRspBuilder{}.WithSendTime(now).WithSrc(mmu.topPort).WithDst(req.Src).WithRspTo(req.ID).WithPage(page).WithVisibility(proof.Token).Build()
+				if proof.Status != "ready_grant" {
+					rsp.Fault = proof.Status
+					rsp.Page = vm.Page{PID: req.PID, VAddr: req.VAddr, PageSize: 4096}
+				} else if page.Unified && mmu.Epochs != nil {
+					_, b, _ := vm.LookupPageBinding(mmu.pageTable, req.PID, req.VAddr)
+					rsp.Mapping = &b
+				}
+				mmu.topSender.Send(rsp)
 				tracing.TraceReqComplete(req, mmu)
 				madeProgress = true
 			}
@@ -139,7 +152,7 @@ func (mmu *MMU) finalizePageWalk(
 	req := mmu.walkingTranslations[walkingIndex].req
 	if mmu.Visibility != nil {
 		p, _, ok := vm.LookupPageBinding(mmu.pageTable, req.PID, req.VAddr)
-		if mmu.Epochs == nil || !ok || !p.Unified {
+		if mmu.Epochs == nil || !ok || !p.Unified || mmu.Visibility.HandlesUnified(req.PID, req.VAddr) {
 			return mmu.finalizeVisibility(now, walkingIndex, req)
 		}
 	}
@@ -200,7 +213,12 @@ func (mmu *MMU) finalizeVisibility(now sim.VTimeInSec, index int, req *vm.Transl
 			}
 		}
 		mmu.Visibility.CompleteReady(req, state == "failure")
-		mmu.topSender.Send(builder.Build())
+		rsp := builder.Build()
+		if state != "failure" && page.Unified && mmu.Epochs != nil {
+			_, b, _ := vm.LookupPageBinding(mmu.pageTable, req.PID, req.VAddr)
+			rsp.Mapping = &b
+		}
+		mmu.topSender.Send(rsp)
 		tracing.TraceReqComplete(req, mmu)
 	}
 	mmu.toRemoveFromPTW = append(mmu.toRemoveFromPTW, index)

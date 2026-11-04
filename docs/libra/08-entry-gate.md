@@ -1,5 +1,38 @@
 # Phase8 entry and activation gates
 
+## Current P8S bounded activation review
+
+**8S VISIBILITY PASS; REAL MIGRATION PERFORMANCE: NO ONLINE MIGRATION.**
+Reviewed P8R checkpoint `63e23a5f75801981c196e1cfd40dba1ef52457cc`; P8S
+is uncommitted. This top review supersedes, without rewriting, the historical
+gates below. P3/P7C/full P8 remain PARTIAL. No full Phase9 is authorized or
+scientifically justified.
+
+| Prerequisite | Implemented and tested now | Still required before broader activation |
+|---|---|---|
+| One original connected policy | Existing P3/MMP/estimator/MMAT/PPC/executor and P6/P7 replay; complete original audit/state parity for clean/dirty/counter/PTE; real FIR shadow parity | Authentic paper far faults/counters/notification costs are absent. Keep Tier-1 and synthetic evidence distinct. |
+| Moving requester visibility | Default-OFF `DemandVisibilityConfig.UnifiedEpochs`: native birth/version/owner/PA/epoch closure at Begin and re-open at Finish; combined TLB proof; real unified CU and kernel demands work | Two GPUs/one active PID/executor, one move/allocation; general concurrent teardown/reuse unsupported. Existing stationary FIR pages remain nonmoving. |
+| Pending and committed owner | Actual original P7C reservation/drain/invalidation/copy/restart/commit, exact4096B, no early grant or PPC success | Incomplete control remains fail-stop; no general cancel/rollback. Native preflight rejection and tested pre-control cleanup only. |
+| Access-count lifecycle | Same modeled local counter retires closed leases/residuals, clears old MMAT known estimate and safely rebinds current native lifetime; late sample ignored | Completed local-hit representative counts are not exact future counts/hardware interrupts. Need separately specified recency/maintenance experiment, fixed before performance runs. |
+| Actual online migration selection | Controlled original-policy positive actions physically complete; a real unified1024 FIR reaches genuine Tier-1 fault/pipeline with unknown-count deferral | Unchanged streaming FIR:98 known comparisons requester≤owner, zero migration proposals. No forced decision or oracle input. Explicitly matched unified allocation profile needed for any later migration benchmark. |
+| Prefetch metrics and benefit | Distinct33/80 prediction,15/16 PTE,0/0 speculative-data N/A,0/65 pages and0/80896 accesses local-data coverage | Active median1406419ns vs stock1404801ns:1618ns slower.372ns gain vs this visibility median is not stock speedup. No migration traffic reduction. |
+| DRAM/capacity | Actual4GiB/GPU unchanged,453 allocated frames, about0.022% utilized; exact free-page conservation in workload | No eviction/oversubscription/fallback. Retained sources consume space if pages migrate. No size experiment or address-layout change performed. |
+| Physical-frame lifetime | All original source frames retained; stale destination/control/grant/mapping checks tested | Tagged retirement test still FAILS: old source physical pull reaches storage. Need complete AT/cache/RDMA/DRAM/PMC lifetime/holder proof before reclaiming. |
+| Repeated migration | Permanent destination pin preserved; one-shot test passes | Tagged second-move capability FAILS. Need safe frame lifetime, complete invalidation/capacity/recovery before rearming; never clear pin alone. |
+| Post-control recovery | Missing ACK never commits or confirms; visibility stays closed | Tagged recovery capability FAILS. Need reviewed cancellation/drain/late-response/restart/rollback protocol; no unsafe retry or frame release. |
+| Baseline and regressions | Full Akita/MGPUSim suites, five repeats/races, Figure8/maintenance/old repairs and FIR2/4 pass | Known simulated ordering variance and untimed CPU/control bookkeeping limit performance fidelity. No scheduler changes or timing tuning. |
+| Paper architecture/evaluation | Stock64CUs/L1+L2/sharedMMU/GPU initialization/network/cache/4KiB preserved | Paper L3/per-GPU GMMUs/CPU first-touch/NVLink/profile/workloads/timed baselines absent; remotely cached reads differ. Separate authorization required. |
+
+Source paths, scope and A–L matrix: [08S-unified-visibility.md](08S-unified-visibility.md).
+Measurements/negative outcomes and exact next task:
+[08S-workload-results.md](08S-workload-results.md).
+Evidence: `results/libra/p08s/`. Next recommendation is a separately reviewed
+causal count-recency/maintenance specification and negative controls; no policy
+tuning or next phase is performed automatically. Retain the three lifecycle
+capability failures.
+
+## Historical P8P gate and preceding prerequisites
+
 **Latest review: P8P BLOCKED.** Native real FIR kernels reach the original
 MMP/PPC/executor but all9 decisions defer for missing requester count evidence;
 no LIBRA physical action or active workload performance result is established.

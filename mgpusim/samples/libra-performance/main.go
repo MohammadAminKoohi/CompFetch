@@ -208,6 +208,7 @@ func commands(q *driver.CommandQueue) []driver.Command {
 }
 func main() {
 	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
+	epochVisibility := flag.Bool("epoch-visibility", false, "P8S opt-in epoch-aware unified visibility; does not convert stationary allocations")
 	streaming := flag.Bool("stream", false, "fixed P8Q streaming FIR:65536 floats,1024-float tiles, striped initial input placement")
 	capture := flag.Bool("capture", true, "write full representative traces/ledgers; false retains assertions, action audit and metrics")
 	out := flag.String("out", "", "fresh result directory")
@@ -217,10 +218,10 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
-	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled"} {
+	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
 	require(allowed[*mode] && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)) && *out != "", "invalid pilot configuration")
@@ -316,29 +317,33 @@ func main() {
 		}
 		queues = append(queues, q)
 	}
-	countMode := *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
+	countMode := *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
 	countOn := countMode && *mode != "counter-disabled"
 	visibility := countMode || *mode == "visibility" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	policyOn := countMode || *mode == "shadow" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	proxy := *mode == "proxy-shadow" || *mode == "proxy-pte"
-	activeOn := *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled" || *mode == "native" || *mode == "proxy-pte"
+	activeOn := *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled" || *mode == "native" || *mode == "proxy-pte"
 	var registrations []vm.VisibilityToken
 	if visibility {
 		visibilityConfig := vm.DefaultDemandVisibilityConfig(2)
+		visibilityConfig.UnifiedEpochs = *epochVisibility
 		if *streaming {
 			visibilityConfig.MaxPages = 512
 		}
 		must(p.EnableDemandVisibility(visibilityConfig))
+		if *epochVisibility {
+			must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)))
+		}
 		for va := uint64(4096); va <= maxVA; va += 4096 {
 			page, _, ok := d.InspectBinding(pid, va)
-			if ok && !page.Unified {
+			if ok && (!page.Unified || *epochVisibility) {
 				t, e := p.DemandVisibility.RegisterPage(pid, va, true)
 				must(e)
 				registrations = append(registrations, t)
 			}
 		}
 	}
-	if visibility || *unified {
+	if (visibility || *unified) && p.MigrationEpochs == nil {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)))
 	}
 	var conn *pipeline.Connection
@@ -366,7 +371,7 @@ func main() {
 		enc := json.NewEncoder(pol.z)
 		conn, e = pipeline.New(predictor, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: proxy}, ec, pc, func(a pipeline.Audit) error { return enc.Encode(a) })
 		must(e)
-		counter, e = pipeline.NewLocalCounter(conn, pipeline.LocalCounterConfig{Enabled: countOn, MaxRequests: 200000, Inspect: d.InspectBinding})
+		counter, e = pipeline.NewLocalCounter(conn, pipeline.LocalCounterConfig{Enabled: countOn, MaxRequests: 200000, Inspect: d.InspectBinding, UnifiedBinding: p.DemandVisibility.CommittedBinding})
 		must(e)
 		if activeOn {
 			act = output(*out, "actions")
@@ -374,7 +379,7 @@ func main() {
 			if *streaming {
 				maxOrigins = 750000
 			}
-			executor, e = active.Attach(p, conn, active.Config{Enabled: true, PID: pid, MaxActions: 128, MaxObservations: maxOrigins, Audit: act.z})
+			executor, e = active.Attach(p, conn, active.Config{Enabled: true, AllowMigration: *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: 128, MaxObservations: maxOrigins, Audit: act.z})
 			must(e)
 		}
 		for gpu := 1; gpu <= 2; gpu++ {
@@ -447,7 +452,7 @@ func main() {
 			maxRecords = 1000000
 		}
 		liveValidator := lt.NewValidator()
-		collector, e = lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: countMode, MaxRecords: maxRecords, MaxLinks: 3000000, Writer: writer, OnRecord: func(r lt.Record) error {
+		collector, e = lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: countMode, PolicyEpochs: *epochVisibility, MaxRecords: maxRecords, MaxLinks: 3000000, Writer: writer, OnRecord: func(r lt.Record) error {
 			if err := liveValidator.Process(r); err != nil {
 				return err
 			}
@@ -479,7 +484,7 @@ func main() {
 			}
 		}
 	}
-	write(*out, "config.json", map[string]interface{}{"mode": *mode, "length": *size, "taps": 16, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": 16, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	write(*out, "workload.json", map[string]interface{}{"streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": "completed_L1_vector_TLB_hit_representatives", "counter_interrupt_latency_modeled": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
@@ -674,6 +679,17 @@ func main() {
 	if counter != nil {
 		report["modeled_counter"] = counter.Snapshot()
 	}
+	resident := map[uint64]uint64{}
+	for _, x := range initial {
+		resident[x.Page.DeviceID] += x.Page.PageSize
+	}
+	free := map[int]uint64{}
+	for _, gpu := range []int{1, 2} {
+		n, ok := d.AvailablePages(gpu)
+		require(ok, "capacity unknown")
+		free[gpu] = n
+	}
+	report["dram_capacity"] = map[string]interface{}{"per_gpu_bytes": uint64(4) * 1024 * 1024 * 1024, "initial_allocated_bytes_by_gpu": resident, "final_available_pages": free, "source_frames_reclaimed": false, "capacity_changed": false}
 	report["cu_replayed_attempts"] = replayed
 	report["operation_uses"] = operationUses
 	report["full_trace_saved"] = *capture

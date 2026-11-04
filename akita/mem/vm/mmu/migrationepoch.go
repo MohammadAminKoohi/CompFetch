@@ -125,6 +125,9 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 	m.isDoingMigration = true
 	m.epochRequestPending = r
 	m.migrationQueue = append(m.migrationQueue[:index], m.migrationQueue[index+1:]...)
+	if m.NumHooks() > 0 && q.PolicyAction != "" {
+		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: *m.Epochs.Active()})
+	}
 	m.tryEpochRequest(now)
 	return true
 }
@@ -176,6 +179,9 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 		return false
 	}
 	t.page = s.Committed
+	if m.NumHooks() > 0 && t.req.PolicyAction != "" {
+		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: s})
+	}
 	if r.Fault != "" {
 		if m.NumHooks() > 0 && t.req.PolicyAction == "" {
 			m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: s})
