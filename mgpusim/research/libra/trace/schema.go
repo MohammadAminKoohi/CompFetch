@@ -53,6 +53,9 @@ func (r Record) Validate() error {
 	if r.SchemaVersion != 3 && (r.Migration != nil || r.Mapping != nil || r.Fault != nil) {
 		return fmt.Errorf("native epoch evidence requires schema3")
 	}
+	if r.Type == "demand_complete" && r.Class == "cu_memory_fault_retrieved" && (r.SchemaVersion != 3 || r.Fault == nil) {
+		return fmt.Errorf("failed CU terminal lacks native failure evidence")
+	}
 	if e := validateMigrationRecord(r); e != nil {
 		return e
 	}
@@ -296,7 +299,8 @@ func (v *Validator) Process(r Record) error {
 		}
 	}
 	if r.Type == "demand_complete" {
-		if r.RequestID != r.RootID || r.Class != "cu_memory_response_retrieved" || v.completed[r.RootID] {
+		terminal := r.Class == "cu_memory_response_retrieved" && r.Fault == nil || r.Class == "cu_memory_fault_retrieved" && r.Fault != nil
+		if r.RequestID != r.RootID || !terminal || v.completed[r.RootID] {
 			return fmt.Errorf("duplicate or uncorrelated CU completion")
 		}
 		v.completed[r.RootID] = true

@@ -66,6 +66,10 @@ func validateMigrationRecord(r Record) error {
 		if r.Fault == nil || *r.Fault == "" || r.Class != "epoch_demand_translation_failure" || r.OwnerAfter != nil || r.PhysicalAddress != nil {
 			return fmt.Errorf("invalid native negative translation")
 		}
+	} else if r.Type == "demand_complete" && r.Class == "cu_memory_fault_retrieved" {
+		if r.Fault == nil || *r.Fault == "" || r.OwnerAfter != nil || r.PhysicalAddress != nil {
+			return fmt.Errorf("invalid failed CU terminal")
+		}
 	} else if r.Fault != nil {
 		return fmt.Errorf("failure field on nonfailure record")
 	}

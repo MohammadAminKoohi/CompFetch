@@ -228,7 +228,7 @@ func (e *Estimator) Observe(o Observation) (Result, error) {
 	if err := o.Cause.Validate(); err != nil {
 		return reject(err)
 	}
-	if o.Label == mmp.Tier1LocalTLB && (o.Lifetime == nil || o.Lifetime.Allocation == 0 || o.Lifetime.Mapping == 0) {
+	if o.Label.NativeLocal() && (o.Lifetime == nil || o.Lifetime.Allocation == 0 || o.Lifetime.Mapping == 0) {
 		return reject(fmt.Errorf("modeled local count lacks native lifetime"))
 	}
 	if !e.gpu(o.Page.GPU) || o.Page.PID == 0 || o.Page.VPN > e.cfg.MaxVPN || o.Origin.GPU != o.Page.GPU || o.Origin.PID != o.Page.PID || o.Origin.CU < 0 || o.Origin.CU >= e.cfg.CUs || o.Delta == 0 || o.Delta > e.cfg.MaxDelta || o.Label != e.cfg.Label {
@@ -307,7 +307,7 @@ func (e *Estimator) matches(t mmp.MonitorToken, o Observation) bool {
 	if t.PID != o.Page.PID || t.GPU != o.Page.GPU || t.VPN != o.Page.VPN {
 		return false
 	}
-	if o.Label != mmp.Tier1LocalTLB {
+	if !o.Label.NativeLocal() {
 		return true
 	} // Existing explicit P5 proxy fanout.
 	return t.Source == o.Origin && o.Lifetime != nil && t.Allocation == o.Lifetime.Allocation && t.Mapping == o.Lifetime.Mapping

@@ -154,3 +154,43 @@ func TestParserProtocol(t *testing.T) {
 		t.Fatalf("accepted mismatched source port: %v", e)
 	}
 }
+
+func TestP8VStrictFailedCUCompletion(t *testing.T) {
+	root := valid()
+	done := root
+	done.SchemaVersion = 3
+	done.EventID = 2
+	done.Type = "demand_complete"
+	done.Class = "cu_memory_fault_retrieved"
+	reason := "write_permission"
+	done.Fault = &reason
+	if err := Read(bytes.NewReader(append(encoded(root), encoded(done)...)), nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, which := range []string{"no_reason", "empty_reason", "legacy", "successful_class", "wrong_root", "duplicate"} {
+		t.Run(which, func(t *testing.T) {
+			r := done
+			switch which {
+			case "no_reason":
+				r.Fault = nil
+			case "empty_reason":
+				v := ""
+				r.Fault = &v
+			case "legacy":
+				r.SchemaVersion = 1
+			case "successful_class":
+				r.Class = "cu_memory_response_retrieved"
+			case "wrong_root":
+				r.RootID = "other"
+			}
+			raw := append(encoded(root), encoded(r)...)
+			if which == "duplicate" {
+				r.EventID = 3
+				raw = append(raw, encoded(r)...)
+			}
+			if Read(bytes.NewReader(raw), nil) == nil {
+				t.Fatal("invalid failed terminal accepted", which)
+			}
+		})
+	}
+}

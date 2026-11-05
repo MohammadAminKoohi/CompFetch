@@ -1,6 +1,31 @@
-# Phase8 entry and activation gates
+# Phase 8 entry and activation gates
 
-## Current P8U bounded experimental gate
+## Current P8V bounded gate
+
+**P8V ACTIVE DATA-PREFETCH PASS. Performance: SLOWER. Full Phase 8 and
+historical P3/P7C remain PARTIAL; full Phase 9 is not authorized or justified.**
+Reviewed U checkpoint/current HEAD `25bf9dcca65c5d95e37eb49bf4b02378e3cb520b`;
+V changes are uncommitted. This table supersedes the historical activation
+reviews below without rewriting their results.
+
+| Gate | Actually implemented / validated | Remaining limit / next step |
+| --- | --- | --- |
+| Causal local evidence | Existing counter joins successful native-local L1 hits/misses/merges, default-OFF separate label; all 2048 producer roots proven; no remote/fault/stale/duplicate units | MMAT monitoring remains selective; missing per-CU learned way remains unknown. Modeled coalesced CU roots are not paper hardware counters/future per-page counts. |
+| Original online policy/executor | Real kernel→original P3/MMP/estimator/MMAT/PPC/executor;34 active proposals, 31 native copies, 2 rejected before control, 1 cancelled before issue | No fabricated trigger/count/proposal or fallback action. Pre-issue native monitor proof now covers both labels. Still two-GPU/one-PID/one-shot scope. |
+| Useful real data prefetch | 14 correct speculative 4096 B completions; all later/timely local; data accuracy 14/14 and timely page/access coverage 43.75%; RDMA 8192→256 relative visibility |17 initiating copies excluded from prefetch metrics; stock demand-migrates32 pages and has 0 RDMA. Candidate accuracy 17/63, not100%. |
+| Performance |100 matched correct runs, frozen 877 Go files/binary, all raw times. Combined median 1932485 ns vs stock1914507 and visibility1843355 |0.939% slower than stock, 4.835% slower than visibility. Next single task: measured migration control critical path and true marginal remote-demand benefit/cost calibration on unchanged work; no equation/architecture tuning without review. |
+| Original connected evidence | Six exact complete live/replay audit and full-state equalities, five real-kernel repetitions, actual active race binary, full Akita/MGPUSim/FIR correctness | Untimed counter/owner/PPC callbacks and known timing/order variability limit performance fidelity. PTE-only accuracy is separate (control 15/18), never local data. |
+| Baseline/profiles | Counter expansion defaultfalse; old hit-only U whole-audit parity; no Akita/dependency/scheduler/native protocol/latency changes. Existing32MiB quota/reduced-link profiles and tests retained | No capacity pressure here; default upper-aperture routing defect still FAIL/BLOCKED near full allocation. No V capacity/bandwidth search. |
+| Lifetime/recovery | Original sources retained, permanent pins, closed grants/epochs and fail-stop preserved; three original capability failures rerun | No frame retirement/reuse, repeated movement or post-control recovery. Do not remove guards or infer those capabilities from a one-shot PASS. |
+| Paper reproduction | Authenticated Tier-1 visibility faults, real counters derived from observed lookup/completion roots, original algorithm | Paper far faults/counter interrupts/L3/per-GPU GMMUs/CPU first-touch/NVLink/matched workloads absent. Historical P3 stays PARTIAL. |
+
+Reports: [counter semantics](08V-local-lookup-counter.md),
+[actual handoff, native timing, complete test/raw timing results](08V-first-active-handoff.md).
+Evidence `results/libra/p08v/validation-summary.json` and `analysis/`.
+STOP after V; no automatic Phase 9, reclamation, unpinning or recovery work.
+
+## Historical P8U bounded experimental gate
+
 
 **P8U PARTIAL.** Reviewed P8T checkpoint/current HEAD
 `40713b641fee436f86e77eef7e43b4a156bd992e`; U is uncommitted.

@@ -28,11 +28,16 @@ const (
 	SyntheticThreshold EvidenceLabel = "synthetic_counter_threshold"
 	Tier1DemandProxy   EvidenceLabel = "tier1_observed_demand_proxy"
 	Tier1LocalTLB      EvidenceLabel = "tier1_modeled_local_tlb_counter"
+	Tier1LocalLookups  EvidenceLabel = "tier1_modeled_local_l1_lookup_counter_v1"
 )
 
 func (l EvidenceLabel) Valid() bool {
-	return l == SyntheticThreshold || l == Tier1DemandProxy || l == Tier1LocalTLB
+	return l == SyntheticThreshold || l == Tier1DemandProxy || l.NativeLocal()
 }
+
+// NativeLocal requires source-isolated, generation-bound local completion proof.
+// Hit-only and expanded lookup evidence retain distinct provenance labels.
+func (l EvidenceLabel) NativeLocal() bool { return l == Tier1LocalTLB || l == Tier1LocalLookups }
 
 // PageLifetime is native allocation/mapping identity, independent of VM types.
 // Zero denotes unavailable identity, never a current native counter lease.
@@ -214,7 +219,7 @@ func (p *Predictor) validateAccessUpdate(u AccessUpdate) (string, error) {
 	if !u.Label.Valid() || (u.Kind != Increment && u.Kind != Age && u.Kind != Invalidate) || (u.Kind == Increment && (u.Delta == 0 || u.Shift != 0)) || (u.Kind != Increment && u.Delta != 0) || u.Shift > 63 {
 		return "rejected", fmt.Errorf("invalid access update")
 	}
-	if u.Label == Tier1LocalTLB && u.Kind == Increment && (u.Token.Allocation == 0 || u.Token.Mapping == 0) {
+	if u.Label.NativeLocal() && u.Kind == Increment && (u.Token.Allocation == 0 || u.Token.Mapping == 0) {
 		return "rejected", fmt.Errorf("modeled counter requires native page lifetime")
 	}
 	if old, ok := p.monitorUpdates[u.Cause.ID]; ok {

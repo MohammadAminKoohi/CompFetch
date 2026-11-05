@@ -1,6 +1,60 @@
 # LIBRA status
 
-**Latest gate: P8U PARTIAL — real shared-page kernel and experimental profiles
+## Current P8V
+
+**P8V ACTIVE DATA-PREFETCH PASS — bounded Tier-1 causal lookup evidence and
+real online data migration validated. Performance: SLOWER; no LIBRA speedup.**
+
+Branch `LIBRA`, reviewed U checkpoint/current HEAD
+`25bf9dcca65c5d95e37eb49bf4b02378e3cb520b` (parent
+`40713b641fee436f86e77eef7e43b4a156bd992e`). Independent U review matched 26
+intended source hashes/1124 evidence hashes, identical rebuilt binary and 42
+reanalysis files; fresh full suites/FIR/native/race checks passed before that
+27-file intended-source/test/doc checkpoint. No bulk data/archive was committed.
+V is uncommitted. Unrelated pre-existing changes and all old evidence remain.
+Historical P3, P7C and full Phase 8 stay PARTIAL.
+
+| V requirement | Verified result |
+| --- | --- |
+| Correct lookup population | Default-OFF, separately labeled extension of existing LocalCounter. Original 2048 producer writes =128 L1 misses+1920 merges+0 hits; all 2048 correlate once to successful native-local completions. All local shadow roots 28672 =22284 hits+448 misses+5940 merges. Remote 8192 excluded. |
+| Original MMAT/estimator evidence | Lookup-time native monitor generation, no backfill of pre-monitor roots, success/current-owner/birth/mapping proof. Existing monitors admit 1263 units with 1164 sampled+99 residual, not every eligible lookup. No-monitor/unmonitored remain explicit; unknown is never zero. All 32 producer pages obtain valid owner-way reports (typically 12); estimates are not exact future page counts. |
+| Existing original online policy | Real ISA events→P3→existing MMAT/MMP→estimator→original PPC→executor. Primary shadow 35 migration proposals; active 34, of which 31 physically complete, 2 native pre-control failures and 1 pre-issue cancellation. No synthetic trigger/count/decision. |
+| Actual native copy and commit | Each 4096 B/64 chunks, 31 pages/126976 B/1984 pulls total. One move/page; source retained, final pin preserved, ownership commit only after synchronization, original IDs and native generations/epochs retained, PPC confirms only after real completion. |
+| Useful speculative data | 14 speculative completions, all timely and later local: data accuracy 14/14=100%; timely local-data coverage 14/32 pages and 3584/8192 accesses=43.75%. Prediction accuracy 17/63=26.98%. 17 initiating-demand copies are not data prefetches. |
+| Traffic / baselines | Matched visibility RDMA 8192/524288 B→active 256/16384 B. Stock already demand-migrates32 pages/131072 B and has 0 demand RDMA. Visibility's baseline change is not a LIBRA speedup. |
+| Negative control | Historical owner reuse retains owner 140 vs requester 60; no LIBRA migration in any repetition. Original PTE path 35 completions, 18 proactive/15 used+timely/3 unused; PTE accuracy 15/18. This is not a concurrent/future-owner-sharing proof. |
+| Counter-admission correctness fixes | Actual failed AccessFaultRsp now explicitly classified and excluded; executor rechecks native monitor lifetime for both evidence labels. Original failing tests preserved and pass after fixes; no migration protocol/timing change. |
+| Replay / preservation | Six complete authoritative streams match every audit row/SHA and full MMAT/PPC/counter/estimator/stream state. Archived old hit-only U audit still matches. No alternative predictor, estimator, PPC or replay engine. |
+| Regressions | Full Akita 29/MGPUSim 34 test packages PASS. New counter/monitor/parser/pipeline race repetitions, five real-kernel test repetitions, actual race-instrumented active executable, native old tests and FIR 2/4×5 PASS. Three lifecycle capability tests still FAIL/BLOCKED; upper-default-aperture diagnostic still FAIL/BLOCKED. |
+
+All 100 matched final runs have equal initial mappings/output hashes within each
+workload, frozen 877 module Go files and one executable. Primary combined raw ns:
+`1932485,1932487,1932485,1932529,1931059`, median 1932485. Stock median 1914507;
+visibility median 1843355. Combined is 17978 ns (0.939%) slower than stock and
+89130 ns (4.835%) slower than visibility. Migration-only median 1931117 also
+loses to both. Native serialized occupancy 149044 ns and mandatory copy-halt
+subwindows 36659 ns are measured diagnostics, not summed critical-path savings.
+
+All raw timings, native histories, complete representative traces and commands
+are in `results/libra/p08v/`; final cohort `workload-verified/`, analysis
+`analysis/`, test commands `final-regressions/commands.json`, compact gate
+`validation-summary.json`. Preliminary `workload-final/` was stopped when review
+found the missing new-label executor guard; it is preserved and excluded from
+final timing results. No unsupported recovery was used to obtain the result.
+
+Reports: [counter contract and source inventory](08V-local-lookup-counter.md),
+[actual native operations, every raw time and tests](08V-first-active-handoff.md).
+The single recommended next task is critical-path migration/remote-benefit
+profiling and calibration on the unchanged workload, keeping Equation 2 fixed
+until evidence supports a separately reviewed change. 32 MiB/reduced-link profiles
+remain available/unchanged; no profile tuning, reclamation, unpinning, repeated
+migration, post-control recovery, new scheduler/cache/hardware or Phase 9 work.
+STOP after V. A data-prefetch mechanism PASS does not establish paper fidelity
+or justify full Phase 9.
+
+## Historical P8U report
+
+**Historical gate: P8U PARTIAL — real shared-page kernel and experimental profiles
 validated; no online LIBRA data migration or attributable data-prefetch speedup.**
 
 Branch `LIBRA`, reviewed P8T checkpoint/current HEAD

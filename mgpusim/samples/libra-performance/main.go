@@ -223,6 +223,7 @@ func wireBytes(n int) uint64 {
 	return uint64((n + 63) / 64 * 64)
 }
 func main() {
+	counterLookups := flag.Bool("counter-lookups", false, "P8V opt-in completed local L1 hit/miss/merge lookup evidence; default retains hit-only")
 	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
 	shared := flag.Bool("shared-handoff", false, "P8U fixed real shared unified-page kernel profile")
 	ownerContinues := flag.Bool("owner-continues", false, "P8U fixed owner-dominant negative control")
@@ -240,7 +241,7 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -357,6 +358,7 @@ func main() {
 	}
 	countMode := *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
 	countOn := countMode && *mode != "counter-disabled"
+	require(!*counterLookups || countMode, "expanded evidence requires existing modeled-counter mode")
 	visibility := countMode || *mode == "visibility" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	policyOn := countMode || *mode == "shadow" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	proxy := *mode == "proxy-shadow" || *mode == "proxy-pte"
@@ -405,6 +407,9 @@ func main() {
 		}
 		if countMode {
 			ec.Label = mmp.Tier1LocalTLB
+			if *counterLookups {
+				ec.Label = mmp.Tier1LocalLookups
+			}
 		}
 		pc := ppc.DefaultConfig()
 		pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: *remote, Unit: "ns"}, Migration: ppc.Duration{Value: *migration, Unit: "ns"}, Evidence: "p08p_separate_calibration; sensitivity_parameters_not_paper"}
@@ -412,7 +417,7 @@ func main() {
 		enc := json.NewEncoder(pol.z)
 		conn, e = pipeline.New(predictor, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: proxy}, ec, pc, func(a pipeline.Audit) error { return enc.Encode(a) })
 		must(e)
-		counter, e = pipeline.NewLocalCounter(conn, pipeline.LocalCounterConfig{Enabled: countOn, MaxRequests: 200000, Inspect: d.InspectBinding, UnifiedBinding: p.DemandVisibility.CommittedBinding})
+		counter, e = pipeline.NewLocalCounter(conn, pipeline.LocalCounterConfig{IncludeMissesAndMerges: *counterLookups, Enabled: countOn, MaxRequests: 200000, Inspect: d.InspectBinding, UnifiedBinding: p.DemandVisibility.CommittedBinding})
 		must(e)
 		if activeOn {
 			act = output(*out, "actions")
@@ -535,8 +540,12 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
-	write(*out, "workload.json", map[string]interface{}{"real_shared_kernel": *shared, "kernel_count": len(parked), "streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": "completed_L1_vector_TLB_hit_representatives", "counter_interrupt_latency_modeled": false})
+	write(*out, "config.json", map[string]interface{}{"counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	population := "completed_L1_vector_TLB_hit_representatives"
+	if *counterLookups {
+		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
+	}
+	write(*out, "workload.json", map[string]interface{}{"real_shared_kernel": *shared, "kernel_count": len(parked), "streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": population, "counter_interrupt_latency_modeled": false})
 	write(*out, "maintenance.json", map[string]interface{}{"period_ns": *maintenanceNS, "scope": *maintenanceScope, "delivery": "before actual P3 record at or after deadline", "simulated_control_latency": false, "paper_period_known": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
@@ -780,6 +789,40 @@ func main() {
 		report["stream"] = stream.Summary()
 		report["estimator"] = conn.Estimator.Snapshot()
 		report["ppc"] = conn.PPC.SnapshotStats()
+		var states []mmp.CUState
+		for gpu := 1; gpu <= 2; gpu++ {
+			for cu := 0; cu < 64; cu++ {
+				if state, ok := conn.MMP.Snapshot(mmp.Source{GPU: gpu, CU: cu, PID: uint64(pid)}); ok {
+					states = append(states, state)
+				}
+			}
+		}
+		report["mmat_state"] = states
+		keys := map[ppc.PageKey]bool{}
+		for _, v := range initial {
+			keys[ppc.PageKey{PID: uint64(pid), VPN: v.Page.VAddr / 4096}] = true
+		}
+		for _, h := range handoffs {
+			if h.Batch != nil {
+				for _, d := range h.Batch.Entries {
+					keys[d.Request.Page] = true
+				}
+			}
+		}
+		var ordered []ppc.PageKey
+		for k := range keys {
+			ordered = append(ordered, k)
+		}
+		sort.Slice(ordered, func(i, j int) bool {
+			return ordered[i].PID < ordered[j].PID || ordered[i].PID == ordered[j].PID && ordered[i].VPN < ordered[j].VPN
+		})
+		var pageStates []ppc.PageState
+		for _, k := range ordered {
+			if state, ok := conn.PPC.Snapshot(k); ok {
+				pageStates = append(pageStates, state)
+			}
+		}
+		report["ppc_page_state"] = pageStates
 	}
 	if executor != nil {
 		report["executor"] = executor.Stats()

@@ -119,7 +119,11 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 								return
 							}
 							n.request, n.va = rsp.GetRspTo(), n.origin.va
-							c.emit(n, "demand_complete", "cu_memory_response_retrieved", nil, nil, nil, nil, nil, originPort.Name())
+							if fault, failed := rsp.(*mem.AccessFaultRsp); failed {
+								c.emit(n, "demand_complete", "cu_memory_fault_retrieved", nil, nil, nil, nil, nil, originPort.Name(), fault.Fault)
+							} else {
+								c.emit(n, "demand_complete", "cu_memory_response_retrieved", nil, nil, nil, nil, nil, originPort.Name())
+							}
 						}
 						return
 					}

@@ -289,7 +289,7 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 		proofs = append(proofs, op.decision.UsedSourceEvidence.Monitor)
 	}
 	for _, proof := range proofs {
-		if proof != nil && proof.Label == mmp.Tier1LocalTLB {
+		if proof != nil && proof.Label.NativeLocal() {
 			t := proof.Token
 			page, identity, ok := x.p.Driver.InspectBinding(vm.PID(t.PID), t.VPN*4096)
 			if !x.c.MMP.MonitorValid(t) || !ok || !page.Valid || page.IsMigrating || page.DeviceID != uint64(t.GPU) || identity.Allocation != t.Allocation || identity.Version != t.Mapping {
