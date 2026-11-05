@@ -1,6 +1,31 @@
 # Phase8 entry and activation gates
 
-## Current P8S bounded activation review
+## Current P8U bounded experimental gate
+
+**P8U PARTIAL.** Reviewed P8T checkpoint/current HEAD
+`40713b641fee436f86e77eef7e43b4a156bd992e`; U is uncommitted.
+This review supersedes the historical activation tables below. P3, P7C and
+full Phase8 stay PARTIAL. No full Phase9 or unrestricted migration is justified.
+
+| Prerequisite | Implemented / actually validated | Remaining gate / smallest next task |
+| --- | --- | --- |
+| Real shared unified kernel | Fixed producer/consumer with actual GPU requests, authentic CU/GPU/PID and current native birth/version;96 matched correct processes, all page state/completions/traffic checked | No real PPC data migration selected. Extra owner sweeps are a historical-reuse control, not concurrent post-trigger sharing. |
+| Original connected LIBRA | Same P3/MMP/estimator/MMAT/PPC/executor; negative35 timed mapping completions,18 proactive,15 used/timely; three complete shadow live/replay equalities | GPU1 first-touch writes yield no L1-hit counter samples; source remains unknown in primary. Specify causal completed-local miss/merge coverage in existing `research/libra/pipeline/localcounter.go`; prove GPU/CU/PID/lifetime/generation and exactly-once replay before enabling. Do not invent counts. |
+| Native one-shot migration | Four-profile original controlled CU/policy tests complete4096B, reject stale grants, preserve data/source retention/pinning/capacity and replay | Synthetic-trigger positive fixture is not a kernel-selected migration. Real-kernel active epoch migration remains unverified until actual policy selection occurs. Three broader lifecycle capability failures persist. |
+| Capacity sensitivity | Explicit32MiB GPU allocatable quota,8192 frames, independent GPU/CPU bookkeeping, regular/buddy/OOM/Free/native boundary and retained-source accounting PASS |4GiB HBM/address/TLB geometry unchanged; not a physical32MiB timing model. No pressure in current workload. Existing full4GiB upper-frame4KiB routing bias remains separately BLOCKED; fix CPU reservation/device-aperture alignment only under reviewed default-PA change before near-full experiments. |
+| Network sensitivity | Existing PCIe connector uses explicit default-OFF rate-limited channels;64B/4KiB/burst and native RDMA/PMC prove real slowdown and half steady throughput | Whole fabric including DMA/control is limited, not NVLink or a new QoS network. Original370/4648ns policy costs remain frozen assumptions. Recalibration/fidelity is needed before any later general performance interpretation. |
+| Accuracy / coverage / runtime | Unique future-use candidates, all proactive/unused PTEs, speculative data and timely local-data coverage separately reconciled. All raw times retained | Zero speculative data copies; accuracyN/A and coverage0/32,0/8192. Visibility-only savings over stock are not LIBRA data speedup. Small PTE timing change competes with observed order variation and untimed host control costs. |
+| Baseline preservation | Original ideal/4GiB settings default, deterministic parity, complete module suites, repeated native/VM/driver races and FIR2/4 CPU checks PASS | Existing same-time ordering uncertainty remains; no scheduler/cache change. Active Transpose version2 proof extension deferred with original guard intact. |
+| Safe lifetime / paper fidelity | One move/allocation, retained source, permanent pinning, fail-stop and original lifecycle diagnostics preserved | No frame retirement/reuse, repeated movement or post-control recovery. Paper faults/counters/L3/per-GPU GMMUs/CPU first-touch/NVLink/workload-matched evaluation remain absent. Separate authorization and tests required. |
+
+Details: [08U-real-shared-workload.md](08U-real-shared-workload.md),
+[08U-capacity-link-profile.md](08U-capacity-link-profile.md),
+[08U-accuracy-coverage-performance.md](08U-accuracy-coverage-performance.md).
+Evidence and exact commands: `results/libra/p08u/`. Stop for U review; do not
+bundle further architectural repairs or tune the policy to force migration.
+
+
+## Historical P8S bounded activation review
 
 **8S VISIBILITY PASS; REAL MIGRATION PERFORMANCE: NO ONLINE MIGRATION.**
 Reviewed P8R checkpoint `63e23a5f75801981c196e1cfd40dba1ef52457cc`; P8S

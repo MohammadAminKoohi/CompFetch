@@ -12,7 +12,8 @@ func newDeviceBuddyMemoryState(log2pagesize uint64) DeviceMemoryState {
 
 // A deviceBuddyMemoryState implements DeviceMemoryState as a buddy allocator
 type deviceBuddyMemoryState struct {
-	initFlag bool
+	allocatableSize uint64
+	initFlag        bool
 
 	log2PageSize   uint64
 	initialAddress uint64
@@ -41,6 +42,15 @@ func (bms *deviceBuddyMemoryState) getInitialAddress() uint64 {
 
 func (bms *deviceBuddyMemoryState) setStorageSize(size uint64) {
 	bms.storageSize = size
+	bms.configureFreeList(size)
+}
+
+func (bms *deviceBuddyMemoryState) setAllocatableSize(size uint64) {
+	bms.allocatableSize = size
+	bms.configureFreeList(size)
+}
+
+func (bms *deviceBuddyMemoryState) configureFreeList(size uint64) {
 	var order int
 	for order = int(bms.log2PageSize); (1 << order) < size; order++ {
 	}
@@ -155,6 +165,9 @@ func (bms *deviceBuddyMemoryState) indexInLevelOf(ptr uint64, level int) uint64 
 }
 
 func (bms *deviceBuddyMemoryState) sizeOfLevel(level int) uint64 {
+	if bms.allocatableSize != 0 {
+		return bms.allocatableSize / (1 << level)
+	}
 	return bms.storageSize / (1 << level)
 }
 

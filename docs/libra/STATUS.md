@@ -1,6 +1,74 @@
 # LIBRA status
 
-**Latest gate: P8T PARTIAL — paper-scoped maintenance and causal count
+**Latest gate: P8U PARTIAL — real shared-page kernel and experimental profiles
+validated; no online LIBRA data migration or attributable data-prefetch speedup.**
+
+Branch `LIBRA`, reviewed P8T checkpoint/current HEAD
+`40713b641fee436f86e77eef7e43b4a156bd992e` (parent
+`3501640c960a095df5028c82fea05ea7a35c9c7b`). All1391 P8T evidence hashes and
+intended source hashes were checked; fresh full suites, focused regressions,
+original FIR2/4 and the three blocked lifecycle cases preceded the checkpoint.
+P8U is uncommitted. Historical P3, P7C and full Phase8 remain PARTIAL.
+
+| P8U objective | Evidence / result |
+| --- | --- |
+| Native shared GPU kernel and original decision path | PASS for correctness and authentic connection: fixed32-page unified producer/consumer, actual FIR ISA, no synthetic trigger/count/decision. Primary32 Tier-1 faults,129 vector L2 learning misses,32 known-estimate predictions. Migration objective PARTIAL:92 missing-source deferrals,65 local no-ops, zero physical actions. |
+| 32MiB capacity profile | PASS for8192-frame GPU quota, regular/buddy/PID/OOM rollback/Free/native boundary/migration accounting. Original4GiB apertures, global backing, HBM geometry and TLB reach unchanged. Existing full4GiB upper-aperture routing defect separately FAIL/BLOCKED; all used pilot/quota frames route correctly. |
+| Actual reduced bandwidth | PASS. Nominal bandwidth alone has no effect; existing serialized channels at4 cycles/64B flit reduce isolated steady payload throughput16.063→8.000GB/s, ratio0.49805. Actual RDMA and dirty PMC transfers both slow, all bytes/completions correct. Default ideal links unchanged. |
+| Real active accuracy/coverage/performance | PTE mechanism PASS in historical-owner-reuse control:35 real completions,18 new proactive services,15 useful/timely,3 unused, accuracy15/18. Data objective PARTIAL:zero online migration proposals/completions, speculative data accuracyN/A, timely local data0/32 pages and0/8192 accesses. No attributable LIBRA data speedup. |
+
+All96 fixed processes complete with identical initial native mappings/output
+within each workload; 72 primary runs cover2 capacities×2 links×6 modes×3 trials.
+24 negative-control runs include five visibility/PTE/combined repetitions. The
+same binary and every module Go source hash remain frozen throughout. Primary
+96768 CU requests/294912 checked floats; negative182784/557056, all exactly once.
+All96 final owners/PAs/page flags/copy bytes/free-frame counts are asserted.
+
+The causal blocker is the current completed-L1-hit-only local counter: GPU1's
+2048 primary shared writes all finish but none has an eligible L1-hit root,
+so its owner estimate is unknown. GPU2's real local training provides requester
+way estimates; missing source evidence is not zero. The historical-owner-reuse
+control has16384 eligible local hit roots from extra pre-handoff source sweeps,
+providing source128 versus requester112/124; Equation2 does not favor migration.
+This schedule is not concurrent/post-trigger owner reuse. No policy/threshold/
+maintenance/cost parameter was searched to obtain an action.
+
+Primary raw median full times ns (OFF / visibility / combined):
+4GiB/default1912883 /1843303 /1843303;
+32MiB/default1914507 /1850293 /1850293;
+4GiB/reduced and32MiB/reduced1996168 /1958748 /1958748.
+Stock demand-migrates32 pages/131072B and has zero demand RDMA; visibility modes
+have no data migration and8192 RDMA requests/524288 payload bytes. Visibility
+changes the baseline; its improvement is not LIBRA prefetching. Negative PTE-only
+median3346397ns vs visibility3346877ns is480ns lower, but its five trials span
+7008ns; combined spans8104ns. Default-link zero-action ordering variation and
+untimed counter/CPU callbacks prevent a strong small-speedup attribution.
+Capacity is not pressured; the reduced link genuinely increases workload time.
+
+Complete final Akita (29 test packages) and MGPUSim (32) suites pass. Three
+independent MMU/TLB/network and driver/PID/buddy/MCCL race runs pass, scoped native
+transfer race and3× profile/old-integration race checks pass, original FIR2/4
+CPU verification passes. Three complete real shadow streams match the original
+live/offline audit and final state; original controlled four-profile migration
+fixtures retain synthetic-trigger labeling. Development timeout, rejected Ginkgo
+invocations and failed two-cycle calibration are preserved with successful
+corrected reruns. Original retirement/repeated-migration/post-control recovery
+capability tests remain FAIL/BLOCKED; no source reclamation or unpinning.
+
+Reports: [shared workload](08U-real-shared-workload.md),
+[capacity/link profile](08U-capacity-link-profile.md),
+[metrics and every raw runtime](08U-accuracy-coverage-performance.md).
+Evidence: `results/libra/p08u/`; exact source inventory and final verification
+manifest are included there. Active Transpose remains BLOCKED at its finalized
+version2 registration proof boundary. Next single task: specify/test causal
+completed-local counter coverage for first-touch/MSHR-resolved producer accesses
+through the **existing** estimator, retaining native lifetimes, generations and
+full replay parity. It may still yield an unprofitable migration. Phase9,
+reclamation, repeated migration and recovery are not authorized; STOP after U.
+
+## Historical P8T report
+
+**Historical gate: P8T PARTIAL — paper-scoped maintenance and causal count
 diagnostics validated; no real-workload migration or net stock speedup.**
 
 Branch `LIBRA`, reviewed P8S checkpoint/current HEAD

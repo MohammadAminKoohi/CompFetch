@@ -20,6 +20,8 @@ import (
 
 // R9NanoPlatformBuilder can build a platform that equips R9Nano GPU.
 type R9NanoPlatformBuilder struct {
+	pcieLinkCycles                     int
+	gpuAllocatableBytes                uint64
 	useParallelEngine                  bool
 	debugISA                           bool
 	traceVis                           bool
@@ -41,6 +43,28 @@ type R9NanoPlatformBuilder struct {
 	globalStorage *mem.Storage
 
 	gpus []*GPU
+}
+
+// WithPCIeLinkCycles selects the explicitly experimental rate-limited link.
+// Zero preserves the default ideal connections;4 serves a64-byte flit every
+// four1GHz clocks. Switch latency and all GPU geometry remain unchanged.
+func (b R9NanoPlatformBuilder) WithPCIeLinkCycles(cycles int) R9NanoPlatformBuilder {
+	if cycles != 0 && cycles != 4 {
+		panic("supported experimental link cycles are0 or4")
+	}
+	b.pcieLinkCycles = cycles
+	return b
+}
+
+// WithGPUAllocatableBytes limits allocatable GPU frames without changing the
+// 4GiB address apertures, CPU capacity, backing storage, caches, TLBs or HBM ranks.
+// Zero preserves the original profile. This is not a smaller-HBM timing model.
+func (b R9NanoPlatformBuilder) WithGPUAllocatableBytes(bytes uint64) R9NanoPlatformBuilder {
+	if bytes != 0 && bytes != 32*1024*1024 {
+		panic("supported experimental quota is32MiB")
+	}
+	b.gpuAllocatableBytes = bytes
+	return b
 }
 
 // MakeR9NanoBuilder creates a EmuBuilder with default parameters.
@@ -292,6 +316,7 @@ func (b R9NanoPlatformBuilder) createConnection(
 	pcieConnector := pcie.NewConnector().
 		WithEngine(engine).
 		WithVersion(3, 16).
+		WithRateLimitedLinks(b.pcieLinkCycles).
 		WithSwitchLatency(140)
 
 	if b.visTracer != nil {
@@ -420,8 +445,9 @@ func (b *R9NanoPlatformBuilder) createGPU(
 	gpuDriver.RegisterGPU(
 		gpu.Domain.GetPortByName("CommandProcessor"),
 		driver.DeviceProperties{
-			CUCount:  b.numCUPerSA * b.numSAPerGPU,
-			DRAMSize: 4 * mem.GB,
+			AllocatableBytes: b.gpuAllocatableBytes,
+			CUCount:          b.numCUPerSA * b.numSAPerGPU,
+			DRAMSize:         4 * mem.GB,
 		},
 	)
 	gpu.CommandProcessor.Driver = gpuDriver.GetPortByName("GPU")

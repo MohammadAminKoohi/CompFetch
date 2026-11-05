@@ -32,6 +32,7 @@ func newDeviceRegularMemoryState(log2pagesize uint64) DeviceMemoryState {
 
 // original implementation of DeviceMemoryState holding free addresses in array
 type deviceMemoryStateImpl struct {
+	allocatableSize uint64
 	log2PageSize    uint64
 	initialAddress  uint64
 	storageSize     uint64
@@ -42,11 +43,17 @@ func (dms *deviceMemoryStateImpl) setInitialAddress(addr uint64) {
 	dms.initialAddress = addr
 
 	pageSize := uint64(1 << dms.log2PageSize)
-	endAddr := dms.initialAddress + dms.storageSize
+	size := dms.storageSize
+	if dms.allocatableSize != 0 {
+		size = dms.allocatableSize
+	}
+	endAddr := dms.initialAddress + size
 	for addr := dms.initialAddress; addr < endAddr; addr += pageSize {
 		dms.addSinglePAddr(addr)
 	}
 }
+
+func (dms *deviceMemoryStateImpl) setAllocatableSize(size uint64) { dms.allocatableSize = size }
 
 func (dms *deviceMemoryStateImpl) getInitialAddress() uint64 {
 	return dms.initialAddress

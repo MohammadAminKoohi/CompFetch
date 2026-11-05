@@ -73,6 +73,18 @@ func (a *memoryAllocatorImpl) RegisterDevice(device *Device) {
 	defer a.Unlock()
 
 	state := device.MemState
+	if device.AllocatableBytes != 0 {
+		n := device.AllocatableBytes
+		page := uint64(1) << a.log2PageSize
+		if n > state.getStorageSize() || n < page || n%page != 0 || n&(n-1) != 0 {
+			panic("invalid allocatable-capacity quota")
+		}
+		limited, ok := state.(interface{ setAllocatableSize(uint64) })
+		if !ok {
+			panic("memory state does not support capacity quota")
+		}
+		limited.setAllocatableSize(n)
+	}
 	state.setInitialAddress(a.totalStorageByteSize)
 
 	a.totalStorageByteSize += state.getStorageSize()

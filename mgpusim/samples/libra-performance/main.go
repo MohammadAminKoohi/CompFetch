@@ -50,16 +50,17 @@ func require(b bool, s string) {
 }
 
 type request struct {
-	StartNS     float64
-	GPU         int
-	VA          uint64
-	Bytes       uint64
-	Path        string
-	Completions int
-	EndNS       float64
-	Owner       uint64
-	Replaces    string
-	ReplayedAs  string
+	OwnerAtCompletion uint64
+	StartNS           float64
+	GPU               int
+	VA                uint64
+	Bytes             uint64
+	Path              string
+	Completions       int
+	EndNS             float64
+	Owner             uint64
+	Replaces          string
+	ReplayedAs        string
 }
 type boundary struct {
 	ID      string
@@ -68,6 +69,7 @@ type boundary struct {
 	EndNS   float64
 }
 type metrics struct {
+	RDMAWireBytes, PMCWireBytes, PMCNetworkPackets                  uint64
 	Requests                                                        map[string]*request
 	Kernels                                                         []boundary
 	EngineEvents, RemoteRequests, RemoteBytes, CopyPulls, CopyBytes uint64
@@ -117,6 +119,9 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 							require(q != nil, "uncorrelated CU response")
 							q.Completions++
 							q.EndNS = now()
+							page, _, ok := p.Driver.InspectBinding(pid, q.VA/4096*4096)
+							require(ok, "completion lost native page binding")
+							q.OwnerAtCompletion = page.DeviceID
 							require(q.Completions == 1, "duplicate CU completion")
 						}
 					}
@@ -128,6 +133,7 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 				q := h.Item.(sim.Msg)
 				m.NetworkPackets++
 				m.NetworkBytes += uint64(q.Meta().TrafficBytes)
+				m.RDMAWireBytes += wireBytes(q.Meta().TrafficBytes)
 				if r, ok := q.(mem.AccessReq); ok {
 					m.RemoteRequests++
 					m.RemoteBytes += r.GetByteSize()
@@ -136,6 +142,9 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 		}})
 		g.PMC.GetPortByName("Remote").AcceptHook(&hook{func(h sim.HookCtx) {
 			if h.Pos == sim.HookPosPortMsgSend {
+				q := h.Item.(sim.Msg)
+				m.PMCNetworkPackets++
+				m.PMCWireBytes += wireBytes(q.Meta().TrafficBytes)
 				if _, ok := h.Item.(*pmc.DataPullReq); ok {
 					m.CopyPulls++
 				}
@@ -206,8 +215,19 @@ func commands(q *driver.CommandQueue) []driver.Command {
 	}
 	return a
 }
+
+func wireBytes(n int) uint64 {
+	if n < 1 {
+		return 64
+	}
+	return uint64((n + 63) / 64 * 64)
+}
 func main() {
 	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
+	shared := flag.Bool("shared-handoff", false, "P8U fixed real shared unified-page kernel profile")
+	ownerContinues := flag.Bool("owner-continues", false, "P8U fixed owner-dominant negative control")
+	quota := flag.Uint64("gpu-quota-bytes", 0, "allocatable capacity:0 original or33554432; physical4GiB geometry unchanged")
+	linkCycles := flag.Int("link-cycles", 0, "PCIe flit service:0 original ideal or4 calibrated reduced")
 	epochVisibility := flag.Bool("epoch-visibility", false, "P8S opt-in epoch-aware unified visibility; does not convert stationary allocations")
 	maintenanceNS := flag.Uint64("maintenance-ns", 0, "experimental PPC maintenance period in ns;0 disables; not specified by paper")
 	maintenanceScope := flag.String("maintenance-scope", "ppc", "ppc preserves MMAT; coupled is the existing MMAT-aging diagnostic")
@@ -220,20 +240,25 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
-	require(allowed[*mode] && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)) && *out != "", "invalid pilot configuration")
+	require(allowed[*mode] && *out != "", "invalid mode/output")
+	if *shared {
+		require(*size == 32768 && *unified && *epochVisibility && !*streaming && *maintenanceNS == 0, "shared profile fixed parameters differ")
+	} else {
+		require(!*ownerContinues && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)), "invalid pilot configuration")
+	}
 	require(*maintenanceScope == "ppc" || *maintenanceScope == "coupled", "invalid maintenance scope")
 	_, e := os.Stat(*out)
 	require(os.IsNotExist(e), "output must be fresh")
 	must(os.MkdirAll(*out, 0755))
 	must(os.WriteFile(filepath.Join(*out, "INCOMPLETE"), []byte("kernel/trace/physical completion not yet verified\n"), 0644))
 	start := time.Now()
-	p := runner.MakeR9NanoBuilder().WithNumGPU(2).WithLog2PageSize(12).Build()
+	p := runner.MakeR9NanoBuilder().WithNumGPU(2).WithLog2PageSize(12).WithGPUAllocatableBytes(*quota).WithPCIeLinkCycles(*linkCycles).Build()
 	d := p.Driver
 	c := d.Init()
 	pid := c.ProcessID()
@@ -242,83 +267,93 @@ func main() {
 	for i := range input {
 		input[i] = float32(i%127 - 63)
 	}
-	coeff := make([]float32, 16)
-	for i := range coeff {
-		coeff[i] = float32(i%5 - 2)
-	}
-	tileSize := *size
-	if *streaming {
-		tileSize = 1024
-	}
-	tiles := *size / tileSize
-	history := make([]float32, tiles*16)
-	for tile := 0; tile < tiles; tile++ {
-		for j := 0; j < 16; j++ {
-			index := tile*tileSize - 16 + j
-			if index >= 0 {
-				history[tile*16+j] = input[index]
-			}
-		}
-	}
-	d.SelectGPU(c, 1)
 	var in driver.Ptr
-	if *streaming {
-		// Native initial allocation, never a remapped/moving visibility page.
-		for tile := 0; tile < tiles; tile++ {
-			d.SelectGPU(c, 1+tile%2)
-			ptr := d.AllocateMemory(c, 4096)
-			if tile == 0 {
-				in = ptr
-			}
-			require(uint64(ptr) == uint64(in)+uint64(tile*4096), "stream input allocations are not contiguous")
-		}
-		d.SelectGPU(c, 1)
-	} else if *unified {
-		in = d.AllocateUnifiedMemory(c, uint64(*size*4))
-	} else {
-		in = d.AllocateMemory(c, uint64(*size*4))
-	}
-	hist := d.AllocateMemory(c, uint64(len(history)*4))
-	init := d.CreateCommandQueue(c)
-	if *streaming {
-		for tile := 0; tile < tiles; tile++ {
-			d.EnqueueMemCopyH2D(init, in+driver.Ptr(tile*4096), input[tile*tileSize:(tile+1)*tileSize])
-		}
-	} else {
-		d.EnqueueMemCopyH2D(init, in, input)
-	}
-	d.EnqueueMemCopyH2D(init, hist, history)
-	co := kernels.LoadProgram("benchmarks/heteromark/fir/kernels.hsaco", "FIR")
-	require(co != nil, "missing original FIR kernel")
 	var queues []*driver.CommandQueue
 	var parked [][]driver.Command
 	var launchGPU, launchOffset []int
 	var outs []driver.Ptr
 	var maxVA uint64
-	for gpu := 1; gpu <= 2; gpu++ {
-		d.SelectGPU(c, gpu)
-		filter := d.AllocateMemory(c, 64)
-		dest := d.AllocateMemory(c, uint64(tileSize*4))
-		outs = append(outs, dest)
-		q := d.CreateCommandQueue(c)
-		d.EnqueueMemCopyH2D(q, filter, coeff)
-		d.EnqueueMemCopyH2D(q, dest, make([]float32, tileSize))
+	var sharedPlan sharedCommands
+	coeff := make([]float32, 16)
+	tileSize := *size
+	tiles := 1
+	if *shared {
+		sharedPlan = prepareShared(d, c, input, *ownerContinues)
+		in, queues, parked, launchGPU, launchOffset, maxVA = sharedPlan.Shared, sharedPlan.Queues, sharedPlan.Parked, sharedPlan.GPU, sharedPlan.Offset, sharedPlan.MaxVA
+		tileSize = 1024
+		tiles = 32
+	} else {
+		for i := range coeff {
+			coeff[i] = float32(i%5 - 2)
+		}
+		tileSize = *size
+		if *streaming {
+			tileSize = 1024
+		}
+		tiles = *size / tileSize
+		history := make([]float32, tiles*16)
 		for tile := 0; tile < tiles; tile++ {
-			args := fir.KernelArgs{Output: dest, Filter: filter, Input: in + driver.Ptr(tile*tileSize*4), History: hist + driver.Ptr(tile*16*4), NumTaps: 16}
-			d.EnqueueLaunchKernel(q, co, [3]uint32{uint32(tileSize), 1, 1}, [3]uint16{256, 1, 1}, &args)
-			cmds := commands(q)
-			for _, cmd := range cmds {
-				if k, ok := cmd.(*driver.LaunchKernelCommand); ok {
-					if uint64(k.DPacket) > maxVA {
-						maxVA = uint64(k.DPacket)
-					}
+			for j := 0; j < 16; j++ {
+				index := tile*tileSize - 16 + j
+				if index >= 0 {
+					history[tile*16+j] = input[index]
 				}
 			}
-			parked = append(parked, cmds)
-			launchGPU = append(launchGPU, gpu)
-			launchOffset = append(launchOffset, tile*tileSize)
 		}
-		queues = append(queues, q)
+		d.SelectGPU(c, 1)
+		if *streaming {
+			// Native initial allocation, never a remapped/moving visibility page.
+			for tile := 0; tile < tiles; tile++ {
+				d.SelectGPU(c, 1+tile%2)
+				ptr := d.AllocateMemory(c, 4096)
+				if tile == 0 {
+					in = ptr
+				}
+				require(uint64(ptr) == uint64(in)+uint64(tile*4096), "stream input allocations are not contiguous")
+			}
+			d.SelectGPU(c, 1)
+		} else if *unified {
+			in = d.AllocateUnifiedMemory(c, uint64(*size*4))
+		} else {
+			in = d.AllocateMemory(c, uint64(*size*4))
+		}
+		hist := d.AllocateMemory(c, uint64(len(history)*4))
+		init := d.CreateCommandQueue(c)
+		if *streaming {
+			for tile := 0; tile < tiles; tile++ {
+				d.EnqueueMemCopyH2D(init, in+driver.Ptr(tile*4096), input[tile*tileSize:(tile+1)*tileSize])
+			}
+		} else {
+			d.EnqueueMemCopyH2D(init, in, input)
+		}
+		d.EnqueueMemCopyH2D(init, hist, history)
+		co := kernels.LoadProgram("benchmarks/heteromark/fir/kernels.hsaco", "FIR")
+		require(co != nil, "missing original FIR kernel")
+		for gpu := 1; gpu <= 2; gpu++ {
+			d.SelectGPU(c, gpu)
+			filter := d.AllocateMemory(c, 64)
+			dest := d.AllocateMemory(c, uint64(tileSize*4))
+			outs = append(outs, dest)
+			q := d.CreateCommandQueue(c)
+			d.EnqueueMemCopyH2D(q, filter, coeff)
+			d.EnqueueMemCopyH2D(q, dest, make([]float32, tileSize))
+			for tile := 0; tile < tiles; tile++ {
+				args := fir.KernelArgs{Output: dest, Filter: filter, Input: in + driver.Ptr(tile*tileSize*4), History: hist + driver.Ptr(tile*16*4), NumTaps: 16}
+				d.EnqueueLaunchKernel(q, co, [3]uint32{uint32(tileSize), 1, 1}, [3]uint16{256, 1, 1}, &args)
+				cmds := commands(q)
+				for _, cmd := range cmds {
+					if k, ok := cmd.(*driver.LaunchKernelCommand); ok {
+						if uint64(k.DPacket) > maxVA {
+							maxVA = uint64(k.DPacket)
+						}
+					}
+				}
+				parked = append(parked, cmds)
+				launchGPU = append(launchGPU, gpu)
+				launchOffset = append(launchOffset, tile*tileSize)
+			}
+			queues = append(queues, q)
+		}
 	}
 	countMode := *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
 	countOn := countMode && *mode != "counter-disabled"
@@ -333,6 +368,9 @@ func main() {
 		if *streaming {
 			visibilityConfig.MaxPages = 512
 		}
+		if *shared {
+			visibilityConfig.MaxPages = 4096
+		}
 		must(p.EnableDemandVisibility(visibilityConfig))
 		if *epochVisibility {
 			must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)))
@@ -346,7 +384,7 @@ func main() {
 			}
 		}
 	}
-	if (visibility || *unified) && p.MigrationEpochs == nil {
+	if (visibility || *unified) && p.MigrationEpochs == nil && !(*shared && *mode == "off") {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)))
 	}
 	var conn *pipeline.Connection
@@ -379,7 +417,7 @@ func main() {
 		if activeOn {
 			act = output(*out, "actions")
 			maxOrigins := 100000
-			if *streaming {
+			if *streaming || *shared {
 				maxOrigins = 750000
 			}
 			executor, e = active.Attach(p, conn, active.Config{Enabled: true, AllowMigration: *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: 128, MaxObservations: maxOrigins, Audit: act.z})
@@ -483,6 +521,7 @@ func main() {
 	for va := uint64(4096); va <= maxVA; va += 4096 {
 		page, b, ok := d.InspectBinding(pid, va)
 		if ok {
+			require(page.PAddr/(4*1024*1024*1024) == page.DeviceID, "initial allocation routes outside physical owner aperture")
 			initial = append(initial, struct {
 				Page    vm.Page
 				Binding vm.MappingIdentity
@@ -492,8 +531,12 @@ func main() {
 			}
 		}
 	}
-	write(*out, "config.json", map[string]interface{}{"maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": 16, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
-	write(*out, "workload.json", map[string]interface{}{"streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": "completed_L1_vector_TLB_hit_representatives", "counter_interrupt_latency_modeled": false})
+	taps := 16
+	if *shared {
+		taps = 1
+	}
+	write(*out, "config.json", map[string]interface{}{"gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "workload.json", map[string]interface{}{"real_shared_kernel": *shared, "kernel_count": len(parked), "streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": "completed_L1_vector_TLB_hit_representatives", "counter_interrupt_latency_modeled": false})
 	write(*out, "maintenance.json", map[string]interface{}{"period_ns": *maintenanceNS, "scope": *maintenanceScope, "delivery": "before actual P3 record at or after deadline", "simulated_control_latency": false, "paper_period_known": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
@@ -504,6 +547,8 @@ func main() {
 	}
 	run() // Ordinary timed initialization; no CU event has occurred yet.
 	initNS := float64(p.Engine.CurrentTime()) * 1e9
+	sharedHash := sha256.New()
+	verifiedFloats := 0
 	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
 	for i, cmds := range parked {
 		q := queues[launchGPU[i]-1]
@@ -512,7 +557,18 @@ func main() {
 		}
 		run()
 		require(q.NumCommand() == 0, "kernel queue remains pending")
-		if *streaming {
+		if *shared {
+			values := make([]float32, 1024)
+			d.EnqueueMemCopyD2H(q, values, sharedPlan.Output[i])
+			run()
+			for j, v := range values {
+				require(v == input[launchOffset[i]+j], fmt.Sprintf("shared kernel%d output%d incorrect", i, j))
+				var b [4]byte
+				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+				sharedHash.Write(b[:])
+				verifiedFloats++
+			}
+		} else if *streaming {
 			gpu := launchGPU[i] - 1
 			offset := launchOffset[i]
 			d.EnqueueMemCopyD2H(q, streamResults[gpu][offset:offset+tileSize], outs[gpu])
@@ -521,9 +577,19 @@ func main() {
 		}
 	}
 	workNS := float64(p.Engine.CurrentTime()) * 1e9
-	require(len(m.Kernels) == 2*tiles, "real launch count differs from work")
+	require(len(m.Kernels) == len(parked), "real launch count differs from work")
 	for _, k := range m.Kernels {
 		require(k.EndNS > k.BeginNS, "kernel did not complete")
+	}
+	completedLocal, completedRemote := 0, 0
+	for _, q := range m.Requests {
+		if q.Path != "instruction" && q.Completions == 1 {
+			if q.OwnerAtCompletion == uint64(q.GPU) {
+				completedLocal++
+			} else {
+				completedRemote++
+			}
+		}
 	}
 	completed := len(m.Requests)
 	var unfinished []string
@@ -541,6 +607,9 @@ func main() {
 	sort.Strings(unfinished)
 	var hashes []string
 	for i, q := range queues {
+		if *shared {
+			continue
+		}
 		result := make([]float32, *size)
 		if *streaming {
 			result = streamResults[i]
@@ -563,6 +632,10 @@ func main() {
 			binary.LittleEndian.PutUint32(buf[j*4:], math.Float32bits(v))
 		}
 		hashes = append(hashes, fmt.Sprintf("%x", sha256.Sum256(buf)))
+	}
+	if *shared {
+		hashes = append(hashes, fmt.Sprintf("%x", sharedHash.Sum(nil)))
+		require(verifiedFloats == len(parked)*1024, "missing shared reference checks")
 	}
 	var pages []vm.Page
 	for va := uint64(in); va < uint64(in)+uint64(*size*4); va += 4096 {
@@ -684,7 +757,7 @@ func main() {
 	}
 	m.Requests = nil
 	lastKernel := m.Kernels[len(m.Kernels)-1]
-	report := map[string]interface{}{"correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
+	report := map[string]interface{}{"completed_local_owner_data_demands": completedLocal, "completed_remote_owner_data_demands": completedRemote, "completion_locality_definition": "committed physical page owner at CU completion, including cache hits; not DRAM locality", "verified_shared_floats": verifiedFloats, "shared_handoff": *shared, "correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
 	if counter != nil {
 		report["modeled_counter"] = counter.Snapshot()
 	}
@@ -698,7 +771,7 @@ func main() {
 		require(ok, "capacity unknown")
 		free[gpu] = n
 	}
-	report["dram_capacity"] = map[string]interface{}{"per_gpu_bytes": uint64(4) * 1024 * 1024 * 1024, "initial_allocated_bytes_by_gpu": resident, "final_available_pages": free, "source_frames_reclaimed": false, "capacity_changed": false}
+	report["dram_capacity"] = map[string]interface{}{"per_gpu_bytes": uint64(4) * 1024 * 1024 * 1024, "initial_allocated_bytes_by_gpu": resident, "final_available_pages": free, "source_frames_reclaimed": false, "capacity_changed": *quota != 0, "allocatable_quota_bytes": *quota, "physical_aperture_bytes": uint64(4) * 1024 * 1024 * 1024, "hbm_geometry_changed": false, "tlb_reach_changed": false}
 	report["cu_replayed_attempts"] = replayed
 	report["operation_uses"] = operationUses
 	report["full_trace_saved"] = *capture

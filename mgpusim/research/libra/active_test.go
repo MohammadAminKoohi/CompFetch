@@ -15,6 +15,7 @@ import (
 	"github.com/sarchlab/mgpusim/v3/research/libra/pipeline"
 	"github.com/sarchlab/mgpusim/v3/research/libra/ppc"
 	lt "github.com/sarchlab/mgpusim/v3/research/libra/trace"
+	"github.com/sarchlab/mgpusim/v3/samples/runner"
 	"io"
 	"math"
 	"os"
@@ -42,9 +43,13 @@ type p8Fixture struct {
 }
 
 func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
+	return p8NewPlatform(t, mode, nil, edits...)
+}
+
+func p8NewPlatform(t *testing.T, mode string, platformEdits []func(runner.R9NanoPlatformBuilder) runner.R9NanoPlatformBuilder, edits ...func(*ppc.Config)) *p8Fixture {
 	modeledCounter := mode == "counter" || mode == "epoch-counter"
 	epochVisibility := mode == "epoch" || mode == "epoch-counter"
-	x := &p8Fixture{fixture: newFixture(t, false)}
+	x := &p8Fixture{fixture: newFixtureGPUs(t, false, 2, platformEdits...)}
 	allocate := func(gpu int, unified bool) driver.Ptr {
 		x.p.Driver.SelectGPU(x.ctx, gpu)
 		var a driver.Ptr

@@ -15,7 +15,7 @@ func (a *memoryAllocatorImpl) AvailablePages(gpu int) (uint64, bool) {
 	case *deviceBuddyMemoryState:
 		var pages uint64
 		for i, free := range s.freeList {
-			pages += uint64(free.Len()) * ((s.storageSize >> uint(i)) >> s.log2PageSize)
+			pages += uint64(free.Len()) * (s.sizeOfLevel(i) >> s.log2PageSize)
 		}
 		return pages, true
 	}

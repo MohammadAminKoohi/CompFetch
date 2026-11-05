@@ -161,8 +161,10 @@ func (d *Driver) CheckMemoryFailures() error {
 
 // DeviceProperties defines the properties of a device
 type DeviceProperties struct {
-	CUCount  int
-	DRAMSize uint64
+	// AllocatableBytes is an optional frame quota, not physical DRAM geometry.
+	AllocatableBytes uint64
+	CUCount          int
+	DRAMSize         uint64
 }
 
 // RegisterGPU tells the driver about the existence of a GPU
@@ -173,9 +175,10 @@ func (d *Driver) RegisterGPU(
 	d.GPUs = append(d.GPUs, commandProcessorPort)
 
 	gpuDevice := &internal.Device{
-		ID:       len(d.GPUs),
-		Type:     internal.DeviceTypeGPU,
-		MemState: internal.NewDeviceMemoryState(d.Log2PageSize),
+		AllocatableBytes: properties.AllocatableBytes,
+		ID:               len(d.GPUs),
+		Type:             internal.DeviceTypeGPU,
+		MemState:         internal.NewDeviceMemoryState(d.Log2PageSize),
 		Properties: internal.DeviceProperties{
 			CUCount:  properties.CUCount,
 			DRAMSize: properties.DRAMSize,
