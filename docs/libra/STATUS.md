@@ -1,6 +1,53 @@
 # LIBRA status
 
-## Current P8V
+## Current P9A
+
+**P9A ANALYSIS COMPLETE — active slowdown reproduced and causally attributed.
+No net LIBRA speedup; no optimization or policy/architecture change applied.**
+
+Branch `LIBRA`, HEAD **`d890d6bfca45e58e400000d78d9f0d8d3bdaef0c`**:
+independently validated P8V checkpoint, parent
+`25bf9dcca65c5d95e37eb49bf4b02378e3cb520b`. Rebuilt original binary matched;
+22 intended source/3720 evidence hashes and34 byte-identical reanalysis JSONs
+verified. Both full Go suites, native/race regressions and FIR2/4×5 passed
+before that23-file intended checkpoint. No large results/archive was committed.
+P9A source/instrumentation/scripts/docs remain uncommitted. Existing unrelated
+changes and historical evidence remain preserved.
+
+| P9A requirement | Actual result |
+|---|---|
+| Reconcile all original34 migration proposals | PASS:31 physical completions,2 explicit pre-control rejections (non-unified seed VPN14/30),1 pre-issue cancellation (VPN55's source monitor retires with VPN39). Original prediction/decision, causal counts, request/birth/mapping/epoch and native receipt are preserved in each ledger row. |
+| Independently classify31 completions |17 initiating-demand moves (VPN33–49),14 genuinely timely speculative moves (50–54,56–64). All31 unique, used later and correctly local; none is called speculative merely by subtracting totals. |
+| Accuracy/coverage | Data14/14=100%; timely pages14/32 and accesses3584/8192=43.75%; prediction17/63=26.984%. Speculative proposal completion14/17. No PTE completion in this primary workload; PTE accuracyN/A. Failures/cancellation remain in proposal counts. |
+| Actual critical-path attribution | Fresh trial1: combined−stock+18414 ns =−14701 kernel intervals+33115 inter-kernel gaps. Combined−visibility+87756 ns =+34535 kernel intervals+53222 gaps−1 final tail. First160 producer/training kernels match exactly. Full output-delivery ROI preserved. |
+| Synchronization and lead time | Stock shoots down source GPU only and returns mapping2 ns after copy ACK, overlapping restart; epoch shoots down both GPUs and returns1660 ns after copy ACK, after all required restarts/commit.17 initiating pages incur1088 correlated CU replays.14 speculative copy phases all occur between kernels, not overlapping useful CU execution. Their native service66878 ns includes53424 ns outside kernel lifetimes; these are not summed workload slowdown. |
+| Cost/input audit | Original Equation2 arithmetic and causal evidence PASS:370×(60−12)=17760>4648 ns. Counts are representative CU-way observations, not future page accesses. Complete services4764/4777 ns are modestly above old serial-fixture cost; parallel remote-demand savings, exposed control work and stock's already-migrating baseline dominate. No future-aware decision, decay change or cost tuning. |
+| Fresh matched primary |30 independent trials, six existing modes×five, plus2 observer controls. Medians stock1914507,visibility1850293,combined1932463 ns. All five combined−stock paired differences positive16654–19818 ns; median17978. Median difference17956 ns is0.938% slower than stock;82170 ns/4.441% slower than visibility. Negative result exceeds observed variability. |
+| Existing profiles, separately labeled |18 additional three-mode sensitivity trials.32MiB quota has no pressure; active median1931115 versus stock1914507. Reduced link slows actual copy median1144→1531 ns; active2015984 versus stock1996168. No speedup; unchanged costs/input/placement. |
+| Pipeline/replay/noninterference | Original P3 parser/MMP/estimator/PPC/executor maintained. Fresh live shadow and active full audits/SHA+six final-state checks match existing same-stream replay. Observer OFF/ON output/mapping/traffic/completion/PPC counters match; native timing/event tie variation remains explicit. No observer-created simulator events/requests/IDs. |
+| Regressions | Full Akita29/MGPUSim34 test packages PASS; native integration race+five repeats, VM/driver/MCCL races, standalone pipeline/MMP/PPC/replay races, race-built real active kernel and original FIR2/4×five PASS. New observer two tests×five race repetitions and four Python accounting tests PASS. |
+| Preserved blockers | Three lifecycle tests still FAIL/BLOCKED: frame retirement,repeated migration,post-control recovery. Full-default upper-aperture routing diagnostic still FAIL/BLOCKED. Source retention,pinning and all epoch/visibility guards unchanged. Historical P3/P7C/fullPhase8 remain PARTIAL. |
+
+Reports: [causal performance attribution](09A-performance-attribution.md),
+[all actions and timeliness](09A-prefetch-timeliness.md).
+Raw commands/traces/measurements and analysis:
+[`results/libra/p09a/`](../../results/libra/p09a/).
+Exact isolated causal saving of only the14 speculative actions is explicitly
+unidentified by the existing six controls; matched first-use kernel differences
+are reported instead of invented hidden-latency sums.
+
+**Single next recommendation:** separately review a holder-aware epoch
+synchronization/release path for an initially Absent requester, with explicit
+copy/grant/translation lifetime proof and regression tests. Do not bypass the
+current guards or reproduce legacy early publication without proof. The pilot's
+per-kernel global-quiescence/output-copy barrier remains an additional overlap
+limitation. No speculative repair was made. STOP after P9A; fullPhase9, hardware
+changes, reclamation, unpinning and unrestricted migration are not started.
+
+## Historical P8V report
+
+The following is the pre-P9A report; its then-uncommitted V implementation is
+now preserved by the reviewed `d890d6bf` checkpoint above.
 
 **P8V ACTIVE DATA-PREFETCH PASS — bounded Tier-1 causal lookup evidence and
 real online data migration validated. Performance: SLOWER; no LIBRA speedup.**

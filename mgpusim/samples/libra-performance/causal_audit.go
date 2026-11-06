@@ -1,0 +1,210 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/sarchlab/akita/v3/mem/cache"
+	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
+	"github.com/sarchlab/akita/v3/mem/vm/tlb"
+	"github.com/sarchlab/akita/v3/sim"
+	"github.com/sarchlab/mgpusim/v3/protocol"
+	"github.com/sarchlab/mgpusim/v3/samples/runner"
+)
+
+// Pilot-only observation, not a service, scheduler, counter or policy. Legacy
+// control messages often lack IDs/correlation; nil preserves that limitation.
+type causalRecord struct {
+	Version                                int     `json:"schema_version"`
+	Record                                 uint64  `json:"record_id"`
+	TimeS                                  float64 `json:"sim_time_s"`
+	Scope, Direction, Type, Port, Src, Dst string
+	ID, RespondTo                          *string
+	GPU                                    *int
+	PID                                    *vm.PID
+	VAddrs                                 []uint64
+	Epoch                                  *vm.MigrationToken
+	AccessingGPUs                          []uint64
+	ReadPA, WritePA, PageBytes             *uint64
+}
+type causalAudit struct {
+	p            *runner.Platform
+	output       *compressed
+	enc          *json.Encoder
+	records      uint64
+	limit        uint64
+	err          error
+	migrating    bool // observation filter only, never authorizes a simulator action.
+	restarts     map[int]bool
+	restartsSent int
+}
+
+func causalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudit {
+	if !enabled {
+		return nil
+	}
+	a := &causalAudit{p: p, output: output(out, "causal"), limit: 250000}
+	a.enc = json.NewEncoder(a.output.z)
+	attach := func(port sim.Port, scope string, gpu int) {
+		port.AcceptHook(&hook{func(h sim.HookCtx) {
+			direction := ""
+			if h.Pos == sim.HookPosPortMsgSend {
+				direction = "send"
+			}
+			if h.Pos == sim.HookPosPortMsgRetrieve {
+				direction = "retrieve"
+			}
+			if direction == "" {
+				return
+			}
+			m, ok := h.Item.(sim.Msg)
+			if !ok {
+				return
+			}
+			r := causalRecord{Scope: scope, Direction: direction, Type: fmt.Sprintf("%T", m), Port: port.Name(), ID: causalString(m.Meta().ID)}
+			if m.Meta().Src != nil {
+				r.Src = m.Meta().Src.Name()
+			}
+			if m.Meta().Dst != nil {
+				r.Dst = m.Meta().Dst.Name()
+			}
+			if gpu > 0 {
+				g := gpu
+				r.GPU = &g
+			} else {
+				for i, g := range p.GPUs {
+					if m.Meta().Src == g.CommandProcessor.ToDriver || m.Meta().Dst == g.CommandProcessor.ToDriver {
+						id := i + 1
+						r.GPU = &id
+						break
+					}
+				}
+			}
+			if v, ok := m.(interface {
+				MigrationControlInfo() *protocol.MigrationControl
+			}); ok {
+				r.Epoch = v.MigrationControlInfo().Migration
+				r.RespondTo = causalString(v.MigrationControlInfo().RespondTo)
+			}
+			if v, ok := m.(sim.Rsp); ok {
+				r.RespondTo = causalString(v.GetRspTo())
+			}
+			switch v := m.(type) {
+			case *vm.PageMigrationReqToDriver:
+				if scope == "driver_mmu" && direction == "retrieve" {
+					a.migrating = true
+					a.restarts = map[int]bool{}
+					a.restartsSent = 0
+				}
+				r.PID = &v.PID
+				r.Epoch = v.Epoch
+				r.AccessingGPUs = v.CurrAccessingGPUs
+				r.PageBytes = &v.PageSize
+				if v.Epoch != nil {
+					r.VAddrs = []uint64{v.Epoch.VAddr}
+				} else if v.MigrationInfo != nil {
+					var keys []uint64
+					for g := range v.MigrationInfo.GPUReqToVAddrMap {
+						keys = append(keys, g)
+					}
+					sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
+					for _, g := range keys {
+						r.VAddrs = append(r.VAddrs, v.MigrationInfo.GPUReqToVAddrMap[g]...)
+					}
+				}
+			case *vm.PageMigrationRspFromDriver:
+				r.VAddrs = v.VAddr
+				r.Epoch = v.Epoch
+				r.RespondTo = causalString(v.RespondTo)
+				if v.Fault != "" {
+					a.migrating = false
+				}
+			case *protocol.ShootDownCommand:
+				r.PID = &v.PID
+				r.VAddrs = v.VAddr
+			case *protocol.PageMigrationReqToCP:
+				r.ReadPA = &v.ToReadFromPhysicalAddress
+				r.WritePA = &v.ToWriteToPhysicalAddress
+				r.PageBytes = &v.PageSize
+			case *cache.FlushRsp:
+				r.RespondTo = causalString(v.RspTo)
+			case *cache.RestartRsp:
+				r.RespondTo = causalString(v.RspTo)
+			case *tlb.FlushRsp:
+				r.RespondTo = causalString(v.RespondTo)
+			case *tlb.RestartRsp:
+				r.RespondTo = causalString(v.RespondTo)
+			case *protocol.CUPipelineFlushRsp:
+				r.RespondTo = causalString(v.RespondTo)
+			case *protocol.CUPipelineRestartRsp:
+				r.RespondTo = causalString(v.RespondTo)
+			case *mem.ControlMsg:
+				r.RespondTo = causalString(v.RespondTo)
+			case *protocol.RDMARestartCmdFromDriver:
+				if direction == "send" && scope == "driver_gpu" && r.GPU != nil && a.migrating {
+					a.restarts[*r.GPU] = true
+					a.restartsSent++
+				}
+			case *protocol.RDMARestartRspToDriver:
+				if direction == "retrieve" && scope == "driver_gpu" && r.GPU != nil && a.migrating {
+					delete(a.restarts, *r.GPU)
+					if a.restartsSent == len(p.GPUs) && len(a.restarts) == 0 {
+						a.migrating = false
+					}
+				}
+			}
+			// Regular D2H verification flushes produce much more traffic than
+			// migrations. Driver boundaries remain complete; child detail is
+			// needed only while a real migration is observed to be active.
+			if strings.HasPrefix(scope, "cp_") && !a.migrating {
+				return
+			}
+			a.emit(r)
+		}})
+	}
+	attach(p.Driver.GetPortByName("GPU"), "driver_gpu", 0)
+	attach(p.Driver.GetPortByName("MMU"), "driver_mmu", 0)
+	for i, g := range p.GPUs {
+		cp := g.CommandProcessor
+		attach(cp.ToCUs, "cp_cu", i+1)
+		attach(cp.ToAddressTranslators, "cp_at", i+1)
+		attach(cp.ToCaches, "cp_cache", i+1)
+		attach(cp.ToTLBs, "cp_tlb", i+1)
+	}
+	return a
+}
+func (a *causalAudit) emit(r causalRecord) {
+	if a == nil || a.err != nil {
+		return
+	}
+	if a.records >= a.limit {
+		a.err = fmt.Errorf("causal control audit record bound exceeded")
+		return
+	}
+	a.records++
+	r.Version = 1
+	r.Record = a.records
+	r.TimeS = float64(a.p.Engine.CurrentTime())
+	a.err = a.enc.Encode(r)
+}
+func (a *causalAudit) finish() map[string]interface{} {
+	if a == nil {
+		return nil
+	}
+	a.output.close()
+	if a.migrating && a.err == nil {
+		a.err = fmt.Errorf("incomplete native control audit sequence")
+	}
+	must(a.err)
+	return map[string]interface{}{"records": a.records, "complete": true, "scheduled_events": 0, "classification": "read_only_simulator_control_messages_not_fault_or_counter_events"}
+}
