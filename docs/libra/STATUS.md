@@ -1,6 +1,70 @@
 # LIBRA status
 
-## Current P9B
+## Current P9C
+
+**Phase:9C — Gate BLOCKED at native page-scoped reference/control proof.**
+No early-resume/page-scoped execution mode was implemented or enabled. The
+existing guarded/P9B migration path is preserved. No positive copy/computation
+overlap or new workload speedup is claimed. Historical P3/P7C/full Phase 8 remain
+PARTIAL; no Phase 10, reclamation, unpinning or general recovery was started.
+
+**Branch/commit/git status:** LIBRA, reviewed P9B checkpoint/HEAD
+**`298e1ac6c102c61770a8263bde29279f1bcf2c30`**, parent
+`637c13b138d126bc69eafadbb864ff924f3c1ee5`. Fifteen intended P9B files committed
+only after fresh full suites/races/FIR/replay and 20 matched kernel runs. P9C
+six new boundary/capability test files, two reports, this status and compact new
+evidence remain uncommitted. Unrelated pre-existing RAW_EVIDENCE.md deletion and
+historical/user files were preserved. No production source or dependencies changed.
+
+| Gate / requirement | Actual result |
+|---|---|
+| Gate 0 review/checkpoint | PASS: 14 intended file hashes, 882 Go hashes, 2,768 P9B artifact hashes, identical pre-checkpoint rebuilt binary, 52 byte-identical analysis files. Both complete suites, native P9B races×five, original FIR 2/4×five, full original replay and fresh 34/31/2/1 accounting pass. Original lifecycle/routing failures preserved. |
+| AT reference fence | BLOCKED: correctly correlated read/write translation valid before native Begin is forwarded to old PA after Begin if global AT discard is omitted. The native TLB proof rejects that old mapping, but AT has no revalidation at physical send. Tagged requirement FAILS both cases, not counted as success. |
+| Non-target preservation | BLOCKED: A-only resident TLB invalidation still resets B MSHRs/pauses the TLB; whole-cache flush discards queued B even with DiscardInflight=false. Existing whole-CU replay protects that behavior; leaving B live requires a lossless target-only contract. |
+| RDMA ingress | BLOCKED certificate: correlated drain ACK can coexist with a queued old A write at paused ToL1 because only two accepted-transaction arrays are checked. PA/data survive cloning, original PID/Info do not. No early restart was enabled. |
+| Existing writeback protection | Verified: pending/issued writeback and fetch lists survive writeBuffer.Reset; native flush waits for them. Do not mistake this for a page-range or transport-ingress certificate. Physical A/B ranges are distinguishable within retained frames; missing metadata alone is not an impossibility proof. |
+| Gates 2/3 page-scoped implementation/kernel | BLOCKED/NOT RUN because Gate 1 failed. No second controller, table, estimator, PPC or predictor or unused reference infrastructure was built. Native epochs, pending/committed ownership, source retention and pinning unchanged. |
+| Actual baseline CU overlap | Direct P3 completion check:96768 real CU completions per representative stream;0 on any page inside all 31 command→full-copy-ACK envelopes for each guarded/restart-overlap run. All real copy traffic is contained there; both GPUs have 64 flush ACKs before copying and restart afterwards. Kernel lifetime is not used as useful execution. |
+| Fresh matched existing-mode timings | Stock 1912883,1913291,1913035,1912883,1912645; visibility1850423,1850293,1850293,1850423,1850293; guarded1932487,1932485,1932485,1932529,1930741; restart-overlap1914073,1914051,1914073,1914051,1912645 ns. Medians1912883/1850293/1932485/1914051 ns. These revalidate P9B, not a new P9C mode. Optimized−stock+1190,+760,+1038,+1168,0 ns: no gain established. |
+| Native outcomes/metrics | Existing active 34 proposals→31 copies / 126976 B, 2 rejects, 1 cancellation; 17 initiating / 14 timely speculative. Data accuracy 14/14; coverage 14/32 pages and 3584/8192 demands = 43.75%; prediction 17/63; PTE accuracy N/A. Demand RDMA 256/16384 B vs visibility 8192/524288 B and stock 0. New9C mode metrics N/A. |
+| Original component connection | Real kernel→P3→original MMP/MMAT/causal estimator/PPC→original executor→native commit/receipt remains validated. Fresh exact full replay audits and component states match. No synthetic evidence in kernel runs. |
+| Tests | Full Akita 29/MGPUSim 34 test packages PASS after diagnostics; five normal boundary tests×five races PASS as observations of global behavior. New tagged AT-fence capability FAIL/BLOCKED; original three lifecycle capabilities and routing defect remain FAIL/BLOCKED. Initial cache fixture missing-engine panic preserved; setup corrected without changing assertions or production. |
+
+**Changes made (paths):** new `page_scope_diagnostic_test.go` in Akita AT, TLB,
+writeback and writearound packages and MGPUSim RDMA; new AT
+`page_scope_capability_experimental_test.go`. Reports
+[page-scoped audit](09C-page-scoped-overlap.md),
+[real-kernel results](09C-real-kernel-results.md). Retrospective analysis and
+all command metadata/raw results: [`results/libra/p09c/`](../../results/libra/p09c/).
+
+**Commands/exact results:** `go test -mod=readonly -count=1 ./...` separately in
+both modules PASS; `go test -mod=readonly -race -count=5 -v -run '^TestP9C'`
+on the five boundary packages PASS. `go test -mod=readonly -count=1
+-tags=libra_page_scope_experimental -v -run
+'^TestP9CRequireEpochFenceBeforePhysicalSend$' ./mem/vm/addresstranslator`
+FAILS both read/write as an unmet capability. Full checkpoint commands include
+all previous native, allocator, Figure 8, estimator/PPC, replay/shadow and FIR
+regressions. Unit fixture logical times are not physical latency measurements.
+
+**Demonstrated:** preserved existing real policy-to-native operations and outputs;
+concrete missing admission/non-target/ingress guarantees; unchanged full suites;
+no useful copy overlap under the current global protocol. **Not demonstrated:**
+page-scoped migration or any new P9C performance benefit. Tier1 visibility/model
+counts remain approximations; paper L3/GMMU/CPU/counter fidelity is not the
+specific blocker to this bounded gate. Current holders are not reference fences.
+
+**Single next task:** implement and validate a bounded native AT physical-send
+fence/retry contract using original PID/birth/mapping evidence, preserving B
+progress and exactly-once request identity. Its failing reproducer is now
+reviewable. That alone does not authorize activation: scoped cache/TLB/RDMA ACK
+proof must follow before a page can copy while B continues. This requires staged
+coupled protocol work, not only an added metadata field. **Recommendation: STOP
+after P9C; await review.**
+
+## Historical P9B
+
+The following is the original P9B report; its then-uncommitted implementation is
+now preserved by the reviewed `298e1ac6` checkpoint above.
 
 **P9B bounded synchronization PASS — safer control-ACK handling and measured
 restart-tail reduction. Faster than guarded LIBRA; no established stock-baseline

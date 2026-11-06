@@ -1,0 +1,140 @@
+{
+  "phase": "P9C checkpoint independently reviewed during P9D",
+  "historical_gate": "P9C BLOCKED",
+  "parent": "298e1ac6c102c61770a8263bde29279f1bcf2c30",
+  "intended": [
+    {
+      "path": "akita/mem/vm/addresstranslator/page_scope_diagnostic_test.go",
+      "sha256": "86bd88f3ff279149ef61a372d0ebed0f28b58124f5df4d9b00c2e624919d4177"
+    },
+    {
+      "path": "akita/mem/vm/addresstranslator/page_scope_capability_experimental_test.go",
+      "sha256": "08fc186e8c83fc481d4351050c2100f12bf3de659dfec036f2d16deb2e41d850"
+    },
+    {
+      "path": "akita/mem/vm/tlb/page_scope_diagnostic_test.go",
+      "sha256": "b5ef8fac46e63ad16e560312675c619e12c9bbe31a568adf5a1287f8059f5657"
+    },
+    {
+      "path": "akita/mem/cache/writeback/page_scope_diagnostic_test.go",
+      "sha256": "611707476ac77042c2b27f63dcc1a03589db1a6d99a3d656104e41016a57911b"
+    },
+    {
+      "path": "akita/mem/cache/writearound/page_scope_diagnostic_test.go",
+      "sha256": "d6c43e3105decde370dcdac59a0640e99d223449a7d97f22edec7538d7ebe4b8"
+    },
+    {
+      "path": "mgpusim/timing/rdma/page_scope_diagnostic_test.go",
+      "sha256": "a5ed2cbf9a568e449d8a4b8bc3f4c3c3eec72019ef55ed042d04ad81bc3411b8"
+    },
+    {
+      "path": "docs/libra/09C-page-scoped-overlap.md",
+      "sha256": "bcaeb25cf3399f642aac8f4dd33bffdad782664a4e433caa6b1bd94a736ef6aa"
+    },
+    {
+      "path": "docs/libra/09C-real-kernel-results.md",
+      "sha256": "69523232ba79140fa0e7fa6400e600a10668386e0a8470c8ab0c4e3affcce972"
+    },
+    {
+      "path": "docs/libra/STATUS.md",
+      "sha256": "ce9fd40db8b5f993278bdf1f41b8a4da3869dae854b659abf2a56dc957d1ca0c"
+    },
+    {
+      "path": "results/libra/p09c/analyze.py",
+      "sha256": "29f87462b725a888e95c654de454326a4bec7b97d3dd042443f5d9932c3b2f2e"
+    },
+    {
+      "path": "results/libra/p09c/README.md",
+      "sha256": "274ccfee6561f3185aa636f7340015b399c514177511139d0580f9a23d0b591f"
+    }
+  ],
+  "evidence": {
+    "original_evidence_hashes_verified": 1294,
+    "byte_identical_reanalysis_files": [
+      "timing.json",
+      "guarded/completed-cu-copy-overlap.json",
+      "guarded/primary-guarded-1-metrics.json",
+      "guarded/action-summary.json",
+      "guarded/action-ledger.csv",
+      "guarded/primary-guarded-1-timeline.json",
+      "guarded/control-episodes.json",
+      "guarded/action-ledger.json",
+      "guarded/service-latency.json",
+      "optimized/completed-cu-copy-overlap.json",
+      "optimized/action-summary.json",
+      "optimized/action-ledger.csv",
+      "optimized/control-episodes.json",
+      "optimized/action-ledger.json",
+      "optimized/service-latency.json",
+      "optimized/primary-optimized-1-metrics.json",
+      "optimized/primary-optimized-1-timeline.json"
+    ],
+    "prior_gate": "P9C BLOCKED"
+  },
+  "full_akita_packages": 29,
+  "full_mgpusim_packages": 34,
+  "original_regression_commands": 25,
+  "normal_successes": 22,
+  "lifecycle_failures_retained": 3,
+  "AT_capability": "FAIL/BLOCKED read and write preserved",
+  "routing": "FAIL/BLOCKED preserved",
+  "focused_races": "P9C and P9B five repetitions PASS",
+  "original_FIR": "2 and4 GPUs, five repetitions each, CPU verification PASS",
+  "fresh_shared_kernel_commands": [
+    {
+      "label": "primary-stock-1",
+      "argv": [
+        "/tmp/libra-p09d-checkpoint",
+        "-shared-handoff",
+        "-length",
+        "32768",
+        "-unified",
+        "-epoch-visibility",
+        "-mode",
+        "off",
+        "-counter-lookups=false",
+        "-restart-overlap=false",
+        "-stage-submit=false",
+        "-capture=true",
+        "-causal-audit=true",
+        "-out",
+        "/home/ali/Desktop/mgpu/CompFetch/results/libra/p09d/checkpoint/primary-stock-1"
+      ],
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "exit_code": 0,
+      "wall_seconds": 32.207357465988025,
+      "workload_ns": 1914507,
+      "copy_bytes": 131072,
+      "remote_requests": 0
+    },
+    {
+      "label": "primary-optimized-1",
+      "argv": [
+        "/tmp/libra-p09d-checkpoint",
+        "-shared-handoff",
+        "-length",
+        "32768",
+        "-unified",
+        "-epoch-visibility",
+        "-mode",
+        "count-combined",
+        "-counter-lookups=true",
+        "-restart-overlap=true",
+        "-stage-submit=false",
+        "-capture=true",
+        "-causal-audit=true",
+        "-out",
+        "/home/ali/Desktop/mgpu/CompFetch/results/libra/p09d/checkpoint/primary-optimized-1"
+      ],
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "exit_code": 0,
+      "wall_seconds": 57.61760238802526,
+      "workload_ns": 1912351,
+      "copy_bytes": 126976,
+      "remote_requests": 256
+    }
+  ],
+  "production_modified_by_P9C": false,
+  "bulk_results_excluded": true,
+  "raw_review": "results/libra/p09d/checkpoint/"
+}
