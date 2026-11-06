@@ -67,6 +67,28 @@ func requiredVisibilityFields(raw json.RawMessage) error {
 			return fmt.Errorf("missing/null visibility field %s", k)
 		}
 	}
+	if r, ok := p["cold_registration"]; ok {
+		var c map[string]json.RawMessage
+		if e := json.Unmarshal(r, &c); e != nil {
+			return e
+		}
+		for _, k := range []string{"Page", "Binding", "BeforeCUAdmission"} {
+			if v, ok := c[k]; !ok || bytes.Equal(v, []byte("null")) {
+				return fmt.Errorf("missing/null cold registration %s", k)
+			}
+		}
+		for object, fields := range map[string][]string{"Page": {"PID", "PAddr", "VAddr", "PageSize", "Valid", "DeviceID", "Unified", "IsMigrating", "IsPinned"}, "Binding": {"Allocation", "Version"}} {
+			var nested map[string]json.RawMessage
+			if e := json.Unmarshal(c[object], &nested); e != nil {
+				return e
+			}
+			for _, k := range fields {
+				if v, ok := nested[k]; !ok || bytes.Equal(v, []byte("null")) {
+					return fmt.Errorf("missing/null cold %s.%s", object, k)
+				}
+			}
+		}
+	}
 	if m, ok := p["migration"]; ok {
 		if e := requiredMigrationFields(map[string]json.RawMessage{"migration": m}); e != nil {
 			return e

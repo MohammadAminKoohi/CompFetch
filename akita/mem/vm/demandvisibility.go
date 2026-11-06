@@ -33,20 +33,63 @@ type VisibilityToken struct {
 // VisibilityProof is actual admitted-service evidence. Token=nil explicitly
 // denotes unavailable allocation evidence for a correlated negative response.
 type VisibilityProof struct {
-	Token     *VisibilityToken   `json:"token"`
-	Requester uint64             `json:"requester_gpu"`
-	RequestID string             `json:"translation_request_id"`
-	ServiceID string             `json:"service_id"`
-	Status    string             `json:"status"`
-	Missing   bool               `json:"requester_was_absent"`
-	Previous  *VisibilityToken   `json:"previous_token,omitempty"`
-	Migration *MigrationSnapshot `json:"migration,omitempty"`
+	Token            *VisibilityToken       `json:"token"`
+	Requester        uint64                 `json:"requester_gpu"`
+	RequestID        string                 `json:"translation_request_id"`
+	ServiceID        string                 `json:"service_id"`
+	Status           string                 `json:"status"`
+	Missing          bool                   `json:"requester_was_absent"`
+	Previous         *VisibilityToken       `json:"previous_token,omitempty"`
+	Migration        *MigrationSnapshot     `json:"migration,omitempty"`
+	ColdRegistration *ColdRegistrationProof `json:"cold_registration,omitempty"`
+}
+
+// ColdRegistrationProof certifies the exact native stationary binding accepted
+// before CU admission. It does not authorize live remapping or migration.
+type ColdRegistrationProof struct {
+	Page              Page
+	Binding           MappingIdentity
+	BeforeCUAdmission bool
+}
+
+func (r *visibilityPage) coldProof() *ColdRegistrationProof {
+	if r.coldRegistration == nil {
+		return nil
+	}
+	copy := *r.coldRegistration
+	return &copy
+}
+
+// ValidateBindingEvidence keeps later mapping versions closed unless their
+// native completed epoch or explicitly finalized cold registration is present.
+func (p VisibilityProof) ValidateBindingEvidence() error {
+	t := p.Token
+	if t == nil {
+		if p.ColdRegistration != nil {
+			return fmt.Errorf("cold registration without token")
+		}
+		return nil
+	}
+	if t.Allocation == 0 || t.Mapping == 0 {
+		return fmt.Errorf("missing native binding lifetime")
+	}
+	if c := p.ColdRegistration; c != nil {
+		page := c.Page
+		if !c.BeforeCUAdmission || t.Unified || t.Epoch != 0 || t.Mapping != 2 || c.Binding != (MappingIdentity{Allocation: t.Allocation, Version: t.Mapping}) || !page.Valid || page.Unified || page.IsMigrating || page.IsPinned || page.PID != t.PID || page.VAddr != t.VAddr || page.PAddr != t.PAddr || page.DeviceID != t.Owner || page.PageSize != t.PageBytes || page.PageSize != 4096 || page.VAddr%4096 != 0 || page.PAddr == 0 || page.PAddr%4096 != 0 || page.DeviceID < 1 || page.DeviceID > 8 {
+			return fmt.Errorf("invalid cold finalized registration evidence")
+		}
+		return nil
+	}
+	if t.Mapping != 1 && (!t.Unified || t.Epoch == 0) {
+		return fmt.Errorf("missing or unsupported native binding lifetime")
+	}
+	return nil
 }
 
 func (p VisibilityProof) ValidateFault(pid PID, vpn, gpu uint64, request string) error {
 	t := p.Token
-	if t != nil && (t.Allocation == 0 || t.Mapping == 0 || t.Mapping != 1 && (!t.Unified || t.Epoch == 0)) {
-		return fmt.Errorf("missing or unsupported native binding lifetime")
+	if err := p.ValidateBindingEvidence(); err != nil {
+		return err
 	}
 	if pid == 0 || request == "" || gpu < 1 || gpu > 8 || t == nil || t.PID != pid || t.PageBytes != 4096 || t.VAddr%4096 != 0 || t.VAddr/4096 != vpn || t.PAddr == 0 || t.PAddr%4096 != 0 || t.Owner < 1 || t.Owner > 8 || t.Owner == gpu || t.Incarnation == 0 || t.Generation == 0 || p.Requester != gpu || p.RequestID != request || p.ServiceID == "" || !p.Missing || p.Status != "absent_admitted" {
 		return fmt.Errorf("invalid Tier-1 visibility-fault proof")
@@ -63,6 +106,9 @@ func (p VisibilityProof) ValidateFault(pid PID, vpn, gpu uint64, request string)
 // ValidateEpochEvidence checks the actual committed bridge; retained source
 // storage alone cannot certify a new owner, grant, or old-token replacement.
 func (p VisibilityProof) ValidateEpochEvidence(now float64) error {
+	if err := p.ValidateBindingEvidence(); err != nil {
+		return err
+	}
 	t := p.Token
 	if t == nil || t.Epoch == 0 {
 		if p.Previous != nil || p.Migration != nil {
@@ -85,11 +131,12 @@ type visibilityKey struct {
 	va, gpu uint64
 }
 type visibilityPage struct {
-	token          VisibilityToken
-	ready, holders map[uint64]bool
-	closing        *MigrationToken
-	nextGeneration uint64
-	completed      *MigrationSnapshot
+	token            VisibilityToken
+	ready, holders   map[uint64]bool
+	closing          *MigrationToken
+	nextGeneration   uint64
+	completed        *MigrationSnapshot
+	coldRegistration *ColdRegistrationProof
 }
 type visibilityPending struct {
 	key           visibilityKey
@@ -132,6 +179,19 @@ func NewDemandVisibility(pt PageTable, cfg DemandVisibilityConfig) (*DemandVisib
 }
 
 func (v *DemandVisibility) RegisterPage(pid PID, va uint64, writable bool) (VisibilityToken, error) {
+	return v.registerPage(pid, va, writable, nil)
+}
+
+// RegisterFinalizedPage is a narrow cold-setup extension for the existing
+// AllocateMemory+Distribute benchmark. Both snapshots must exactly match the
+// native table's current version-2, non-unified page. The ordinary RegisterPage
+// guard remains unchanged. The caller must use the existing cold serial setup;
+// after registration the same mutation guard protects this stationary mapping.
+func (v *DemandVisibility) RegisterFinalizedPage(page Page, binding MappingIdentity, writable bool) (VisibilityToken, error) {
+	return v.registerPage(page.PID, page.VAddr, writable, &ColdRegistrationProof{Page: page, Binding: binding, BeforeCUAdmission: true})
+}
+
+func (v *DemandVisibility) registerPage(pid PID, va uint64, writable bool, finalized *ColdRegistrationProof) (VisibilityToken, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.started {
@@ -149,8 +209,11 @@ func (v *DemandVisibility) RegisterPage(pid PID, va uint64, writable bool) (Visi
 		return VisibilityToken{}, fmt.Errorf("unsupported stationary page")
 	}
 	binding := v.pt.(*pageTableImpl).binding(pid, va)
-	if binding.allocation == 0 || binding.version != 1 {
+	if binding.allocation == 0 || finalized == nil && binding.version != 1 {
 		return VisibilityToken{}, fmt.Errorf("remapped or reused mapping not supported")
+	}
+	if finalized != nil && (p.Unified || binding.version != 2 || finalized.Page != p || finalized.Binding != (MappingIdentity{Allocation: binding.allocation, Version: binding.version})) {
+		return VisibilityToken{}, fmt.Errorf("finalized stationary native identity mismatch")
 	}
 	if v.inc[pid] == 0 {
 		if len(v.inc) >= v.cfg.MaxPages {
@@ -160,7 +223,7 @@ func (v *DemandVisibility) RegisterPage(pid PID, va uint64, writable bool) (Visi
 	}
 	v.serial++
 	t := VisibilityToken{PID: pid, VAddr: va, PAddr: p.PAddr, PageBytes: 4096, Owner: p.DeviceID, Incarnation: v.inc[pid], Generation: v.serial, Writable: writable, Allocation: binding.allocation, Mapping: binding.version, Unified: p.Unified}
-	v.pages[key] = &visibilityPage{token: t, ready: map[uint64]bool{p.DeviceID: true}, holders: map[uint64]bool{}}
+	v.pages[key] = &visibilityPage{token: t, ready: map[uint64]bool{p.DeviceID: true}, holders: map[uint64]bool{}, coldRegistration: finalized}
 	return t, nil
 }
 
@@ -278,7 +341,7 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 	}
 	t := r.token
 	if why == "" && r.ready[req.DeviceID] {
-		return "ready", &VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, Status: "ready"}
+		return "ready", &VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, Status: "ready", ColdRegistration: r.coldProof()}
 	}
 	k := visibilityKey{req.PID, req.VAddr, req.DeviceID}
 	for _, s := range v.queue {
@@ -306,7 +369,7 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "generation_exhausted"}
 	}
 	v.serial++
-	p := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: fmt.Sprintf("visibility-%d", v.serial), Status: "absent_admitted", Missing: true, Migration: r.completed}
+	p := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: fmt.Sprintf("visibility-%d", v.serial), Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
 	v.queue = append(v.queue, &visibilityPending{key: k, proof: p, req: []*TranslationReq{req}, remaining: v.cfg.LatencyCycles, faultObserved: why == "" && req.PolicyAction == ""})
 	v.waiters++
 	if why == "migration_pending" {
@@ -362,6 +425,7 @@ func (v *DemandVisibility) Next() (*TranslationReq, VisibilityProof, bool) {
 			p.Status = why
 			p.Missing = false
 			p.Token = nil
+			p.ColdRegistration = nil
 			v.Failures++
 		} else {
 			first = !r.ready[q.DeviceID]

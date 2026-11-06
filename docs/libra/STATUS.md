@@ -1,6 +1,53 @@
 # LIBRA status
 
-## Current P9C
+## Current P9D
+
+**P9D PARTIAL — genuine two-GPU Transpose and cold finalized registration
+validated; no online physical LIBRA action or speedup.** Historical P9C stays
+BLOCKED, P3 stays PARTIAL, and no page-scoped protocol was enabled.
+
+Branch LIBRA, reviewed P9C checkpoint/HEAD
+**`e98376bf08352e1bd5afb7b7582eff999c889bc9`**, parent
+`298e1ac6c102c61770a8263bde29279f1bcf2c30`. P9C checkpoint includes12 intended
+small test/report/analysis/manifest files; all original capability failures,
+unrelated changes and bulk evidence are preserved. P9D is uncommitted.
+
+| Requirement | Fresh evidence/result |
+|---|---|
+| Entry review/checkpoint |1294 P9C evidence hashes,17 byte-identical analyses; full suites, P9C/P9B races, existing native migrations, allocator/counter/replay and FIR2/4×five pass. Original tagged AT/three lifecycle/routing requirements remain FAIL/BLOCKED. |
+| Genuine benchmark | Original AMD APP SDK Matrix Transpose128 pilot /256 evaluation; original ISA, uint32(i) bytes, AllocateMemory+Distribute and two concurrent useful GPU grids.9216 exactly-once CU completions/65536 verified output words per evaluation. Actual8192 vector request signatures and128 native data PAs/owners match the original benchmark. |
+| Small compatibility change | New explicit RegisterFinalizedPage accepts only exact cold native non-unified version2 Page+MappingIdentity. Existing registry, mutation guard, token and service remain; legacy RegisterPage still rejects version2. Cold identity provenance reaches strict parser/MMP/PPC unchanged. ABA/stale/PID/hot/proof failures are tested. No live remap or new moving registration. |
+| Actual connection | Real CU→P3 L2/visibility→original MMAT/MMP/causal counter→original PPC→executor.67 Tier-1 faults,192 vector L2 learns,64 predictions,256 candidate instances. All320 entries defer with insufficient_requester_estimate; zero proposals/physical admissions/completions. |
+| Cause of no action | Predicting CUs lack known estimates; six other CUs provide actual samples but cannot supply them. Earlier local input lookups precede these CUs' first representative L2 misses/ways; later faults concern remote output. No borrowing, future counts, unknown→zero, counter/maintenance/cost change. |
+| Physical outcomes | Zero proactive PTEs and data migrations;67 ordinary demand visibility services at32ns are not prefetches. All native identities/owners stable, dirty output correct; RDMA2076 requests/132864 payload B unchanged. Migration additionally remains ineligible on original non-unified pages; no guard bypass. |
+| Metrics | Representative candidate accuracy66/70=94.286% (246/256 instances); data/PTE prefetch accuracyN/A(0/0). Workload-wide timely data coverage0/66 pages and0/2176 remote data accesses; target-only0/64 and0/2048. Strict physically eligible population0, coverageN/A. No remote PTE is called local data. |
+| Raw whole-workload ns, five each | Stock29438,29424,29425,29397,29424; visibility29795,29820,29814,29804,29830; shadow29830,29830,29830,29815,29795; PTE29830,29808,29830,29830,29830; migration-mask29815,29795,29830,29830,29820; combined29808,29830,29830,29830,29815. |
+| Performance | Combined median29830 vs stock29424 (~1.38% slower) and visibility29814. Combined−stock paired+370,+406,+405,+433,+391ns. Small visibility-relative differences overlap variation; no action means no prefetch improvement attribution. Original4GiB/network/costs/threshold/maintenance/computation/placement fixed. |
+| Capacity | Native262144 B/GPU1 and811008 B/GPU2 include original cold Remap's retained524288 B, with no pressure. Legacy initial_allocated field is current mapped bytes, not full physical use. No allocation or reclamation policy change. |
+| Replay/regressions | Full Akita29/MGPUSim34 test packages PASS. Native/driver/standalone/P9B/P9C/new identity races PASS; Figure8/maintenance×five; actual race-built kernel PASS; original FIR2/4 PASS. Four Transpose policy streams plus original shared optimized stream match complete original replay audits/states. Five known tagged capabilities still FAIL/BLOCKED. |
+
+Production: `akita/mem/vm/demandvisibility.go`,
+`mgpusim/research/libra/trace/{schema.go,jsonkeys.go}`,
+`mgpusim/samples/libra-performance/{main.go,transpose.go}`. New tests in native
+VM, trace and performance packages; new fixed run/scoring scripts reuse the
+existing parser and logical-request/replay tools. No second algorithm, page table,
+coordinator, memory controller or scheduler was added.
+
+Reports: [real workload and compatibility](09D-real-workload-validation.md),
+[accuracy/coverage/all timings](09D-accuracy-coverage-performance.md).
+Evidence: [`results/libra/p09d/`](../../results/libra/p09d/), exact file/command
+inventory and preservation in final-verification.json. Known test failures and
+corrected setup failures are retained with their true classifications.
+
+**Next:** resolve causal cold-start/merged-translation monitoring for the actual
+predicting CUs before changing policy; native non-unified migration eligibility
+is a separate blocker. Page-scoped execution is not shown necessary to resolve
+this zero-action result, though selected copies still require its future safety
+proof for overlap. Source retention/pinning/recovery/routing/paper differences
+remain. **STOP after P9D; no next architecture phase is authorized.**
+
+
+## Historical P9C
 
 **Phase:9C — Gate BLOCKED at native page-scoped reference/control proof.**
 No early-resume/page-scoped execution mode was implemented or enabled. The

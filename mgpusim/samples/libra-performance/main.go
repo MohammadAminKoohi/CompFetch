@@ -223,6 +223,7 @@ func wireBytes(n int) uint64 {
 	return uint64((n + 63) / 64 * 64)
 }
 func main() {
+	transposeWidth := flag.Int("transpose-width", 0, "P9D existing two-GPU AMD APP SDK Matrix Transpose, width128 or256;0 retains FIR")
 	stageSubmit := flag.Bool("stage-submit", false, "P9B separate controlled experiment: FIFO kernel/output copies, RunChecked at each original phase boundary; default OFF")
 	restartOverlap := flag.Bool("restart-overlap", false, "P9B post-copy GPU/RDMA restart overlap; all barriers retained; default OFF")
 	causal := flag.Bool("causal-audit", false, "P9A bounded read-only control timing audit; disabled by default")
@@ -244,7 +245,7 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -252,7 +253,10 @@ func main() {
 	}
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require(!*stageSubmit || *shared, "stage submission is only the separately labeled shared-kernel control")
-	if *shared {
+	if *transposeWidth != 0 {
+		require((*transposeWidth == 128 || *transposeWidth == 256) && !*shared && !*streaming && !*unified && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed Transpose profile")
+		*size = *transposeWidth * *transposeWidth
+	} else if *shared {
 		require(*size == 32768 && *unified && *epochVisibility && !*streaming && *maintenanceNS == 0, "shared profile fixed parameters differ")
 	} else {
 		require(!*ownerContinues && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)), "invalid pilot configuration")
@@ -272,6 +276,10 @@ func main() {
 	input := make([]float32, *size)
 	for i := range input {
 		input[i] = float32(i%127 - 63)
+		if *transposeWidth != 0 {
+			// Exact original uint32(i) bytes, with no numeric float conversion.
+			input[i] = math.Float32frombits(uint32(i))
+		}
 	}
 	var in driver.Ptr
 	var queues []*driver.CommandQueue
@@ -283,7 +291,11 @@ func main() {
 	coeff := make([]float32, 16)
 	tileSize := *size
 	tiles := 1
-	if *shared {
+	if *transposeWidth != 0 {
+		var dest driver.Ptr
+		in, dest, queues, parked, maxVA = prepareTranspose(d, c, input, *transposeWidth)
+		outs, launchGPU = []driver.Ptr{dest}, []int{1, 2}
+	} else if *shared {
 		sharedPlan = prepareShared(d, c, input, *ownerContinues)
 		in, queues, parked, launchGPU, launchOffset, maxVA = sharedPlan.Shared, sharedPlan.Queues, sharedPlan.Parked, sharedPlan.GPU, sharedPlan.Offset, sharedPlan.MaxVA
 		tileSize = 1024
@@ -383,9 +395,15 @@ func main() {
 			must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)))
 		}
 		for va := uint64(4096); va <= maxVA; va += 4096 {
-			page, _, ok := d.InspectBinding(pid, va)
+			page, binding, ok := d.InspectBinding(pid, va)
 			if ok && (!page.Unified || *epochVisibility) {
-				t, e := p.DemandVisibility.RegisterPage(pid, va, true)
+				var t vm.VisibilityToken
+				var e error
+				if *transposeWidth != 0 && binding.Version == 2 {
+					t, e = p.DemandVisibility.RegisterFinalizedPage(page, binding, true)
+				} else {
+					t, e = p.DemandVisibility.RegisterPage(pid, va, true)
+				}
 				must(e)
 				registrations = append(registrations, t)
 			}
@@ -549,7 +567,7 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"stage_submit": *stageSubmit, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	population := "completed_L1_vector_TLB_hit_representatives"
 	if *counterLookups {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
@@ -590,6 +608,16 @@ func main() {
 		q := queues[launchGPU[i]-1]
 		for _, cmd := range cmds {
 			q.Enqueue(cmd)
+		}
+		if *transposeWidth != 0 {
+			// Preserve the original benchmark's concurrent two-queue admission.
+			if i+1 == len(parked) {
+				run()
+				for _, queue := range queues {
+					require(queue.NumCommand() == 0, "Transpose kernel pending")
+				}
+			}
+			continue
 		}
 		if !*stageSubmit {
 			run()
@@ -651,8 +679,28 @@ func main() {
 	}
 	sort.Strings(unfinished)
 	var hashes []string
+	if *transposeWidth != 0 {
+		result := make([]float32, *size)
+		d.EnqueueMemCopyD2H(queues[1], result, outs[0])
+		run()
+		buf := make([]byte, *size*4)
+		for row := 0; row < *transposeWidth; row++ {
+			for col := 0; col < *transposeWidth; col++ {
+				i := row**transposeWidth + col
+				actual := math.Float32bits(result[i])
+				expected := uint32(col**transposeWidth + row)
+				require(actual == expected, fmt.Sprintf("Transpose[%d,%d] expected%d got%d", row, col, expected, actual))
+				binary.LittleEndian.PutUint32(buf[i*4:], actual)
+			}
+		}
+		hashes = append(hashes, fmt.Sprintf("%x", sha256.Sum256(buf)))
+		for _, entry := range initial {
+			page, binding, ok := d.InspectBinding(pid, entry.Page.VAddr)
+			require(ok && page == entry.Page && binding == entry.Binding, "stationary Transpose mapping/lifetime changed")
+		}
+	}
 	for i, q := range queues {
-		if *shared {
+		if *shared || *transposeWidth != 0 {
 			continue
 		}
 		result := make([]float32, *size)
@@ -690,6 +738,9 @@ func main() {
 			expected := uint64(1)
 			if *streaming {
 				expected = 1 + (va-uint64(in))/4096%2
+			}
+			if *transposeWidth != 0 {
+				expected = 1 + (va-uint64(in))/uint64(*size*4/2)
 			}
 			require(page.DeviceID == expected, "stationary input moved")
 		}
@@ -802,7 +853,12 @@ func main() {
 	}
 	m.Requests = nil
 	lastKernel := m.Kernels[len(m.Kernels)-1]
-	report := map[string]interface{}{"completed_local_owner_data_demands": completedLocal, "completed_remote_owner_data_demands": completedRemote, "completion_locality_definition": "committed physical page owner at CU completion, including cache hits; not DRAM locality", "verified_shared_floats": verifiedFloats, "shared_handoff": *shared, "correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
+	report := map[string]interface{}{"transpose_width": *transposeWidth, "verified_transpose_values": func() int {
+		if *transposeWidth != 0 {
+			return *size
+		}
+		return 0
+	}(), "completed_local_owner_data_demands": completedLocal, "completed_remote_owner_data_demands": completedRemote, "completion_locality_definition": "committed physical page owner at CU completion, including cache hits; not DRAM locality", "verified_shared_floats": verifiedFloats, "shared_handoff": *shared, "correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
 	if counter != nil {
 		report["modeled_counter"] = counter.Snapshot()
 	}
@@ -876,5 +932,5 @@ func main() {
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))
-	fmt.Printf("Passed real FIR kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic)
+	fmt.Printf("Passed real GPU kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic)
 }

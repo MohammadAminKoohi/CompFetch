@@ -64,8 +64,8 @@ func (r Record) Validate() error {
 		if r.Level != nil && *r.Level != "L1" && *r.Level != "L2" {
 			return fmt.Errorf("invalid visibility source TLB level")
 		}
-		if p.Token != nil && (p.Token.Allocation == 0 || p.Token.Mapping == 0 || p.Token.Mapping != 1 && (!p.Token.Unified || p.Token.Epoch == 0)) {
-			return fmt.Errorf("missing or unsupported native binding lifetime")
+		if err := p.ValidateBindingEvidence(); err != nil {
+			return err
 		}
 		if r.Type != "visibility_failure" {
 			if err := p.ValidateEpochEvidence(r.Time); err != nil {

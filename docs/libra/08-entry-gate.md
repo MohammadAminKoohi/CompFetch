@@ -1,6 +1,26 @@
 # Phase 8 entry and activation gates
 
-## Current P8V bounded gate
+## P9D bounded real-workload update
+
+P9C was independently reviewed and checkpointed at
+`e98376bf08352e1bd5afb7b7582eff999c889bc9`; its page-scoped gate remains BLOCKED.
+P9D adds a cold, native-proven **stationary non-unified version2** registration
+API for the original distributed Matrix Transpose. The legacy RegisterPage guard
+still rejects unproved later versions. Strict trace/replay proof propagation and
+real two-GPU CPU-reference validation pass. This is not moving-page support.
+
+Thirty fixed width256 runs exercise the original observations/MMP/estimator/PPC/
+executor with zero synthetic evidence:64 predictions,320 safe unknown-requester
+estimate deferrals, no active mappings or migrations. Both GPUs do useful work;
+combined median29830ns versus stock29424 and visibility29814ns gives no speedup.
+Native migration of these original non-unified pages remains BLOCKED; no guard,
+pinning, retention, failure recovery or page-scoped barrier was bypassed. Review
+[validation](09D-real-workload-validation.md) and
+[metrics](09D-accuracy-coverage-performance.md) before further activation.
+Historical P3/P7C/full Phase8 remain PARTIAL; no full paper evaluation is authorized.
+
+
+## Historical P8V bounded gate
 
 **P8V ACTIVE DATA-PREFETCH PASS. Performance: SLOWER. Full Phase 8 and
 historical P3/P7C remain PARTIAL; full Phase 9 is not authorized or justified.**

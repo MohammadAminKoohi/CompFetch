@@ -1,0 +1,44 @@
+package main
+
+import (
+	"github.com/sarchlab/mgpusim/v3/benchmarks/amdappsdk/matrixtranspose"
+	"github.com/sarchlab/mgpusim/v3/driver"
+	"github.com/sarchlab/mgpusim/v3/kernels"
+)
+
+// prepareTranspose adapts only host admission for the existing AMD APP SDK ISA
+// benchmark. Input bytes, AllocateMemory+Distribute, local storage, two grids
+// and X offsets are identical to matrixtranspose.Benchmark. Both real kernels
+// are parked before the engine runs, so native visibility can be installed on
+// a demonstrably cold hierarchy; no predictor/count/decision is supplied here.
+func prepareTranspose(d *driver.Driver, c *driver.Context, input []float32, width int) (driver.Ptr, driver.Ptr, []*driver.CommandQueue, [][]driver.Command, uint64) {
+	var queues []*driver.CommandQueue
+	for gpu := 1; gpu <= 2; gpu++ {
+		d.SelectGPU(c, gpu)
+		queues = append(queues, d.CreateCommandQueue(c))
+	}
+	bytes := uint64(width * width * 4)
+	in, out := d.AllocateMemory(c, bytes), d.AllocateMemory(c, bytes)
+	d.Distribute(c, in, bytes, []int{1, 2})
+	d.Distribute(c, out, bytes, []int{1, 2})
+	init := d.CreateCommandQueue(c)
+	d.EnqueueMemCopyH2D(init, in, input)
+	co := kernels.LoadProgram("benchmarks/amdappsdk/matrixtranspose/kernels.hsaco", "matrixTranspose")
+	require(co != nil, "missing original Matrix Transpose ISA")
+	wi := uint32(width / 4)
+	wg := wi / 16
+	var parked [][]driver.Command
+	var maxVA uint64
+	for i, q := range queues {
+		args := matrixtranspose.KernelArgs{Output: out, Input: in, Block: driver.LocalPtr(16 * 16 * 4 * 4 * 4), WIWidth: wi, WIHeight: wi, NumWGWidth: wg, GroupXOffset: wg / 2 * uint32(i)}
+		d.EnqueueLaunchKernel(q, co, [3]uint32{wi / 2, wi, 1}, [3]uint16{16, 16, 1}, &args)
+		cmds := commands(q)
+		for _, cmd := range cmds {
+			if k, ok := cmd.(*driver.LaunchKernelCommand); ok && uint64(k.DPacket) > maxVA {
+				maxVA = uint64(k.DPacket)
+			}
+		}
+		parked = append(parked, cmds)
+	}
+	return in, out, queues, parked, maxVA
+}
