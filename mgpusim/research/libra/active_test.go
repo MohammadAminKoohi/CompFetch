@@ -667,12 +667,19 @@ func TestP8EOnePredictionMapsAndMigrates(t *testing.T) {
 }
 
 func p8IncompleteCopy(t *testing.T, modes ...string) *p8Fixture {
+	return p8IncompleteCopySetup(t, nil, modes...)
+}
+
+func p8IncompleteCopySetup(t *testing.T, setup func(*p8Fixture), modes ...string) *p8Fixture {
 	t.Helper()
 	mode := "migrate"
 	if len(modes) > 0 {
 		mode = modes[0]
 	}
 	x := p8New(t, mode)
+	if setup != nil {
+		setup(x)
+	}
 	x.addr = x.u
 	x.r.Initial = x.snapshot()
 	x.train(1, 1, x.u, 4, true)

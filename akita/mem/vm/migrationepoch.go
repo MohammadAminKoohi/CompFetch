@@ -90,6 +90,26 @@ type MigrationEpochs struct {
 	controlsIssued bool
 	terminal       []MigrationSnapshot
 	Rejected       uint64
+	restartOverlap bool // default OFF; changes only independent post-copy restart admission.
+}
+
+// EnableRestartOverlap is setup before the first migration. All copy,
+// invalidation and restart completion predicates remain required for commit.
+func (m *MigrationEpochs) EnableRestartOverlap() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.restartOverlap || m.serial != 0 || m.active != nil {
+		return fmt.Errorf("restart overlap requires unused migration authority")
+	}
+	m.restartOverlap = true
+	return nil
+}
+
+// RestartOverlapEnabled is the common admission setting for driver and CP.
+func (m *MigrationEpochs) RestartOverlapEnabled() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.restartOverlap
 }
 
 func NewMigrationEpochs(pt PageTable, cfg MigrationConfig) (*MigrationEpochs, error) {

@@ -79,16 +79,22 @@ func (d *Driver) expectEpoch(stage string, q epochControl, port sim.Port) {
 	d.epochState.expected[stage][q.Meta().ID] = port
 }
 func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochControl) bool {
+	// Post-control errors are fail-stop. A late positive response cannot turn a
+	// previously rejected synchronization barrier into a committed migration.
+	if d.MigrationError != nil {
+		d.RejectedMigrationACKs++
+		return true
+	}
 	s := d.epochState
 	info := r.MigrationControlInfo()
 	if s == nil || info.Migration == nil || *info.Migration != s.token || info.RespondTo == "" || s.expected[stage][info.RespondTo] != r.Meta().Src {
 		d.RejectedMigrationACKs++
 		return true
 	}
-	if stage == "copy" && (info.Bytes != s.token.PageBytes || info.Failure != "") {
+	if info.Failure != "" || stage == "copy" && info.Bytes != s.token.PageBytes {
 		d.RejectedMigrationACKs++
 		if info.Failure != "" {
-			d.MigrationError = fmt.Errorf("native copy rejected: %s; source retained", info.Failure)
+			d.MigrationError = fmt.Errorf("native %s rejected: %s; source retained", stage, info.Failure)
 		}
 		return true
 	}
@@ -151,27 +157,59 @@ func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochContro
 			d.requestsToSend = append(d.requestsToSend, q)
 		}
 		d.numRestartACK = uint64(len(s.expected["gpu_restart"]))
+		if d.MigrationEpochs.RestartOverlapEnabled() {
+			d.queueEpochRDMARestarts(now)
+		}
 	case "gpu_restart":
 		if !advance("gpu_restarted", 0) {
 			return true
 		}
-		for _, port := range d.GPUs {
-			q := protocol.NewRDMARestartCmdFromDriver(now, d.gpuPort, port)
-			d.expectEpoch("rdma_restart", q, port)
-			d.requestsToSend = append(d.requestsToSend, q)
+		if d.MigrationEpochs.RestartOverlapEnabled() {
+			if d.numRDMARestartACK == 0 {
+				return d.completeEpochRestarts(now)
+			}
+		} else {
+			d.queueEpochRDMARestarts(now)
 		}
-		d.numRDMARestartACK = uint64(len(s.expected["rdma_restart"]))
 	case "rdma_restart":
-		if !advance("rdma_restarted", 0) {
+		if d.MigrationEpochs.RestartOverlapEnabled() && d.numRestartACK != 0 {
+			// The early RDMA ACK set is complete, but the GPU set is not.
+			// Preserve source ownership and closed translations until the join.
 			return true
 		}
-		if _, e := d.epochAllocator().CommitMigration(s.token, float64(now)); e != nil {
-			d.MigrationError = e
-			return true
-		}
-		d.observeEpoch()
-		d.queueEpochTerminal(now)
+		return d.completeEpochRestarts(now)
 	}
+	return true
+}
+
+func (d *Driver) queueEpochRDMARestarts(now sim.VTimeInSec) {
+	for _, port := range d.GPUs {
+		q := protocol.NewRDMARestartCmdFromDriver(now, d.gpuPort, port)
+		d.expectEpoch("rdma_restart", q, port)
+		d.requestsToSend = append(d.requestsToSend, q)
+	}
+	d.numRDMARestartACK = uint64(len(d.epochState.expected["rdma_restart"]))
+}
+
+// Both real response sets must have been issued and consumed. The canonical
+// rdma_restarted stage is the join barrier when RDMA finishes before GPU restart;
+// raw port observations retain the actual ACK times. No ACK is synthesized.
+func (d *Driver) completeEpochRestarts(now sim.VTimeInSec) bool {
+	s := d.epochState
+	if d.MigrationError != nil || s == nil || s.expected["gpu_restart"] == nil || s.expected["rdma_restart"] == nil || len(s.expected["gpu_restart"]) != 0 || len(s.expected["rdma_restart"]) != 0 {
+		return true
+	}
+	if e := d.MigrationEpochs.Advance(s.token, "rdma_restarted", float64(now), 0); e != nil {
+		d.MigrationError = e
+		return true
+	}
+	d.observeEpoch()
+	if _, e := d.epochAllocator().CommitMigration(s.token, float64(now)); e != nil {
+		d.MigrationError = e
+		return true
+	}
+	d.observeEpoch()
+	d.queueEpochTerminal(now)
 	return true
 }
 func (d *Driver) epochCopyIssued(now sim.VTimeInSec, q *protocol.PageMigrationReqToCP) {

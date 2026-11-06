@@ -31,15 +31,17 @@ type causalRecord struct {
 	ReadPA, WritePA, PageBytes             *uint64
 }
 type causalAudit struct {
-	p            *runner.Platform
-	output       *compressed
-	enc          *json.Encoder
-	records      uint64
-	limit        uint64
-	err          error
-	migrating    bool // observation filter only, never authorizes a simulator action.
-	restarts     map[int]bool
-	restartsSent int
+	p               *runner.Platform
+	output          *compressed
+	enc             *json.Encoder
+	records         uint64
+	limit           uint64
+	err             error
+	migrating       bool // observation filter only, never authorizes a simulator action.
+	restarts        map[int]bool
+	restartsSent    int
+	gpuRestarts     map[int]bool
+	gpuRestartsSent int
 }
 
 func causalString(s string) *string {
@@ -105,6 +107,8 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 					a.migrating = true
 					a.restarts = map[int]bool{}
 					a.restartsSent = 0
+					a.gpuRestarts = map[int]bool{}
+					a.gpuRestartsSent = 0
 				}
 				r.PID = &v.PID
 				r.Epoch = v.Epoch
@@ -158,10 +162,20 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 			case *protocol.RDMARestartRspToDriver:
 				if direction == "retrieve" && scope == "driver_gpu" && r.GPU != nil && a.migrating {
 					delete(a.restarts, *r.GPU)
-					if a.restartsSent == len(p.GPUs) && len(a.restarts) == 0 {
-						a.migrating = false
-					}
 				}
+			case *protocol.GPURestartReq:
+				if direction == "send" && scope == "driver_gpu" && r.GPU != nil && a.migrating {
+					a.gpuRestarts[*r.GPU] = true
+					a.gpuRestartsSent++
+				}
+			case *protocol.GPURestartRsp:
+				if direction == "retrieve" && scope == "driver_gpu" && r.GPU != nil && a.migrating {
+					delete(a.gpuRestarts, *r.GPU)
+				}
+			}
+			// Either domain may finish first; stock may restart only one GPU.
+			if a.migrating && a.restartsSent == len(p.GPUs) && len(a.restarts) == 0 && a.gpuRestartsSent > 0 && len(a.gpuRestarts) == 0 {
+				a.migrating = false
 			}
 			// Regular D2H verification flushes produce much more traffic than
 			// migrations. Driver boundaries remain complete; child detail is

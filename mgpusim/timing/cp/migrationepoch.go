@@ -28,7 +28,11 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 	v := q.MigrationControlInfo()
 	a := p.MigrationEpochs.Active()
 	want := map[string]string{"drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted"}[stage]
-	if v.Migration == nil || a == nil || a.Token != *v.Migration || a.Stage != want || q.Meta().ID == "" {
+	stageOK := a != nil && a.Stage == want
+	if stage == "rdma_restart" && p.MigrationEpochs.RestartOverlapEnabled() && a != nil && a.Stage == "copy_complete" {
+		stageOK = true // Copy and all prior synchronization are already complete.
+	}
+	if v.Migration == nil || a == nil || a.Token != *v.Migration || !stageOK || q.Meta().ID == "" {
 		p.RejectedEpochControls++
 		p.ToDriver.Retrieve(now)
 		return false

@@ -1,6 +1,49 @@
 # LIBRA status
 
-## Current P9A
+## Current P9B
+
+**P9B bounded synchronization PASS — safer control-ACK handling and measured
+restart-tail reduction. Faster than guarded LIBRA; no established stock-baseline
+speedup. Page-scoped participant omission and useful copy/compute overlap remain
+BLOCKED.** Historical P3, P7C and full Phase8 remain PARTIAL.
+
+Branch `LIBRA`, reviewed P9A checkpoint/HEAD
+**`637c13b138d126bc69eafadbb864ff924f3c1ee5`**, parent
+`d890d6bfca45e58e400000d78d9f0d8d3bdaef0c`. P9A independently revalidated:
+2638 evidence/879 Go hashes, identical rebuilt binary,21 byte-identical analysis
+files,32 fresh matched processes,34/31/2/1 accounting, both complete Go suites,
+races and FIR2/4×five. Ten intended checkpoint files only; no bulk archive.
+P9B remains uncommitted. Unrelated pre-existing changes/evidence are preserved.
+
+| P9B requirement | Verified result |
+|---|---|
+| Understand existing barriers | Both GPU drain/flush/cache/TLB/AT/CU participants remain. Visibility holders do not certify all physical references/cache aliases; page-scoped omission is not proven and is not implemented. |
+| Small correctness repair | Declared negative GPU/RDMA restart ACK formerly could count as success. Original failing reproducer preserved. All correlated negative control ACKs now fail-stop without consuming the required success, committing ownership or accepting a later resurrection. |
+| Small default-OFF optimization | After full native copy, overlap existing GPU/RDMA restart domains. Both exact current-epoch ACK sets must join before original commit/Finish/PPC confirmation. No new controller, message type, timing constant or algorithm. |
+| Native data/protocol tests | Clean/dirty×Ready/Absent, multiple real pending CUs, stale grant/TLB proof, wrong epoch, duplicate/early completion, missing/negative ACK, incomplete copy and delayed retained-source reference PASS in bounded cases.24 ACK-order permutations and native tests run five race repetitions. Original incomplete-copy assertions preserved. |
+| Requester waiting | Median copy ACK→MMU response1660→1065 ns (595 ns removed); last GPU restart ACK remains1064 ns after copy. Raw RDMA ACK is596 ns after copy and still joins before commit. Canonical rdma_restarted records join eligibility, not a fabricated raw ACK time. |
+| Primary complete workload, five each | Raw stock1914571,1912907,1913115,1914507,1914507; visibility1850293,1850293,1850293,1850293,1850423; guarded1932487,1932485,1932529,1931161,1932485; optimized1912745,1914073,1914073,1914073,1914073 ns. Identical inputs/placement/hardware/costs/computation/outputs. |
+| Primary performance | Optimized−guarded paired−19742,−18412,−18456,−17088,−18412 ns; median−18412 (~0.953% faster). Optimized−stock−1826,+1166,+958,−434,−434 ns; median−434 inside native variation, so net speedup is inconclusive. Optimized remains63780 ns slower than visibility by median difference. |
+| Actions/metrics unchanged |34 proposals→31 completed4096-byte copies/126976 B,2 pre-control rejects,1 cancellation.17 initiating-demand and14 timely speculative moves; data accuracy14/14, coverage14/32 pages and3584/8192 accesses=43.75%; prediction17/63; PTE accuracyN/A. RDMA256/16384 B versus visibility8192/524288 B; stock already0. |
+| Separate host-admission control | Original FIFO kernel→output copies retained, RunChecked/reference checks at each original phase boundary. Three trials/mode: optimized median1909429 versus stock1893265, visibility1842157, guarded1929211 ns. Stock also benefits. Both GPUs remain paused throughout every copy; useful execution overlap0. Primary comparison unchanged. |
+| Connection/replay | Existing real GPU→P3→MMP/MMAT→estimator→PPC→executor→native copy/commit→receipt intact. Full audit SHA and MMAT/PPC/estimator/counter/stream states match original same-stream replay for guarded, optimized and phase-submitted optimized streams; observer physical noninterference PASS. Zero synthetic evidence in kernel cohort. |
+| Regressions | Full Akita29/MGPUSim34 test packages PASS;22 normal regression commands pass. Native/VM/driver/MCCL/standalone races and original FIR2/4×five PASS. Figure8/maintenance×five and original P2E/P2R/H/OFF checks pass. Race-built optimized actual kernel PASS with31 migrations and1914073 ns. |
+| Preserved blocked capabilities | Frame retirement, repeated migration and post-control recovery tests still FAIL/BLOCKED. Original full-aperture routing diagnostic remains FAIL/BLOCKED. Source retention and permanent pinning unchanged. Initial artificial paused-CU test construction fails in both guarded/optimized diagnostics and is transparently retained, not accepted as genuine issue-path evidence. |
+
+Reports: [synchronization proof and limitations](09B-synchronization-validation.md),
+[complete raw times, accuracy, attribution and tests](09B-performance-results.md).
+Evidence: [`results/libra/p09b/`](../../results/libra/p09b/).
+
+**Single next recommendation:** separately validate a native physical-reference/
+holder proof for an initially Absent requester before any page-scoped omission.
+Begin with PID/allocation/mapping correlation at existing AT/cache/RDMA boundaries;
+visibility holders alone are insufficient. Do not reclaim frames, remove pinning,
+attempt general recovery or begin paper evaluation automatically. **STOP after P9B.**
+
+## Historical P9A
+
+The following is the original P9A report; its then-uncommitted implementation is
+now preserved by the reviewed `637c13b1` checkpoint above.
 
 **P9A ANALYSIS COMPLETE — active slowdown reproduced and causally attributed.
 No net LIBRA speedup; no optimization or policy/architecture change applied.**

@@ -223,6 +223,8 @@ func wireBytes(n int) uint64 {
 	return uint64((n + 63) / 64 * 64)
 }
 func main() {
+	stageSubmit := flag.Bool("stage-submit", false, "P9B separate controlled experiment: FIFO kernel/output copies, RunChecked at each original phase boundary; default OFF")
+	restartOverlap := flag.Bool("restart-overlap", false, "P9B post-copy GPU/RDMA restart overlap; all barriers retained; default OFF")
 	causal := flag.Bool("causal-audit", false, "P9A bounded read-only control timing audit; disabled by default")
 	counterLookups := flag.Bool("counter-lookups", false, "P8V opt-in completed local L1 hit/miss/merge lookup evidence; default retains hit-only")
 	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
@@ -242,13 +244,14 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
 	require(allowed[*mode] && *out != "", "invalid mode/output")
+	require(!*stageSubmit || *shared, "stage submission is only the separately labeled shared-kernel control")
 	if *shared {
 		require(*size == 32768 && *unified && *epochVisibility && !*streaming && *maintenanceNS == 0, "shared profile fixed parameters differ")
 	} else {
@@ -392,6 +395,10 @@ func main() {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)))
 	}
 	var conn *pipeline.Connection
+	if *restartOverlap {
+		require(p.MigrationEpochs != nil, "restart overlap requires native epochs")
+		must(p.MigrationEpochs.EnableRestartOverlap())
+	}
 	var executor *active.Executor
 	var collector *lt.Collector
 	var stream *traceadapter.Stream
@@ -542,7 +549,7 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"stage_submit": *stageSubmit, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "gpu_ids": []int{1, 2}, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	population := "completed_L1_vector_TLB_hit_representatives"
 	if *counterLookups {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
@@ -560,24 +567,51 @@ func main() {
 	initNS := float64(p.Engine.CurrentTime()) * 1e9
 	sharedHash := sha256.New()
 	verifiedFloats := 0
+	verifyShared := func(i int, values []float32) {
+		for j, v := range values {
+			require(v == input[launchOffset[i]+j], fmt.Sprintf("shared kernel%d output%d incorrect", i, j))
+			var b [4]byte
+			binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+			sharedHash.Write(b[:])
+			verifiedFloats++
+		}
+	}
+	// Bounded host destinations only. Every original D2H command stays directly
+	// after its own kernel in the same queue, before a later kernel can overwrite
+	// the shared scratch. RunChecked and reference verification remain at each
+	// producer/training/consumer boundary. No GPU work or dependency is omitted.
+	var staged [][]float32
+	if *stageSubmit {
+		staged = make([][]float32, len(parked))
+	}
+	stageStart := 0
 	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
 	for i, cmds := range parked {
 		q := queues[launchGPU[i]-1]
 		for _, cmd := range cmds {
 			q.Enqueue(cmd)
 		}
-		run()
-		require(q.NumCommand() == 0, "kernel queue remains pending")
+		if !*stageSubmit {
+			run()
+			require(q.NumCommand() == 0, "kernel queue remains pending")
+		}
 		if *shared {
 			values := make([]float32, 1024)
 			d.EnqueueMemCopyD2H(q, values, sharedPlan.Output[i])
-			run()
-			for j, v := range values {
-				require(v == input[launchOffset[i]+j], fmt.Sprintf("shared kernel%d output%d incorrect", i, j))
-				var b [4]byte
-				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
-				sharedHash.Write(b[:])
-				verifiedFloats++
+			if *stageSubmit {
+				staged[i] = values
+				if i+1 == len(parked) || sharedPlan.Phase[i+1] != sharedPlan.Phase[i] {
+					run()
+					require(q.NumCommand() == 0, "stage kernel/output queue remains pending")
+					for j := stageStart; j <= i; j++ {
+						verifyShared(j, staged[j])
+						staged[j] = nil
+					}
+					stageStart = i + 1
+				}
+			} else {
+				run()
+				verifyShared(i, values)
 			}
 		} else if *streaming {
 			gpu := launchGPU[i] - 1
