@@ -1,6 +1,39 @@
 # LIBRA status
 
-## Current P9E
+## Current P9F
+
+**PASS — Four-GPU Active LIBRA, bounded two-independent-pair profile.**
+All four GPUs execute useful original FIR ISA kernels, with CPU-verified output,
+original causal MMP/MMAT/estimator/PPC and native4KiB moves on both1→2 and3→4.
+No reliable speedup over stock is demonstrated. Historical P3 stays PARTIAL,
+P9C stays BLOCKED, and all five tagged capability failures remain preserved.
+
+Branch LIBRA, P9E reviewed checkpoint/HEAD **`540034b2435601ba7bec444746f1a7bad35f4681`**,
+parent `8be76ae3c704fe31d7f4ba68d0998e9791a5ff76`. P9E was already committed;
+P9F changes remain uncommitted for review. Unrelated files/deletion and historical
+evidence are preserved. No bulk results/archive is committed.
+
+| Requirement | Measured result |
+|---|---|
+| Four actual useful GPUs | Base576 kernels/589824 verified values/193536 exactly-once completions; larger1152/1179648/387072. Producer GPUs1,3 own distinct native unified birth1 allocations; consumers2,4 execute real training/consumer kernels. |
+| Original pipeline | Real L2/visibility events, causal completed-local evidence, original predictions/decisions and native request/epoch identities preserved; no injected trigger/count/decision or policy/cost change. |
+| Base physical result |68 proposals→62 copies,4 pre-control rejections,2 cancellations;31 moves per pair.34 initiating+28 timely speculative. Data accuracy28/28; timely coverage28/64 pages and7168/16384 accesses=43.75%. Zero proactive mappings selected; PTE accuracyN/A. |
+| Larger representative |128 proposals→122 copies,6 cancellations;61 moves per pair.32 initiating+90 timely speculative. Data accuracy90/90; coverage90/128 and23040/32768=70.3125%. Original page/input/ISA/policy semantics retained. |
+| Matched performance |30 accepted primary and25 supported larger runs. Base combined median3811553ns vs stock3810873, visibility3683559. Larger combined7630695 vs stock7614561, visibility7360947. All raw timings and paired differences retained; no reliable stock gain. |
+| Traffic |Base active512 RDMA demands vs visibility16384 and stock0; larger1536 vs32768 and stock0. Actual native copy bytes253952/499712. Stock instead demand-migrates all64/128 shared pages. Visibility-relative traffic reductions are not stock-relative speedup. |
+| Safety |Real clean/dirty four-GPU copy, third Ready holder/pending CU requests, all-participant ACKs, delayed/wrong/duplicate ACK protection, source retention and capacity accounting pass. No commit/PPC success before actual native completion. |
+| Regressions |Both full suites PASS (29/34 test packages), targeted races×five, actual race-built four-GPU kernel, Figure8/maintenance/PPC/native/replay and original FIR2/4 pass. Original two-GPU34/31/2/1 and14 timely moves reproduce; owner-continues selects no migration. |
+| Exact replay |Entire audits and full component state match four primary policy streams, supported larger streams and original active/negative two-GPU streams. Existing checker now validates actual GPU capacity membership and all GPU MMAT state. |
+| Explicit incomplete cases |Larger3M ancestry capture failure retained and rerun with6M host bound; larger PTE-only hits256-action bound and remains BLOCKED. No accepted time or accuracy inferred from incomplete captures. Five architectural capability tests still FAIL/BLOCKED. |
+| Next scope |Separately review8-GPU/four-pair participant/route/bound tests. Three-way same-page coordination remains distinct; PPC argmax different from requester needs safe native destination wiring. Pinning still forbids repeated movement; P9C asynchronous execution is not enabled. |
+
+Reports: [implementation and readiness](09F-four-gpu-implementation.md),
+[correctness/regressions](09F-four-gpu-correctness.md),
+[accuracy, coverage and every timing](09F-accuracy-coverage-performance.md).
+Compact reproducible evidence: [`results/libra/p09f/`](../../results/libra/p09f/).
+**STOP after P9F. No8-GPU or additional architecture work started.**
+
+## Historical P9E
 
 **P9E complete — causal monitoring explained; no production defect demonstrated.
 Unchanged Transpose remains a zero-action result, not an active speedup.**

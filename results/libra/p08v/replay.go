@@ -61,6 +61,7 @@ func main() {
 	out := os.Args[4]
 	must(os.MkdirAll(out, 0755))
 	var cfg struct {
+		GPUs           []int                `json:"gpu_ids"`
 		CounterLookups bool                 `json:"counter_lookups"`
 		Registrations  []vm.VisibilityToken `json:"registrations"`
 		Mode           string
@@ -76,6 +77,9 @@ func main() {
 	b, e := os.ReadFile(filepath.Join(dir, "config.json"))
 	must(e)
 	must(json.Unmarshal(b, &cfg))
+	if len(cfg.GPUs) == 0 {
+		cfg.GPUs = []int{1, 2}
+	} // historical captures omitted the domain.
 	if !strings.HasPrefix(cfg.Mode, "count-") {
 		panic("existing modeled-counter modes only")
 	}
@@ -120,8 +124,21 @@ func main() {
 			outcomes[o.Cause.Sequence] = append(outcomes[o.Cause.Sequence], o)
 		}
 	}
-	if len(caps) != 2 {
+	if len(caps) != len(cfg.GPUs) {
 		panic("missing cold native capacities")
+	}
+	seenCapacity := map[int]bool{}
+	for _, cap := range caps {
+		found := false
+		for _, gpu := range cfg.GPUs {
+			if cap.GPU == gpu {
+				found = true
+			}
+		}
+		if !found || seenCapacity[cap.GPU] {
+			panic("wrong or duplicate cold capacity GPU")
+		}
+		seenCapacity[cap.GPU] = true
 	}
 	must(live.Close())
 	hReplay := sha256.New()
@@ -145,11 +162,17 @@ func main() {
 	p, e := mmp.New(mmp.DefaultConfig())
 	must(e)
 	ec := estimator.DefaultConfig()
+	if len(cfg.GPUs) != 0 {
+		ec.GPUs = cfg.GPUs
+	}
 	ec.Label = mmp.Tier1LocalTLB
 	if cfg.CounterLookups {
 		ec.Label = mmp.Tier1LocalLookups
 	}
 	pc := ppc.DefaultConfig()
+	if len(cfg.GPUs) != 0 {
+		pc.GPUs = cfg.GPUs
+	}
 	pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: cfg.Remote, Unit: "ns"}, Migration: ppc.Duration{Value: cfg.Migration, Unit: "ns"}, Evidence: "p08p_separate_calibration; sensitivity_parameters_not_paper"}
 	c, e := pipeline.New(p, pipeline.Config{Enabled: true, Monitoring: true}, ec, pc, emit)
 	must(e)
@@ -217,7 +240,11 @@ func main() {
 	}
 	closed := map[uint64]bool{}
 	completed := map[string]vm.MigrationSnapshot{}
-	counter, e := pipeline.NewLocalCounter(c, pipeline.LocalCounterConfig{IncludeMissesAndMerges: cfg.CounterLookups, Enabled: true, MaxRequests: 200000, Inspect: func(pid vm.PID, va uint64) (vm.Page, vm.MappingIdentity, bool) {
+	counterLimit := 200000
+	if len(cfg.GPUs) == 4 {
+		counterLimit = 800000
+	}
+	counter, e := pipeline.NewLocalCounter(c, pipeline.LocalCounterConfig{IncludeMissesAndMerges: cfg.CounterLookups, Enabled: true, MaxRequests: counterLimit, Inspect: func(pid vm.PID, va uint64) (vm.Page, vm.MappingIdentity, bool) {
 		page, ok := pages[va]
 		return page, bindings[va], ok && page.PID == pid
 	}, UnifiedBinding: func(page vm.Page, b vm.MappingIdentity) bool {
@@ -243,6 +270,9 @@ func main() {
 	tc.Selection = traceadapter.Vector
 	tc.TriggerMode = traceadapter.VisibilityAndStock
 	tc.MaxRecords = 1000000
+	if len(cfg.GPUs) == 4 {
+		tc.MaxRecords = 2000000
+	}
 	var handoffs []pipeline.Handoff
 	stream, e := c.NewTraceStream(tc, pipeline.TraceOptions{BeforeRecord: func(r lt.Record) error {
 		if s := r.Migration; s != nil {
@@ -297,7 +327,7 @@ func main() {
 	}
 	if result.MMAT != nil {
 		var states []mmp.CUState
-		for gpu := 1; gpu <= 2; gpu++ {
+		for _, gpu := range ec.GPUs {
 			for cu := 0; cu < 64; cu++ {
 				if state, ok := c.MMP.Snapshot(mmp.Source{GPU: gpu, CU: cu, PID: 1}); ok {
 					states = append(states, state)

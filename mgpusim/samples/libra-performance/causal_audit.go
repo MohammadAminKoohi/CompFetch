@@ -56,6 +56,9 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 		return nil
 	}
 	a := &causalAudit{p: p, output: output(out, "causal"), limit: 250000}
+	if len(p.GPUs) == 4 {
+		a.limit = 2000000
+	} // bounded four-GPU/two-pair64-page pilot, host records only.
 	a.enc = json.NewEncoder(a.output.z)
 	attach := func(port sim.Port, scope string, gpu int) {
 		port.AcceptHook(&hook{func(h sim.HookCtx) {

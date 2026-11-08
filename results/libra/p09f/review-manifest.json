@@ -1,0 +1,152 @@
+{
+  "branch": "LIBRA",
+  "checkpoint": "540034b2435601ba7bec444746f1a7bad35f4681",
+  "p9f_committed": false,
+  "files": [
+    {
+      "path": "akita/mem/vm/demandvisibility.go",
+      "role": "production",
+      "bytes": 19672,
+      "sha256": "8a8f8c878f962ea9123a8c2d1926c815664bd0ee56aaef11cb650c7819ea11e7"
+    },
+    {
+      "path": "akita/mem/vm/migrationepoch.go",
+      "role": "production",
+      "bytes": 14583,
+      "sha256": "9747ebb1641b0645fc8733b99ae0d5cff54a97367cda1cee2dd07fcc77dc5633"
+    },
+    {
+      "path": "akita/mem/vm/mmu/pageaction.go",
+      "role": "production",
+      "bytes": 4321,
+      "sha256": "1969f08f6f90eaaccbe6b6e2b1d07ce79c935da84b54fc1a80b8ff9872e8b631"
+    },
+    {
+      "path": "mgpusim/driver/api.go",
+      "role": "production",
+      "bytes": 9160,
+      "sha256": "3e85341fc620e3d0ff1da81e857b523080f6530fb3825e4679965e1d06737bd6"
+    },
+    {
+      "path": "mgpusim/driver/internal/memoryallocator.go",
+      "role": "production",
+      "bytes": 11255,
+      "sha256": "cdc45e3eca1cf0ceffd42035dd5994072fd36c70a4bc7d6ea5b6aa497c935d1d"
+    },
+    {
+      "path": "mgpusim/research/libra/active/executor.go",
+      "role": "production",
+      "bytes": 13612,
+      "sha256": "8053a5a6fa81f1ba526607f5e595095e3802cf51595d8d68b39b3e5992207b4c"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/causal_audit.go",
+      "role": "production",
+      "bytes": 7130,
+      "sha256": "ae4b47f02f55c117b699f16b226a763fefe0fc769aeac8e7c32bfc2e4bb5a6bc"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/main.go",
+      "role": "production",
+      "bytes": 40079,
+      "sha256": "c0df64e174a4f909424a88a6e222f94990a97532245e35b29f7d8f900d3ad6ea"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/shared.go",
+      "role": "production",
+      "bytes": 4581,
+      "sha256": "d2a53007e9bff3d39fe425095a41b856ed63c13ef0d2b25e0caf1df75df417c0"
+    },
+    {
+      "path": "results/libra/p08v/replay.go",
+      "role": "existing_replay_adapter",
+      "bytes": 11989,
+      "sha256": "f17ed37d2d2b706661f34128a5ce119b01ef8e7c780e825f6a961cacd192c4a9"
+    },
+    {
+      "path": "akita/mem/vm/four_gpu_test.go",
+      "role": "tests",
+      "bytes": 2740,
+      "sha256": "0343688767cfd1416f4799391139dcdf6a739dff71dff81160223530d1fcddb7"
+    },
+    {
+      "path": "mgpusim/driver/four_gpu_ack_test.go",
+      "role": "tests",
+      "bytes": 3523,
+      "sha256": "ef1999a13f19917c69b2527159e67bcd186c80c495c261b36b0a3a560526a3fa"
+    },
+    {
+      "path": "mgpusim/driver/unified_placement_test.go",
+      "role": "tests",
+      "bytes": 2766,
+      "sha256": "29c5afc3c6f5e213d0c6bb55c462986a7f156683182233d0203b93a2f1b4094b"
+    },
+    {
+      "path": "mgpusim/driver/mock_internal_test.go",
+      "role": "tests",
+      "bytes": 6352,
+      "sha256": "9aa5339baa53918f9ddf239c0f4a8a954aaf01b2dcb27ee12db9ec8b98460292"
+    },
+    {
+      "path": "mgpusim/driver/restart_barrier_test.go",
+      "role": "tests",
+      "bytes": 8143,
+      "sha256": "f957f221e9ca79a9a8ba9dfbf05c10190e78de75d65ff2eb204b57eb98db61b8"
+    },
+    {
+      "path": "mgpusim/research/libra/four_gpu_test.go",
+      "role": "tests",
+      "bytes": 6905,
+      "sha256": "13d5d862903ae2c7a0b6a4d62fb4d1bf873032171689c074b70d523006f49636"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/shared_four_test.go",
+      "role": "tests",
+      "bytes": 1770,
+      "sha256": "d513b3c6021935f0e8da6e235e5812090c92b40a61cfd1dde2b93b3a36669080"
+    },
+    {
+      "path": "scripts/libra-phase9f-run.py",
+      "role": "scripts",
+      "bytes": 8124,
+      "sha256": "e69023216011e0c8a59572da80a0af62b60484e3867a2ea7197bc2a3c3098491"
+    },
+    {
+      "path": "scripts/libra-phase9f-analyze.py",
+      "role": "scripts",
+      "bytes": 18730,
+      "sha256": "4d3303958742fc2932b7eba0f464a50dcfe16a4f2e20c54af8ebac6430b5d603"
+    },
+    {
+      "path": "docs/libra/09F-four-gpu-implementation.md",
+      "role": "documentation",
+      "bytes": 10842,
+      "sha256": "e4302ebbcefcde6c136f3ea398e748c9a606ab9557d4590a6846367c3dfccb65"
+    },
+    {
+      "path": "docs/libra/09F-four-gpu-correctness.md",
+      "role": "documentation",
+      "bytes": 10203,
+      "sha256": "c88627a92aa3cebe05f9b454eaae9017f17bd93f079de9cccd0139b5afe8a203"
+    },
+    {
+      "path": "docs/libra/09F-accuracy-coverage-performance.md",
+      "role": "documentation",
+      "bytes": 19132,
+      "sha256": "6ed45f18fc00cbe45d32767da59c3e6f802694e88a5fd7c4e23fdd9c8b9cc798"
+    },
+    {
+      "path": "docs/libra/STATUS.md",
+      "role": "documentation",
+      "bytes": 127637,
+      "sha256": "6d640b85c527eda02a15f88c8135c259b156e0e5e4599bf3181518850fcbda4b"
+    }
+  ],
+  "excluded_from_git": [
+    "bulk experiment outputs",
+    "archives",
+    "binaries",
+    "unrelated user files",
+    "pre-existing RAW_EVIDENCE.md deletion"
+  ]
+}

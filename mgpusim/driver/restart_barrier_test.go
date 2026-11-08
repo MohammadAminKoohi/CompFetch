@@ -14,18 +14,23 @@ import (
 // Isolates the driver's ACK contract over a real native reservation/authority.
 // Passive peers do not prove copying; full GPU integration tests cover data.
 func restartBarrierFixture(t *testing.T, overlap ...bool) (*Driver, vm.MigrationToken) {
+	return restartBarrierFixtureGPUs(t, 2, overlap...)
+}
+
+func restartBarrierFixtureGPUs(t *testing.T, gpus int, overlap ...bool) (*Driver, vm.MigrationToken) {
 	t.Helper()
 	e := sim.NewSerialEngine()
 	pt := vm.NewPageTable(12)
 	d := MakeBuilder().WithEngine(e).WithPageTable(pt).WithLog2PageSize(12).WithGlobalStorage(mem.NewStorage(9 * mem.GB)).Build("RestartDriver")
 	peer := &epochPassive{sim.NewComponentBase("RestartPeers")}
-	for _, name := range []string{"GPU1", "GPU2"} {
+	for gpu := 1; gpu <= gpus; gpu++ {
+		name := fmt.Sprintf("GPU%d", gpu)
 		d.RegisterGPU(sim.NewLimitNumMsgPort(peer, 16, name), DeviceProperties{CUCount: 64, DRAMSize: 8192})
 		d.RemotePMCPorts = append(d.RemotePMCPorts, sim.NewLimitNumMsgPort(peer, 16, name+".PMC"))
 	}
 	c := d.Init()
 	va := d.AllocateUnifiedMemory(c, 4096)
-	m, err := vm.NewMigrationEpochs(pt, vm.DefaultMigrationConfig(2))
+	m, err := vm.NewMigrationEpochs(pt, vm.DefaultMigrationConfig(gpus))
 	if err != nil {
 		t.Fatal(err)
 	}

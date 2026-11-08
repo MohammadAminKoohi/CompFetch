@@ -8,7 +8,7 @@ import (
 
 // EnablePageActions binds one bounded endpoint on the existing MMU.
 func (m *MMU) EnablePageActions(pid vm.PID, max int) error {
-	if m.actionPort != nil || m.Epochs == nil || pid == 0 || max < 1 || max > 256 || m.epochTranslationObserved {
+	if m.actionPort != nil || m.Epochs == nil || (m.Epochs.GPUCount() != 2 && m.Epochs.GPUCount() != 4) || pid == 0 || max < 1 || max > 256 || m.epochTranslationObserved {
 		return fmt.Errorf("invalid page-action setup")
 	}
 	m.actionPID = pid
@@ -68,7 +68,8 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 		return true
 	}
 	p, b, found := vm.LookupPageBinding(m.pageTable, q.PID, q.VAddr)
-	if q.ID == "" || q.DecisionID == "" || q.PredictionRequestID == "" || q.EventID == 0 || q.PID != m.actionPID || q.VAddr%4096 != 0 || q.CU >= 64 || q.Requester < 1 || q.Requester > 2 || q.Destination < 1 || q.Destination > 2 || !found || !p.Valid || p.PageSize != 4096 || p.IsMigrating || b != q.Expected || p.DeviceID != q.Owner {
+	participants := uint64(m.Epochs.GPUCount())
+	if q.ID == "" || q.DecisionID == "" || q.PredictionRequestID == "" || q.EventID == 0 || q.PID != m.actionPID || q.VAddr%4096 != 0 || q.CU >= 64 || q.Requester < 1 || q.Requester > participants || q.Destination < 1 || q.Destination > participants || q.Owner < 1 || q.Owner > participants || !found || !p.Valid || p.PageSize != 4096 || p.IsMigrating || b != q.Expected || p.DeviceID != q.Owner {
 		return reject("stale_or_unsupported_action")
 	}
 	t := vm.TranslationReqBuilder{}.WithSrc(q.Src).WithDst(m.actionPort).WithPID(q.PID).WithVAddr(q.VAddr).WithDeviceID(q.Requester).Build()

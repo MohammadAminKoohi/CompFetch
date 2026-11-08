@@ -15,6 +15,7 @@ type MemoryAllocator interface {
 	GetDeviceIDByPAddr(pAddr uint64) int
 	Allocate(pid vm.PID, byteSize uint64, deviceID int) uint64
 	AllocateUnified(pid vm.PID, byteSize uint64) uint64
+	AllocateUnifiedOnGPU(pid vm.PID, byteSize uint64, deviceID int) uint64
 	Free(vAddr uint64)
 	// FreeRangeForPID validates the complete page range before releasing any frame.
 	FreeRangeForPID(pid vm.PID, vAddr, byteSize uint64) error
@@ -139,16 +140,34 @@ func (a *memoryAllocatorImpl) AllocateUnified(
 	pid vm.PID,
 	byteSize uint64,
 ) uint64 {
+	// Preserve the legacy API, including its existing device-test fixtures.
+	if byteSize == 0 {
+		panic("Allocating 0 bytes.")
+	}
+	a.Lock()
+	defer a.Unlock()
+	pageSize := uint64(1 << a.log2PageSize)
+	numPages := (byteSize-1)/pageSize + 1
+	return a.allocatePages(int(numPages), pid, 1, true)
+}
+
+// AllocateUnifiedOnGPU uses the same atomic native allocation with an explicit
+// initial GPU owner. It creates mapping version1; it neither remaps nor copies.
+func (a *memoryAllocatorImpl) AllocateUnifiedOnGPU(pid vm.PID, byteSize uint64, deviceID int) uint64 {
 	if byteSize == 0 {
 		panic("Allocating 0 bytes.")
 	}
 
 	a.Lock()
 	defer a.Unlock()
+	device, ok := a.devices[deviceID]
+	if !ok || deviceID < 1 || device.Type != DeviceTypeGPU {
+		panic("unified allocation requires a registered physical GPU")
+	}
 
 	pageSize := uint64(1 << a.log2PageSize)
 	numPages := (byteSize-1)/pageSize + 1
-	return a.allocatePages(int(numPages), pid, 1, true)
+	return a.allocatePages(int(numPages), pid, deviceID, true)
 }
 
 func (a *memoryAllocatorImpl) allocatePages(

@@ -47,6 +47,10 @@ type MigrationConfig struct{ GPUs, MaxOperations int }
 
 func DefaultMigrationConfig(gpus int) MigrationConfig { return MigrationConfig{gpus, 256} }
 
+// GPUCount returns the immutable configured native participant domain. It does
+// not certify completion; the driver's correlated ACK sets still form barriers.
+func (m *MigrationEpochs) GPUCount() int { return m.cfg.GPUs }
+
 // MigrationSnapshot is a value copy suitable for read-only native observations.
 // Times are simulated seconds. Pending is not an authoritative mapping.
 type MigrationSnapshot struct {
@@ -156,7 +160,7 @@ func (m *MigrationEpochs) Begin(pid PID, va, dst uint64, request string, now flo
 		}
 	}
 	p, b, ok := LookupPageBinding(m.pt, pid, va)
-	if !ok || !p.Valid || !p.Unified || p.IsPinned || p.PageSize != 4096 || dst > uint64(m.cfg.GPUs) {
+	if !ok || !p.Valid || !p.Unified || p.IsPinned || p.PageSize != 4096 || dst > uint64(m.cfg.GPUs) || p.DeviceID < 1 || p.DeviceID > uint64(m.cfg.GPUs) {
 		return MigrationToken{}, fmt.Errorf("unsupported demand migration")
 	}
 	// Stationary registrations must never be upgraded to moving pages. Their

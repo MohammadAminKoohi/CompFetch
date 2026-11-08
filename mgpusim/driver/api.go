@@ -150,7 +150,7 @@ func (d *Driver) AllocateMemory(
 	return Ptr(ptr)
 }
 
-// AllocateUnifiedMemory allocates a unified memory. Allocation is done on CPU
+// AllocateUnifiedMemory preserves the existing GPU1-resident initial placement.
 func (d *Driver) AllocateUnifiedMemory(
 	ctx *Context,
 	byteSize uint64,
@@ -166,6 +166,17 @@ func (d *Driver) AllocateUnifiedMemory(
 		l2Dirty: false,
 	})
 
+	return ptr
+}
+
+// AllocateUnifiedMemoryOnGPU allocates unified pages initially resident on a
+// specified physical GPU. This cold-placement API reuses native allocation and
+// bookkeeping; it is not migration, first-touch, or a mapping mutation.
+func (d *Driver) AllocateUnifiedMemoryOnGPU(ctx *Context, byteSize uint64, gpu int) Ptr {
+	ctx.buffersMutex.Lock()
+	defer ctx.buffersMutex.Unlock()
+	ptr := Ptr(d.memAllocator.AllocateUnifiedOnGPU(ctx.pid, byteSize, gpu))
+	ctx.buffers = append(ctx.buffers, &buffer{vAddr: ptr, size: byteSize})
 	return ptr
 }
 

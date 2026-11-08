@@ -205,7 +205,8 @@ func (v *DemandVisibility) registerPage(pid PID, va uint64, writable bool, final
 		return VisibilityToken{}, fmt.Errorf("page already registered")
 	}
 	p, ok := v.pt.Find(pid, va)
-	if !ok || !p.Valid || p.Unified && (!v.cfg.UnifiedEpochs || v.cfg.GPUs != 2 || v.pt.(*pageTableImpl).migrations == nil) || p.IsMigrating || p.IsPinned || p.PageSize != 4096 || p.PAddr%4096 != 0 || p.DeviceID < 1 || p.DeviceID > uint64(v.cfg.GPUs) {
+	epochs := v.pt.(*pageTableImpl).migrations
+	if !ok || !p.Valid || p.Unified && (!v.cfg.UnifiedEpochs || (v.cfg.GPUs != 2 && v.cfg.GPUs != 4) || epochs == nil || epochs.GPUCount() != v.cfg.GPUs) || p.IsMigrating || p.IsPinned || p.PageSize != 4096 || p.PAddr%4096 != 0 || p.DeviceID < 1 || p.DeviceID > uint64(v.cfg.GPUs) {
 		return VisibilityToken{}, fmt.Errorf("unsupported stationary page")
 	}
 	binding := v.pt.(*pageTableImpl).binding(pid, va)

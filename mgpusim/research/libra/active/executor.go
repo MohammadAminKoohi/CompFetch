@@ -67,7 +67,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || len(p.GPUs) != 2 || p.MigrationEpochs == nil || cfg.MaxActions < 1 || cfg.MaxActions > 256 || cfg.MaxObservations < 1 || cfg.MaxObservations > 1000000 {
+	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || (len(p.GPUs) != 2 && len(p.GPUs) != 4) || p.MigrationEpochs == nil || p.MigrationEpochs.GPUCount() != len(p.GPUs) || cfg.MaxActions < 1 || cfg.MaxActions > 256 || cfg.MaxObservations < 1 || cfg.MaxObservations > 1000000 {
 		return nil, fmt.Errorf("invalid bounded active configuration")
 	}
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok {
