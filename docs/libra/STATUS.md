@@ -1,6 +1,43 @@
 # LIBRA status
 
-## Current P9D
+## Current P9E
+
+**P9E complete — causal monitoring explained; no production defect demonstrated.
+Unchanged Transpose remains a zero-action result, not an active speedup.**
+Historical P3 remains PARTIAL, P9C remains BLOCKED, and the five tagged safety/
+routing capability failures are retained.
+
+Branch LIBRA; independently reviewed P9D checkpoint/HEAD
+**`8be76ae3c704fe31d7f4ba68d0998e9791a5ff76`**, parent
+`e98376bf08352e1bd5afb7b7582eff999c889bc9`. Fifteen intended files only;
+no bulk evidence/archive/user file or unrelated deletion was committed. P9E
+analysis/reports are checkpointed after separate user authorization; no production
+Go source changed. The compact review record and fixed input plan are tracked
+under `results/libra/p09e/`; bulk raw evidence remains local and uncommitted.
+
+| Requirement | Fresh result |
+|---|---|
+| P9D review/checkpoint |1,488 prior artifact hashes and14 source hashes match; rebuilt executable identical; all32 old analysis outputs reproduce byte-for-byte. Full suites/races/FIR,30 matched Transpose processes and five full same-stream replays validate the checkpoint. |
+| Fixed-CU chain |GPU2/CU4 root157433 local VPN33 L1 miss E1597→real L2 merge E1620 behind CU0's E1615 miss→successful completion E2621. CU4's own MMAT monitor first appears E11106 on remote VPN77; prediction E13654 reads null. Original GPU/CU/PID/root/bottom/native identities are retained. |
+| Monitoring conclusion |Valid selective monitoring under existing no-backfill/source-isolated Tier-1 contract; shared-L2 merging exposes an architectural limitation. No omitted qualifying notification, fake miss, borrowed CU count, unknown→zero or production correction. Paper does not fully specify merged-source/cold-start behavior; exact hardware equivalence is not claimed. |
+| Full local population, combined1 |8,192 vector completions;6,144 local=3,597 pre-monitor+2,460 other monitored VPN+87 admitted.87=72 applied threshold units+15 residual. Six–seven known-count sources and eight predicting sources are disjoint across all20 policy streams; no stale/duplicate/unproven sample. |
+| Unchanged workload |Two genuine GPUs,65,536 CPU-verified values and9,216 exactly-once CU completions per run, unchanged stationary v2 identities/placement.67 genuine Tier-1 faults,192 vector L2 learns,64 predictions with0 known requester estimates.306–320 PPC entries all defer. No proactive mappings, native proposals, rejections or migrations. |
+| Metrics |Candidate accuracy66/70,66/71 or67/71 across independent ordering; combined1=66/71 (241/252 instances). PTE/data accuracy N/A0/0; timely local-data coverage0/66 pages and0/2176 remote data accesses. RDMA2076/132864 payload B unchanged; PMC0. Original non-unified migration guard preserved. |
+| Full simulated ns, five each |Stock29424,29405,29405,29424,29405; visibility29808,29830,29815,29808,29815; shadow29820,29808,29808,29808,29830; PTE29830,29830,29830,29815,29830; migration-mask29830,29830,29796,29808,29820; combined29804,29820,29813,29808,29820. |
+| Performance |Combined median29813 vs stock29405:408ns/1.39% slower. Paired +380,+415,+408,+384,+415ns. Visibility-relative −4,−10,−2,0,+5ns is within variability and has no physical action to attribute a gain to. |
+| Regressions |Full Akita29/MGPUSim34 test packages PASS; VM/driver/standalone/native races; monitoring/Equation2/Figure8/maintenance/native repairs×five; race-built real256 Transpose PASS. Original FIR2/4 CPU-correct. Four fresh policy streams and old shared active stream reproduce entire audit and full component state exactly. Five tagged capabilities remain FAIL/BLOCKED. |
+| Next scope |Existing unified shared-handoff FIR-ISA profile needs no new two-GPU compatibility code and already demonstrates actual migration. Recommend a separately authorized bounded four-GPU compatibility gate using that existing path; no4/8-GPU implementation or guard bypass in P9E. Unified Transpose is a distinct future allocation profile, not a fix for current selective monitoring. |
+
+Reports: [monitoring resolution](09E-monitoring-resolution.md),
+[workload/results/commands](09E-workload-results.md),
+[next migration-eligible workload and GPU scaling plan](09E-next-multigpu-plan.md).
+Evidence: [`results/libra/p09e/`](../../results/libra/p09e/).
+New code is one retrospective identity/population auditor reusing the existing
+JSONL reader; no second replay, monitor, estimator or predictor. Source retention,
+pinning, one-shot epochs, fail-stop, stationary eligibility and restart-overlap
+are unchanged. **STOP after P9E; no next phase or architecture work started.**
+
+## Historical P9D
 
 **P9D PARTIAL — genuine two-GPU Transpose and cold finalized registration
 validated; no online physical LIBRA action or speedup.** Historical P9C stays
@@ -10,7 +47,8 @@ Branch LIBRA, reviewed P9C checkpoint/HEAD
 **`e98376bf08352e1bd5afb7b7582eff999c889bc9`**, parent
 `298e1ac6c102c61770a8263bde29279f1bcf2c30`. P9C checkpoint includes12 intended
 small test/report/analysis/manifest files; all original capability failures,
-unrelated changes and bulk evidence are preserved. P9D is uncommitted.
+unrelated changes and bulk evidence are preserved. P9D was uncommitted at this
+historical report; its reviewed checkpoint is now `8be76ae3` above.
 
 | Requirement | Fresh evidence/result |
 |---|---|
