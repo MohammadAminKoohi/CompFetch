@@ -87,6 +87,10 @@ func (mmu *MMU) Tick(now sim.VTimeInSec) bool {
 				if req.PolicyAction != "" {
 					fault := ""
 					if proof.Status != "ready_grant" {
+						if a := mmu.actions[req.PolicyAction]; a != nil && a.Kind == "migrate" && mmu.completedAction(a) != nil {
+							mmu.EpochError = fmt.Errorf("fatal: requester grant failed after coordinated commit: %s", proof.Status)
+							return false
+						}
 						fault = proof.Status
 						page = vm.Page{}
 					}
@@ -418,7 +422,7 @@ func (mmu *MMU) sendTranlationRsp(
 	req := trans.req
 	page := trans.page
 	if req.PolicyAction != "" {
-		return mmu.replyAction(now, req.ID, page, nil, "")
+		return mmu.finishActionTranslation(now, trans)
 	}
 	if !mmu.topSender.CanSend(1) {
 		return false

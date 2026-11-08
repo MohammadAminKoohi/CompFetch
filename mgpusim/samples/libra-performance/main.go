@@ -223,7 +223,8 @@ func wireBytes(n int) uint64 {
 	return uint64((n + 63) / 64 * 64)
 }
 func main() {
-	numGPUs := flag.Int("num-gpus", 2, "P9F:2 original profile,4 two independent shared-handoff pairs; no8-GPU activation")
+	numGPUs := flag.Int("num-gpus", 2, "2 original profile,4 shared profiles; no8-GPU activation")
+	coordination := flag.Bool("shared-coordination", false, "P9G fixed GPU1 producer and GPU2/3/4 consumers of the same unified32-page region")
 	transposeWidth := flag.Int("transpose-width", 0, "P9D existing two-GPU AMD APP SDK Matrix Transpose, width128 or256;0 retains FIR")
 	stageSubmit := flag.Bool("stage-submit", false, "P9B separate controlled experiment: FIFO kernel/output copies, RunChecked at each original phase boundary; default OFF")
 	restartOverlap := flag.Bool("restart-overlap", false, "P9B post-copy GPU/RDMA restart overlap; all barriers retained; default OFF")
@@ -246,7 +247,7 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -254,6 +255,7 @@ func main() {
 	}
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require(*numGPUs == 2 || *numGPUs == 4 && *shared && !*stageSubmit && *quota == 0 && *linkCycles == 0, "four-GPU support is limited to the fixed default-hardware shared profile")
+	require(!*coordination || *numGPUs == 4 && *shared && *size == 32768 && !*ownerContinues, "invalid fixed four-GPU coordination profile")
 	gpuIDs := make([]int, *numGPUs)
 	for i := range gpuIDs {
 		gpuIDs[i] = i + 1
@@ -306,7 +308,9 @@ func main() {
 		in, dest, queues, parked, maxVA = prepareTranspose(d, c, input, *transposeWidth)
 		outs, launchGPU = []driver.Ptr{dest}, []int{1, 2}
 	} else if *shared {
-		if *numGPUs == 2 {
+		if *coordination {
+			sharedPlan = prepareSharedCoordination(d, c, input)
+		} else if *numGPUs == 2 {
 			sharedPlan = prepareShared(d, c, input, *ownerContinues)
 		} else {
 			sharedPlan = prepareSharedFour(d, c, input, *ownerContinues)
@@ -609,7 +613,7 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	population := "completed_L1_vector_TLB_hit_representatives"
 	if *counterLookups {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
@@ -837,11 +841,12 @@ func main() {
 				Stage   string
 				TimeS   float64
 				Request *struct {
-					ID, DecisionID, PredictionRequestID, Kind string
-					EventID, PID, VAddr, Requester            uint64
-					Expected                                  vm.MappingIdentity
+					ID, DecisionID, PredictionRequestID, Kind   string
+					EventID, PID, VAddr, Requester, Destination uint64
+					Expected                                    vm.MappingIdentity
 				}
 				Decision *ppc.Decision
+				Response *struct{ Epoch *vm.MigrationSnapshot }
 				Native   *struct{ Request *struct{ ID string } }
 			}
 			err = dec.Decode(&audit)
@@ -880,7 +885,29 @@ func main() {
 					}
 				}
 			}
-			operationUses = append(operationUses, map[string]interface{}{"native_request_id": q.ID, "decision_id": q.DecisionID, "prediction_request_id": q.PredictionRequestID, "event_id": q.EventID, "kind": q.Kind, "pid": q.PID, "requester": q.Requester, "vpn": q.VAddr / 4096, "native_binding": q.Expected, "stages_ns": stages[q.ID], "native_complete_ns": physical, "confirmed_ns": audit.TimeS * 1e9, "first_data_demand_ns": first, "later_data_demands": later, "timely_before_first_demand": first >= 0 && physical < first, "speculative": audit.Decision.Request.Speculative})
+			// Local-data benefit follows the selected physical owner, not the
+			// initiating CU. Preserve legacy requester fields for old reports.
+			dataComplete := physical
+			if audit.Response != nil && audit.Response.Epoch != nil {
+				dataComplete = audit.Response.Epoch.Times["complete"] * 1e9
+			}
+			destFirst, destLater := -1.0, 0
+			for _, r := range m.Requests {
+				if r.ReplayedAs != "" || r.Completions != 1 || r.GPU != int(q.Destination) || r.VA/4096 != q.VAddr/4096 || r.Path == "instruction" {
+					continue
+				}
+				root := r
+				for root.Replaces != "" {
+					root = m.Requests[root.Replaces]
+				}
+				if destFirst < 0 || root.StartNS < destFirst {
+					destFirst = root.StartNS
+				}
+				if root.StartNS > dataComplete {
+					destLater++
+				}
+			}
+			operationUses = append(operationUses, map[string]interface{}{"native_request_id": q.ID, "decision_id": q.DecisionID, "prediction_request_id": q.PredictionRequestID, "event_id": q.EventID, "kind": q.Kind, "pid": q.PID, "requester": q.Requester, "destination": q.Destination, "data_complete_ns": dataComplete, "destination_first_data_demand_ns": destFirst, "destination_later_logical_data_demands": destLater, "destination_timely_before_first_demand": destFirst >= 0 && dataComplete < destFirst, "vpn": q.VAddr / 4096, "native_binding": q.Expected, "stages_ns": stages[q.ID], "native_complete_ns": physical, "confirmed_ns": audit.TimeS * 1e9, "first_data_demand_ns": first, "later_data_demands": later, "timely_before_first_demand": first >= 0 && physical < first, "speculative": audit.Decision.Request.Speculative})
 		}
 		must(z.Close())
 		must(f.Close())
@@ -908,7 +935,7 @@ func main() {
 			return *size
 		}
 		return 0
-	}(), "completed_local_owner_data_demands": completedLocal, "completed_remote_owner_data_demands": completedRemote, "completion_locality_definition": "committed physical page owner at CU completion, including cache hits; not DRAM locality", "verified_shared_floats": verifiedFloats, "shared_handoff": *shared, "correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
+	}(), "completed_local_owner_data_demands": completedLocal, "completed_remote_owner_data_demands": completedRemote, "completion_locality_definition": "committed physical page owner at CU completion, including cache hits; not DRAM locality", "verified_shared_floats": verifiedFloats, "shared_coordination": *coordination, "shared_handoff": *shared, "correct": true, "complete": len(unfinished) == 0, "cu_requests": completed, "unfinished_cu_requests": unfinished, "mode": *mode, "workload_end_ns": workNS, "initialization_end_ns": initNS, "kernel_span_ns": lastKernel.EndNS - m.Kernels[0].BeginNS, "total_end_to_end_ns": float64(p.Engine.CurrentTime()) * 1e9, "wall_seconds": time.Since(start).Seconds(), "output_sha256": hashes, "metrics": m, "input_pages": pages, "trace": summary, "synthetic_triggers": synthetic, "handoffs": handoffs, "genuine_paper_far_faults_available": false, "hardware_counter_evidence_available": false}
 	if counter != nil {
 		report["modeled_counter"] = counter.Snapshot()
 	}
@@ -940,7 +967,7 @@ func main() {
 		for _, region := range sharedPlan.Regions {
 			for va := uint64(region.Address); va < uint64(region.Address)+region.Bytes; va += 4096 {
 				page, b, ok := d.InspectBinding(pid, va)
-				require(ok && page.Valid && !page.IsMigrating && (page.DeviceID == uint64(region.Producer) || page.DeviceID == uint64(region.Consumer)), "shared page escaped its producer/consumer pair")
+				require(ok && page.Valid && !page.IsMigrating && region.allowsOwner(page.DeviceID), "shared page escaped its producer/consumer pair")
 				require(!physical[page.PAddr], "final shared allocations alias a physical frame")
 				physical[page.PAddr] = true
 				var old vm.MappingIdentity

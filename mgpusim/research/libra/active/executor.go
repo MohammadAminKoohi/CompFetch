@@ -329,11 +329,14 @@ func (x *Executor) complete(op *operation, r *vm.PageActionRsp) error {
 		}
 	} else {
 		s := r.Epoch
-		if s == nil || s.ActionID != q.DecisionID || s.Token.RequestID != q.ID || s.Token.Allocation != q.Expected.Allocation || s.Token.Mapping != q.Expected.Version || s.Stage != "complete" || s.Bytes != 4096 || !s.SourceRetained || s.Committed != p || p.DeviceID != q.Destination || !p.IsPinned || s.ValidateEvidence(float64(x.p.Engine.CurrentTime())) != nil {
+		if s == nil || s.ActionID != q.DecisionID || s.Token.RequestID != q.ID || s.Token.PID != q.PID || s.Token.VAddr != q.VAddr || s.Token.SourceGPU != q.Owner || s.Token.DestinationGPU != q.Destination || s.Token.Allocation != q.Expected.Allocation || s.Token.Mapping != q.Expected.Version || s.Stage != "complete" || s.Bytes != 4096 || !s.SourceRetained || s.Committed != p || p.DeviceID != q.Destination || !p.IsPinned || s.ValidateEvidence(float64(x.p.Engine.CurrentTime())) != nil {
 			return fmt.Errorf("fatal: unverified migration completion")
 		}
+		if q.Destination != q.Requester && (x.p.DemandVisibility == nil || !x.p.DemandVisibility.Validate(&vm.TranslationReq{PID: q.PID, VAddr: q.VAddr, DeviceID: q.Requester}, r.Visibility)) {
+			return fmt.Errorf("fatal: unverified coordinated requester mapping")
+		}
 	}
-	o := ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "success", Cause: x.cause(op.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: false, RequesterMapped: q.Kind == "map"}
+	o := ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "success", Cause: x.cause(op.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: false, RequesterMapped: q.Kind == "map" || q.Requester != q.Destination}
 	result, e := x.c.Outcome(o)
 	if e != nil {
 		return e

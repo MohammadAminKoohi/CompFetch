@@ -31,10 +31,14 @@ func (m *MMU) replyAction(now sim.VTimeInSec, id string, p vm.Page, token *vm.Vi
 		_, r.Binding, _ = vm.LookupPageBinding(m.pageTable, p.PID, p.VAddr)
 	}
 	if q.Kind == "migrate" && fault == "" {
-		history := m.Epochs.History()
-		if len(history) > 0 && history[len(history)-1].ActionID == q.DecisionID {
-			s := history[len(history)-1]
-			r.Epoch = &s
+		r.Epoch = m.completedAction(q)
+		if r.Epoch == nil || r.Epoch.Committed != p {
+			m.EpochError = fmt.Errorf("fatal: migration action lacks its completed native epoch")
+			return false
+		}
+		if q.Destination != q.Requester && (m.Visibility == nil || !m.Visibility.Validate(&vm.TranslationReq{PID: q.PID, VAddr: q.VAddr, DeviceID: q.Requester}, token)) {
+			m.EpochError = fmt.Errorf("fatal: committed coordinated action lacks requester mapping")
+			return false
 		}
 	}
 	m.actionTerminal[id] = true
@@ -96,8 +100,11 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 			return true
 		}
 	} else if q.Kind == "migrate" {
-		if !p.Unified || p.IsPinned || q.Destination != q.Requester || q.Destination == p.DeviceID || m.Epochs.Active() != nil {
+		if !p.Unified || p.IsPinned || q.Destination == p.DeviceID || m.Epochs.Active() != nil {
 			return reject("unsupported_or_conflicting_migration")
+		}
+		if q.Destination != q.Requester && (m.Visibility == nil || !m.Visibility.HandlesUnified(q.PID, q.VAddr)) {
+			return reject("coordinated_requester_visibility_required")
 		}
 		m.migrationQueue = append(m.migrationQueue, transaction{req: t, page: p, binding: b})
 	} else {
@@ -108,4 +115,48 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookPageAction, Item: vm.PageActionObservation{Request: *q, Stage: "admitted"}})
 	}
 	return true
+}
+
+// completedAction searches the existing bounded native history. A timed remote
+// requester grant can outlive another page's epoch; the last entry is not proof.
+func (m *MMU) completedAction(q *vm.PageActionReq) *vm.MigrationSnapshot {
+	for _, s := range m.Epochs.History() {
+		if s.ActionID == q.DecisionID && s.Token.RequestID == q.ID && s.Stage == "complete" {
+			copy := s
+			return &copy
+		}
+	}
+	return nil
+}
+
+// finishActionTranslation reuses the existing timed visibility queue when the
+// original requester differs from the selected owner. False retains this same
+// transaction in migrationQueue for bounded service/response backpressure.
+func (m *MMU) finishActionTranslation(now sim.VTimeInSec, t transaction) bool {
+	q := m.actions[t.req.PolicyAction]
+	if !m.actionSender.CanSend(1) {
+		return false
+	}
+	if q.Kind != "migrate" || q.Destination == q.Requester {
+		return m.replyAction(now, q.ID, t.page, nil, "")
+	}
+	s := m.completedAction(q)
+	p, b, found := vm.LookupPageBinding(m.pageTable, q.PID, q.VAddr)
+	if s == nil || !found || p != s.Committed || b.Allocation != q.Expected.Allocation || b.Version != q.Expected.Version+1 || p.DeviceID != q.Destination || m.Visibility == nil {
+		m.EpochError = fmt.Errorf("fatal: coordinated post-commit binding changed")
+		return false
+	}
+	state, proof := m.Visibility.Admit(t.req)
+	switch state {
+	case "pending":
+		return true // The existing visibility queue now owns exactly this request.
+	case "retry":
+		return false
+	case "ready":
+		m.Visibility.CompleteReady(t.req, false)
+		return m.replyAction(now, q.ID, p, proof.Token, "")
+	default:
+		m.EpochError = fmt.Errorf("fatal: coordinated post-commit mapping rejected: %s", state)
+		return false // No rollback, retry, or PPC failure/success after physical commit.
+	}
 }

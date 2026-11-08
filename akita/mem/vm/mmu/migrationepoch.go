@@ -58,7 +58,7 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 		if m.pageHasActiveMigration(p) {
 			continue
 		}
-		if m.isDoingMigration && t.req.DeviceID != p.DeviceID && !p.IsPinned {
+		if m.isDoingMigration && m.epochDestination(t.req) != p.DeviceID && !p.IsPinned {
 			continue
 		}
 		index = i
@@ -78,7 +78,8 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 	}
 	p, _, _ := vm.LookupPageBinding(m.pageTable, q.PID, q.VAddr)
 	t.page = p
-	if q.DeviceID == p.DeviceID || p.IsPinned {
+	destination := m.epochDestination(q)
+	if destination == p.DeviceID || p.IsPinned {
 		if !m.sendTranlationRsp(now, t) {
 			return false
 		}
@@ -89,7 +90,7 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 	if m.isDoingMigration {
 		return false
 	}
-	token, e := m.Epochs.Begin(q.PID, q.VAddr, q.DeviceID, q.ID, float64(now))
+	token, e := m.Epochs.Begin(q.PID, q.VAddr, destination, q.ID, float64(now))
 	if e != nil {
 		if !m.sendEpochFault(now, t, "migration_admission: "+e.Error()) {
 			return false
@@ -114,7 +115,7 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 	r.PID = p.PID
 	r.PageSize = p.PageSize
 	r.CurrPageHostGPU = p.DeviceID
-	r.MigrationInfo = &vm.PageMigrationInfo{GPUReqToVAddrMap: map[uint64][]uint64{q.DeviceID: {q.VAddr}}}
+	r.MigrationInfo = &vm.PageMigrationInfo{GPUReqToVAddrMap: map[uint64][]uint64{destination: {q.VAddr}}}
 	r.RespondToTop = true
 	// Every GPU participates: VA-only prior-owner history is not a holder list.
 	for g := uint64(1); g <= uint64(len(m.EpochGPUs)); g++ {
@@ -130,6 +131,15 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 	}
 	m.tryEpochRequest(now)
 	return true
+}
+
+// The demand origin remains unchanged; only an admitted original policy action
+// can name a distinct physical destination. Ordinary demands retain old behavior.
+func (m *MMU) epochDestination(q *vm.TranslationReq) uint64 {
+	if a := m.actions[q.PolicyAction]; a != nil && a.Kind == "migrate" {
+		return a.Destination
+	}
+	return q.DeviceID
 }
 func (m *MMU) tryEpochRequest(now sim.VTimeInSec) bool {
 	r := m.epochRequestPending
@@ -196,7 +206,11 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 		if m.NumHooks() > 0 && t.req.PolicyAction == "" {
 			m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationComplete, Item: vm.MigrationObservation{Req: t.req, Page: s.Committed, Epoch: &s}})
 		}
-		m.sendTranlationRsp(now, t)
+		if !m.sendTranlationRsp(now, t) {
+			// Native Finish cannot be repeated. Retain the completed transaction
+			// for the existing visibility service to become admissible.
+			m.migrationQueue = append(m.migrationQueue, t)
+		}
 	}
 	m.isDoingMigration = false
 	m.currentOnDemandMigration = transaction{}

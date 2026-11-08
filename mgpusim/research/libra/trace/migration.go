@@ -87,7 +87,10 @@ func validateMigrationRecord(r Record) error {
 			return e
 		}
 		t := s.Token
-		if r.RelatedID == nil || *r.RelatedID != t.RequestID || t.PID != vm.PID(r.PID) || t.VAddr != r.VA || t.RequestID != r.RequestID || t.DestinationGPU != uint64(r.GPU) || r.Mapping == nil || r.Mapping.Allocation != t.Allocation {
+		// A stock demand targets its requester. A policy action can target a
+		// different GPU; Validator.Process still requires the exact observed
+		// root's GPU/CU/PID/path, and processEpoch preserves that root/token.
+		if r.RelatedID == nil || *r.RelatedID != t.RequestID || t.PID != vm.PID(r.PID) || t.VAddr != r.VA || t.RequestID != r.RequestID || s.ActionID == "" && t.DestinationGPU != uint64(r.GPU) || r.Mapping == nil || r.Mapping.Allocation != t.Allocation {
 			return fmt.Errorf("native epoch/source mismatch")
 		}
 		ver := t.Mapping

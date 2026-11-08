@@ -1,6 +1,51 @@
 # LIBRA status
 
-## Current P9F
+## Current P9G
+
+**PASS — Genuine bounded four-GPU coordination.** One original-FIR-ISA unified
+shared region is genuinely accessed by GPUs1/2/3/4, using the unchanged original
+MMP/MMAT, causal estimator, PPC and physical executor. Non-requester destination
+execution is connected and clean/dirty native-tested; the fixed real workload
+correctly does not select such a data move. No reliable stock-relative speedup is
+demonstrated. Historical P3 remains PARTIAL, P9C remains BLOCKED, and all five
+known capability failures remain preserved.
+
+Branch LIBRA, reviewed P9F checkpoint/HEAD
+**`888f64a5fa1e725e0191e10bc2d042c6174c1944`**, parent
+`540034b2435601ba7bec444746f1a7bad35f4681`. Before that checkpoint,23 intended
+file hashes and907 evidence hashes matched; fresh separate full suites, races,
+original FIR2/4 and exact four-GPU replay passed. Only24 reviewed files including
+a compact manifest were committed. P9G remains uncommitted; unrelated user files,
+historical evidence and the pre-existing RAW_EVIDENCE.md deletion are preserved.
+
+| Requirement | Actual P9G result |
+|---|---|
+| Genuine same-page sharing |32 unified pages initially GPU1; all three consumers read the same pages through original ISA kernels. All four useful GPUs:800 kernels,819200 checked float values,268800 exactly-once logical CU completions. Serial original host dependencies, not concurrent kernels. |
+| Original coordination |54 genuine Tier-1 visibility triggers/54 predictions with known estimates;276 vector L2 misses;255 evaluations. All32 shared pages have four GPU demand entries;30 have all four estimates known. Owner/requester/selected target remain distinct. |
+| Real physical outcomes |191 proposals=35 migration+156 mapping.187 confirmations=31 copies+156 maps;3 safe stationary-page rejections and1 cancellation.31 source1→destination2 copies:17 initiating-demand+14 timely speculative,126976 bytes. No real non-requester data target selected. |
+| Non-requester connection |Controlled original-PPC fixtures select GPU3 for requester2 from prior known estimates; real clean/dirty4KiB native copies, all-four synchronization, retained source, valid requester2 remote grant and delayed PPC confirmation pass. No controlled stimuli included in benchmark metrics. Native requester=old-owner routing and incomplete-grant/backpressure checks pass. |
+| Metrics |Candidate45/193=23.316%; data-prefetch14/14=100%; PTE28/122=22.951%; timely data coverage14/96 page/GPU lifetimes and3584/24576 accesses=14.583%. Remote PTEs are never local data. |
+| Traffic |Combined16640 RDMA demands vs visibility24576 and stock16384. Only selected GPU2 becomes local for moved pages; GPUs3/4 correctly remain remote. Native126976 copy B vs stock131072 B. No computation completes during copies. |
+| Complete raw ns |Stock5267871,5260449,5261457; visibility5214011,5206613,5213749; combined5267157,5270139,5275977. Combined median5270139 is8682ns above stock and56390ns above visibility. Stock paired−714,+9690,+14520ns; no reliable gain. |
+| Preserved controls |Fresh independent pairs reproduce68 proposals/62 moves/28 timely useful prefetches; original two-GPU control reproduces34/31/14. CPU outputs,43.75% control coverage and native identities remain correct. Historical matched visibility traces reused explicitly for data-root scoring. |
+| Regressions/replay |Both full Go suites pass separately (29/34 test packages); native and integration races×five, standalone races, Figure8/maintenance, allocator/MMU/TLB/P9B/P9C and original FIR2/4 pass. Entire live audits, all MMAT/PPC state, counters and estimator match exact existing replay on shared, four-pair and two-GPU streams. |
+| Scope |No algorithm/cost/threshold/maintenance/dependency/scheduler or default hardware change. Original global serialization, pinning, source retention and fail-stop remain. No8-GPU activation, reclamation, repeated migration, async page-scoped execution or general recovery. |
+
+Reports: [connection](09G-four-gpu-coordination.md),
+[correctness](09G-coordination-correctness.md),
+[accuracy/coverage/performance](09G-accuracy-coverage-performance.md),
+[remaining lifecycle](09G-remaining-lifecycle.md).
+Evidence: [`results/libra/p09g/`](../../results/libra/p09g/).
+The Python result collector's optional two-GPU metadata error is preserved and
+corrected separately; all11 native runs exited0 and their original results/times
+were retained. It is not hidden as a successful initial collection command.
+
+**Next indispensable lifecycle work:** prove native physical-reference retirement
+before authorizing source reuse or repeated ownership changes. Pinning is not
+policy-level ping-pong validation. No coordination ablation with original live
+semantics exists; none was invented. **STOP after P9G.**
+
+## Historical P9F
 
 **PASS — Four-GPU Active LIBRA, bounded two-independent-pair profile.**
 All four GPUs execute useful original FIR ISA kernels, with CPU-verified output,

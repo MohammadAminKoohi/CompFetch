@@ -35,6 +35,7 @@ type p8Fixture struct {
 	collector                *lt.Collector
 	trace, audit, policy     bytes.Buffer
 	q, stridePage, target, u driver.Ptr
+	peerTraining             driver.Ptr
 	armed                    bool
 	armGPU, armCU            int
 	armVA                    uint64
@@ -47,9 +48,18 @@ func p8New(t *testing.T, mode string, edits ...func(*ppc.Config)) *p8Fixture {
 }
 
 func p8NewPlatform(t *testing.T, mode string, platformEdits []func(runner.R9NanoPlatformBuilder) runner.R9NanoPlatformBuilder, edits ...func(*ppc.Config)) *p8Fixture {
+	return p8NewPlatformGPUs(t, mode, 2, platformEdits, edits...)
+}
+
+// Reuse the original controlled active fixture; only its participant domain varies.
+func p8NewPlatformGPUs(t *testing.T, mode string, gpus int, platformEdits []func(runner.R9NanoPlatformBuilder) runner.R9NanoPlatformBuilder, edits ...func(*ppc.Config)) *p8Fixture {
+	ids := make([]int, gpus)
+	for i := range ids {
+		ids[i] = i + 1
+	}
 	modeledCounter := mode == "counter" || mode == "epoch-counter"
 	epochVisibility := mode == "epoch" || mode == "epoch-counter"
-	x := &p8Fixture{fixture: newFixtureGPUs(t, false, 2, platformEdits...)}
+	x := &p8Fixture{fixture: newFixtureGPUs(t, false, gpus, platformEdits...)}
 	allocate := func(gpu int, unified bool) driver.Ptr {
 		x.p.Driver.SelectGPU(x.ctx, gpu)
 		var a driver.Ptr
@@ -67,20 +77,27 @@ func p8NewPlatform(t *testing.T, mode string, platformEdits []func(runner.R9Nano
 	x.q = allocate(2, false)
 	x.stridePage = allocate(2, false)
 	x.target = allocate(1, false)
+	if gpus == 4 {
+		x.peerTraining = allocate(3, false)
+	}
 	if mode != "map" && (!modeledCounter || epochVisibility) {
 		x.u = allocate(1, true)
 	}
-	visibilityConfig := vm.DefaultDemandVisibilityConfig(2)
+	visibilityConfig := vm.DefaultDemandVisibilityConfig(gpus)
 	visibilityConfig.UnifiedEpochs = epochVisibility
 	if e := x.fixture.p.EnableDemandVisibility(visibilityConfig); e != nil {
 		t.Fatal(e)
 	}
-	for _, a := range []driver.Ptr{x.q, x.stridePage, x.target} {
+	registered := []driver.Ptr{x.q, x.stridePage, x.target}
+	if x.peerTraining != 0 {
+		registered = append(registered, x.peerTraining)
+	}
+	for _, a := range registered {
 		if _, e := x.fixture.p.DemandVisibility.RegisterPage(x.pid, uint64(a), true); e != nil {
 			t.Fatal(e)
 		}
 	}
-	if e := x.fixture.p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)); e != nil {
+	if e := x.fixture.p.EnableMigrationEpochs(vm.DefaultMigrationConfig(gpus)); e != nil {
 		t.Fatal(e)
 	}
 	if epochVisibility {
@@ -113,12 +130,14 @@ func p8NewPlatform(t *testing.T, mode string, platformEdits []func(runner.R9Nano
 		t.Fatal(e)
 	}
 	ec := estimator.DefaultConfig()
+	ec.GPUs = ids
 	ec.MaxVPN = max
 	ec.Label = mmp.Tier1DemandProxy
 	if modeledCounter {
 		ec.Label = mmp.Tier1LocalTLB
 	}
 	pc := ppc.DefaultConfig()
+	pc.GPUs = ids
 	pc.MaxVPN = max
 	pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: 370, Unit: "ns"}, Migration: ppc.Duration{Value: 4759, Unit: "ns"}, Evidence: "p2r_remote_and_p7c_clean_controlled_diagnostic_not_paper_calibration"}
 	for _, edit := range edits {
@@ -134,7 +153,7 @@ func p8NewPlatform(t *testing.T, mode string, platformEdits []func(runner.R9Nano
 	}
 	x.watch(x.executor.GetPortByName("Control"))
 	x.watch(x.p.GPUs[0].L2TLBs[0].(*tlb.TLB).LowModule.Component().GetPortByName("PageActions"))
-	for _, g := range []int{1, 2} {
+	for _, g := range ids {
 		n, known := x.fixture.p.Driver.AvailablePages(g)
 		if !known {
 			t.Fatal("unknown native capacity")
