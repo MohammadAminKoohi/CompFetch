@@ -32,6 +32,7 @@ type Comp struct {
 	isDraining              bool
 	pauseIncomingReqsFromL1 bool
 	currentDrainReq         *DrainReq
+	PhysicalIdle            func() bool // opt-in serial global inspection, not an empty-array certificate.
 
 	localModules           mem.LowModuleFinder
 	RemoteRDMAAddressTable mem.LowModuleFinder
@@ -74,7 +75,7 @@ func (c *Comp) processFromCtrlPort(now sim.VTimeInSec) bool {
 	case *DrainReq:
 		c.currentDrainReq = req
 		c.isDraining = true
-		c.pauseIncomingReqsFromL1 = true
+		c.pauseIncomingReqsFromL1 = !req.DrainAccepted
 		return true
 	case *RestartReq:
 		return c.processRDMARestartReq(now)
@@ -102,6 +103,11 @@ func (c *Comp) processRDMARestartReq(now sim.VTimeInSec) bool {
 }
 
 func (c *Comp) drainRDMA(now sim.VTimeInSec) bool {
+	if c.currentDrainReq.DrainAccepted && (c.PhysicalIdle == nil || !c.PhysicalIdle()) {
+		// Other GPUs may own the last outstanding operation; keep this existing
+		// ticking component awake until their real responses arrive.
+		return true
+	}
 	if c.fullyDrained() {
 		drainCompleteRsp := DrainRspBuilder{}.
 			WithSendTime(now).
@@ -117,6 +123,7 @@ func (c *Comp) drainRDMA(now sim.VTimeInSec) bool {
 			return false
 		}
 		c.isDraining = false
+		c.pauseIncomingReqsFromL1 = true
 		return true
 	}
 	return false

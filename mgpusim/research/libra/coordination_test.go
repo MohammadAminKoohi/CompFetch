@@ -17,9 +17,19 @@ import (
 // This is NOT a real-kernel counter/trigger/performance result. Real CU traffic,
 // the actual original MMP prediction and native four-GPU copy path are used.
 func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
-	for _, dirty := range []bool{false, true} {
-		t.Run(fmt.Sprintf("dirty=%v", dirty), func(t *testing.T) {
+	for _, cfg := range []struct{ dirty, quiescence bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
+		dirty, quiescence := cfg.dirty, cfg.quiescence
+		name := fmt.Sprintf("dirty=%v", dirty)
+		if quiescence {
+			name = "physical-quiescence/" + name
+		}
+		t.Run(name, func(t *testing.T) {
 			x := p8NewPlatformGPUs(t, "epoch", 4, nil)
+			if quiescence {
+				if err := x.p.EnablePhysicalQuiescence(); err != nil {
+					t.Fatal(err)
+				}
+			}
 			x.addr = x.u
 			if err := x.p.MigrationEpochs.EnableRestartOverlap(); err != nil {
 				t.Fatal(err)

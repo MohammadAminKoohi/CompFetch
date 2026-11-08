@@ -23,12 +23,24 @@ type expectedControl struct {
 // a GPU. Duplicate/stale commands do not repeat flush/restart/copy actions.
 func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q epochCommand) bool {
 	if p.MigrationEpochs == nil {
+		if stage == "closure" {
+			p.RejectedEpochControls++
+			p.ToDriver.Retrieve(now)
+			return false
+		}
 		return true
 	}
 	v := q.MigrationControlInfo()
 	a := p.MigrationEpochs.Active()
-	want := map[string]string{"drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted"}[stage]
+	want := map[string]string{"closure": "reserved", "drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted"}[stage]
 	stageOK := a != nil && a.Stage == want
+	if stage == "closure" && !p.MigrationEpochs.PhysicalQuiescenceEnabled() {
+		stageOK = false
+	}
+	if p.MigrationEpochs.PhysicalQuiescenceEnabled() && (stage == "drain" || stage == "shootdown") && (!p.producerClosed || a == nil || p.epochToken == nil || *p.epochToken != a.Token) {
+		stageOK = false
+	}
+
 	if stage == "rdma_restart" && p.MigrationEpochs.RestartOverlapEnabled() && a != nil && a.Stage == "copy_complete" {
 		stageOK = true // Copy and all prior synchronization are already complete.
 	}
@@ -43,6 +55,7 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 			p.ToDriver.Retrieve(now)
 			return false
 		}
+		p.producerClosed = false
 		t := a.Token
 		p.epochToken = &t
 		p.epochParents = map[string]epochCommand{}
@@ -144,7 +157,7 @@ func (p *CommandProcessor) acceptEpochACK(now sim.VTimeInSec, kind string, q sim
 		return false, false
 	}
 	// Preserve the final real child response until the parent sender has room.
-	final := kind == "drain" || kind == "rdma_restart" || kind == "copy" || (kind == "tlb_flush" && p.numTLBAck == 1) || (kind == "cu_restart" && p.numCUAck == 1)
+	final := (kind == "at_flush" && p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure && p.numAddrTranslationFlushAck == 1) || kind == "drain" || kind == "rdma_restart" || kind == "copy" || (kind == "tlb_flush" && p.numTLBAck == 1) || (kind == "cu_restart" && p.numCUAck == 1)
 	if final && !p.toDriverSender.CanSend(1) {
 		return false, true
 	}

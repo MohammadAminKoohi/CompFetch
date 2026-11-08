@@ -18,6 +18,7 @@ import (
 // Pilot-only observation, not a service, scheduler, counter or policy. Legacy
 // control messages often lack IDs/correlation; nil preserves that limitation.
 type causalRecord struct {
+	ProducerClosure                        bool    `json:"producer_closure,omitempty"`
 	Version                                int     `json:"schema_version"`
 	Record                                 uint64  `json:"record_id"`
 	TimeS                                  float64 `json:"sim_time_s"`
@@ -98,6 +99,7 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 			if v, ok := m.(interface {
 				MigrationControlInfo() *protocol.MigrationControl
 			}); ok {
+				r.ProducerClosure = v.MigrationControlInfo().ProducerClosure
 				r.Epoch = v.MigrationControlInfo().Migration
 				r.RespondTo = causalString(v.MigrationControlInfo().RespondTo)
 			}

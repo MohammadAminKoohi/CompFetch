@@ -42,6 +42,11 @@ func restartBarrierFixtureGPUs(t *testing.T, gpus int, overlap ...bool) (*Driver
 			t.Fatal(err)
 		}
 	}
+	if len(overlap) > 1 && overlap[1] {
+		if err = m.EnablePhysicalQuiescence(func() bool { return true }); err != nil {
+			t.Fatal(err)
+		}
+	}
 	token, err := m.Begin(c.pid, uint64(va), 2, "original-native-demand", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +73,7 @@ func restartACK(d *Driver, token vm.MigrationToken, stage, id string, now sim.VT
 	switch stage {
 	case "drain":
 		r = protocol.NewRDMADrainRspToDriver(now, port, d.gpuPort)
-	case "shootdown":
+	case "closure", "shootdown":
 		r = protocol.NewShootdownCompleteRsp(now, port, d.gpuPort)
 	case "copy":
 		r = protocol.NewPageMigrationRspToDriver(now, port, d.gpuPort)

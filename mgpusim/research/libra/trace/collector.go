@@ -31,6 +31,7 @@ type Config struct {
 	OnRecord func(Record) error
 }
 type Summary struct {
+	SupersededReceipts uint64            `json:"superseded_receipts"`
 	Recorded           uint64            `json:"recorded"`
 	Observed           map[string]uint64 `json:"observed_counts"`
 	RecordedCounts     map[string]uint64 `json:"recorded_counts"`
@@ -49,6 +50,7 @@ type origin struct {
 	write          bool
 }
 type node struct {
+	root    mem.AccessReq // same native CU object; shadow retry changes its ID, with no new ledger.
 	origin  origin
 	request string
 	va      uint64
@@ -118,6 +120,12 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 								c.missing()
 								return
 							}
+							if n.root != nil && n.root.Meta().ID != rsp.GetRspTo() {
+								// Native CU shadow replay uses a new ID on this same request. Its
+								// handler cannot accept the old response as a completed demand.
+								c.stats.SupersededReceipts++
+								return
+							}
 							n.request, n.va = rsp.GetRspTo(), n.origin.va
 							if fault, failed := rsp.(*mem.AccessFaultRsp); failed {
 								c.emit(n, "demand_complete", "cu_memory_fault_retrieved", nil, nil, nil, nil, nil, originPort.Name(), fault.Fault)
@@ -149,7 +157,7 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 					o.pid = uint32(req.GetPID())
 					o.va = req.GetAddress()
 					_, o.write = req.(*mem.WriteReq)
-					n := node{origin: o, request: o.id, va: o.va}
+					n := node{root: req, origin: o, request: o.id, va: o.va}
 					c.link(o.id+"_req_out", n)
 					c.emit(n, "demand_access", "coalesced_cu_request", nil, nil, nil, nil, nil, originPort.Name())
 				}})

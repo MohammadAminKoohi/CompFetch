@@ -70,6 +70,7 @@ type boundary struct {
 }
 type metrics struct {
 	RDMAWireBytes, PMCWireBytes, PMCNetworkPackets                  uint64
+	DiscardedCUResponses                                            uint64
 	Requests                                                        map[string]*request
 	Kernels                                                         []boundary
 	EngineEvents, RemoteRequests, RemoteBytes, CopyPulls, CopyBytes uint64
@@ -117,6 +118,12 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 						if r, ok := h.Item.(mem.AccessRsp); ok {
 							q := m.Requests[r.GetRspTo()]
 							require(q != nil, "uncorrelated CU response")
+							if q.ReplayedAs != "" {
+								// The native CU rejects this superseded ID. It is an old transport
+								// receipt, not completion of the reissued logical demand.
+								m.DiscardedCUResponses++
+								return
+							}
 							q.Completions++
 							q.EndNS = now()
 							page, _, ok := p.Driver.InspectBinding(pid, q.VA/4096*4096)
@@ -227,6 +234,7 @@ func main() {
 	coordination := flag.Bool("shared-coordination", false, "P9G fixed GPU1 producer and GPU2/3/4 consumers of the same unified32-page region")
 	transposeWidth := flag.Int("transpose-width", 0, "P9D existing two-GPU AMD APP SDK Matrix Transpose, width128 or256;0 retains FIR")
 	stageSubmit := flag.Bool("stage-submit", false, "P9B separate controlled experiment: FIFO kernel/output copies, RunChecked at each original phase boundary; default OFF")
+	physicalQuiescence := flag.Bool("physical-quiescence", false, "P9I global producer closure and physical drain; default OFF; source retained")
 	restartOverlap := flag.Bool("restart-overlap", false, "P9B post-copy GPU/RDMA restart overlap; all barriers retained; default OFF")
 	causal := flag.Bool("causal-audit", false, "P9A bounded read-only control timing audit; disabled by default")
 	counterLookups := flag.Bool("counter-lookups", false, "P8V opt-in completed local L1 hit/miss/merge lookup evidence; default retains hit-only")
@@ -247,7 +255,7 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -429,6 +437,9 @@ func main() {
 	}
 	if (visibility || *unified) && p.MigrationEpochs == nil && !(*shared && *mode == "off") {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(*numGPUs)))
+	}
+	if *physicalQuiescence {
+		must(p.EnablePhysicalQuiescence())
 	}
 	var conn *pipeline.Connection
 	if *restartOverlap {
@@ -613,7 +624,7 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "physical_quiescence": *physicalQuiescence, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	population := "completed_L1_vector_TLB_hit_representatives"
 	if *counterLookups {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"

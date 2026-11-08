@@ -24,6 +24,7 @@ import (
 type p9hLifetime struct {
 	WaitingCUOperations                   []*operation
 	ControlACKs                           []event
+	Quiescence                            bool
 	Dirty                                 bool
 	WaitingCUCompletionCounts             []int
 	WaitingCUReleaseNS                    []float64
@@ -46,6 +47,8 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 	t.Helper()
 	f := newFixtureGPUs(t, true, 4)
 	dirty := len(dirtyOption) > 0 && dirtyOption[0]
+	quiescence := len(dirtyOption) > 1 && dirtyOption[1]
+	beforeClosure := len(dirtyOption) > 2 && dirtyOption[2]
 	expected := pattern(1)
 	if dirty {
 		expected = pattern(2)
@@ -63,6 +66,11 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 	if err := f.p.EnableMigrationEpochs(vm.DefaultMigrationConfig(4)); err != nil {
 		t.Fatal(err)
 	}
+	if quiescence {
+		if err := f.p.EnablePhysicalQuiescence(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if overlap {
 		if err := f.p.MigrationEpochs.EnableRestartOverlap(); err != nil {
 			t.Fatal(err)
@@ -79,7 +87,7 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 	if !ok {
 		t.Fatal("source binding")
 	}
-	r := p9hLifetime{Dirty: dirty, Overlap: overlap, Binding: birth, SourcePA: before.PAddr, Participants: map[string]map[string]bool{}, FreeBefore: map[int]uint64{}, FreeAfterFirst: map[int]uint64{}, FreeAfter: map[int]uint64{}}
+	r := p9hLifetime{Quiescence: quiescence, Dirty: dirty, Overlap: overlap, Binding: birth, SourcePA: before.PAddr, Participants: map[string]map[string]bool{}, FreeBefore: map[int]uint64{}, FreeAfterFirst: map[int]uint64{}, FreeAfter: map[int]uint64{}}
 	for gpu := 1; gpu <= 4; gpu++ {
 		r.FreeBefore[gpu], _ = f.p.Driver.AvailablePages(gpu)
 	}
@@ -105,8 +113,27 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 	q := mem.WriteReqBuilder{}.WithSrc(physical.ToL2).WithDst(physical.ToL1).WithPID(0).WithAddress(before.PAddr + 64).WithData(late).Build()
 	r.PhysicalWriteID = q.ID
 	queued := false
+	sendOld := func() {
+		q.SendTime = f.p.Engine.CurrentTime()
+		if err := q.Src.Send(q); err != nil {
+			t.Fatal("old physical send backpressure", err)
+		}
+		r.ReferenceSentNS = f.now()
+		queued = true
+	}
+	if beforeClosure {
+		f.p.GPUs[2].CommandProcessor.ToDriver.AcceptHook(&hook{func(h sim.HookCtx) {
+			if h.Pos != sim.HookPosPortMsgRetrieve || queued {
+				return
+			}
+			if c, ok := h.Item.(*protocol.ShootDownCommand); ok && c.ProducerClosure {
+				// Old production precedes this participant's native CU/AT closure.
+				sendOld()
+			}
+		}})
+	}
 	physical.CtrlPort.AcceptHook(&hook{func(h sim.HookCtx) {
-		if h.Pos != sim.HookPosPortMsgRetrieve || queued {
+		if h.Pos != sim.HookPosPortMsgRetrieve || queued || beforeClosure {
 			return
 		}
 		drain, ok := h.Item.(*rdma.DrainReq)
@@ -116,12 +143,7 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 		// This is BEFORE the all-GPU drain join and CU/AT freeze. A previously
 		// translated message is sent through the real connection as this RDMA
 		// enters its paused-ingress state. No artificial link delay is used.
-		q.SendTime = f.p.Engine.CurrentTime()
-		if err := q.Src.Send(q); err != nil {
-			t.Fatal("old physical send backpressure", err)
-		}
-		r.ReferenceSentNS = f.now()
-		queued = true
+		sendOld()
 	}})
 	physical.ToL1.AcceptHook(&hook{func(h sim.HookCtx) {
 		if h.Pos == sim.HookPosPortMsgRecvd && h.Item.(sim.Msg).Meta().ID == q.ID {
@@ -137,6 +159,19 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 		if s.Token.VAddr != uint64(f.addr) {
 			return
 		}
+		if quiescence {
+			page, binding, found := f.p.Driver.InspectBinding(f.pid, uint64(f.addr))
+			if !found || binding.Allocation != birth.Allocation {
+				t.Fatal("allocation identity changed during native migration")
+			}
+			if s.Stage == "committed" || s.Stage == "complete" {
+				if page.DeviceID != s.Token.DestinationGPU || page.PAddr != s.Committed.PAddr || binding.Version != birth.Version+1 {
+					t.Fatal("committed destination identity", page, binding, s)
+				}
+			} else if page.DeviceID != before.DeviceID || page.PAddr != before.PAddr || binding != birth {
+				t.Fatal("pending destination published before commit", page, binding, s)
+			}
+		}
 		if s.Stage == "reserved" && len(waiting) == 0 {
 			for gpu := 1; gpu <= 4; gpu++ {
 				off := uint64(512 + gpu*64)
@@ -146,13 +181,13 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 		}
 		if s.Stage == "drained" {
 			r.DrainJoinedNS = f.now()
-			if !queued || physical.ToL1.Peek() != q {
+			if !quiescence && (!queued || physical.ToL1.Peek() != q) {
 				t.Fatal("old physical message not actually queued at all-GPU drain join")
 			}
 		}
 		if s.Stage == "copy_started" {
 			r.CopyStartedNS = f.now()
-			if physical.ToL1.Peek() != q {
+			if !quiescence && physical.ToL1.Peek() != q {
 				t.Fatal("old request not retained at paused ingress before copy")
 			}
 		}
@@ -173,6 +208,9 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 			id = x.RespondTo
 		case *protocol.ShootDownCompleteRsp:
 			kind = "shootdown"
+			if x.ProducerClosure {
+				kind = "closure"
+			}
 			port = x.Src
 			token = x.Migration
 			id = x.RespondTo
@@ -253,10 +291,14 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 		r.WaitingCUCompletionCounts = append(r.WaitingCUCompletionCounts, op.Completions)
 		r.WaitingCUReleaseNS = append(r.WaitingCUReleaseNS, op.CompleteNS)
 	}
-	if !queued || r.ReferenceSentNS > r.QueuedNS || r.QueuedNS > r.DrainJoinedNS || r.CopyStartedNS == 0 || r.WriteACKs != 1 || r.WriteACKNS <= r.Copy.Times["copy_complete"]*1e9 {
+	if !queued || r.ReferenceSentNS > r.QueuedNS || r.QueuedNS > r.DrainJoinedNS || r.CopyStartedNS == 0 || r.WriteACKs != 1 || (!quiescence && r.WriteACKNS <= r.Copy.Times["copy_complete"]*1e9) || (quiescence && r.WriteACKNS >= r.DrainJoinedNS) {
 		t.Fatal("missing actual post-copy write", r)
 	}
-	for _, kind := range []string{"drain", "shootdown", "gpu_restart", "rdma_restart"} {
+	kinds := []string{"drain", "shootdown", "gpu_restart", "rdma_restart"}
+	if quiescence {
+		kinds = append(kinds, "closure")
+	}
+	for _, kind := range kinds {
 		if len(r.Participants[kind]) != 4 {
 			t.Fatal("holder omitted", kind, r.Participants)
 		}
@@ -291,8 +333,11 @@ func p9hLifetimeProbe(t *testing.T, overlap bool, dirtyOption ...bool) p9hLifeti
 		}})
 	}
 	r.SecondCopy = trigger(uint64(second), 4, "p9h-second-distinct-page")
-	if len(r.PostCompleteWritebacks) != 1 || r.PostCompleteWritebacks[0].NS <= r.Copy.Times["complete"]*1e9 {
+	if (!quiescence && (len(r.PostCompleteWritebacks) != 1 || r.PostCompleteWritebacks[0].NS <= r.Copy.Times["complete"]*1e9)) || (quiescence && len(r.PostCompleteWritebacks) != 0) {
 		t.Fatal("post-Finish writeback not demonstrated", r)
+	}
+	if quiescence {
+		copy(expected[64:128], late)
 	}
 	f.readPage(2, expected)
 	for gpu := 1; gpu <= 4; gpu++ {

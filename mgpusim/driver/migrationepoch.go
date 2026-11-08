@@ -59,13 +59,25 @@ func (d *Driver) acceptEpochMigration(now sim.VTimeInSec, r *vm.PageMigrationReq
 		d.MigrationError = e
 		return true
 	}
+	if d.MigrationEpochs.PhysicalQuiescenceEnabled() {
+		for _, port := range d.GPUs {
+			q := protocol.NewShootdownCommand(now, d.gpuPort, port, []uint64{r.Epoch.VAddr}, r.PID)
+			q.ProducerClosure = true
+			d.expectEpoch("closure", q, port)
+			d.requestsToSend = append(d.requestsToSend, q)
+		}
+		return true
+	}
+	d.queueEpochDrains(now)
+	return true
+}
+func (d *Driver) queueEpochDrains(now sim.VTimeInSec) {
 	for _, port := range d.GPUs {
 		q := protocol.NewRDMADrainCmdFromDriver(now, d.gpuPort, port)
 		d.expectEpoch("drain", q, port)
 		d.requestsToSend = append(d.requestsToSend, q)
 	}
 	d.numRDMADrainACK = uint64(len(d.epochState.expected["drain"]))
-	return true
 }
 func (d *Driver) expectEpoch(stage string, q epochControl, port sim.Port) {
 	if q.Meta().ID == "" {
@@ -124,7 +136,13 @@ func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochContro
 		return true
 	}
 	switch stage {
+	case "closure":
+		d.queueEpochDrains(now)
 	case "drain":
+		if d.MigrationEpochs.PhysicalQuiescenceEnabled() && !d.MigrationEpochs.PhysicalTrafficIdle() {
+			d.MigrationError = fmt.Errorf("physical traffic reopened after producer/drain join; source retained")
+			return true
+		}
 		if !advance("drained", 0) {
 			return true
 		}
@@ -135,6 +153,10 @@ func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochContro
 		}
 		d.numShootDownACK = uint64(len(s.expected["shootdown"]))
 	case "shootdown":
+		if d.MigrationEpochs.PhysicalQuiescenceEnabled() && !d.MigrationEpochs.PhysicalTrafficIdle() {
+			d.MigrationError = fmt.Errorf("physical traffic remains after final flush; source retained")
+			return true
+		}
 		if !advance("invalidated", 0) {
 			return true
 		}

@@ -1,6 +1,46 @@
 # LIBRA status
 
-## Current P9H
+## Current P9I
+
+**PARTIAL — Corrected migration synchronization; safe source-frame reuse remains
+BLOCKED.** An explicit default-OFF serial global path closes every CU/AT producer,
+joins all participants, drains existing physical queues while consumers continue,
+then performs the final dirty flush and original native copy/restart/commit.
+The real P9H late-store counterexample now reaches the destination snapshot;
+no later old-source dirty eviction appears in the tested path. No source release,
+unpinning, repeated movement or retirement certificate was enabled.
+
+Branch `LIBRA`, reviewed P9H checkpoint/current HEAD
+**`7f5e49ce5e641b2d7dfb8fc92feee139e9c2b3b3`**, parent
+`867475bd350df81aab6a11868b8d29ac860f6305`. Nine intended P9H hashes and99
+artifact hashes matched; fresh suites/races/FIR passed before the ten-file
+checkpoint. Only intended tests, reports, analysis and a small manifest were
+committed. P9I source/tests/reports remain uncommitted. Unrelated files, historical
+evidence and the pre-existing RAW_EVIDENCE.md deletion remain untouched.
+
+| Requirement | Actual P9I result |
+|---|---|
+| Physical snapshot | Real4-GPU clean/dirty native probe, guarded/P9B overlap, actual old RDMA store including pre-closure admission, final4096-byte destination verification, zero later dirty writebacks. No request is dropped to fake an empty queue. |
+| Native safety | Four producer-closure ACKs precede drains; exact child/source/token joins retained. Wrong/late/duplicate/missing ACKs cannot advance. Pending mapping stays unpublished until native commit. Four CU waiters complete exactly once. Partial4032-byte copy fails closed, source authoritative, PPC unconfirmed. |
+| Queue accounting | Read-only inspection of existing AT/cache/RDMA/DRAM/DMA state and local direct-link sender/receiver buffers. Existing global epoch and native commands reused; no new request ledger, controller, scheduler, page table or delay constant. Serial R9 platform only. |
+| Observation repair | Native CU rejects superseded response IDs, but observer previously counted those receipts as successful logical completions. A failing-first test now distinguishes discarded receipts from the actual once-only retry. No event schema or estimator algorithm change. |
+| Real original kernels | Two-handoff/four-pair/four-share useful ISA work, CPU outputs, initial placement and data-request signatures match feature OFF/ON. Proposals34/68/191, copies31/62/31, maps0/0/156, timely useful speculative moves14/28/14 remain. Exact original full live/offline replay matches all three corrected streams. |
+| Raw complete times ns | OFF means original active P9B:1,914,073 /3,811,617 /5,270,191. Corrected ON:1,933,199 /3,846,795 /5,294,685. One matched run/profile; added real waiting is measured, no speedup or statistical claim. |
+| Retirement stop | Corrected-path stale source-PMC pull still reads retained physical memory before destination rejects the response. No release/reuse proof; zero sources reclaimed. Existing capacity charges, one-shot pinning and fail-stop retained. |
+| Final regressions | Separate complete Akita29/MGPUSim34 test packages PASS; focused native tests×five and last-source native/observation races PASS; original FIR2/4 PASS. Original selected-destination clean/dirty cases also pass with the new synchronization enabled. Exact complete replay matches261847/523120/736455 records. Known tagged capability requirements remain FAIL/BLOCKED, not passing implementations. |
+| Preservation | Original algorithms, PPC equation/selected destination, counts/thresholds/maintenance, hardware, dependencies and default behavior unchanged. Historical P3 remains PARTIAL. Lifecycle, AT-fence and full-aperture routing requirements remain explicitly failing/BLOCKED. |
+
+Reports: [synchronization contract](09I-migration-synchronization.md),
+[native/data/workload validation](09I-reference-retirement-results.md).
+Evidence: [`results/libra/p09i/`](../../results/libra/p09i/).
+
+**Smallest next task:** validate existing epoch/allocation/mapping identity at the
+source PMC's physical-read admission before servicing a DataPullReq; prove stale
+pull rejection before any read. Then establish the full lifetime proof and one
+checked allocator release/reuse. Repeated migration remains separately gated.
+**STOP after P9I.**
+
+## Historical P9H
 
 **BLOCKED — physical-reference retirement and safe reclamation are not proven.**
 No production reclaim path or certificate was enabled. New controlled native

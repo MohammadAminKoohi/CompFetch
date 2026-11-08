@@ -387,6 +387,8 @@ type ControlMsg struct {
 	RespondTo string
 	sim.MsgMeta
 
+	// DrainPhysical retains accepted physical requests through global closure.
+	DrainPhysical      bool
 	DiscardTransations bool
 	Restart            bool
 	NotifyDone         bool

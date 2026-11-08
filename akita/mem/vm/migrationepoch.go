@@ -94,7 +94,8 @@ type MigrationEpochs struct {
 	controlsIssued bool
 	terminal       []MigrationSnapshot
 	Rejected       uint64
-	restartOverlap bool // default OFF; changes only independent post-copy restart admission.
+	physicalIdle   func() bool // serial, cold-bound inspection of existing physical queues.
+	restartOverlap bool        // default OFF; changes only independent post-copy restart admission.
 }
 
 // EnableRestartOverlap is setup before the first migration. All copy,

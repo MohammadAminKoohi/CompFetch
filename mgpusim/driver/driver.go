@@ -656,6 +656,9 @@ func (d *Driver) processShootdownCompleteRsp(
 	req *protocol.ShootDownCompleteRsp,
 ) bool {
 	if d.MigrationEpochs != nil {
+		if req.ProducerClosure {
+			return d.processEpochACK(now, "closure", req)
+		}
 		return d.processEpochACK(now, "shootdown", req)
 	}
 	d.numShootDownACK--

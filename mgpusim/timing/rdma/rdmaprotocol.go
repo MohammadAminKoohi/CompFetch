@@ -7,8 +7,9 @@ import (
 
 // DrainReq asks the rdma to stop processing requests from L1 while allowing pending requests to L2 to complete
 type DrainReq struct {
-	Migration *vm.MigrationToken
-	Correlate bool
+	DrainAccepted bool // producer closure already joined; keep consumers running until real physical idle.
+	Migration     *vm.MigrationToken
+	Correlate     bool
 	sim.MsgMeta
 }
 

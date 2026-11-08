@@ -39,7 +39,8 @@ type AddressTranslator struct {
 	deviceID            uint64
 	numReqPerCycle      int
 
-	isFlushing bool
+	isFlushing    bool
+	drainPhysical bool
 
 	transactions        []*transaction
 	inflightReqToBottom []reqToBottom
@@ -67,6 +68,13 @@ func (t *AddressTranslator) Tick(now sim.VTimeInSec) bool {
 		madeProgress = t.runPipeline(now)
 	}
 
+	if t.isFlushing && t.drainPhysical {
+		// CU shadow state owns the logical retry; finish accepted physical work while
+		// ROB/CU admission is closed. Keep exact physical response correlation.
+		for i := 0; i < t.numReqPerCycle; i++ {
+			madeProgress = t.respond(now) || madeProgress
+		}
+	}
 	madeProgress = t.handleCtrlRequest(now) || madeProgress
 
 	return madeProgress
@@ -299,9 +307,10 @@ func (t *AddressTranslator) respond(now sim.VTimeInSec) bool {
 	}
 
 	if reqInBottom {
-		err := t.topPort.Send(rspToTop)
-		if err != nil {
-			return false
+		if !t.drainPhysical {
+			if err := t.topPort.Send(rspToTop); err != nil {
+				return false
+			}
 		}
 
 		t.removeReqToBottomByID(rsp.(mem.AccessRsp).GetRspTo())
@@ -479,7 +488,10 @@ func (t *AddressTranslator) handleFlushReq(
 	t.ctrlPort.Retrieve(now)
 
 	t.transactions = nil
-	t.inflightReqToBottom = nil
+	if !req.DrainPhysical {
+		t.inflightReqToBottom = nil
+	}
+	t.drainPhysical = req.DrainPhysical
 	t.isFlushing = true
 
 	return true
@@ -516,6 +528,7 @@ func (t *AddressTranslator) handleRestartReq(
 	}
 
 	t.isFlushing = false
+	t.drainPhysical = false
 
 	t.ctrlPort.Retrieve(now)
 

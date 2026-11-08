@@ -12,9 +12,14 @@ import (
 	pmc "github.com/sarchlab/mgpusim/v3/timing/pagemigrationcontroller"
 )
 
-func p8CleanMove(t *testing.T) (*p8Fixture, *pmc.DataPullReq) {
+func p8CleanMove(t *testing.T, quiescence ...bool) (*p8Fixture, *pmc.DataPullReq) {
 	t.Helper()
 	x := p8New(t, "migrate")
+	if len(quiescence) > 0 && quiescence[0] {
+		if e := x.p.EnablePhysicalQuiescence(); e != nil {
+			t.Fatal(e)
+		}
+	}
 	x.addr = x.u
 	x.r.Initial = x.snapshot()
 	x.train(1, 1, x.u, 4, true)
@@ -41,9 +46,9 @@ func p8CleanMove(t *testing.T) (*p8Fixture, *pmc.DataPullReq) {
 // Deliberately replay a captured old physical request after commit. This is a
 // controlled delayed-reference injection, not evidence that ordinary demand
 // bypasses TLB invalidation. Retaining the source currently makes it safe.
-func p8LateSourceProbe(t *testing.T) (*p8Fixture, int) {
+func p8LateSourceProbe(t *testing.T, quiescence ...bool) (*p8Fixture, int) {
 	t.Helper()
-	x, old := p8CleanMove(t)
+	x, old := p8CleanMove(t, quiescence...)
 	history := x.p.MigrationEpochs.History()
 	if len(history) != 1 || !history[0].SourceRetained || old.ToReadFromPhyAddress < history[0].Source.PAddr || old.ToReadFromPhyAddress >= history[0].Source.PAddr+4096 {
 		t.Fatal("probe does not reference retained old physical frame", history, old)

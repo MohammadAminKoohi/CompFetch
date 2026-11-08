@@ -68,6 +68,7 @@ type CommandProcessor struct {
 	numCacheACK                  uint64
 
 	shootDownInProcess bool
+	producerClosed     bool
 
 	bottomKernelLaunchReqIDToTopReqMap map[string]*protocol.LaunchKernelReq
 	bottomMemCopyH2DReqIDToTopReqMap   map[string]*protocol.MemCopyH2DReq
@@ -261,6 +262,12 @@ func (p *CommandProcessor) processRspFromATs(now sim.VTimeInSec) bool {
 		return p.processAddressTranslatorRestartRsp(now, msg)
 	}
 
+	if p.MigrationEpochs != nil {
+		// A delayed/duplicate closure response cannot enter a later phase or panic.
+		p.RejectedEpochControls++
+		p.ToAddressTranslators.Retrieve(now)
+		return true
+	}
 	panic("never")
 }
 
@@ -336,6 +343,9 @@ func (p *CommandProcessor) processRDMADrainCmd(
 		WithDst(p.RDMA).
 		Build()
 
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PhysicalQuiescenceEnabled() {
+		req.DrainAccepted = true
+	}
 	p.trackEpochControl(req)
 	p.toRDMASender.Send(req)
 	p.ToDriver.Retrieve(now)
@@ -367,11 +377,20 @@ func (p *CommandProcessor) processShootdownCommand(
 		return false
 	}
 
-	if !p.beginEpochCommand(now, "shootdown", cmd) {
+	stage := "shootdown"
+	if cmd.ProducerClosure {
+		stage = "closure"
+	}
+	if !p.beginEpochCommand(now, stage, cmd) {
 		return true
 	}
 	p.currShootdownRequest = cmd
 	p.shootDownInProcess = true
+	if !cmd.ProducerClosure && p.producerClosed {
+		p.startFinalCacheFlush(now)
+		p.ToDriver.Retrieve(now)
+		return true
+	}
 
 	for i := 0; i < len(p.CUs); i++ {
 		p.numCUAck++
@@ -406,6 +425,7 @@ func (p *CommandProcessor) processCUPipelineFlushRsp(
 				WithDst(p.AddressTranslators[i]).
 				ToDiscardTransactions().
 				Build()
+			req.DrainPhysical = p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure
 			p.trackEpochControl(req)
 			p.toAddressTranslatorsSender.Send(req)
 			p.numAddrTranslationFlushAck++
@@ -427,26 +447,39 @@ func (p *CommandProcessor) processAddressTranslatorFlushRsp(
 	p.numAddrTranslationFlushAck--
 
 	if p.numAddrTranslationFlushAck == 0 {
-		for _, port := range p.L1SCaches {
-			p.flushAndResetL1Cache(now, port)
-		}
-
-		for _, port := range p.L1VCaches {
-			p.flushAndResetL1Cache(now, port)
-		}
-
-		for _, port := range p.L1ICaches {
-			p.flushAndResetL1Cache(now, port)
-		}
-
-		for _, port := range p.L2Caches {
-			p.flushAndResetL2Cache(now, port)
+		if p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure {
+			p.producerClosed = true
+			r := protocol.NewShootdownCompleteRsp(now, p.ToDriver, p.Driver)
+			r.ProducerClosure = true
+			p.epochReply("closure", r)
+			p.toDriverSender.Send(r)
+			p.shootDownInProcess = false
+		} else {
+			p.startFinalCacheFlush(now)
 		}
 	}
 
 	p.ToAddressTranslators.Retrieve(now)
 
 	return true
+}
+
+func (p *CommandProcessor) startFinalCacheFlush(now sim.VTimeInSec) {
+	for _, port := range p.L1SCaches {
+		p.flushAndResetL1Cache(now, port)
+	}
+
+	for _, port := range p.L1VCaches {
+		p.flushAndResetL1Cache(now, port)
+	}
+
+	for _, port := range p.L1ICaches {
+		p.flushAndResetL1Cache(now, port)
+	}
+
+	for _, port := range p.L2Caches {
+		p.flushAndResetL2Cache(now, port)
+	}
 }
 
 func (p *CommandProcessor) flushAndResetL1Cache(
