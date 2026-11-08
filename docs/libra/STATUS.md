@@ -1,6 +1,48 @@
 # LIBRA status
 
-## Current P9G
+## Current P9H
+
+**BLOCKED — physical-reference retirement and safe reclamation are not proven.**
+No production reclaim path or certificate was enabled. New controlled native
+four-GPU tests show an old physical write accepted through the real connection
+BEFORE the all-GPU drain join, remaining queued through copying, then creating
+a dirty old-frame line whose writeback reaches DRAM AFTER native Finish. Source
+retention remains necessary. This is not a passing retirement/reuse implementation.
+
+Branch LIBRA, reviewed P9G checkpoint/HEAD
+**`867475bd350df81aab6a11868b8d29ac860f6305`**, parent
+`888f64a5fa1e725e0191e10bc2d042c6174c1944`. All19 P9G intended hashes/188 artifact
+hashes matched; fresh full suites, races, FIR2/4, exact replay and three real
+ISA workload correctness rechecks passed before the20-file checkpoint. No bulk
+traces/binaries/archives or unrelated files/deletion were committed. P9H tests,
+reports and evidence remain uncommitted for review.
+
+| Requirement | Actual P9H result |
+|---|---|
+| Global native reference test |Actual4-GPU CP/RDMA/cache/network/DRAM/PMC, clean/dirty source, P9B overlap OFF/ON, two DIFFERENT pages copied once each, four genuine CU waiters complete exactly once. A deliberately old physical request is a controlled safety stimulus, not benchmark/predictor evidence. |
+| Missing retirement cut |Queued write is absent from RDMA transaction arrays and not covered by the earlier dirty flush. Guarded mode ACK arrives444ns after Finish. With P9B it can ACK16ns before Finish, but an old-frame dirty writeback still arrives3561ns later. All four native control ACK sets have joined. |
+| Existing protections |Global AT discard/restart rejects delayed stale responses without consuming the logical retry; real queued dirty-write ACKs remain in the flush barrier; wrong epoch/source/duplicate/short-copy/delayed-fourth ACKs cannot complete an invalid native operation or free its source. These are not new retirement certificates. |
+| Release/reuse |0 source frames reclaimed. Source free pages remain1048574 after first copy; destination consumes1. Both old source frames remain retained after the second distinct-page copy. Fresh birth3 uses PA0x100003000 rather than old0x100001000. Actual old-frame reuse remains BLOCKED, not mocked or forced. |
+| Tests A–G |Existing boundary protections A/C/E pass their limited assertions. Real B/C/D counterexamples reproduce; new tagged B/C/D/F/G requirements FAIL/BLOCKED. Reclaimed-frame A/G end-to-end proof is unavailable. |
+| Regressions |Both complete suites PASS separately (Akita29/MGPUSim34 test packages). New/previous native, AT/TLB/MSHR/cache/RDMA/PMC/ACK races×five PASS. Figure8/maintenance×five PASS; original MMAT/estimator/PPC/allocator/visibility/epoch/P9B/P9C/P9G tests intact; FIR2/4 PASS. |
+| Original real workloads |Fresh four-GPU same-region/four-pair/two-handoff runs verify all outputs, original placement and191/68/34 proposals,31/62/31 copies. Complete original same-stream audits and full state replay match all three preserved P9G streams. No new workload or performance claim. |
+| Scope/preservation |Zero P9H production changes; original algorithms, costs, thresholds, maintenance, hardware, scheduler, pinning, one-shot movement, stale protection and selected destination remain. Original five tagged lifecycle/AT/routing limitations still FAIL/BLOCKED with unchanged assertions. Historical P3 stays PARTIAL. |
+
+Reports: [reference paths/retirement contract](09H-reference-retirement.md),
+[validation/capacity/stopping result](09H-reclamation-validation.md).
+Evidence: [`results/libra/p09h/`](../../results/libra/p09h/).
+
+**Smallest next task:** add an all-participant CU/AT admission-closed join and
+source-linked physical producer/transport drain before the final dirty flush/copy,
+using existing native driver/CP machinery. Merely checking ToL1.Peek or delaying
+release cannot certify hidden sender queues/dirty descendants. Source-PMC stale
+pull acceptance also needs existing epoch/lifetime identity before reuse. Only
+after those proofs should the existing allocator receive one checked source-frame
+release and PPC receive real SourceReleased evidence. No automatic recovery,
+repeated movement, reclamation, eight GPUs or benchmark campaign was started.
+**STOP after P9H.**
+
+## Historical P9G
 
 **PASS — Genuine bounded four-GPU coordination.** One original-FIR-ISA unified
 shared region is genuinely accessed by GPUs1/2/3/4, using the unchanged original
