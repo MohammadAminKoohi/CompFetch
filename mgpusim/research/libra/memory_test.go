@@ -229,7 +229,18 @@ func (f *fixture) watch(p sim.Port) {
 		case mem.AccessReq:
 			e.Address = m.GetAddress()
 			e.Bytes = m.GetByteSize()
-			if op := f.ops[m]; op != nil && a == "send" {
+			op := f.ops[m]
+			if op == nil && a == "send" && strings.Contains(p.Name(), "ToVectorMem") {
+				// Native retries are immutable attempts, linked explicitly rather
+				// than modifying an object which old physical queues still hold.
+				op = f.ids[mem.RetryOf(m)]
+				if op != nil {
+					f.check(op.req.GetPID() == m.GetPID() && op.req.GetAddress() == m.GetAddress(), "retained retry identity")
+					f.ops[m] = op
+					op.req = m
+				}
+			}
+			if op != nil && a == "send" {
 				f.ids[m.Meta().ID] = op
 				op.SendIDs = append(op.SendIDs, m.Meta().ID)
 				if len(op.SendIDs) == 1 {
@@ -253,7 +264,7 @@ func (f *fixture) watch(p sim.Port) {
 		}
 		f.r.Events = append(f.r.Events, e)
 		if a == "retrieve" && strings.Contains(p.Name(), "ToVectorMem") {
-			if op := f.ids[e.RspTo]; op != nil {
+			if op := f.ids[e.RspTo]; op != nil && op.req.Meta().ID == e.RspTo {
 				op.Completions++
 				op.CompleteNS = f.now()
 				if rsp, ok := m.(*mem.DataReadyRsp); ok {

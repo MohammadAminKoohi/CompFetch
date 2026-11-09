@@ -50,10 +50,11 @@ type origin struct {
 	write          bool
 }
 type node struct {
-	root    mem.AccessReq // same native CU object; shadow retry changes its ID, with no new ledger.
-	origin  origin
-	request string
-	va      uint64
+	replayedAs string        // immediate retry, stored in this existing causal root link
+	root       mem.AccessReq // native attempt; legacy mutable-ID diagnostics remain distinguishable.
+	origin     origin
+	request    string
+	va         uint64
 }
 type edge struct {
 	parent, request string
@@ -120,8 +121,9 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 								c.missing()
 								return
 							}
-							if n.root != nil && n.root.Meta().ID != rsp.GetRspTo() {
-								// Native CU shadow replay uses a new ID on this same request. Its
+							root := c.links[n.origin.id+"_req_out"]
+							if !CUAcceptsResponse(unit, source.path, rsp) || root.replayedAs != "" || n.root != nil && n.root.Meta().ID != rsp.GetRspTo() {
+								// Native CU shadow replay supersedes this attempt. Its
 								// handler cannot accept the old response as a completed demand.
 								c.stats.SupersededReceipts++
 								return
@@ -158,6 +160,13 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 					o.va = req.GetAddress()
 					_, o.write = req.(*mem.WriteReq)
 					n := node{root: req, origin: o, request: o.id, va: o.va}
+					if oldID := mem.RetryOf(req); oldID != "" {
+						key := oldID + "_req_out"
+						if old, ok := c.links[key]; ok {
+							old.replayedAs = o.id
+							c.links[key] = old
+						}
+					}
 					c.link(o.id+"_req_out", n)
 					c.emit(n, "demand_access", "coalesced_cu_request", nil, nil, nil, nil, nil, originPort.Name())
 				}})

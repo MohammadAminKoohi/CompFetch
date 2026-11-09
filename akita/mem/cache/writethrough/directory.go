@@ -22,6 +22,14 @@ type directory struct {
 	buf      sim.Buffer
 }
 
+// Reset discards every directory-stage child along with the cache transaction
+// tables. Otherwise a buffered child can recreate an untracked MSHR on restart.
+// The upstream CU/ROB retains the logical request for the existing retry path.
+func (d *directory) Reset() {
+	d.pipeline.Clear()
+	d.buf.Clear()
+}
+
 func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 	for i := 0; i < d.cache.numReqPerCycle; i++ {
 		if !d.pipeline.CanAccept() {

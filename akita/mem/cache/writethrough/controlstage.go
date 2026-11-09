@@ -37,6 +37,16 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 		return false
 	}
 
+	if s.currFlushReq.DiscardInflight && s.currFlushReq.PauseAfterFlushing {
+		// Native shootdown has already closed the upstream CU/ROB producers.
+		// Discard their old child requests in the transport too, before restart
+		// can create MSHRs whose downstream translations have been discarded.
+		s.flushPort(s.cache.topPort, now)
+		if !sim.DirectPortIngressIdle(s.cache.topPort) {
+			return true // wait on actual queued traffic, not a fixed delay
+		}
+	}
+
 	rsp := cache.FlushRspBuilder{}.
 		WithSendTime(now).
 		WithSrc(s.ctrlPort).
@@ -63,6 +73,7 @@ func (s *controlStage) hardResetCache(now sim.VTimeInSec) {
 	}
 
 	s.directory.Reset()
+	s.cache.directoryStage.Reset()
 	s.cache.mshr.Reset()
 	s.cache.coalesceStage.Reset()
 	for _, bankStage := range s.cache.bankStages {

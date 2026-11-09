@@ -27,6 +27,7 @@ type AccessRsp interface {
 // A ReadReq is a request sent to a memory controller to fetch data
 type ReadReq struct {
 	sim.MsgMeta
+	RetryOf string // prior retained CU child ID (possibly not yet sent); only set on retry
 
 	Address            uint64
 	AccessByteSize     uint64
@@ -132,6 +133,7 @@ func (b ReadReqBuilder) Build() *ReadReq {
 // A WriteReq is a request sent to a memory controller to write data
 type WriteReq struct {
 	sim.MsgMeta
+	RetryOf string // prior retained CU child ID (possibly not yet sent); only set on retry
 
 	Address            uint64
 	Data               []byte

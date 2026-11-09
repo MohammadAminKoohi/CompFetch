@@ -62,6 +62,7 @@ type request struct {
 	Owner             uint64
 	Replaces          string
 	ReplayedAs        string
+	UnsentAncestor    string // retained vector child flushed before its first CU-port send
 }
 type boundary struct {
 	ID      string
@@ -84,8 +85,8 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 	for gpu := 1; gpu <= len(p.GPUs); gpu++ {
 		m.PerGPU[gpu] = map[string]uint64{}
 	}
-	// CU migration flush/restart reissues the same request object with a new
-	// ID. Preserve both actual send attempts and their authentic object link;
+	// CU migration flush/restart retains a logical access with a fresh immutable
+	// send attempt. Preserve its explicit RetryOf ancestry (and legacy fixtures);
 	// a superseded ID is not an independently completed logical access.
 	lastSend := map[mem.AccessReq]string{}
 	now := func() float64 { return float64(p.Engine.CurrentTime()) * 1e9 }
@@ -109,13 +110,25 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 							require(found, "CU request has no native mapping")
 							_, isWrite := q.(*mem.WriteReq)
 							m.Requests[q.Meta().ID] = &request{Write: isWrite, Owner: page.DeviceID, StartNS: now(), GPU: gpu, VA: q.GetAddress(), Bytes: q.GetByteSize(), Path: kind}
-							if oldID := lastSend[q]; oldID != "" {
+							oldID := mem.RetryOf(q)
+							if oldID == "" {
+								oldID = lastSend[q]
+							} // legacy diagnostic compatibility
+							if oldID != "" {
 								old := m.Requests[oldID]
-								require(old.Completions == 0 && old.ReplayedAs == "", "reissue of completed or already superseded access")
-								old.ReplayedAs = q.Meta().ID
-								m.Requests[q.Meta().ID].Replaces = oldID
-								mustIdentity := old.GPU == gpu && old.VA == q.GetAddress() && old.Bytes == q.GetByteSize() && old.Path == kind
-								require(mustIdentity, "CU reissue changed logical access")
+								if old == nil {
+									// Vector children enter the CU in-flight list before the
+									// transaction pipeline sends them. A flush retains those
+									// too; this is their first observed native send, not a
+									// completion/reissue of an earlier observed demand.
+									m.Requests[q.Meta().ID].UnsentAncestor = oldID
+								} else {
+									require(old.Completions == 0 && old.ReplayedAs == "", "reissue of completed or already superseded access")
+									old.ReplayedAs = q.Meta().ID
+									m.Requests[q.Meta().ID].Replaces = oldID
+									mustIdentity := old.GPU == gpu && old.VA == q.GetAddress() && old.Bytes == q.GetByteSize() && old.Path == kind
+									require(mustIdentity, "CU reissue changed logical access")
+								}
 							}
 							lastSend[q] = q.Meta().ID
 						}
@@ -124,6 +137,10 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 						if r, ok := h.Item.(mem.AccessRsp); ok {
 							q := m.Requests[r.GetRspTo()]
 							require(q != nil, "uncorrelated CU response")
+							if !lt.CUAcceptsResponse(u, kind, r) {
+								m.DiscardedCUResponses++
+								return
+							}
 							if q.ReplayedAs != "" {
 								// The native CU rejects this superseded ID. It is an old transport
 								// receipt, not completion of the reissued logical demand.
@@ -522,6 +539,12 @@ func main() {
 		if activeOn {
 			act = output(*out, "actions")
 			maxOrigins := 100000
+			if *numGPUs == 4 && *transposeWidth == 512 && *unified {
+				// The genuine unified512 capture exceeds100k distinct native IDs.
+				// Reuse the existing bounded counter-recording budget; no native
+				// queues, policy state or modeled hardware capacity is enlarged.
+				maxOrigins = counterLimit
+			}
 			if *streaming || *shared {
 				maxOrigins = 750000
 				if *numGPUs == 4 {

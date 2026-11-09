@@ -24,11 +24,16 @@ func TestP9ISupersededCUReceiptIsNotLogicalCompletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := p.GPUs[0].CUs[0].(*cu.ComputeUnit).ToVectorMem.(*sim.LimitNumMsgPort)
+	u := p.GPUs[0].CUs[0].(*cu.ComputeUnit)
 	q := mem.ReadReqBuilder{}.WithSrc(port).WithPID(ctx.ProcessID()).WithAddress(uint64(va)).WithByteSize(64).Build()
 	old := q.ID
 	port.InvokeHook(sim.HookCtx{Pos: sim.HookPosPortMsgSend, Item: q})
-	// Native CU shadow retry reuses the same request object with a fresh ID.
-	q.ID = sim.GetIDGenerator().Generate()
+	// Native retry now preserves the old attempt and explicitly links a new one.
+	retry := *q
+	retry.RetryOf = old
+	retry.ID = sim.GetIDGenerator().Generate()
+	q = &retry
+	u.InFlightVectorMemAccess = []cu.VectorMemAccessInfo{{Read: q}}
 	port.InvokeHook(sim.HookCtx{Pos: sim.HookPosPortMsgSend, Item: q})
 	oldRsp := mem.DataReadyRspBuilder{}.WithRspTo(old).WithData(make([]byte, 64)).Build()
 	if port.Recv(oldRsp) != nil {
@@ -55,5 +60,44 @@ func TestP9ISupersededCUReceiptIsNotLogicalCompletion(t *testing.T) {
 	}
 	if err := lt.Read(bytes.NewReader(trace.Bytes()), nil); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A current-ID receipt whose native operation is still shadowed is not accepted
+// by the CU. This was incorrectly treated as completion before the P10B repair.
+func TestP10BShadowedReceiptIsNotCompletion(t *testing.T) {
+	p := runner.MakeR9NanoBuilder().WithNumGPU(2).Build()
+	ctx := p.Driver.Init()
+	p.Driver.SelectGPU(ctx, 1)
+	va := p.Driver.AllocateMemory(ctx, 4096)
+	m := watch(p, ctx.ProcessID())
+	var buf bytes.Buffer
+	collector, err := lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: true, MaxRecords: 100, MaxLinks: 1000, Writer: &buf})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := p.GPUs[0].CUs[0].(*cu.ComputeUnit)
+	port := u.ToVectorMem.(*sim.LimitNumMsgPort)
+	req := mem.ReadReqBuilder{}.WithSrc(port).WithPID(ctx.ProcessID()).WithAddress(uint64(va)).WithByteSize(64).Build()
+	port.InvokeHook(sim.HookCtx{Pos: sim.HookPosPortMsgSend, Item: req})
+	rsp := mem.DataReadyRspBuilder{}.WithRspTo(req.ID).WithData(make([]byte, 64)).Build()
+	if port.Recv(rsp) != nil {
+		t.Fatal("receipt")
+	}
+	port.Retrieve(0)
+	if m.Requests[req.ID].Completions != 0 || m.DiscardedCUResponses != 1 {
+		t.Fatal("native CU would reject shadowed receipt")
+	}
+	u.InFlightVectorMemAccess = []cu.VectorMemAccessInfo{{Read: req}}
+	if port.Recv(rsp) != nil {
+		t.Fatal("receipt")
+	}
+	port.Retrieve(0)
+	summary, err := collector.Finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Requests[req.ID].Completions != 1 || summary.RecordedCounts["demand_complete"] != 1 || summary.SupersededReceipts != 1 {
+		t.Fatal("accepted completion or rejected receipt miscounted")
 	}
 }

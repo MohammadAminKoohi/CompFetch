@@ -1,5 +1,30 @@
 package sim
 
+// DirectPortIngressIdle proves that no previously sent message remains in the
+// receiver or its incoming direct transport. The caller must first close the
+// producers. Opposite-direction responses need not retire for a discard/retry.
+// Unknown transports fail closed.
+func DirectPortIngressIdle(port Port) bool {
+	p, ok := port.(*LimitNumMsgPort)
+	if !ok || p.Peek() != nil {
+		return false
+	}
+	c, ok := p.conn.(*DirectConnection)
+	if !ok {
+		return false
+	}
+	c.Lock()
+	defer c.Unlock()
+	for _, e := range c.ends {
+		for _, m := range e.buf {
+			if m.Meta().Dst == port {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // DirectPortIdle inspects receive queues and all queued sends on the existing
 // local direct connection. It is conservative for unsupported transports. Used
 // only after global producer closure, on the serial engine; not a fence itself.

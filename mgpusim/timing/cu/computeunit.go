@@ -728,11 +728,14 @@ func (cu *ComputeUnit) sendScalarShadowBufferAccesses(
 	if len(cu.shadowInFlightScalarMemAccess) > 0 {
 		info := cu.shadowInFlightScalarMemAccess[0]
 
-		req := info.Req
+		req := new(mem.ReadReq)
+		*req = *info.Req
+		req.RetryOf = info.Req.ID
 		req.ID = xid.New().String()
 		req.SendTime = now
 		err := cu.ToScalarMem.Send(req)
 		if err == nil {
+			info.Req = req
 			cu.InFlightScalarMemAccess =
 				append(cu.InFlightScalarMemAccess, info)
 			cu.shadowInFlightScalarMemAccess =
@@ -750,22 +753,28 @@ func (cu *ComputeUnit) sendVectorShadowBufferAccesses(
 	if len(cu.shadowInFlightVectorMemAccess) > 0 {
 		info := cu.shadowInFlightVectorMemAccess[0]
 		if info.Read != nil {
-			req := info.Read
+			req := new(mem.ReadReq)
+			*req = *info.Read
+			req.RetryOf = info.Read.ID
 			req.ID = sim.GetIDGenerator().Generate()
 			req.SendTime = now
 			err := cu.ToVectorMem.Send(req)
 			if err == nil {
+				info.Read = req
 				cu.InFlightVectorMemAccess = append(
 					cu.InFlightVectorMemAccess, info)
 				cu.shadowInFlightVectorMemAccess = cu.shadowInFlightVectorMemAccess[1:]
 				return true
 			}
 		} else if info.Write != nil {
-			req := info.Write
+			req := new(mem.WriteReq)
+			*req = *info.Write
+			req.RetryOf = info.Write.ID
 			req.ID = sim.GetIDGenerator().Generate()
 			req.SendTime = now
 			err := cu.ToVectorMem.Send(req)
 			if err == nil {
+				info.Write = req
 				cu.InFlightVectorMemAccess = append(cu.InFlightVectorMemAccess, info)
 				cu.shadowInFlightVectorMemAccess = cu.shadowInFlightVectorMemAccess[1:]
 				return true
@@ -780,11 +789,14 @@ func (cu *ComputeUnit) sendInstFetchShadowBufferAccesses(
 ) bool {
 	if len(cu.shadowInFlightInstFetch) > 0 {
 		info := cu.shadowInFlightInstFetch[0]
-		req := info.Req
+		req := new(mem.ReadReq)
+		*req = *info.Req
+		req.RetryOf = info.Req.ID
 		req.ID = xid.New().String()
 		req.SendTime = now
 		err := cu.ToInstMem.Send(req)
 		if err == nil {
+			info.Req = req
 			cu.InFlightInstFetch = append(cu.InFlightInstFetch, info)
 			cu.shadowInFlightInstFetch = cu.shadowInFlightInstFetch[1:]
 			return true

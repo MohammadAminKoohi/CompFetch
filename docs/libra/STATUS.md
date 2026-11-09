@@ -1,6 +1,66 @@
 # LIBRA status
 
-## Current P10A
+## Current P10B
+
+**PASS — genuine migration-eligible four-GPU unified Transpose validated.**
+The original stock kernel-progress failure is repaired in the native cache
+flush/retry path. One/two/four-GPU unified and four-GPU stationary diagnostics
+now finish correctly. Four-GPU unified widths256/512 execute original ISA,
+verify65536/262144 CPU-reference values and complete logical requests once.
+This is functional/application correctness, not a demonstrated prefetch speedup.
+
+Branch `LIBRA`, reviewed P10A checkpoint/current HEAD
+**`1b39f45aad710a4f77cb8080f44cc492a89c2381`**, parent
+`c84b19f22b75ffbf01245718f9d4d082b75af0ee`. Only26 intended P10A source/test/
+script/document/compact-manifest files were committed after review. The original
+90-run dataset is unchanged. P10B remains uncommitted; unrelated user files,
+archives and the pre-existing RAW_EVIDENCE.md deletion are preserved.
+
+- Root cause: discarded instruction-cache children survive in the directory
+  stage and incoming ROB transport. Restart creates an orphan cache MSHR while
+  its AT discards the corresponding request. The real pending kernel/WG/cache/
+  AT chain is preserved. The repair joins actual old ingress under existing
+  producer closure, fully resets the directory stage and retains CU logical
+  retries. No artificial progress event, delay or weakened barrier is used.
+- Native retries now preserve old request objects/IDs and carry explicit prior
+  ancestry. P3/request accounting counts native CU acceptance, not a shadowed
+  response packet. Original MMP/MMAT/estimator/PPC semantics are unchanged.
+- A demonstrated larger-application100k host-origin bound is raised only for
+  unified512 to its existing800k recording budget; native resources/hardware
+  are unchanged. Its incomplete pilot and pre-final30-run cohort are preserved
+  separately; all accepted measurements use the final frozen executable.
+- Twelve correctness pilots and60 fresh sequential measurements pass across
+  six modes and two sizes. Combined:249/969 real visibility faults,240/960
+  predictions and1056/3965 requester-unknown deferrals. GPUs2/3/4 access remote
+  GPU1-resident data, so their original local-counter evidence remains unknown.
+  No counts, predictions or decisions are fabricated; no LIBRA action is issued.
+- Representative unique candidate accuracy235/255 and865/992; instance accuracy
+  766/816 and2432/3005. PTE/data-prefetch accuracy isN/A(0/0); timely local-data
+  page coverage0/246 and0/966, access coverage0/6336 and0/25344.
+- Median stock/visibility/combined ns:256=618565/61333/61331;
+  512=2398587/162217/162081. The large stock difference comes from112/448
+  reactive stock migrations versus remote visibility service, not predictive
+  LIBRA actions. Combined/visibility differences are inside timing variation;
+  no LIBRA-attributable net speedup is established. RDMA traffic is unchanged
+  between visibility and combined.
+- Both final complete suites pass (29/34 packages), as do focused/native/
+  algorithm/application races and original FIR2/4 references. Fresh shared ISA
+  regressions retain31/62/31 physical migrations with checked source release;
+  original stationary Transpose/FIR/Convolution remain correct. Eight complete
+  fresh streams match the existing offline replay exactly.
+- Recovery, asynchronous/page-scoped AT fencing and full-aperture routing remain
+  separately FAIL/BLOCKED capability requirements. Supported P9J retirement,
+  reuse and repeated native movement remain PASS. Historical P3 remains PARTIAL;
+  no paper-equivalent hardware-counter/fault or performance claim is made.
+
+Report: [P10B correctness, causal timing and all raw measurements](10B-unified-application-correctness.md).
+Evidence: [`results/libra/p10b/`](../../results/libra/p10b/).
+Next: separately validate cold distributed-unified placement preserving native
+unified identity and finalized mapping proof; existing Remap deliberately clears
+Unified. Do not borrow counts or alter PPC to force migration.
+**STOP after P10B.**
+
+## Historical P10A
 
 **PASS — three supported genuine four-GPU application profiles evaluated.**
 Original partitioned Hetero-Mark FIR, AMD APP SDK Matrix Transpose and Simple
