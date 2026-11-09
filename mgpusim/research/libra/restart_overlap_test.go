@@ -135,6 +135,24 @@ func TestP9BNativeRestartOverlap(t *testing.T) {
 				if oldPull == nil {
 					t.Fatal("no actual source pull captured")
 				}
+				protectedStart := len(x.r.Events)
+				sourceRejected := x.p.GPUs[s.Token.SourceGPU-1].PMC.RejectedEpochPackets
+				x.schedule(x.now()+1, func() {
+					oldPull.SendTime = x.p.Engine.CurrentTime()
+					if err := oldPull.Src.Send(oldPull); err != nil {
+						t.Fatal(err)
+					}
+				})
+				x.run()
+				if len(x.events(protectedStart, func(e event) bool {
+					return e.Action == "send" && e.Type == "*pagemigrationcontroller.DataPullRsp" && e.ID == oldPull.ID
+				})) != 0 || x.p.GPUs[s.Token.SourceGPU-1].PMC.RejectedEpochPackets != sourceRejected+1 {
+					t.Fatal("protected source admitted an old physical pull")
+				}
+				// This last subsection preserves the historical retained-source
+				// vulnerability diagnostic. P9J's separate positive tests require
+				// rejection with the supported source protection enabled.
+				x.p.GPUs[s.Token.SourceGPU-1].PMC.LegacyUnvalidatedPulls = true
 				oldOffset := int(oldPull.ToReadFromPhyAddress - s.Token.SourcePA)
 				before := len(x.r.Events)
 				rejected := x.p.GPUs[1].PMC.RejectedEpochPackets

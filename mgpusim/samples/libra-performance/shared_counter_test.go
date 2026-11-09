@@ -166,7 +166,7 @@ func TestP8VRealKernelActiveDataPrefetch(t *testing.T) {
 		t.Fatal(err)
 	}
 	dest := filepath.Join(dir, "active")
-	cmd := exec.Command(bin, "-shared-handoff", "-length", "32768", "-unified", "-epoch-visibility", "-mode", "count-combined", "-counter-lookups", "-out", dest)
+	cmd := exec.Command(bin, "-legacy-migration=true", "-shared-handoff", "-length", "32768", "-unified", "-epoch-visibility", "-mode", "count-combined", "-counter-lookups", "-out", dest)
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))

@@ -58,7 +58,7 @@ func p8NewPlatformGPUs(t *testing.T, mode string, gpus int, platformEdits []func
 		ids[i] = i + 1
 	}
 	modeledCounter := mode == "counter" || mode == "epoch-counter"
-	epochVisibility := mode == "epoch" || mode == "epoch-counter"
+	epochVisibility := mode == "epoch" || mode == "epoch-counter" || mode == "lifecycle"
 	x := &p8Fixture{fixture: newFixtureGPUs(t, false, gpus, platformEdits...)}
 	allocate := func(gpu int, unified bool) driver.Ptr {
 		x.p.Driver.SelectGPU(x.ctx, gpu)
@@ -147,7 +147,7 @@ func p8NewPlatformGPUs(t *testing.T, mode string, gpus int, platformEdits []func
 	if e != nil {
 		t.Fatal(e)
 	}
-	x.executor, e = active.Attach(x.fixture.p, x.c, active.Config{Enabled: true, AllowMigration: mode != "map" && (!modeledCounter || epochVisibility), PID: x.pid, MaxActions: 32, MaxObservations: 10000, Audit: &x.audit})
+	x.executor, e = active.Attach(x.fixture.p, x.c, active.Config{LegacyProtocol: mode != "lifecycle", Enabled: true, AllowMigration: mode != "map" && (!modeledCounter || epochVisibility), PID: x.pid, MaxActions: 32, MaxObservations: 10000, Audit: &x.audit})
 	if e != nil {
 		t.Fatal(e)
 	}

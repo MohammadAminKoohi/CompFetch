@@ -17,15 +17,22 @@ import (
 // This is NOT a real-kernel counter/trigger/performance result. Real CU traffic,
 // the actual original MMP prediction and native four-GPU copy path are used.
 func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
-	for _, cfg := range []struct{ dirty, quiescence bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
+	for _, cfg := range []struct{ dirty, quiescence, lifecycle bool }{{false, false, false}, {true, false, false}, {false, true, false}, {true, true, false}, {false, true, true}, {true, true, true}} {
 		dirty, quiescence := cfg.dirty, cfg.quiescence
 		name := fmt.Sprintf("dirty=%v", dirty)
 		if quiescence {
 			name = "physical-quiescence/" + name
 		}
+		if cfg.lifecycle {
+			name = "lifecycle/" + name
+		}
 		t.Run(name, func(t *testing.T) {
-			x := p8NewPlatformGPUs(t, "epoch", 4, nil)
-			if quiescence {
+			mode := "epoch"
+			if cfg.lifecycle {
+				mode = "lifecycle"
+			}
+			x := p8NewPlatformGPUs(t, mode, 4, nil)
+			if quiescence && !cfg.lifecycle {
 				if err := x.p.EnablePhysicalQuiescence(); err != nil {
 					t.Fatal(err)
 				}
@@ -109,7 +116,7 @@ func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
 				t.Fatal("native history", history)
 			}
 			native := history[0]
-			if native.ActionID != original.ID || native.Token.SourceGPU != 1 || native.Token.DestinationGPU != 3 || native.Committed.DeviceID != 3 || !native.Committed.IsPinned || !native.SourceRetained {
+			if native.ActionID != original.ID || native.Token.SourceGPU != 1 || native.Token.DestinationGPU != 3 || native.Committed.DeviceID != 3 || native.Committed.IsPinned == cfg.lifecycle || native.SourceRetained == cfg.lifecycle || cfg.lifecycle && (!native.SourceRetired || !native.SourceReleased) {
 				t.Fatal("native destination/identity", native)
 			}
 			state, ok := x.c.PPC.Snapshot(original.Request.Page)
@@ -146,6 +153,9 @@ func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
 			for gpu := 1; gpu <= 4; gpu++ {
 				n, _ := x.p.Driver.AvailablePages(gpu)
 				want := free[gpu]
+				if gpu == 1 && cfg.lifecycle {
+					want++
+				}
 				if gpu == 3 {
 					want--
 				}

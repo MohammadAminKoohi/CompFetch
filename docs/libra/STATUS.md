@@ -1,6 +1,54 @@
 # LIBRA status
 
-## Current P9I
+## Current P9J
+
+**COMPLETE — supported serial global migration lifecycle.** Source-PMC reads
+require the current native token before physical admission. Actual global/P9I
+quiescence plus source read/response completion establishes retirement; the
+existing allocator returns exactly the retired source frame. Native Finish
+unpins only after checked release. Clean/dirty GPU1→GPU2→GPU3→GPU1, real reused
+physical addresses with new allocation births, stale pulls, four-participant
+ACKs, failure guards and original-PPC/executor repeated integration pass.
+This is bounded two/four-GPU functionality, not asynchronous or general recovery.
+
+Branch `LIBRA`, P9I checkpoint/current HEAD
+**`588100652f86ab84cc36d77b21f1933e77b638ae`**, parent
+`7f5e49ce5e641b2d7dfb8fc92feee139e9c2b3b3`. Reviewed intended P9I work only was
+committed; P9J remains uncommitted for review. Unrelated files and the existing
+RAW_EVIDENCE.md deletion are preserved.
+
+- Safe global physical quiescence and reclamation are now the default for
+  supported active migrations; explicit legacy mode preserves retained-source
+  diagnostic comparisons. P9B restart-tail optimization remains available.
+- Original two-GPU handoff/four-GPU pairs/four-GPU same-region kernels verify
+  294912/589824/819200 output values and complete31/62/31 actual4KiB migrations
+  with31/62/31 source releases. All requests complete logically once.
+- One fixed genuine four-GPU changing-demand ISA profile verifies819200 values,
+  31 migrations plus156 mappings and real capacity conservation. No synthetic
+  triggers/counts/decisions enter these runs. It selects **zero repeated moves**:
+  later62 evaluations choose mapping (`recent_migration`), with estimated
+  benefits0/1480ns below4648ns; maintenance remains0. Controlled native and
+  original-PPC tests separately prove repeated physical movement.
+- New profile data-prefetch accuracy14/14; timely page coverage14/96 and access
+  coverage3584/24576 (14.58%) against its matched shadow. Data movement and PTE
+  mapping retain separate populations. Full time5296285ns active versus
+  5205521ns shadow; single functional trials support no speedup claim.
+- Both complete suites PASS (Akita29 / MGPUSim34 test packages), focused/race
+  checks PASS, original FIR2/4 PASS. Complete audit/MMAT/PPC/estimator/counter
+  replay matches all five genuine streams, including the new profile/control.
+- Retirement/repeated-migration capability assertions now PASS under the
+  supported protocol with original assertions retained. General post-control
+  recovery, asynchronous AT physical-send fencing/page-scoped execution and
+  full-aperture routing remain explicitly failing/BLOCKED. Paper-equivalent
+  faults/counters/hierarchy remain unavailable; historical P3 stays PARTIAL.
+
+Report: [integrated lifecycle](09J-migration-lifecycle.md).
+Evidence: [`results/libra/p09j/`](../../results/libra/p09j/).
+Next: bounded four-GPU evaluation within the supported allocation/visibility,
+serial synchronization, routing and ledger limits; report policy-selected repeat
+behavior separately from controlled native capability. **STOP after P9J.**
+
+## Historical P9I
 
 **PARTIAL — Corrected migration synchronization; safe source-frame reuse remains
 BLOCKED.** An explicit default-OFF serial global path closes every CU/AT producer,

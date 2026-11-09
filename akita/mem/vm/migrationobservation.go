@@ -25,7 +25,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		return e
 	}
 	source := s.Source
-	if !source.Valid || !source.Unified || source.PID != t.PID || source.VAddr != t.VAddr || source.PAddr != t.SourcePA || source.DeviceID != t.SourceGPU || source.PageSize != t.PageBytes || !s.SourceRetained {
+	if !source.Valid || !source.Unified || source.PID != t.PID || source.VAddr != t.VAddr || source.PAddr != t.SourcePA || source.DeviceID != t.SourceGPU || source.PageSize != t.PageBytes || s.SourceRetained == s.SourceReleased {
 		return fmt.Errorf("invalid epoch committed source")
 	}
 	order := []string{"admitted", "reserved", "drained", "invalidated", "copy_started", "copy_complete", "gpu_restarted", "rdma_restarted", "committed", "complete"}
@@ -79,6 +79,11 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		}
 	}
 	last := float64(0)
+	retired, hasRetired := s.Times["source_retired"]
+	released, hasReleased := s.Times["source_released"]
+	if s.SourceRetired != hasRetired || s.SourceReleased != hasReleased || s.SourceReleased && !s.SourceRetired || hasRetired && (index < 5 || retired < s.Times["copy_complete"] || index >= 6 && retired > s.Times["gpu_restarted"]) || hasReleased && (index < 8 || released < s.Times["committed"] || index >= 9 && released > s.Times["complete"]) {
+		return fmt.Errorf("invalid source lifetime barriers")
+	}
 	for i, k := range order {
 		v, ok := s.Times[k]
 		if !failed && i <= index && !ok {
@@ -92,7 +97,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		}
 	}
 	for k, v := range s.Times {
-		valid := k == "aborted" || k == "failed"
+		valid := k == "aborted" || k == "failed" || k == "source_retired" || k == "source_released"
 		for _, o := range order {
 			valid = valid || o == k
 		}
@@ -119,7 +124,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		return fmt.Errorf("invalid committed mapping")
 	}
 	if index >= 8 {
-		if s.Pending == nil || p.DeviceID != t.DestinationGPU || p.PAddr != s.Pending.PAddr || !p.IsPinned {
+		if s.Pending == nil || p.DeviceID != t.DestinationGPU || p.PAddr != s.Pending.PAddr || p.IsPinned != !(s.Stage == "complete" && s.SourceReleased) {
 			return fmt.Errorf("invalid epoch commit")
 		}
 	} else if p.DeviceID != t.SourceGPU || p.PAddr != t.SourcePA {

@@ -136,7 +136,7 @@ func parkSharedKernel(p *sharedCommands, d *driver.Driver, q *driver.CommandQueu
 
 // prepareSharedCoordination is one fixed producer/fan-out profile, not a new
 // predictor or memory policy. Every consumer reads the same unified allocation.
-func prepareSharedCoordination(d *driver.Driver, c *driver.Context, input []float32) sharedCommands {
+func prepareSharedCoordination(d *driver.Driver, c *driver.Context, input []float32, changing ...bool) sharedCommands {
 	require(len(input) == 32768, "fixed32-page multi-requester profile")
 	var p sharedCommands
 	d.SelectGPU(c, 1)
@@ -180,6 +180,18 @@ func prepareSharedCoordination(d *driver.Driver, c *driver.Context, input []floa
 				launch(gpu, tile, training[gpu], scratch[gpu], "local_training")
 			}
 		}
+	}
+	if len(changing) > 0 && changing[0] {
+		// Same800 original ISA kernels and inputs as the fan-out control, with
+		// fixed successive requester phases. No counter/policy inputs are added.
+		for gpu := 2; gpu <= 4; gpu++ {
+			for pass := 0; pass < 4; pass++ {
+				for tile := 0; tile < len(input)/1024; tile++ {
+					launch(gpu, tile, p.Shared, scratch[gpu], "changing_consumer")
+				}
+			}
+		}
+		return p
 	}
 	for pass := 0; pass < 4; pass++ {
 		for tile := 0; tile < len(input)/1024; tile++ {

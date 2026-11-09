@@ -7,7 +7,8 @@ import (
 )
 
 // MigrationAllocator is the opt-in single-page capability. Ordinary allocation
-// APIs and mocks retain their interfaces. Source frames are never reclaimed.
+// APIs and mocks retain their interfaces. Lifecycle mode releases a source
+// frame only through the epoch authority's checked retirement barrier.
 type MigrationAllocator interface {
 	ReserveMigration(vm.MigrationToken, float64) (vm.Page, error)
 	CommitMigration(vm.MigrationToken, float64) (vm.Page, error)
@@ -82,11 +83,32 @@ func (a *memoryAllocatorImpl) CommitMigration(t vm.MigrationToken, now float64) 
 	if m == nil || !ok || r.Token != t {
 		return vm.Page{}, fmt.Errorf("stale reservation commit")
 	}
+	if m.LifecycleEnabled() {
+		old, exists := a.vAddrToPageMapping[pageKey{t.PID, t.VAddr}]
+		if !exists || old.PAddr != t.SourcePA || old.DeviceID != t.SourceGPU {
+			return vm.Page{}, fmt.Errorf("source allocation mismatch")
+		}
+		for key, p := range a.vAddrToPageMapping {
+			if p.PAddr == t.SourcePA && key != (pageKey{t.PID, t.VAddr}) {
+				return vm.Page{}, fmt.Errorf("source frame has another logical binding")
+			}
+		}
+		for _, pending := range a.reservations {
+			if pending.Page.PAddr == t.SourcePA {
+				return vm.Page{}, fmt.Errorf("source frame is reserved")
+			}
+		}
+	}
 	p, e := m.Commit(t, now)
 	if e != nil {
 		return vm.Page{}, e
 	}
 	a.vAddrToPageMapping[pageKey{t.PID, t.VAddr}] = p
+	if m.LifecycleEnabled() {
+		if e := m.ReleaseSource(t, now, func() { a.devices[int(t.SourceGPU)].MemState.addSinglePAddr(t.SourcePA) }); e != nil {
+			return vm.Page{}, e
+		}
+	}
 	delete(a.reservations, t.Epoch)
 	return p, nil
 }

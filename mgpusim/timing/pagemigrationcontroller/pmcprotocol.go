@@ -143,6 +143,7 @@ func (b PageMigrationRspFromPMCBuilder) Build() *PageMigrationRspFromPMC {
 
 // A DataPullReq asks remote PMC that holds the page for a page
 type DataPullReq struct {
+	Migration *vm.MigrationToken // native lifetime; validated before a source read
 	sim.MsgMeta
 	ToReadFromPhyAddress uint64
 	DataTransferSize     uint64
@@ -209,6 +210,7 @@ func (b DataPullReqBuilder) Build() *DataPullReq {
 
 // A DataPullRsp returns requested data
 type DataPullRsp struct {
+	Migration *vm.MigrationToken
 	sim.MsgMeta
 	Data []byte
 }

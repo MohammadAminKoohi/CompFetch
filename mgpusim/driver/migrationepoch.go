@@ -132,6 +132,12 @@ func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochContro
 			d.MigrationError = e
 			return false
 		}
+		if next == "copy_complete" && d.MigrationEpochs.LifecycleEnabled() {
+			if e := d.MigrationEpochs.RetireSource(s.token, float64(now)); e != nil {
+				d.MigrationError = e
+				return false
+			}
+		}
 		d.observeEpoch()
 		return true
 	}

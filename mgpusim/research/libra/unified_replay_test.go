@@ -29,12 +29,18 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 		t.Fatal(err)
 	}
 	ec := estimator.DefaultConfig()
+	ids := []int{}
+	for i := range x.p.GPUs {
+		ids = append(ids, i+1)
+	}
+	ec.GPUs = ids
 	ec.MaxVPN = max
 	ec.Label = mmp.Tier1DemandProxy
 	if x.localCounter != nil {
 		ec.Label = mmp.Tier1LocalTLB
 	}
 	pc := ppc.DefaultConfig()
+	pc.GPUs = ids
 	pc.MaxVPN = max
 	pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: 370, Unit: "ns"}, Migration: ppc.Duration{Value: 4759, Unit: "ns"}, Evidence: "p2r_remote_and_p7c_clean_controlled_diagnostic_not_paper_calibration"}
 	var audit bytes.Buffer

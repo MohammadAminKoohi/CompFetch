@@ -15,7 +15,11 @@ import (
 func p8CleanMove(t *testing.T, quiescence ...bool) (*p8Fixture, *pmc.DataPullReq) {
 	t.Helper()
 	x := p8New(t, "migrate")
-	if len(quiescence) > 0 && quiescence[0] {
+	if len(quiescence) > 1 && quiescence[1] {
+		if e := x.p.EnableMigrationLifecycle(); e != nil {
+			t.Fatal(e)
+		}
+	} else if len(quiescence) > 0 && quiescence[0] {
 		if e := x.p.EnablePhysicalQuiescence(); e != nil {
 			t.Fatal(e)
 		}
@@ -54,6 +58,23 @@ func p8LateSourceProbe(t *testing.T, quiescence ...bool) (*p8Fixture, int) {
 		t.Fatal("probe does not reference retained old physical frame", history, old)
 	}
 	start := len(x.r.Events)
+	protectedRejected := x.p.GPUs[history[0].Token.SourceGPU-1].PMC.RejectedEpochPackets
+	x.schedule(x.now()+1, func() {
+		old.SendTime = x.p.Engine.CurrentTime()
+		if e := old.Src.Send(old); e != nil {
+			t.Fatal(e)
+		}
+	})
+	x.run()
+	if len(x.events(start, func(e event) bool {
+		return e.Action == "send" && e.Type == "*pagemigrationcontroller.DataPullRsp" && e.ID == old.ID
+	})) != 0 || x.p.GPUs[history[0].Token.SourceGPU-1].PMC.RejectedEpochPackets != protectedRejected+1 {
+		t.Fatal("supported source protection did not reject stale pull")
+	}
+	start = len(x.r.Events)
+	// Preserve the original pre-P9J retained-source counterexample explicitly.
+	// Supported lifecycle setup rejects this diagnostic compatibility switch.
+	x.p.GPUs[history[0].Token.SourceGPU-1].PMC.LegacyUnvalidatedPulls = true
 	rejected := x.p.GPUs[1].PMC.RejectedEpochPackets
 	x.schedule(x.now()+1, func() {
 		old.SendTime = x.p.Engine.CurrentTime()

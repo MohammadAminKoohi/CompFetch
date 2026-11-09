@@ -304,12 +304,12 @@ func main() {
 			return err
 		}
 		for _, o := range outcomes[r.EventID] {
-			if o.Cause.TimeS < r.Time || o.SourceReleased {
-				panic("backdated outcome or unsupported source release")
+			if o.Cause.TimeS < r.Time {
+				panic("backdated outcome")
 			}
 			if o.Status == "success" && o.From != o.To {
 				s, ok := completed[o.DecisionID]
-				if !ok || s.Token.PID != vm.PID(o.Page.PID) || s.Token.VAddr/4096 != o.Page.VPN || o.Cause.TimeS < float64(s.Times["complete"]) || !s.SourceRetained || s.Bytes != 4096 {
+				if !ok || s.Token.PID != vm.PID(o.Page.PID) || s.Token.VAddr/4096 != o.Page.VPN || o.Cause.TimeS < float64(s.Times["complete"]) || o.SourceReleased != s.SourceReleased || s.ValidateEvidence(o.Cause.TimeS) != nil || s.Bytes != 4096 {
 					panic("success without actual native epoch completion")
 				}
 			}

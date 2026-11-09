@@ -213,6 +213,11 @@ func requiredMigrationFields(fields map[string]json.RawMessage) error {
 		if e != nil {
 			return e
 		}
+		for _, key := range []string{"SourceRetired", "SourceReleased"} {
+			if raw, ok := m[key]; ok && bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+				return fmt.Errorf("null lifetime field %s", key)
+			}
+		}
 		if _, e = object(m["Token"], []string{"PID", "VAddr", "Allocation", "Mapping", "Epoch", "SourceGPU", "SourcePA", "DestinationGPU", "PageBytes", "RequestID"}, ""); e != nil {
 			return e
 		}

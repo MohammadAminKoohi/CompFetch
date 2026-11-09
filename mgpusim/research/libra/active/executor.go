@@ -19,6 +19,7 @@ import (
 )
 
 type Config struct {
+	LegacyProtocol              bool // explicit pre-P9J retained/pinned compatibility diagnostics
 	Enabled, AllowMigration     bool
 	MigrationOnly               bool // diagnostic action mask: mapping proposals stay unexecuted.
 	PID                         vm.PID
@@ -72,6 +73,11 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	}
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok {
 		return nil, fmt.Errorf("active pilot requires serial engine")
+	}
+	if cfg.AllowMigration && !cfg.LegacyProtocol && !p.MigrationEpochs.LifecycleEnabled() {
+		if e := p.EnableMigrationLifecycle(); e != nil {
+			return nil, e
+		}
 	}
 	m := p.GPUs[0].L2TLBs[0].(*tlb.TLB).LowModule.Component().(*mmu.MMU)
 	if e := m.EnablePageActions(cfg.PID, cfg.MaxActions); e != nil {
@@ -329,14 +335,15 @@ func (x *Executor) complete(op *operation, r *vm.PageActionRsp) error {
 		}
 	} else {
 		s := r.Epoch
-		if s == nil || s.ActionID != q.DecisionID || s.Token.RequestID != q.ID || s.Token.PID != q.PID || s.Token.VAddr != q.VAddr || s.Token.SourceGPU != q.Owner || s.Token.DestinationGPU != q.Destination || s.Token.Allocation != q.Expected.Allocation || s.Token.Mapping != q.Expected.Version || s.Stage != "complete" || s.Bytes != 4096 || !s.SourceRetained || s.Committed != p || p.DeviceID != q.Destination || !p.IsPinned || s.ValidateEvidence(float64(x.p.Engine.CurrentTime())) != nil {
+		if s == nil || s.ActionID != q.DecisionID || s.Token.RequestID != q.ID || s.Token.PID != q.PID || s.Token.VAddr != q.VAddr || s.Token.SourceGPU != q.Owner || s.Token.DestinationGPU != q.Destination || s.Token.Allocation != q.Expected.Allocation || s.Token.Mapping != q.Expected.Version || s.Stage != "complete" || s.Bytes != 4096 || s.Committed != p || p.DeviceID != q.Destination || (!x.cfg.LegacyProtocol && (!s.SourceReleased || !s.SourceRetired || s.SourceRetained || p.IsPinned)) || s.ValidateEvidence(float64(x.p.Engine.CurrentTime())) != nil {
 			return fmt.Errorf("fatal: unverified migration completion")
 		}
 		if q.Destination != q.Requester && (x.p.DemandVisibility == nil || !x.p.DemandVisibility.Validate(&vm.TranslationReq{PID: q.PID, VAddr: q.VAddr, DeviceID: q.Requester}, r.Visibility)) {
 			return fmt.Errorf("fatal: unverified coordinated requester mapping")
 		}
 	}
-	o := ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "success", Cause: x.cause(op.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: false, RequesterMapped: q.Kind == "map" || q.Requester != q.Destination}
+	o := ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "success", Cause: x.cause(op.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: r.Epoch != nil && r.Epoch.SourceReleased, RequesterMapped: q.Kind == "map" || q.Requester != q.Destination}
+
 	result, e := x.c.Outcome(o)
 	if e != nil {
 		return e

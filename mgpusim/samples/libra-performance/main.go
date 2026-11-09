@@ -231,6 +231,8 @@ func wireBytes(n int) uint64 {
 }
 func main() {
 	numGPUs := flag.Int("num-gpus", 2, "2 original profile,4 shared profiles; no8-GPU activation")
+	changing := flag.Bool("changing-handoff", false, "P9J fixed sequential GPU2/3/4 shared-demand phases; original FIR ISA and work")
+	legacyMigration := flag.Bool("legacy-migration", false, "explicit retained/pinned pre-P9J compatibility diagnostic; not supported active lifecycle")
 	coordination := flag.Bool("shared-coordination", false, "P9G fixed GPU1 producer and GPU2/3/4 consumers of the same unified32-page region")
 	transposeWidth := flag.Int("transpose-width", 0, "P9D existing two-GPU AMD APP SDK Matrix Transpose, width128 or256;0 retains FIR")
 	stageSubmit := flag.Bool("stage-submit", false, "P9B separate controlled experiment: FIFO kernel/output copies, RunChecked at each original phase boundary; default OFF")
@@ -255,7 +257,7 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -263,6 +265,7 @@ func main() {
 	}
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require(*numGPUs == 2 || *numGPUs == 4 && *shared && !*stageSubmit && *quota == 0 && *linkCycles == 0, "four-GPU support is limited to the fixed default-hardware shared profile")
+	require(!*changing || *coordination, "changing profile requires four-GPU shared coordination")
 	require(!*coordination || *numGPUs == 4 && *shared && *size == 32768 && !*ownerContinues, "invalid fixed four-GPU coordination profile")
 	gpuIDs := make([]int, *numGPUs)
 	for i := range gpuIDs {
@@ -317,7 +320,7 @@ func main() {
 		outs, launchGPU = []driver.Ptr{dest}, []int{1, 2}
 	} else if *shared {
 		if *coordination {
-			sharedPlan = prepareSharedCoordination(d, c, input)
+			sharedPlan = prepareSharedCoordination(d, c, input, *changing)
 		} else if *numGPUs == 2 {
 			sharedPlan = prepareShared(d, c, input, *ownerContinues)
 		} else {
@@ -486,7 +489,7 @@ func main() {
 					maxOrigins = 1000000
 				}
 			}
-			executor, e = active.Attach(p, conn, active.Config{Enabled: true, AllowMigration: *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: 128 * (*numGPUs / 2), MaxObservations: maxOrigins, Audit: act.z})
+			executor, e = active.Attach(p, conn, active.Config{LegacyProtocol: *legacyMigration, Enabled: true, AllowMigration: *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: 128 * (*numGPUs / 2), MaxObservations: maxOrigins, Audit: act.z})
 			must(e)
 		}
 		for gpu := 1; gpu <= *numGPUs; gpu++ {
@@ -624,7 +627,7 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "physical_quiescence": *physicalQuiescence, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "physical_quiescence": p.MigrationEpochs != nil && p.MigrationEpochs.PhysicalQuiescenceEnabled(), "migration_lifecycle": p.MigrationEpochs != nil && p.MigrationEpochs.LifecycleEnabled(), "legacy_migration": *legacyMigration, "changing_handoff": *changing, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	population := "completed_L1_vector_TLB_hit_representatives"
 	if *counterLookups {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
@@ -960,7 +963,15 @@ func main() {
 		require(ok, "capacity unknown")
 		free[gpu] = n
 	}
-	report["dram_capacity"] = map[string]interface{}{"per_gpu_bytes": uint64(4) * 1024 * 1024 * 1024, "initial_allocated_bytes_by_gpu": resident, "final_available_pages": free, "source_frames_reclaimed": false, "capacity_changed": *quota != 0, "allocatable_quota_bytes": *quota, "physical_aperture_bytes": uint64(4) * 1024 * 1024 * 1024, "hbm_geometry_changed": false, "tlb_reach_changed": false}
+	releasedFrames := 0
+	if p.MigrationEpochs != nil {
+		for _, s := range p.MigrationEpochs.History() {
+			if s.SourceReleased {
+				releasedFrames++
+			}
+		}
+	}
+	report["dram_capacity"] = map[string]interface{}{"per_gpu_bytes": uint64(4) * 1024 * 1024 * 1024, "initial_allocated_bytes_by_gpu": resident, "final_available_pages": free, "source_frames_reclaimed": releasedFrames > 0, "source_frames_reclaimed_count": releasedFrames, "capacity_changed": *quota != 0, "allocatable_quota_bytes": *quota, "physical_aperture_bytes": uint64(4) * 1024 * 1024 * 1024, "hbm_geometry_changed": false, "tlb_reach_changed": false}
 	report["cu_replayed_attempts"] = replayed
 	if *numGPUs == 4 {
 		work := map[int]map[string]int{}
@@ -988,7 +999,17 @@ func main() {
 						break
 					}
 				}
-				require(old.Allocation == b.Allocation && (b.Version == old.Version || b.Version == old.Version+1), "shared allocation birth/mapping changed unexpectedly")
+				if p.MigrationEpochs != nil {
+					expectedVersion := old.Version
+					for _, s := range p.MigrationEpochs.History() {
+						if s.Stage == "complete" && s.Token.PID == pid && s.Token.VAddr == va && s.Token.Allocation == old.Allocation {
+							expectedVersion++
+						}
+					}
+					require(old.Allocation == b.Allocation && b.Version == expectedVersion, "shared allocation birth/native migration versions disagree")
+				} else {
+					require(old.Allocation == b.Allocation && (b.Version == old.Version || b.Version == old.Version+1), "shared allocation birth/mapping changed unexpectedly")
+				}
 				finalRegions = append(finalRegions, d.InspectMemory(c, driver.Ptr(va)))
 			}
 		}

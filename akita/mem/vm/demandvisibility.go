@@ -117,7 +117,7 @@ func (p VisibilityProof) ValidateEpochEvidence(now float64) error {
 		return nil
 	}
 	s := p.Migration
-	if !t.Unified || s == nil || s.Stage != "complete" || s.ValidateEvidence(now) != nil || s.Token.PID != t.PID || s.Token.VAddr != t.VAddr || s.Token.Allocation != t.Allocation || s.Token.Mapping+1 != t.Mapping || s.Token.Epoch != t.Epoch || s.Committed.PAddr != t.PAddr || s.Committed.DeviceID != t.Owner || s.Bytes != 4096 || !s.SourceRetained {
+	if !t.Unified || s == nil || s.Stage != "complete" || s.ValidateEvidence(now) != nil || s.Token.PID != t.PID || s.Token.VAddr != t.VAddr || s.Token.Allocation != t.Allocation || s.Token.Mapping+1 != t.Mapping || s.Token.Epoch != t.Epoch || s.Committed.PAddr != t.PAddr || s.Committed.DeviceID != t.Owner || s.Bytes != 4096 {
 		return fmt.Errorf("invalid completed visibility epoch")
 	}
 	if old := p.Previous; old != nil && (!old.Unified || old.PID != t.PID || old.VAddr != t.VAddr || old.Allocation != t.Allocation || old.Mapping != s.Token.Mapping || old.Owner != s.Token.SourceGPU || old.PAddr != s.Token.SourcePA || old.Generation >= t.Generation || old.Incarnation != t.Incarnation) {

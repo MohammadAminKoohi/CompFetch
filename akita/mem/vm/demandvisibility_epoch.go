@@ -32,7 +32,8 @@ func (v *DemandVisibility) closeEpoch(t MigrationToken) error {
 	if r == nil {
 		return nil
 	}
-	if !v.cfg.UnifiedEpochs || !r.token.Unified || r.closing != nil || r.token.Epoch != 0 || r.token.Allocation != t.Allocation || r.token.Mapping != t.Mapping || r.token.Owner != t.SourceGPU || r.token.PAddr != t.SourcePA || v.serial == math.MaxUint64 {
+	priorSafe := r.token.Epoch == 0 || MigrationAuthority(v.pt).LifecycleEnabled() && r.completed != nil && r.completed.SourceReleased && r.completed.SourceRetired && r.completed.Token.Epoch == r.token.Epoch
+	if !v.cfg.UnifiedEpochs || !r.token.Unified || r.closing != nil || !priorSafe || r.token.Allocation != t.Allocation || r.token.Mapping != t.Mapping || r.token.Owner != t.SourceGPU || r.token.PAddr != t.SourcePA || v.serial == math.MaxUint64 {
 		return fmt.Errorf("visibility migration identity/one-shot guard")
 	}
 	v.serial++
@@ -64,7 +65,7 @@ func (v *DemandVisibility) reopenEpoch(s MigrationSnapshot) error {
 			return fmt.Errorf("aborted visibility source changed")
 		}
 	} else {
-		if s.Stage != "complete" || s.Bytes != 4096 || !s.SourceRetained || b.Version != t.Mapping+1 || p != s.Committed || p.DeviceID != t.DestinationGPU || !p.IsPinned {
+		if s.Stage != "complete" || s.Bytes != 4096 || s.ValidateEvidence(s.Times["complete"]) != nil || b.Version != t.Mapping+1 || p != s.Committed || p.DeviceID != t.DestinationGPU {
 			return fmt.Errorf("visibility completion barrier unavailable")
 		}
 		r.token.Mapping = b.Version

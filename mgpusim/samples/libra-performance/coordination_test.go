@@ -58,3 +58,25 @@ func TestP9GSharedCoordinationPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestP9JChangingPhasePlan(t *testing.T) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Chdir("../.."); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(cwd)
+	p := runner.MakeR9NanoBuilder().WithNumGPU(4).WithLog2PageSize(12).Build()
+	c := p.Driver.Init()
+	plan := prepareSharedCoordination(p.Driver, c, make([]float32, 32768), true)
+	if len(plan.Parked) != 800 || len(plan.Regions) != 1 || len(plan.Queues) != 4 {
+		t.Fatal("useful computation changed")
+	}
+	for i := 416; i < 800; i++ {
+		if plan.GPU[i] != 2+(i-416)/128 || plan.Offset[i] != (i-416)%32*1024 || plan.Phase[i] != "changing_consumer" {
+			t.Fatal("wrong fixed requester phase", i)
+		}
+	}
+}

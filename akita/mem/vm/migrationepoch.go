@@ -65,6 +65,8 @@ type MigrationSnapshot struct {
 	Failure           string
 	Times             map[string]float64
 	SourceRetained    bool
+	SourceRetired     bool `json:",omitempty"`
+	SourceReleased    bool `json:",omitempty"`
 }
 
 func (s MigrationSnapshot) Clone() MigrationSnapshot {
@@ -83,8 +85,9 @@ func cloneTimes(m map[string]float64) map[string]float64 {
 	return n
 }
 
-// MigrationEpochs is default-OFF and shared by the existing MMU/driver. It never
-// executes a copy, schedules an event, releases frames or executes PPC actions.
+// MigrationEpochs is shared by the existing MMU/driver. It executes no copy,
+// scheduled event or PPC action. Lifecycle mode authorizes the allocator's
+// checked source-frame release after native retirement and commit.
 type MigrationEpochs struct {
 	mu             sync.Mutex
 	pt             *pageTableImpl
@@ -94,8 +97,9 @@ type MigrationEpochs struct {
 	controlsIssued bool
 	terminal       []MigrationSnapshot
 	Rejected       uint64
-	physicalIdle   func() bool // serial, cold-bound inspection of existing physical queues.
-	restartOverlap bool        // default OFF; changes only independent post-copy restart admission.
+	physicalIdle   func() bool               // serial, cold-bound inspection of existing physical queues.
+	sourceIdle     func(MigrationToken) bool // actual source-copy descendants, for checked reuse.
+	restartOverlap bool                      // default OFF; changes only independent post-copy restart admission.
 }
 
 // EnableRestartOverlap is setup before the first migration. All copy,
@@ -266,7 +270,7 @@ func (m *MigrationEpochs) CanReserve(t MigrationToken) bool {
 func (m *MigrationEpochs) Commit(t MigrationToken, now float64) (Page, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.matches(t) || m.active.Stage != "rdma_restarted" || !m.currentSource(t) || m.active.Pending == nil || m.active.Bytes != t.PageBytes || t.Mapping == math.MaxUint64 {
+	if !m.matches(t) || m.active.Stage != "rdma_restarted" || !m.currentSource(t) || m.active.Pending == nil || m.active.Bytes != t.PageBytes || t.Mapping == math.MaxUint64 || m.sourceIdle != nil && !m.active.SourceRetired {
 		return Page{}, fmt.Errorf("commit barrier not satisfied")
 	}
 	if e := m.advance("committed", now); e != nil {
@@ -326,6 +330,9 @@ func (m *MigrationEpochs) Finish(t MigrationToken, now float64) (MigrationSnapsh
 		return MigrationSnapshot{}, fmt.Errorf("invalid terminal timestamp")
 	}
 	if s.Stage == "committed" {
+		if m.sourceIdle != nil && !s.SourceReleased {
+			return MigrationSnapshot{}, fmt.Errorf("source release incomplete")
+		}
 		p, b, ok := LookupPageBinding(m.pt, t.PID, t.VAddr)
 		if !ok || b.Allocation != t.Allocation || b.Version != t.Mapping+1 || p.PAddr != s.Pending.PAddr || p.DeviceID != t.DestinationGPU {
 			return MigrationSnapshot{}, fmt.Errorf("committed identity changed")
@@ -334,6 +341,9 @@ func (m *MigrationEpochs) Finish(t MigrationToken, now float64) (MigrationSnapsh
 			return MigrationSnapshot{}, e
 		}
 		p.IsMigrating = false
+		if s.SourceReleased {
+			p.IsPinned = false
+		}
 		m.updatePage(p, false)
 		s.Committed = p
 	} else if s.Stage != "aborted" {
