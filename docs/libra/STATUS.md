@@ -1,6 +1,66 @@
 # LIBRA status
 
-## Current P9J
+## Current P10A
+
+**PASS — three supported genuine four-GPU application profiles evaluated.**
+Original partitioned Hetero-Mark FIR, AMD APP SDK Matrix Transpose and Simple
+Convolution execute useful original ISA on all four GPUs, verify every output,
+and complete logical requests once. All primary allocations remain stationary
+non-unified; their migration guard is preserved. The separately named unified
+Transpose variant is **BLOCKED** at stock kernel progress, with its incomplete
+reproducer excluded from measurements. This is not paper-level reproduction.
+
+Branch `LIBRA`, reviewed P9J checkpoint/current HEAD
+**`c84b19f22b75ffbf01245718f9d4d082b75af0ee`**, parent
+`588100652f86ab84cc36d77b21f1933e77b638ae`. The38 intended P9J files were
+checkpointed after inventory review, focused checks and separate complete
+suites. P10A remains uncommitted. Unrelated files and the existing
+RAW_EVIDENCE.md deletion remain preserved.
+
+- Small/large fixed inputs: FIR1024/4096, Transpose256²/512² and
+  Convolution62²/126². Stock, visibility, shadow, PTE-only, migration-only and
+  combined modes have matched placement, outputs and logical work. Five fresh
+  processes per evaluation mode/application give90 valid complete runs.
+- Evaluation outputs:4096 /262144 /15876 values; logical completions9984 /
+  36864 /29852. Each GPU performs a useful kernel and actual writes.
+- Representative combined Transpose:642 genuine Tier-1 faults,633 prediction
+  handoffs,684/765 unique candidate accuracy and1797/2200 instance accuracy.
+  Original PPC confirms300 mappings, including135 genuinely new timed services;
+  all135 are used, none complete before first demand. Ready ACKs and demand
+  joins are separate. No data migration or timely local-data coverage occurs.
+- FIR confirms3 mappings including1 unused new service; Convolution correctly
+  defers3 evaluations for unknown requester estimates. No counts, predictions,
+  triggers or decisions are injected. No MMP/MMAT/estimator/PPC rules change.
+- A demonstrated256-action recording limit is extended to a finite4096 retained
+  identities for application profiles; native port widths/timing and shared
+  defaults remain unchanged. Read-only native admission evidence prevents
+  completed mapping ACKs from being counted as new prefetches.
+- Median stock/visibility/combined ns: FIR12764/12795/12796;
+  Transpose56376/56443/56433; Convolution16897/16929/16929. No reliable net
+  speedup; Transpose differences change sign within observed variability.
+  Remote demand traffic is unchanged; all raw timing samples are retained.
+- Current original four-GPU independent pairs still complete62 actual4KiB
+  migrations, reclaim62 sources, verify589824 values and preserve34 initiating
+  plus28 timely useful speculative moves. No new application selects repeated
+  migration. This mechanism control is not counted as another application.
+- Exact replay passes six representative/current/historical streams. A real
+  same-timestamp pending-interval adapter defect is repaired using actual native
+  event cursors; fresh validation captures preserve the frozen90-run dataset.
+  Compact repetitions report accuracy bounds when same-time order was omitted.
+- Complete suites, native/lifetime/algorithm races and original FIR2/4 checks
+  pass; final command verification is in the P10A evidence. General recovery,
+  asynchronous page-scoped execution/AT fencing and full-aperture routing
+  remain explicitly failing/BLOCKED. Historical P3 remains PARTIAL.
+
+Reports: [suite/method](10A-four-gpu-benchmark-suite.md),
+[correctness/accuracy/raw timings](10A-correctness-and-results.md).
+Evidence: [`results/libra/p10a/`](../../results/libra/p10a/).
+Next: diagnose the preserved original four-GPU unified Transpose stock progress
+failure before comparing migration-eligible variants. No policy tuning, native
+safety bypass, eight-GPU activation or new architectural phase was started.
+**STOP after P10A.**
+
+## Historical P9J
 
 **COMPLETE — supported serial global migration lifecycle.** Source-PMC reads
 require the current native token before physical admission. Actual global/P9I

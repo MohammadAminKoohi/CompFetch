@@ -27,15 +27,16 @@ type Config struct {
 	Audit                       io.Writer
 }
 type Audit struct {
-	Epoch    *vm.MigrationSnapshot
-	TimeS    float64
-	Stage    string
-	Handoff  *pipeline.Handoff
-	Decision *ppc.Decision
-	Request  *vm.PageActionReq
-	Response *vm.PageActionRsp
-	Native   *vm.PageActionObservation
-	Failure  string
+	ObservedThrough uint64 `json:",omitempty"` // last actual P3 record before this native audit
+	Epoch           *vm.MigrationSnapshot
+	TimeS           float64
+	Stage           string
+	Handoff         *pipeline.Handoff
+	Decision        *ppc.Decision
+	Request         *vm.PageActionReq
+	Response        *vm.PageActionRsp
+	Native          *vm.PageActionObservation
+	Failure         string
 }
 type Stats struct{ Offered, Deferred, NoAction, Rejected, Issued, Admitted, Completed, Failed, Duplicate, RejectedResponses, MapCompleted, Migrations, MigrationBytes uint64 }
 type operation struct {
@@ -68,7 +69,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || (len(p.GPUs) != 2 && len(p.GPUs) != 4) || p.MigrationEpochs == nil || p.MigrationEpochs.GPUCount() != len(p.GPUs) || cfg.MaxActions < 1 || cfg.MaxActions > 256 || cfg.MaxObservations < 1 || cfg.MaxObservations > 1000000 {
+	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || (len(p.GPUs) != 2 && len(p.GPUs) != 4) || p.MigrationEpochs == nil || p.MigrationEpochs.GPUCount() != len(p.GPUs) || cfg.MaxActions < 1 || cfg.MaxActions > vm.MaxPageActionHistory || cfg.MaxObservations < 1 || cfg.MaxObservations > 1000000 {
 		return nil, fmt.Errorf("invalid bounded active configuration")
 	}
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok {
@@ -126,6 +127,7 @@ func (x *Executor) log(a Audit) {
 		return
 	}
 	a.TimeS = float64(x.p.Engine.CurrentTime())
+	a.ObservedThrough = x.last.EventID
 	if e := x.enc.Encode(a); e != nil {
 		x.err = e
 	}

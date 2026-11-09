@@ -8,7 +8,7 @@ import (
 
 // EnablePageActions binds one bounded endpoint on the existing MMU.
 func (m *MMU) EnablePageActions(pid vm.PID, max int) error {
-	if m.actionPort != nil || m.Epochs == nil || (m.Epochs.GPUCount() != 2 && m.Epochs.GPUCount() != 4) || pid == 0 || max < 1 || max > 256 || m.epochTranslationObserved {
+	if m.actionPort != nil || m.Epochs == nil || (m.Epochs.GPUCount() != 2 && m.Epochs.GPUCount() != 4) || pid == 0 || max < 1 || max > vm.MaxPageActionHistory || m.epochTranslationObserved {
 		return fmt.Errorf("invalid page-action setup")
 	}
 	m.actionPID = pid
@@ -79,11 +79,14 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 	t := vm.TranslationReqBuilder{}.WithSrc(q.Src).WithDst(m.actionPort).WithPID(q.PID).WithVAddr(q.VAddr).WithDeviceID(q.Requester).Build()
 	t.ID = q.ID
 	t.PolicyAction = q.ID
+	newMappingService := false
 	if q.Kind == "map" {
 		if m.Visibility == nil || p.Unified && !m.Visibility.HandlesUnified(q.PID, q.VAddr) || q.Destination != p.DeviceID {
 			return reject("stationary_mapping_required")
 		}
+		before := m.Visibility.ProactiveServices
 		state, proof := m.Visibility.Admit(t)
+		newMappingService = m.Visibility.ProactiveServices > before
 		if state == "failure" {
 			return reject(proof.Status)
 		}
@@ -112,7 +115,7 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 	}
 	m.actionPort.Retrieve(now)
 	if m.NumHooks() > 0 {
-		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookPageAction, Item: vm.PageActionObservation{Request: *q, Stage: "admitted"}})
+		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookPageAction, Item: vm.PageActionObservation{Request: *q, Stage: "admitted", NewMappingService: newMappingService}})
 	}
 	return true
 }

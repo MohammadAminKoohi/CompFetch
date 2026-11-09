@@ -50,6 +50,15 @@ func open(p string) (io.ReadCloser, error) {
 	}
 	return &reader{z, f}, nil
 }
+
+// Native terminal causes name the last P3 record observed before confirmation.
+// A later record at the same timestamp must see the released pending state.
+func nativeActionPending(r lt.Record, begin, end float64, beginSequence, endSequence uint64) bool {
+	return begin <= r.Time && r.Time <= end &&
+		(r.Time != begin || beginSequence == 0 || r.EventID > beginSequence) &&
+		(r.Time != end || r.EventID <= endSequence)
+}
+
 func main() {
 	dir := os.Args[1]
 	period, err := strconv.ParseUint(os.Args[2], 10, 64)
@@ -102,6 +111,7 @@ func main() {
 	dec := json.NewDecoder(io.TeeReader(live, hLive))
 	var caps []ppc.Capacity
 	outcomes := map[uint64][]ppc.Outcome{}
+	terminalCauses := map[string]mmp.Cause{}
 	for {
 		var row struct {
 			Kind string
@@ -122,6 +132,7 @@ func main() {
 			must(json.Unmarshal(row.Data, &data))
 			o := data.Input
 			outcomes[o.Cause.Sequence] = append(outcomes[o.Cause.Sequence], o)
+			terminalCauses[o.DecisionID] = o.Cause
 		}
 	}
 	if len(caps) != len(cfg.GPUs) {
@@ -191,8 +202,10 @@ func main() {
 	// not have a migration admission marker). These are external native facts,
 	// never future inputs to learning or a reconstructed policy/action.
 	type pendingInterval struct {
-		Page       ppc.PageKey
-		Begin, End float64
+		Page          ppc.PageKey
+		Begin, End    float64
+		EndSequence   uint64
+		BeginSequence uint64
 	}
 	var physical []pendingInterval
 	if actions, err := open(filepath.Join(dir, "actions.jsonl.gz")); err == nil {
@@ -200,12 +213,14 @@ func main() {
 		starts := map[string]pendingInterval{}
 		for {
 			var a struct {
-				TimeS   float64
-				Stage   string
-				Request *struct {
-					ID    string
-					PID   vm.PID
-					VAddr uint64
+				ObservedThrough uint64
+				TimeS           float64
+				Stage           string
+				Request         *struct {
+					ID         string
+					DecisionID string
+					PID        vm.PID
+					VAddr      uint64
 				}
 			}
 			err := ad.Decode(&a)
@@ -218,7 +233,7 @@ func main() {
 			}
 			id := a.Request.ID
 			if a.Stage == "issued" {
-				starts[id] = pendingInterval{Page: ppc.PageKey{PID: uint64(a.Request.PID), VPN: a.Request.VAddr / 4096}, Begin: a.TimeS}
+				starts[id] = pendingInterval{Page: ppc.PageKey{PID: uint64(a.Request.PID), VPN: a.Request.VAddr / 4096}, Begin: a.TimeS, BeginSequence: a.ObservedThrough}
 			}
 			if a.Stage == "confirmed" || a.Stage == "rejected" {
 				if v, ok := starts[id]; ok {
@@ -226,6 +241,14 @@ func main() {
 						panic("native action time reversed")
 					}
 					v.End = a.TimeS
+					cause, ok := terminalCauses[a.Request.DecisionID]
+					if !ok || cause.TimeS != a.TimeS || cause.Sequence == 0 {
+						panic("native terminal lacks its causal outcome")
+					}
+					v.EndSequence = cause.Sequence
+					if a.ObservedThrough != 0 && a.ObservedThrough != cause.Sequence {
+						panic("native audit/terminal source cursor mismatch")
+					}
 					physical = append(physical, v)
 					delete(starts, id)
 				}
@@ -290,7 +313,7 @@ func main() {
 	}, HoldObservedPage: func(r lt.Record) bool {
 		page := ppc.PageKey{PID: uint64(r.PID), VPN: r.VPN}
 		for _, v := range physical {
-			if v.Page == page && v.Begin <= r.Time && r.Time <= v.End {
+			if v.Page == page && nativeActionPending(r, v.Begin, v.End, v.BeginSequence, v.EndSequence) {
 				return true
 			}
 		}
