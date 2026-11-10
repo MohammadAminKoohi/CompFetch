@@ -110,12 +110,21 @@ func main() {
 	hLive := sha256.New()
 	dec := json.NewDecoder(io.TeeReader(live, hLive))
 	var caps []ppc.Capacity
-	outcomes := map[uint64][]ppc.Outcome{}
+	type controlInput struct {
+		Kind             string
+		Cause            mmp.Cause
+		Outcome          ppc.Outcome
+		Page             ppc.PageKey
+		Decision, Native string
+		From, To         int
+	}
+	controls := map[uint64][]controlInput{}
 	terminalCauses := map[string]mmp.Cause{}
 	for {
 		var row struct {
-			Kind string
-			Data json.RawMessage
+			Kind  string
+			Cause mmp.Cause
+			Data  json.RawMessage
 		}
 		err := dec.Decode(&row)
 		if err == io.EOF {
@@ -131,8 +140,13 @@ func main() {
 			var data struct{ Input ppc.Outcome }
 			must(json.Unmarshal(row.Data, &data))
 			o := data.Input
-			outcomes[o.Cause.Sequence] = append(outcomes[o.Cause.Sequence], o)
+			controls[o.Cause.Sequence] = append(controls[o.Cause.Sequence], controlInput{Kind: "outcome", Cause: o.Cause, Outcome: o})
 			terminalCauses[o.DecisionID] = o.Cause
+		}
+		if row.Kind == "native_resume" || row.Kind == "native_physical_admission" {
+			v := controlInput{Kind: row.Kind, Cause: row.Cause}
+			must(json.Unmarshal(row.Data, &v))
+			controls[v.Cause.Sequence] = append(controls[v.Cause.Sequence], v)
 		}
 	}
 	if len(caps) != len(cfg.GPUs) {
@@ -326,7 +340,21 @@ func main() {
 		if err := stream.Process(r); err != nil {
 			return err
 		}
-		for _, o := range outcomes[r.EventID] {
+		for _, input := range controls[r.EventID] {
+			if input.Kind == "native_resume" {
+				_, err := c.Resume(input.Page, input.Cause)
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			if input.Kind == "native_physical_admission" {
+				if err := c.PhysicalAdmission(input.Page, input.Decision, input.Native, input.From, input.To, input.Cause); err != nil {
+					return err
+				}
+				continue
+			}
+			o := input.Outcome
 			if o.Cause.TimeS < r.Time {
 				panic("backdated outcome")
 			}

@@ -446,6 +446,15 @@ func (c *Coordinator) Snapshot(k PageKey) (PageState, bool) {
 	return clone(r.PageState), true
 }
 
+// HasPending reads the original readiness condition without cloning a page's
+// complete FIFO on every simulator event. It grants no execution authority.
+func (c *Coordinator) HasPending(k PageKey) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	r := c.pages[k]
+	return r != nil && r.Pending != nil
+}
+
 // SnapshotStats reconciles pending actions/queued identities with terminal counts.
 func (c *Coordinator) SnapshotStats() Stats {
 	c.mu.Lock()

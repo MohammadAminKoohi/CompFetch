@@ -1,6 +1,67 @@
 # LIBRA status
 
-## Current P10C
+## Current P10D
+
+**PASS — permanent PPC/executor lifecycle repair.** The active executor now
+connects actual native outcomes to the original `PPC.Resume` FIFO, preserving
+the original prediction and request identities. In-flight native PTE commands
+also retain their exact pending proposal when monitoring evidence retires.
+MMP/MMAT, estimator, Equation 2, costs, thresholds, hardware and maintenance
+semantics are unchanged. No reliable LIBRA-attributable speedup is demonstrated.
+
+Branch `LIBRA`, reviewed P10C checkpoint/current HEAD
+**`82343c376faa6c1e67d51c58a822409f16e11ed9`**, parent
+`6f81cb391ff2613aff17f5b22be33ff1c68d869c`. Only 27 reviewed P10C files were
+checkpointed. P10D remains uncommitted; unrelated files, historical datasets
+and the pre-existing RAW_EVIDENCE.md deletion remain preserved.
+
+- All 106 historical waiters were valid identities behind completed mapping
+  actions, with no pending blocker, stale allocation, resumption or retirement.
+  This was a disconnected native completion lifecycle. The new bounded ledger
+  retains provenance; the original PPC remains the sole queue/policy authority.
+- Failing-first tests reproduce stranded success/rejection/cancellation and
+  monitor retirement after control-link send or native PTE admission. Deferred
+  ticks now reevaluate current authoritative state, retire obsolete origins and
+  consume still-unknown requests once, without new predictions or retry loops.
+  Existing native rejection, generation and physical-completion guards remain.
+- Six pilots and 30 frozen sequential width-512 distributed-unified Transpose
+  runs pass CPU output, all-four-GPU useful work, exactly-once completion and
+  identical initial placement/request multisets. Across five combined runs,
+  1028/1028 waiters receive dispositions, including 23 new mapping proposals;
+  PTE-only resolves 1016/1016, including 28 new proposals. Neither active mode
+  leaves a pending action or waiter. Diagnostic shadow/migration-only waiters
+  remain behind explicitly unexecuted pending actions, not orphaned completions.
+- Representative combined: 710 genuine faults, 701 predictions (258 known
+  initiating estimates), unique candidate accuracy 690/779, 181 confirmed maps:
+  67 new services, 77 Ready acknowledgments and 37 joins. All 67 service
+  predictions arrive after first demand; the native service takes 32 ns.
+  Largest positive benefit remains 1480 ns, below 4648 ns. No migration is
+  proposed or performed. This is a policy/evidence result, not native rejection.
+- Across five combined runs, completed new PTE accuracy is 630/630; PTE-only
+  is 621/622, including one unused service. Neither has a timely PTE service.
+  Data accuracy is N/A(0/0), timely local-data coverage 0/768 pages and
+  0/12288 accesses. RDMA remains 12456 requests; there is no data-traffic saving.
+- Median stock/visibility/combined times are 1480675/56533/56494 ns. Combined's
+  39 ns median difference is below observed variability; paired visibility
+  gains include −191 ns. The stock difference reflects its 256 reactive copies
+  versus visibility's remote policy, not LIBRA data prefetch speedup.
+- The unchanged genuine four-GPU FIR control preserves 68 proposals: 62 native
+  migrations, four safe rejections and two pre-issue cancellations. Its 34
+  initiating-demand and 28 timely useful speculative copies transfer 253952
+  bytes; all 62 source frames release, capacity is conserved and later accesses
+  verify local data. No older runtime is reused as a fresh FIR baseline.
+- Both final full suites (29 Akita/34 MGPUSim packages), focused repeated/race
+  checks, algorithm/native/allocator/cache/retry regressions, original FIR 2/4
+  verification and application CPU-reference tests pass. Five final streams
+  match offline replay exactly, including complete audit/MMAT/PPC/estimator state.
+  General recovery, asynchronous AT fencing and full-aperture routing retain
+  expected experimental failures. Historical P3 remains PARTIAL.
+
+Report: [P10D investigation and raw timings](10D-prefetch-pipeline-investigation.md).
+Evidence: [`results/libra/p10d/`](../../results/libra/p10d/).
+**STOP after P10D.** No policy tuning, new memory system or benchmark expansion.
+
+## Historical P10C
 
 **PASS — correct cold distributed-unified placement and four-GPU application validation.**
 The new explicitly named Transpose profile preserves native unified allocation
@@ -8,11 +69,12 @@ identity while placing initial contiguous page blocks on GPUs1/2/3/4. Original
 stationary distributed and GPU1-unified profiles remain separate and correct.
 This is functional validation, not a demonstrated LIBRA data-prefetch speedup.
 
-Branch `LIBRA`, reviewed P10B checkpoint/current HEAD
+P10C entry branch `LIBRA`, reviewed P10B checkpoint
 **`6f81cb391ff2613aff17f5b22be33ff1c68d869c`**, parent
 `1b39f45aad710a4f77cb8080f44cc492a89c2381`. P10B was checkpointed after source,
 60-result/12-pilot review and fresh focused/native/application checks; P10A's
-original90-run seal is unchanged. P10C remains uncommitted. Bulk evidence,
+original90-run seal is unchanged. P10C was subsequently checkpointed as
+`82343c376faa6c1e67d51c58a822409f16e11ed9` during P10D entry review. Bulk evidence,
 unrelated files and the existing RAW_EVIDENCE.md deletion are preserved.
 
 - New fresh-allocation API reuses the existing driver/native allocator/page

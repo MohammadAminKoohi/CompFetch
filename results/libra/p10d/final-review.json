@@ -1,0 +1,201 @@
+{
+  "classification": "PASS - permanent integration repair",
+  "checkpoint": "82343c376faa6c1e67d51c58a822409f16e11ed9",
+  "branch": "LIBRA",
+  "P10D_uncommitted": true,
+  "source_stable": true,
+  "frozen_go_files": 951,
+  "binary_sha256": "f90d38d73262f683b859d142494cc257a3d93573d0a51ffc15b00d8f8aea1517",
+  "source_freeze_sha256": "6feec8b0cca4b60bc0cde10c0ea8af67326a231b36a2303a10abfc3c1a3663da",
+  "original_algorithm_and_resume_maintenance_unchanged": true,
+  "measurements": 30,
+  "pilots": 6,
+  "all_resumptions_verified": 2044,
+  "exact_replays": {
+    "replay-transpose-verified": {
+      "checks": {
+        "counter": true,
+        "entire_pipeline_audit": true,
+        "estimator": true,
+        "full_mmat_state": true,
+        "full_ppc_page_state": true,
+        "ppc": true,
+        "stream": true
+      },
+      "audit_sha256": "319d6a9b6afb1f539bf4a69bc30455e1616bfe06d55da383324ede637936fe1d",
+      "report_sha256": "969c905e06b9aa80408c1b5e8c1c7c0c20a25053c3ca5d3387648334e58a4799"
+    },
+    "replay-fir-verified": {
+      "checks": {
+        "counter": true,
+        "entire_pipeline_audit": true,
+        "estimator": true,
+        "full_mmat_state": true,
+        "full_ppc_page_state": true,
+        "ppc": true,
+        "stream": true
+      },
+      "audit_sha256": "f3a6a21f2806ff72b7b10029fd80d18c6672509480e7b37c83414c37872b7486",
+      "report_sha256": "2e05fbec19c25e9232ce15348505ebf4dca085a6100fba4b04b922fe81daf793"
+    },
+    "replay-evaluation-count-combined": {
+      "checks": {
+        "counter": true,
+        "entire_pipeline_audit": true,
+        "estimator": true,
+        "full_mmat_state": true,
+        "full_ppc_page_state": true,
+        "ppc": true,
+        "stream": true
+      },
+      "audit_sha256": "996016960f2e77fcfdb50336da67a95a57708d69c88e726b2ac2ed048714e7d0",
+      "report_sha256": "329a0450b1dcb55582aa88b36638485043bd95913d25c28ff9cae498402e4872"
+    },
+    "replay-evaluation-count-pte": {
+      "checks": {
+        "counter": true,
+        "entire_pipeline_audit": true,
+        "estimator": true,
+        "full_mmat_state": true,
+        "full_ppc_page_state": true,
+        "ppc": true,
+        "stream": true
+      },
+      "audit_sha256": "15fd647e21e2ef80b8bce39839440997fc2a4a8d5e0d03668527dbebae559c15",
+      "report_sha256": "1a7eb7560f4497cfffd6386b220dc65fed258b2660a29b15da62762968e1e912"
+    },
+    "replay-evaluation-count-migrate": {
+      "checks": {
+        "counter": true,
+        "entire_pipeline_audit": true,
+        "estimator": true,
+        "full_mmat_state": true,
+        "full_ppc_page_state": true,
+        "ppc": true,
+        "stream": true
+      },
+      "audit_sha256": "4bf5644f950f0be0ebc7b215495da5b791860504da145357952d500ba8510cf9",
+      "report_sha256": "822d1e7080e0079b52f886412d5f197bfa633119c7321aab400c8049a404335d"
+    }
+  },
+  "broad_regression_commands": 14,
+  "expected_capability_failures": [
+    "recovery-blocked",
+    "AT-fence-blocked",
+    "routing-blocked"
+  ],
+  "environment": {
+    "GOCACHE": "/tmp/libra-phase0-go-cache",
+    "GOTOOLCHAIN": "local",
+    "GOMAXPROCS": "2",
+    "Go": "1.22.2"
+  },
+  "intended_files": {
+    "mgpusim/research/libra/active/executor.go": {
+      "sha256": "1de843b7cc81750f0465c4365256f0c6c1a31e6ba0a1d46411ce7006ec65bdae",
+      "bytes": 16884
+    },
+    "mgpusim/research/libra/pipeline/pipeline.go": {
+      "sha256": "09419da8eb8ca7dbf125f199fb6ffa3c32f49dfe953e7d39ef3e4f8dd2c4fc9b",
+      "bytes": 16581
+    },
+    "mgpusim/research/libra/ppc/coordinator.go": {
+      "sha256": "8468b31dd20b32a84256e8c3aa24f3ad5dccd21b9c401eb3bda4906966549278",
+      "bytes": 14828
+    },
+    "mgpusim/research/libra/ppc/lifecycle.go": {
+      "sha256": "c421335782e3067a820de81792ebf1153f6944390e6e74b126f6f62d2c4244e0",
+      "bytes": 8851
+    },
+    "mgpusim/research/libra/unified_replay_test.go": {
+      "sha256": "bd337d9087c2f0a410c136d8410174fef6793e90d91ac165e27a8bd61fae9f06",
+      "bytes": 7580
+    },
+    "results/libra/p08v/replay.go": {
+      "sha256": "185c738fc5ba3bd64555c118f769522d68167d085d315aa101aa115aacff70ee",
+      "bytes": 13983
+    },
+    "docs/libra/STATUS.md": {
+      "sha256": "051a7eb9c604dea1a681a3e2425e7b9d2e53ee1f68d014c258a60a982c2d0f04",
+      "bytes": 160891
+    },
+    "mgpusim/research/libra/active/deferred.go": {
+      "sha256": "d1cb5e196283372d531ee0cb513e61606fe829863d16863438e3a60d438008d3",
+      "bytes": 4257
+    },
+    "mgpusim/research/libra/active/deferred_test.go": {
+      "sha256": "73e7f103ff979b96f177f95404956161ece2b78efeca8049ffd5d7db87b96285",
+      "bytes": 9686
+    },
+    "mgpusim/research/libra/deferred_native_test.go": {
+      "sha256": "3346cedd5d5dfc906cf6d887a075cd7c845b9fef2aced30c46fa007ad2e7944d",
+      "bytes": 2901
+    },
+    "docs/libra/10D-prefetch-pipeline-investigation.md": {
+      "sha256": "8a1b92118e4e7fe9cd4aebcd257603cf9837eb53a9f5779e6b7bde6be07e06a3",
+      "bytes": 24734
+    },
+    "results/libra/p10d/analyze.py": {
+      "sha256": "d938131c42c92fa59591160d6386864c6a7bcfc336b46bf295386ded743cdbb1",
+      "bytes": 11713
+    },
+    "results/libra/p10d/final_validate.py": {
+      "sha256": "4a59981d45120a14cabaab7f3d7db0616976c9c09b47d962fa53c3435dea7937",
+      "bytes": 3300
+    },
+    "results/libra/p10d/fir_control.py": {
+      "sha256": "e5192615d8a8096c0bc524e8d1049c8d911f25945b9da53cbd81d51d33f00519",
+      "bytes": 3402
+    },
+    "results/libra/p10d/lifecycle_audit.py": {
+      "sha256": "dee8bce6c457b0b61cad5ab278f738ff870a47f5b2f5f8ac555618a03f58d127",
+      "bytes": 8203
+    },
+    "results/libra/p10d/native_ledger.py": {
+      "sha256": "c25c6cc4de2687a79e6cb9a2425fa1368ea325cba4d025082081f498ca03977a",
+      "bytes": 3512
+    },
+    "results/libra/p10d/regressions.py": {
+      "sha256": "50f002c19c2a163e1bc6ac493a01cc4cebd20f137b14682ea928e603a3b44314",
+      "bytes": 3024
+    },
+    "results/libra/p10d/run.py": {
+      "sha256": "27262e4b8d7703c4266d4e39d4e83b496fb7667e1d3d7de25b6326162bee4482",
+      "bytes": 6003
+    },
+    "results/libra/p10d/waiters.py": {
+      "sha256": "8d70e627fcd2153ac817358728b4af467b260f96a875a0ab67a029edd9ccf98c",
+      "bytes": 2075
+    },
+    "results/libra/p10d/README.md": {
+      "sha256": "a28ad9f5d54511198b2340a2dd1182013ac5e382aba6b5bea53e09e749071272",
+      "bytes": 2793
+    },
+    "results/libra/p10d/source-freeze.json": {
+      "sha256": "6feec8b0cca4b60bc0cde10c0ea8af67326a231b36a2303a10abfc3c1a3663da",
+      "bytes": 109830
+    },
+    "results/libra/p10d/final-production-scope.json": {
+      "sha256": "6bcb5a07b3e714249db7eea8d91a79c8a95cc275d052fffcd422d77d7dd0d745",
+      "bytes": 578
+    },
+    "results/libra/p10d/evaluation-plan.json": {
+      "sha256": "2471f5421e1d3115fa0a70ee200c1c64bf144c6d16b0be6df849bf345cd7a703",
+      "bytes": 789
+    },
+    "results/libra/p10d/checkpoint/review.json": {
+      "sha256": "8de2706bb6922218bf1d2014bfcb9891b9ff6ff6e6fad04690817e24b8f3c501",
+      "bytes": 405
+    },
+    "results/libra/p10d/focused-commands.json": {
+      "sha256": "2dc8a989269284bd6ddcbe824c9ed45075d013a712c04a571f13d9c0e3bcefa4",
+      "bytes": 926
+    }
+  },
+  "excluded": [
+    "pre-existing results/libra/RAW_EVIDENCE.md deletion",
+    "all bulk captured traces, repeated run outputs and replay products",
+    "binaries in /tmp",
+    "unrelated user and historical instruction/archive files"
+  ]
+}

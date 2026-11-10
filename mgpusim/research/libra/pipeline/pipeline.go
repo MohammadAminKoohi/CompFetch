@@ -202,6 +202,32 @@ func (c *Connection) Outcome(o ppc.Outcome) (ppc.OutcomeResult, error) {
 	}{o, r})
 }
 
+// Resume consumes the existing PPC FIFO at an actual availability boundary.
+// It emits no prediction and does not replay the request's historical counts.
+func (c *Connection) Resume(page ppc.PageKey, cause mmp.Cause) ([]ppc.Decision, error) {
+	d, err := c.PPC.Resume(page, cause)
+	if err != nil {
+		return nil, err
+	}
+	return d, c.log("native_resume", cause, struct {
+		Page      ppc.PageKey
+		Decisions []ppc.Decision
+	}{page, d})
+}
+
+// PhysicalAdmission records actual control-link acceptance or endpoint admission,
+// not a proposal or completed operation. The native result remains mandatory.
+func (c *Connection) PhysicalAdmission(page ppc.PageKey, decision, native string, from, to int, cause mmp.Cause) error {
+	if err := c.PPC.RecordPhysicalAdmission(page, decision, native, from, to, cause); err != nil {
+		return err
+	}
+	return c.log("native_physical_admission", cause, struct {
+		Page             ppc.PageKey
+		Decision, Native string
+		From, To         int
+	}{page, decision, native, from, to})
+}
+
 // Maintenance applies each logical epoch once: age, PPC flags/eviction, optional
 // monitor retirement, then existing Triggered Table maintenance.
 func (c *Connection) Maintenance(epoch uint64, s mmp.Cause, clearMonitors, clearTriggers bool) error {

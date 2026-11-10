@@ -8,14 +8,14 @@ import (
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
 )
 
-// RecordPhysicalAdmission freezes an already proposed migration while the
+// RecordPhysicalAdmission freezes an already proposed native action while the
 // authentic native operation is active. Counts may retire without canceling
 // that physical operation. It neither changes owner nor confirms completion.
 func (c *Coordinator) RecordPhysicalAdmission(page PageKey, decision, native string, from, to int, cause mmp.Cause) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r := c.pages[page]
-	if r == nil || r.Pending == nil || r.Pending.ID != decision || r.Pending.Action != Migrate || r.Pending.From == nil || *r.Pending.From != from || r.Pending.To != to || native == "" {
+	if r == nil || r.Pending == nil || r.Pending.ID != decision || (r.Pending.Action != Migrate && r.Pending.Action != MapRemotePTEOnly) || r.Pending.From == nil || *r.Pending.From != from || r.Pending.To != to || native == "" {
 		return fmt.Errorf("native admission does not match original proposal")
 	}
 	if r.PhysicalRequest != "" {

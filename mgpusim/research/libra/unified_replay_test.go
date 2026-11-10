@@ -49,7 +49,15 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 		t.Fatal(err)
 	}
 	var capacities []ppc.Capacity
-	outcomes := map[uint64][]ppc.Outcome{}
+	type controlInput struct {
+		Kind             string
+		Cause            mmp.Cause
+		Outcome          ppc.Outcome
+		Page             ppc.PageKey
+		Decision, Native string
+		From, To         int
+	}
+	controls := map[uint64][]controlInput{}
 	// Explicit controlled post-record maintenance inputs, preserving their
 	// original cause and scope. They are not inferred from future trace rows.
 	type maintenanceInput struct {
@@ -80,7 +88,14 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 			if err = json.Unmarshal(row.Data, &o); err != nil {
 				t.Fatal(err)
 			}
-			outcomes[o.Input.Cause.Sequence] = append(outcomes[o.Input.Cause.Sequence], o.Input)
+			controls[o.Input.Cause.Sequence] = append(controls[o.Input.Cause.Sequence], controlInput{Kind: "outcome", Cause: o.Input.Cause, Outcome: o.Input})
+		}
+		if row.Kind == "native_resume" || row.Kind == "native_physical_admission" {
+			v := controlInput{Kind: row.Kind, Cause: row.Cause}
+			if err = json.Unmarshal(row.Data, &v); err != nil {
+				t.Fatal(err)
+			}
+			controls[v.Cause.Sequence] = append(controls[v.Cause.Sequence], v)
 		}
 		if row.Kind == "maintenance" || row.Kind == "ppc_maintenance" {
 			var epoch uint64
@@ -142,7 +157,21 @@ func assertUnifiedReplay(t *testing.T, x *p8Fixture) {
 		if err := stream.Process(r); err != nil {
 			return err
 		}
-		for _, o := range outcomes[r.EventID] {
+		for _, input := range controls[r.EventID] {
+			if input.Kind == "native_resume" {
+				_, err := c.Resume(input.Page, input.Cause)
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			if input.Kind == "native_physical_admission" {
+				if err := c.PhysicalAdmission(input.Page, input.Decision, input.Native, input.From, input.To, input.Cause); err != nil {
+					return err
+				}
+				continue
+			}
+			o := input.Outcome
 			if o.Cause.TimeS < r.Time {
 				t.Fatal("backdated native receipt")
 			}
