@@ -18,6 +18,12 @@ func prepareTranspose(d *driver.Driver, c *driver.Context, input []float32, widt
 // prepareTransposeGPUs preserves the benchmark's queue partition and allocation
 // choices. Unified is its existing, explicitly separate AllocateUnified mode.
 func prepareTransposeGPUs(d *driver.Driver, c *driver.Context, input []float32, width, gpus int, unified bool) (driver.Ptr, driver.Ptr, []*driver.CommandQueue, [][]driver.Command, uint64) {
+	return prepareTransposePlacement(d, c, input, width, gpus, unified, false)
+}
+
+// Distributed-unified is fresh balanced block placement, before H2D or kernel
+// admission. It never runs the stationary distributor over a unified buffer.
+func prepareTransposePlacement(d *driver.Driver, c *driver.Context, input []float32, width, gpus int, unified, distributed bool) (driver.Ptr, driver.Ptr, []*driver.CommandQueue, [][]driver.Command, uint64) {
 	var queues []*driver.CommandQueue
 	for gpu := 1; gpu <= gpus; gpu++ {
 		d.SelectGPU(c, gpu)
@@ -25,7 +31,13 @@ func prepareTransposeGPUs(d *driver.Driver, c *driver.Context, input []float32, 
 	}
 	bytes := uint64(width * width * 4)
 	var in, out driver.Ptr
-	if unified {
+	if distributed {
+		ids := make([]int, gpus)
+		for i := range ids {
+			ids[i] = i + 1
+		}
+		in, out = d.AllocateUnifiedMemoryDistributed(c, bytes, ids), d.AllocateUnifiedMemoryDistributed(c, bytes, ids)
+	} else if unified {
 		in, out = d.AllocateUnifiedMemory(c, bytes), d.AllocateUnifiedMemory(c, bytes)
 	} else {
 		in, out = d.AllocateMemory(c, bytes), d.AllocateMemory(c, bytes)

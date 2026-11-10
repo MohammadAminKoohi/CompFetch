@@ -1,6 +1,69 @@
 # LIBRA status
 
-## Current P10B
+## Current P10C
+
+**PASS — correct cold distributed-unified placement and four-GPU application validation.**
+The new explicitly named Transpose profile preserves native unified allocation
+identity while placing initial contiguous page blocks on GPUs1/2/3/4. Original
+stationary distributed and GPU1-unified profiles remain separate and correct.
+This is functional validation, not a demonstrated LIBRA data-prefetch speedup.
+
+Branch `LIBRA`, reviewed P10B checkpoint/current HEAD
+**`6f81cb391ff2613aff17f5b22be33ff1c68d869c`**, parent
+`1b39f45aad710a4f77cb8080f44cc492a89c2381`. P10B was checkpointed after source,
+60-result/12-pilot review and fresh focused/native/application checks; P10A's
+original90-run seal is unchanged. P10C remains uncommitted. Bulk evidence,
+unrelated files and the existing RAW_EVIDENCE.md deletion are preserved.
+
+- New fresh-allocation API reuses the existing driver/native allocator/page
+  table. All frames are reserved before mappings publish; regular/buddy tests
+  validate four-GPU ownership, births/version1, nonaliasing, PID collisions,
+  OOM rollback, cleanup and cold/warm gates. No initialized buffer is remapped,
+  Unified flag toggled, visibility guard bypassed or host data copied secretly.
+- Twelve pilots and60 frozen sequential measurements pass at256/512. All four
+  GPUs execute original Transpose ISA and verify16384/65536 output values each;
+  useful vector requests per GPU increase2048→8192. Inputs, full initial native
+  mappings, useful request multisets and outputs match across modes.
+- Representative combined256:201 Tier1 visibility faults,192 predictions,
+  198/210 unique candidate accuracy; all816 PPC evaluations defer for unknown
+  requester estimates. Local reports from CU0 are not borrowed by predicting
+  CUs1/2/3. Existing selective-monitoring semantics remain unchanged.
+- Combined512:676 faults,667 predictions (160 known initiating estimates),
+  692/770 unique candidate accuracy. Original PPC confirms188 mapping actions:
+  101 new services,53 Ready ACKs,34 demand joins. All101 new services are used;
+  none completes before first demand. Unknown evidence, owner-dominant counts
+  and1480ns benefit below unchanged4648ns cost correctly prevent data migration.
+- No speculative data copy or repeated move is selected in this application.
+  Data-prefetch accuracy isN/A(0/0); timely local-data page coverage0/192 and
+  0/768, access coverage0/3072 and0/12288. Eligible unified data lifetimes exclude
+  six stationary auxiliary lifetimes; their traffic remains separately reported.
+  Mapping does not imply local data. No capacity pressure occurs at4GiB/GPU.
+- Median stock/visibility/combined ns:256=365603/35868/35871;
+  512=1476585/56470/56587. Combined costs3/117ns relative to visibility, within
+  observed variation. Apparent stock-relative gains reflect64/256 reactive stock
+  copies versus visibility remote service, not LIBRA prefetching. RDMA remains
+  3114/12456 requests in visibility and LIBRA; active PMC traffic is zero.
+- Both complete suites, focused allocation/VM/native/algorithm/application
+  races and original FIR2/4 reference checks pass. Original shared controls
+  retain31/62/31 native copies with checked source release; stationary Transpose,
+  GPU1-unified Transpose, FIR and Convolution remain correct. Nine complete
+  representative/regression streams match existing offline replay exactly.
+- Combined512 retains106 deferred logical PPC identities despite zero pending
+  physical actions and fully completed CU requests. The existing executor does
+  not invoke `PPC.Resume` after outcomes. This is an explicitly preserved
+  integration limitation, not a falsely completed action. The smallest next
+  task is to assess that existing connection with original provenance intact.
+- General recovery, asynchronous/page-scoped AT fencing and full-aperture
+  routing remain separate FAIL/BLOCKED requirements. Supported P9J retirement,
+  reuse and repeated native movement remain PASS. Historical P3 remains PARTIAL;
+  modeled Tier1 observations/counters are not authentic NVIDIA faults/interrupts.
+
+Reports: [allocation contract](10C-distributed-unified-placement.md),
+[application, causal metrics and all raw timings](10C-four-gpu-application-results.md).
+Evidence: [`results/libra/p10c/`](../../results/libra/p10c/).
+**STOP after P10C.** No broader benchmark campaign or eight-GPU expansion started.
+
+## Historical P10B
 
 **PASS — genuine migration-eligible four-GPU unified Transpose validated.**
 The original stock kernel-progress failure is repaired in the native cache
@@ -9,11 +72,12 @@ now finish correctly. Four-GPU unified widths256/512 execute original ISA,
 verify65536/262144 CPU-reference values and complete logical requests once.
 This is functional/application correctness, not a demonstrated prefetch speedup.
 
-Branch `LIBRA`, reviewed P10A checkpoint/current HEAD
+P10B entry branch `LIBRA`, reviewed P10A checkpoint
 **`1b39f45aad710a4f77cb8080f44cc492a89c2381`**, parent
 `c84b19f22b75ffbf01245718f9d4d082b75af0ee`. Only26 intended P10A source/test/
 script/document/compact-manifest files were committed after review. The original
-90-run dataset is unchanged. P10B remains uncommitted; unrelated user files,
+90-run dataset is unchanged. P10B was subsequently checkpointed as
+`6f81cb391ff2613aff17f5b22be33ff1c68d869c`; unrelated user files,
 archives and the pre-existing RAW_EVIDENCE.md deletion are preserved.
 
 - Root cause: discarded instruction-cache children survive in the directory
