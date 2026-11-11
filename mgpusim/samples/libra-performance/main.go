@@ -312,7 +312,7 @@ func main() {
 	}
 	require(!*stageSubmit || *shared, "stage submission is only the separately labeled shared-kernel control")
 	if *convWidth != 0 {
-		require((*convWidth == 62 || *convWidth == 126) && *numGPUs == 4 && *transposeWidth == 0 && !*shared && !*streaming && !*unified && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed convolution profile")
+		require((*convWidth == 62 || *convWidth == 126) && *numGPUs == 4 && *transposeWidth == 0 && !*shared && !*streaming && (!*unified || *epochVisibility) && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed convolution profile")
 		*size = (*convWidth + 2) * (*convWidth + 2)
 	} else if *transposeWidth != 0 {
 		require((*transposeWidth == 128 || *transposeWidth == 256 || *transposeWidth == 512) && (*numGPUs != 4 || *transposeWidth >= 256) && !*shared && !*streaming && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed Transpose profile")
@@ -365,7 +365,7 @@ func main() {
 		launchGPU = append([]int(nil), gpuIDs...)
 	} else if *convWidth != 0 {
 		var dest driver.Ptr
-		in, dest, queues, parked, maxVA = prepareConvolution(d, c, input, *convWidth, *numGPUs)
+		in, dest, queues, parked, maxVA = prepareConvolution(d, c, input, *convWidth, *numGPUs, *unified)
 		outs = []driver.Ptr{dest}
 		launchGPU = append([]int(nil), gpuIDs...)
 	} else if *partitionedFIR {
@@ -496,7 +496,7 @@ func main() {
 	// The separately named unified Transpose stock control must use the original
 	// demand protocol, as the original shared OFF control does. Active modes still
 	// install P9J through the existing executor; no legacy active fallback.
-	if (visibility || *unified) && p.MigrationEpochs == nil && !((*shared || *transposeWidth != 0) && *mode == "off") {
+	if (visibility || *unified) && p.MigrationEpochs == nil && !((*shared || *transposeWidth != 0 || *convWidth != 0) && *mode == "off") {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(*numGPUs)))
 	}
 	if *physicalQuiescence {
@@ -655,18 +655,16 @@ func main() {
 		}})
 		must(e)
 	}
-	var initial []struct {
+	type pageMapping struct {
 		Page    vm.Page
 		Binding vm.MappingIdentity
 	}
+	var initial []pageMapping
 	for va := uint64(4096); va <= maxVA; va += 4096 {
 		page, b, ok := d.InspectBinding(pid, va)
 		if ok {
 			require(page.PAddr/(4*1024*1024*1024) == page.DeviceID, "initial allocation routes outside physical owner aperture")
-			initial = append(initial, struct {
-				Page    vm.Page
-				Binding vm.MappingIdentity
-			}{page, b})
+			initial = append(initial, pageMapping{page, b})
 			if countMode {
 				must(conn.RecordNativePage(page, b, mmp.Cause{ID: fmt.Sprintf("cold_page_%d", va), Sequence: 1}))
 			}
@@ -841,6 +839,7 @@ func main() {
 			}
 		}
 	}
+	var convolutionInputFinal []pageMapping
 	if *convWidth != 0 {
 		result := make([]uint32, *convWidth**convWidth)
 		d.EnqueueMemCopyD2H(queues[len(queues)-1], result, outs[0])
@@ -862,6 +861,13 @@ func main() {
 		}
 		for _, entry := range initial {
 			page, binding, ok := d.InspectBinding(pid, entry.Page.VAddr)
+			if entry.Page.Unified {
+				require(ok && page.Valid && page.Unified && !page.IsMigrating && binding.Allocation == entry.Binding.Allocation &&
+					binding.Version >= entry.Binding.Version && page.PAddr/(4*1024*1024*1024) == page.DeviceID,
+					"unified convolution input lost its native allocation or owner")
+				convolutionInputFinal = append(convolutionInputFinal, pageMapping{page, binding})
+				continue
+			}
 			require(ok && page == entry.Page && binding == entry.Binding, "stationary convolution mapping changed")
 		}
 	}
@@ -1100,6 +1106,9 @@ func main() {
 		}
 	}
 	report["dram_capacity"] = map[string]interface{}{"per_gpu_bytes": uint64(4) * 1024 * 1024 * 1024, "initial_allocated_bytes_by_gpu": resident, "final_available_pages": free, "source_frames_reclaimed": releasedFrames > 0, "source_frames_reclaimed_count": releasedFrames, "capacity_changed": *quota != 0, "allocatable_quota_bytes": *quota, "physical_aperture_bytes": uint64(4) * 1024 * 1024 * 1024, "hbm_geometry_changed": false, "tlb_reach_changed": false}
+	if len(convolutionInputFinal) > 0 {
+		report["convolution_input_final"] = convolutionInputFinal
+	}
 	report["verified_convolution_values"] = *convWidth * *convWidth
 	report["cu_replayed_attempts"] = replayed
 	if *numGPUs == 4 {

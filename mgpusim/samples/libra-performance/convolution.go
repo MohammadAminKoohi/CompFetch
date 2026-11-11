@@ -9,17 +9,25 @@ import (
 )
 
 // Original AMD APP SDK convolution: padded all-one uint input, 3x3 all-one
-// float mask, distributed stationary input/output, local mask per GPU and the
-// benchmark's original padded-grid partition. Only cold host admission is parked.
-func prepareConvolution(d *driver.Driver, c *driver.Context, input []float32, width, gpus int) (driver.Ptr, driver.Ptr, []*driver.CommandQueue, [][]driver.Command, uint64) {
+// float mask, local mask per GPU and the original padded-grid partition.
+// The unified variant uses the same contiguous GPU blocks for the read-only input.
+func prepareConvolution(d *driver.Driver, c *driver.Context, input []float32, width, gpus int, unified bool) (driver.Ptr, driver.Ptr, []*driver.CommandQueue, [][]driver.Command, uint64) {
 	d.SelectGPU(c, 1)
-	in := d.AllocateMemory(c, uint64(len(input)*4))
-	out := d.AllocateMemory(c, uint64(width*width*4))
 	ids := make([]int, gpus)
 	for i := range ids {
 		ids[i] = i + 1
 	}
-	d.Distribute(c, in, uint64(len(input)*4), ids)
+	inputBytes := uint64(len(input) * 4)
+	var in driver.Ptr
+	if unified {
+		in = d.AllocateUnifiedMemoryDistributed(c, inputBytes, ids)
+	} else {
+		in = d.AllocateMemory(c, inputBytes)
+	}
+	out := d.AllocateMemory(c, uint64(width*width*4))
+	if !unified {
+		d.Distribute(c, in, inputBytes, ids)
+	}
 	d.Distribute(c, out, uint64(width*width*4), ids)
 	init := d.CreateCommandQueue(c)
 	d.EnqueueMemCopyH2D(init, in, input)

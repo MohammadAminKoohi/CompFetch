@@ -1,6 +1,42 @@
 # LIBRA status
 
-## Current P10D
+## Current P10E
+
+**PASS — four-GPU data-prefetch evaluation.** The 30 matched FIR and 15
+matched Simple Convolution runs pass CPU references, initial placement and
+useful-request parity. The executable and original ISA inputs are sealed.
+P10D was checkpointed at `6278401a6c6ebb8bcde359b4d521f3e24c428755`
+after the focused native and lifecycle checks passed.
+
+- FIR uses the established two producer-consumer pairs and verifies 589,824
+  values per run. Combined and migration-only each complete 62 native copies
+  per run and release all 62 source frames. The 28 speculative copies per run
+  are all useful and timely. Local-data coverage is 28/64 pages and
+  7,168/16,384 accesses. Repeated native ownership moves observed total zero.
+- Combined reduces FIR RDMA requests from 16,384 to 512 versus visibility-only.
+  Median complete times are 3,810,381 ns stock, 3,676,571 ns visibility-only
+  and 3,848,149 ns combined. Combined is 0.99% slower than stock and 4.67%
+  slower than visibility-only. Both migration-active modes are slower than
+  both controls in every repetition.
+- The native ledger joins all four GPUs for closure, drain, flush and restart.
+  It finds zero logical CU completions inside the 620 migration-active copy
+  windows. The representative first-use request for a timely prefetched page
+  improves from 1,095 to 762 ns. In the same pair, the 34 launches intersecting
+  copies add 257,966 ns and the other 542 save 87,773 ns versus visibility.
+- Simple Convolution keeps its original 126×126 stencil and uses cold
+  distributed unified input. Three boundary pages see 507 remote logical reads
+  in visibility-only. Each combined repetition has three requester-unknown
+  deferrals, zero candidates and zero selected actions. Medians are 24,755 ns
+  stock, 16,927 ns visibility-only and 16,929 ns combined.
+- Both full Go suites, focused race and lifecycle tests, original two-/four-GPU
+  FIR references and five exact live/offline replays pass. Experimental
+  post-control recovery, page-scoped physical-send fencing and full-aperture
+  routing failures remain recorded. Historical P3 remains PARTIAL.
+
+[P10E evaluation and all raw times](10E-four-gpu-data-prefetch-evaluation.md)
+· [Evidence and final review](../../results/libra/p10e/final-review.json)
+
+## Historical P10D
 
 **PASS — permanent PPC/executor lifecycle repair.** The active executor now
 connects actual native outcomes to the original `PPC.Resume` FIFO, preserving
@@ -9,11 +45,11 @@ also retain their exact pending proposal when monitoring evidence retires.
 MMP/MMAT, estimator, Equation 2, costs, thresholds, hardware and maintenance
 semantics are unchanged. No reliable LIBRA-attributable speedup is demonstrated.
 
-Branch `LIBRA`, reviewed P10C checkpoint/current HEAD
+Branch `LIBRA`, reviewed P10C checkpoint at entry
 **`82343c376faa6c1e67d51c58a822409f16e11ed9`**, parent
 `6f81cb391ff2613aff17f5b22be33ff1c68d869c`. Only 27 reviewed P10C files were
-checkpointed. P10D remains uncommitted; unrelated files, historical datasets
-and the pre-existing RAW_EVIDENCE.md deletion remain preserved.
+checkpointed. The reviewed P10D changes were subsequently checkpointed as
+`6278401a6c6ebb8bcde359b4d521f3e24c428755` at the start of P10E.
 
 - All 106 historical waiters were valid identities behind completed mapping
   actions, with no pending blocker, stale allocation, resumption or retirement.
