@@ -19,6 +19,8 @@ import (
 // control messages often lack IDs/correlation; nil preserves that limitation.
 type causalRecord struct {
 	ProducerClosure                        bool    `json:"producer_closure,omitempty"`
+	BeforeCopy                             bool    `json:"before_copy,omitempty"`
+	RestartPart                            string  `json:"restart_part,omitempty"`
 	Version                                int     `json:"schema_version"`
 	Record                                 uint64  `json:"record_id"`
 	TimeS                                  float64 `json:"sim_time_s"`
@@ -100,6 +102,8 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 				MigrationControlInfo() *protocol.MigrationControl
 			}); ok {
 				r.ProducerClosure = v.MigrationControlInfo().ProducerClosure
+				r.BeforeCopy = v.MigrationControlInfo().BeforeCopy
+				r.RestartPart = v.MigrationControlInfo().RestartPart
 				r.Epoch = v.MigrationControlInfo().Migration
 				r.RespondTo = causalString(v.MigrationControlInfo().RespondTo)
 			}
@@ -135,7 +139,7 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 				r.VAddrs = v.VAddr
 				r.Epoch = v.Epoch
 				r.RespondTo = causalString(v.RespondTo)
-				if v.Fault != "" {
+				if v.Fault != "" || (p.MigrationEpochs != nil && p.MigrationEpochs.EarlyRestartEnabled()) {
 					a.migrating = false
 				}
 			case *protocol.ShootDownCommand:
@@ -178,8 +182,10 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 					delete(a.gpuRestarts, *r.GPU)
 				}
 			}
-			// Either domain may finish first; stock may restart only one GPU.
-			if a.migrating && a.restartsSent == len(p.GPUs) && len(a.restarts) == 0 && a.gpuRestartsSent > 0 && len(a.gpuRestarts) == 0 {
+			// Early mode has separate receiver and compute joins; a receiver ACK
+			// is not the end of the copy. Its real driver response ends capture.
+			// Either domain may finish first in global/stock mode.
+			if (p.MigrationEpochs == nil || !p.MigrationEpochs.EarlyRestartEnabled()) && a.migrating && a.restartsSent == len(p.GPUs) && len(a.restarts) == 0 && a.gpuRestartsSent > 0 && len(a.gpuRestarts) == 0 {
 				a.migrating = false
 			}
 			// Regular D2H verification flushes produce much more traffic than

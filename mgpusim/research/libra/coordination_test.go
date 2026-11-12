@@ -17,7 +17,7 @@ import (
 // This is NOT a real-kernel counter/trigger/performance result. Real CU traffic,
 // the actual original MMP prediction and native four-GPU copy path are used.
 func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
-	for _, cfg := range []struct{ dirty, quiescence, lifecycle bool }{{false, false, false}, {true, false, false}, {false, true, false}, {true, true, false}, {false, true, true}, {true, true, true}} {
+	for _, cfg := range []struct{ dirty, quiescence, lifecycle, early bool }{{false, false, false, false}, {true, false, false, false}, {false, true, false, false}, {true, true, false, false}, {false, true, true, false}, {true, true, true, false}, {false, true, true, true}, {true, true, true, true}} {
 		dirty, quiescence := cfg.dirty, cfg.quiescence
 		name := fmt.Sprintf("dirty=%v", dirty)
 		if quiescence {
@@ -26,12 +26,20 @@ func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
 		if cfg.lifecycle {
 			name = "lifecycle/" + name
 		}
+		if cfg.early {
+			name = "early-cut/" + name
+		}
 		t.Run(name, func(t *testing.T) {
 			mode := "epoch"
 			if cfg.lifecycle {
 				mode = "lifecycle"
 			}
 			x := p8NewPlatformGPUs(t, mode, 4, nil)
+			if cfg.early {
+				if err := x.p.EnableEarlyRestart(); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if quiescence && !cfg.lifecycle {
 				if err := x.p.EnablePhysicalQuiescence(); err != nil {
 					t.Fatal(err)

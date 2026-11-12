@@ -604,7 +604,11 @@ func (p *CommandProcessor) processRDMARestartCommand(
 	now sim.VTimeInSec,
 	cmd *protocol.RDMARestartCmdFromDriver,
 ) bool {
-	if !p.beginEpochCommand(now, "rdma_restart", cmd) {
+	stage := "rdma_restart"
+	if cmd.BeforeCopy {
+		stage = "early_rdma_restart"
+	}
+	if !p.beginEpochCommand(now, stage, cmd) {
 		return true
 	}
 	req := rdma.RestartReqBuilder{}.
@@ -626,7 +630,11 @@ func (p *CommandProcessor) processRDMARestartRsp(now sim.VTimeInSec, rsp *rdma.R
 		return !blocked
 	}
 	req := protocol.NewRDMARestartRspToDriver(now, p.ToDriver, p.Driver)
-	p.epochReply("rdma_restart", req)
+	stage := "rdma_restart"
+	if p.epochParents["early_rdma_restart"] != nil {
+		stage = "early_rdma_restart"
+	}
+	p.epochReply(stage, req)
 	p.toDriverSender.Send(req)
 	p.ToRDMA.Retrieve(now)
 
@@ -637,7 +645,25 @@ func (p *CommandProcessor) processGPURestartReq(
 	now sim.VTimeInSec,
 	cmd *protocol.GPURestartReq,
 ) bool {
-	if !p.beginEpochCommand(now, "gpu_restart", cmd) {
+	stage := "gpu_restart"
+	if cmd.BeforeCopy {
+		switch cmd.RestartPart {
+		case "receivers":
+			stage = "early_receivers"
+		case "compute":
+			stage = "early_gpu_restart"
+		default:
+			p.RejectedEpochControls++
+			p.ToDriver.Retrieve(now)
+			return true
+		}
+	}
+	if !p.beginEpochCommand(now, stage, cmd) {
+		return true
+	}
+	if cmd.BeforeCopy && cmd.RestartPart == "compute" {
+		p.restartComputeUnits(now)
+		p.ToDriver.Retrieve(now)
 		return true
 	}
 	for _, port := range p.L2Caches {
@@ -740,22 +766,27 @@ func (p *CommandProcessor) processAddressTranslatorRestartRsp(
 	p.numAddrTranslationRestartAck--
 
 	if p.numAddrTranslationRestartAck == 0 {
-		for i := 0; i < len(p.CUs); i++ {
-			req := protocol.CUPipelineRestartReqBuilder{}.
-				WithSendTime(now).
-				WithSrc(p.ToCUs).
-				WithDst(p.CUs[i]).
-				Build()
-			p.trackEpochControl(req)
-			p.toCUsSender.Send(req)
-
-			p.numCUAck++
+		if p.MigrationEpochs != nil && p.MigrationEpochs.EarlyRestartEnabled() {
+			rsp := protocol.NewGPURestartRsp(now, p.ToDriver, p.Driver)
+			p.epochReply("early_receivers", rsp)
+			p.toDriverSender.Send(rsp)
+		} else {
+			p.restartComputeUnits(now)
 		}
 	}
 
 	p.ToAddressTranslators.Retrieve(now)
 
 	return true
+}
+
+func (p *CommandProcessor) restartComputeUnits(now sim.VTimeInSec) {
+	for _, port := range p.CUs {
+		req := protocol.CUPipelineRestartReqBuilder{}.WithSendTime(now).WithSrc(p.ToCUs).WithDst(port).Build()
+		p.trackEpochControl(req)
+		p.toCUsSender.Send(req)
+		p.numCUAck++
+	}
 }
 
 func (p *CommandProcessor) processCUPipelineRestartRsp(
@@ -769,7 +800,11 @@ func (p *CommandProcessor) processCUPipelineRestartRsp(
 
 	if p.numCUAck == 0 {
 		rsp := protocol.NewGPURestartRsp(now, p.ToDriver, p.Driver)
-		p.epochReply("gpu_restart", rsp)
+		stage := "gpu_restart"
+		if p.epochParents["early_gpu_restart"] != nil {
+			stage = "early_gpu_restart"
+		}
+		p.epochReply(stage, rsp)
 		p.toDriverSender.Send(rsp)
 	}
 

@@ -47,6 +47,14 @@ func restartBarrierFixtureGPUs(t *testing.T, gpus int, overlap ...bool) (*Driver
 			t.Fatal(err)
 		}
 	}
+	if len(overlap) > 2 && overlap[2] {
+		if err = m.EnableLifecycle(func(vm.MigrationToken) bool { return true }); err != nil {
+			t.Fatal(err)
+		}
+		if err = m.EnableEarlyRestart(func(vm.MigrationToken) bool { return true }, func(vm.MigrationToken) bool { return true }); err != nil {
+			t.Fatal(err)
+		}
+	}
 	token, err := m.Begin(c.pid, uint64(va), 2, "original-native-demand", 0)
 	if err != nil {
 		t.Fatal(err)
@@ -77,15 +85,22 @@ func restartACK(d *Driver, token vm.MigrationToken, stage, id string, now sim.VT
 		r = protocol.NewShootdownCompleteRsp(now, port, d.gpuPort)
 	case "copy":
 		r = protocol.NewPageMigrationRspToDriver(now, port, d.gpuPort)
-	case "gpu_restart":
+	case "gpu_restart", "early_gpu_restart", "early_receivers":
 		r = protocol.NewGPURestartRsp(now, port, d.gpuPort)
-	case "rdma_restart":
+	case "rdma_restart", "early_rdma_restart":
 		r = protocol.NewRDMARestartRspToDriver(now, port, d.gpuPort)
 	default:
 		panic(stage)
 	}
 	r.MigrationControlInfo().Migration = &token
 	r.MigrationControlInfo().RespondTo = id
+	r.MigrationControlInfo().BeforeCopy = stage == "early_gpu_restart" || stage == "early_rdma_restart" || stage == "early_receivers"
+	if stage == "early_receivers" {
+		r.MigrationControlInfo().RestartPart = "receivers"
+	}
+	if stage == "early_gpu_restart" {
+		r.MigrationControlInfo().RestartPart = "compute"
+	}
 	if stage == "copy" {
 		r.MigrationControlInfo().Bytes = 4096
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/sarchlab/akita/v3/mem/cache"
 	"github.com/sarchlab/akita/v3/mem/idealmemcontroller"
 	"github.com/sarchlab/akita/v3/mem/mem"
 	"github.com/sarchlab/akita/v3/mem/vm"
@@ -26,8 +27,9 @@ func TestP10FUnrelatedMissProducesTargetWriteback(t *testing.T) {
 	}
 }
 
-func p10fUnrelatedVictim(t *testing.T, unrelatedWrite bool) {
+func p10fUnrelatedVictim(t *testing.T, unrelatedWrite bool, cutOption ...bool) {
 	t.Helper()
+	cleanCut := len(cutOption) > 0 && cutOption[0]
 	e := sim.NewSerialEngine()
 	storage := mem.NewStorage(8 * mem.GB)
 	memory := idealmemcontroller.MakeBuilder().WithEngine(e).WithStorage(storage).Build("P10FBackingMemory")
@@ -76,6 +78,40 @@ func p10fUnrelatedVictim(t *testing.T, unrelatedWrite bool) {
 	data, err := storage.Read(a, 64)
 	if err != nil || !bytes.Equal(data, before) || block == nil || !block.IsDirty || block.IsLocked {
 		t.Fatal("expected dirty completed write retained in real cache", err)
+	}
+	if cleanCut {
+		control := sim.NewLimitNumMsgPort(nil, 8, "P10FGlobalCutClient")
+		link := sim.NewDirectConnection("GlobalCutControl", e, sim.GHz)
+		link.PlugIn(control, 8)
+		link.PlugIn(c.controlPort, 8)
+		flush := cache.FlushReqBuilder{}.WithSrc(control).WithDst(c.controlPort).WithSendTime(e.CurrentTime()).PauseAfterFlushing().InvalidateAllCacheLines().Build()
+		if control.Send(flush) != nil {
+			t.Fatal("real flush admission")
+		}
+		if err = e.Run(); err != nil {
+			t.Fatal(err)
+		}
+		ack, ok := control.Retrieve(e.CurrentTime()).(*cache.FlushRsp)
+		if !ok || ack.RspTo != flush.ID || !c.MigrationCleanCut() {
+			t.Fatal("actual dirty flush/clean cut incomplete")
+		}
+		data, err = storage.Read(a, 64)
+		if err != nil || !bytes.Equal(data, after) {
+			t.Fatal("dirty A missing from pre-cut backing snapshot")
+		}
+		restart := cache.RestartReqBuilder{}.WithSrc(control).WithDst(c.controlPort).WithSendTime(sim.GHz.NextTick(e.CurrentTime())).Build()
+		if control.Send(restart) != nil {
+			t.Fatal("real restart admission")
+		}
+		if err = e.Run(); err != nil {
+			t.Fatal(err)
+		}
+		if ack, ok := control.Retrieve(e.CurrentTime()).(*cache.RestartRsp); !ok || ack.RspTo != restart.ID {
+			t.Fatal("restart ACK missing")
+		}
+		if !c.MigrationSourceAbsent(0, a, 4096, false) {
+			t.Fatal("A source state survived clean cut/restart")
+		}
 	}
 	token, err := m.Begin(7, 4096, 2, write.ID, float64(e.CurrentTime()))
 	if err != nil {
@@ -140,6 +176,13 @@ func p10fUnrelatedVictim(t *testing.T, unrelatedWrite bool) {
 		t.Fatal("extra logical response")
 	}
 	data, err = storage.Read(a, 64)
+	if cleanCut {
+		if err != nil || !bytes.Equal(data, after) || descendant != nil || descendantACK != nil || !c.MigrationSourceAbsent(0, a, 4096, false) || !c.PhysicalIdle() {
+			t.Fatal("B recreated an old-A descendant after the actual flush/invalidation cut", err)
+		}
+		t.Logf("POSITIVE CACHE CUT: original A=%s, post-cut B=%s (write=%v) completes once with correct data; real pre-cut dirty ACK persisted A; no new old-A writeback after restart", write.ID, read.Meta().ID, unrelatedWrite)
+		return
+	}
 	if err != nil || !bytes.Equal(data, after) || descendant == nil || descendantACK == nil || !(cut < sentAt && sentAt < ackAt) || !bytes.Equal(descendant.Data, after) {
 		t.Fatal("real target writeback/actual memory acknowledgment missing", err)
 	}

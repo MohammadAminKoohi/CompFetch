@@ -1,6 +1,51 @@
 # LIBRA status
 
-## Current P10F
+## Current P10G
+
+**PASS — safe global cut, source-page isolation and genuine early-restart
+copy/computation overlap.** P10F was reviewed and checkpointed as
+`292e057e8e24026463977ecbbdc769212f15f6e3` on LIBRA. P10G is an explicit opt-in
+`-early-restart`; supported P9J global migration remains the default.
+
+- The initial four-participant global producer/drain/dirty-flush cut remains.
+  A generation-bound isolation certificate and immutable AT send revalidation
+  protect A while all receivers restart, then real CU restart and the original
+  PMC copy proceed concurrently. All copy and restart ACKs join before commit.
+  Checked source retirement/release replaces neither data copying nor allocator
+  lifetime validation. Clean/dirty repeated movement and actual reuse pass.
+- In every final early repetition, **4,032 CU memory completions** occur strictly
+  inside 28 real copy intervals (3,584 vector reads/writes and 448 instruction
+  fetches). Global mode has zero. Four-GPU FIR verifies 589,824 outputs with
+  identical useful vector work and cold placement in all four modes.
+- Both active modes retain 68 proposals: 62 complete 4 KiB migrations/releases,
+  four pre-control rejections and two cancellations. There are 34 initiating
+  moves and 28 timely speculative copies. Data accuracy is 28/28, page coverage
+  28/64 and access coverage 7,168/16,384 (43.75%). Candidate accuracy is 34/129;
+  new PTE accuracy is N/A (0/0). RDMA requests fall from 16,384 to 512 versus
+  visibility-only. No real PPC-selected repeated move is observed.
+- Twenty fresh measured processes follow four pilots. Median complete times:
+  stock **3,812,243 ns**, visibility **3,683,559 ns**, global **3,848,641 ns**,
+  early **3,844,443 ns**. Early is 0.845% slower than stock and 4.368% slower
+  than visibility. Its observed 0.109% global-relative reduction is small;
+  paired differences are −4,198, −3,814, −5,620, −2,432 and −5,522 ns. No net
+  LIBRA speedup or paper-comparable performance is claimed.
+- Both final full suites, affected native/AT races, original application and
+  FIR2/4 references, retirement/reuse/repeat requirements, and exact global/
+  early live-offline stream/counter/estimator/MMAT/PPC/full-audit replay pass.
+  Strict P9C physical-send safety now passes with the implemented native fence;
+  the original unbound/queued-send and dirty-victim counterexamples remain.
+- A demonstrated retry/fresh-translation issue-budget defect was repaired with
+  a shared original budget. Superseded source cohorts are excluded and kept
+  separately. No MMP/MMAT/estimator/PPC rules, costs, maintenance, hardware or
+  workload computation changed. General recovery and full-aperture routing
+  remain BLOCKED. Fully selective pre-copy quiescence, concurrent migrations,
+  eight GPUs and paper-equivalent fault/counter hardware remain unsupported.
+  Historical Phase3 remains PARTIAL. Stop after P10G; no next phase started.
+
+[P10G implementation, proof and all raw timings](10G-safe-early-restart.md)
+· [Reproducible evidence](../../results/libra/p10g/)
+
+## Historical P10F
 
 **BLOCKED — page-scoped physical-reference safety is not established.** P10E
 was reviewed and checkpointed as

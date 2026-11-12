@@ -1,6 +1,13 @@
 package cp
 
-import "github.com/sarchlab/akita/v3/sim"
+import (
+	"github.com/sarchlab/akita/v3/mem/vm"
+	"github.com/sarchlab/akita/v3/sim"
+)
+
+func (p *CommandProcessor) MigrationProducerClosed(k vm.MigrationToken) bool {
+	return p.producerClosed && p.epochToken != nil && *p.epochToken == k && len(p.epochExpected) == 0 && p.epochParents["closure"] != nil && p.epochParents["shootdown"] != nil
+}
 
 // PhysicalIdle includes host DMA requests already admitted before global closure.
 func (d *DMAEngine) PhysicalIdle() bool {

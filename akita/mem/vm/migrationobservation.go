@@ -28,7 +28,16 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 	if !source.Valid || !source.Unified || source.PID != t.PID || source.VAddr != t.VAddr || source.PAddr != t.SourcePA || source.DeviceID != t.SourceGPU || source.PageSize != t.PageBytes || s.SourceRetained == s.SourceReleased {
 		return fmt.Errorf("invalid epoch committed source")
 	}
-	order := []string{"admitted", "reserved", "drained", "invalidated", "copy_started", "copy_complete", "gpu_restarted", "rdma_restarted", "committed", "complete"}
+	order := s.StageOrder()
+	position := func(name string) int {
+		for i, k := range order {
+			if k == name {
+				return i
+			}
+		}
+		return -1
+	}
+	copyIndex, commitIndex, completeIndex := position("copy_complete"), position("committed"), position("complete")
 	index := -1
 	for i, k := range order {
 		if k == s.Stage {
@@ -81,7 +90,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 	last := float64(0)
 	retired, hasRetired := s.Times["source_retired"]
 	released, hasReleased := s.Times["source_released"]
-	if s.SourceRetired != hasRetired || s.SourceReleased != hasReleased || s.SourceReleased && !s.SourceRetired || hasRetired && (index < 5 || retired < s.Times["copy_complete"] || index >= 6 && retired > s.Times["gpu_restarted"]) || hasReleased && (index < 8 || released < s.Times["committed"] || index >= 9 && released > s.Times["complete"]) {
+	if s.SourceRetired != hasRetired || s.SourceReleased != hasReleased || s.SourceReleased && !s.SourceRetired || hasRetired && (index < copyIndex || retired < s.Times["copy_complete"] || !s.EarlyRestart && index >= position("gpu_restarted") && retired > s.Times["gpu_restarted"]) || hasReleased && (index < commitIndex || released < s.Times["committed"] || index >= completeIndex && released > s.Times["complete"]) {
 		return fmt.Errorf("invalid source lifetime barriers")
 	}
 	for i, k := range order {
@@ -97,12 +106,20 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		}
 	}
 	for k, v := range s.Times {
-		valid := k == "aborted" || k == "failed" || k == "source_retired" || k == "source_released"
+		valid := k == "aborted" || k == "failed" || k == "source_retired" || k == "source_released" || s.EarlyRestart && (k == "early_restarted" || k == "early_receivers_ready")
 		for _, o := range order {
 			valid = valid || o == k
 		}
 		if !valid || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > now {
 			return fmt.Errorf("invalid epoch timestamp field")
+		}
+	}
+	if s.EarlyRestart {
+		receivers, hasReceivers := s.Times["early_receivers_ready"]
+		restart, hasRestart := s.Times["early_restarted"]
+		joined := position("early_copy_joined")
+		if hasReceivers && (index < position("isolated") || receivers < s.Times["isolated"]) || index >= position("copy_started") && (!hasReceivers || receivers > s.Times["copy_started"]) || hasRestart && (!hasReceivers || restart < receivers || index >= joined && restart > s.Times["early_copy_joined"]) || index >= joined && (!hasRestart || !s.SourceRetired) {
+			return fmt.Errorf("incomplete early restart/copy join")
 		}
 	}
 	if _, ok := s.Times[s.Stage]; !ok {
@@ -116,14 +133,14 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 			return fmt.Errorf("invalid pending frame")
 		}
 	}
-	if index >= 5 && s.Bytes != t.PageBytes || (failed || index >= 0 && index < 5) && s.Bytes != 0 {
+	if index >= copyIndex && s.Bytes != t.PageBytes || (failed || index >= 0 && index < copyIndex) && s.Bytes != 0 {
 		return fmt.Errorf("invalid copy accounting")
 	}
 	p := s.Committed
 	if !p.Valid || !p.Unified || p.PID != t.PID || p.VAddr != t.VAddr || p.PageSize != t.PageBytes || p.IsMigrating != (!failed && s.Stage != "complete") {
 		return fmt.Errorf("invalid committed mapping")
 	}
-	if index >= 8 {
+	if index >= commitIndex {
 		if s.Pending == nil || p.DeviceID != t.DestinationGPU || p.PAddr != s.Pending.PAddr || p.IsPinned != !(s.Stage == "complete" && s.SourceReleased) {
 			return fmt.Errorf("invalid epoch commit")
 		}

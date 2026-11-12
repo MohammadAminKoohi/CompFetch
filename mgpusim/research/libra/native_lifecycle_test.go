@@ -16,6 +16,7 @@ import (
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/mgpusim/v3/driver"
 	"github.com/sarchlab/mgpusim/v3/samples/runner"
+	"github.com/sarchlab/mgpusim/v3/timing/cu"
 	pmc "github.com/sarchlab/mgpusim/v3/timing/pagemigrationcontroller"
 )
 
@@ -32,7 +33,8 @@ func TestP9JNativeFrameReuse(t *testing.T) { p9jMoves(t, true, true, true, true)
 
 func TestP9JDelayedWriteSnapshot(t *testing.T) { p9jMoves(t, true, false, true, true) }
 
-func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
+func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool, earlyOption ...bool) {
+	early := len(earlyOption) > 0 && earlyOption[0]
 	var edits []func(runner.R9NanoPlatformBuilder) runner.R9NanoPlatformBuilder
 	// A bounded allocator-exhaustion fixture exercises real frame reuse without
 	// changing physical HBM geometry. This is not a workload/performance profile.
@@ -42,6 +44,16 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 		})
 	}
 	f := newFixtureGPUs(t, true, 4, edits...)
+	var independentRead, independentWrite driver.Ptr
+	if early {
+		independentRead = f.p.Driver.AllocateUnifiedMemoryOnGPU(f.ctx, 4096, 4)
+		independentWrite = f.p.Driver.AllocateUnifiedMemoryOnGPU(f.ctx, 4096, 4)
+		q := f.p.Driver.CreateCommandQueue(f.ctx)
+		f.p.Driver.EnqueueMemCopyH2D(q, independentRead, pattern(1))
+		f.p.Driver.EnqueueMemCopyH2D(q, independentWrite, pattern(9))
+		f.p.Driver.TickLater(f.p.Engine.CurrentTime())
+		f.run()
+	}
 	v := vm.DefaultDemandVisibilityConfig(4)
 	v.UnifiedEpochs = true
 	if e := f.p.EnableDemandVisibility(v); e != nil {
@@ -53,6 +65,11 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 	if e := f.p.EnableMigrationLifecycle(); e != nil {
 		t.Fatal(e)
 	}
+	if early {
+		if e := f.p.EnableEarlyRestart(); e != nil {
+			t.Fatal(e)
+		}
+	}
 	if overlap {
 		if e := f.p.MigrationEpochs.EnableRestartOverlap(); e != nil {
 			t.Fatal(e)
@@ -60,6 +77,13 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 	}
 	if _, e := f.p.DemandVisibility.RegisterPage(f.pid, uint64(f.addr), true); e != nil {
 		t.Fatal(e)
+	}
+	if early {
+		for _, a := range []driver.Ptr{independentRead, independentWrite} {
+			if _, e := f.p.DemandVisibility.RegisterPage(f.pid, uint64(a), true); e != nil {
+				t.Fatal(e)
+			}
+		}
 	}
 	m := f.p.GPUs[0].L2TLBs[0].(*tlb.TLB).LowModule.Component().(*mmu.MMU)
 	if e := m.EnablePageActions(f.pid, 32); e != nil {
@@ -79,6 +103,54 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 	}
 	expected := pattern(1)
 	var waiting []*operation
+	var independent []*operation
+	retiredWhileBActive := false
+	var issuedIndependentEpoch uint64
+	if early {
+		// Genuine controlled B accesses establish non-target TLB entries before
+		// the cut. The normal addressed invalidation retains those entries;
+		// cache data still undergoes the complete P9J flush/reset.
+		for gpu := 1; gpu <= 4; gpu++ {
+			for unit := 1; unit <= 4; unit++ {
+				op := p3Issue(f, gpu, unit, independentRead, 0, f.now()+1)
+				f.run()
+				f.verifyOp(op)
+			}
+		}
+		warm := p10gIssueWrite(f, 4, 5, independentWrite, 128, pattern(9)[128:192], f.now()+1)
+		f.run()
+		f.verifyOp(warm)
+		f.p.Engine.AcceptHook(&hook{func(h sim.HookCtx) {
+			if h.Pos != sim.HookPosAfterEvent {
+				return
+			}
+			a := f.p.MigrationEpochs.Active()
+			if a == nil || a.Stage != "copy_started" || a.Token.Epoch == issuedIndependentEpoch {
+				return
+			}
+			for gpu := 1; gpu <= 4; gpu++ {
+				for unit := 1; unit <= 4; unit++ {
+					if f.p.GPUs[gpu-1].CUs[unit].(*cu.ComputeUnit).MigrationProducerClosed() {
+						return
+					}
+				}
+			}
+			if f.p.GPUs[3].CUs[5].(*cu.ComputeUnit).MigrationProducerClosed() {
+				return
+			}
+			issuedIndependentEpoch = a.Token.Epoch
+			independent = nil
+			for n := 0; n < 64; n++ {
+				independent = append(independent, p3Issue(f, 4, 1+n%4, independentRead, uint64(n*64), f.now()+1+float64(n*8)))
+			}
+			independent = append(independent, p10gIssueWrite(f, 4, 5, independentWrite, 128, pattern(7)[128:192], f.now()+2))
+			for gpu := 1; gpu <= 3; gpu++ {
+				for n := 0; n < 16; n++ {
+					independent = append(independent, p3Issue(f, gpu, 1+n%4, independentRead, uint64(n*64), f.now()+1+float64(n*8)))
+				}
+			}
+		}})
+	}
 	f.p.Driver.AcceptHook(&hook{func(h sim.HookCtx) {
 		if h.Pos != vm.HookMigrationEpoch {
 			return
@@ -93,6 +165,11 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 				off := uint64(512 + g*64)
 				waiting = append(waiting, f.issue(g, off, expected[off:off+64], false, f.now()+1))
 			}
+		}
+		if early && x.Stage == "copy_complete" {
+			active := !f.p.MigrationEpochs.PhysicalTrafficIdle()
+			retiredWhileBActive = retiredWhileBActive || active
+			f.r.Metrics[fmt.Sprintf("epoch_%d_retired_with_unrelated_physical_traffic", x.Token.Epoch)] = active
 		}
 		p, b, ok := f.p.Driver.InspectBinding(f.pid, uint64(f.addr))
 		if !ok || b.Allocation != birth.Allocation {
@@ -147,7 +224,7 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 		}
 		switch h.Item.(type) {
 		case *protocol.RDMADrainRspToDriver, *protocol.ShootDownCompleteRsp, *protocol.GPURestartRsp, *protocol.RDMARestartRspToDriver:
-			key := fmt.Sprintf("%T/%v", h.Item, v.ProducerClosure)
+			key := fmt.Sprintf("%T/%v/%s", h.Item, v.ProducerClosure, v.RestartPart)
 			epoch := v.Migration.Epoch
 			if controlACKs[epoch] == nil {
 				controlACKs[epoch] = map[string]map[string]bool{}
@@ -212,7 +289,14 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 			t.Fatal("native completion", rsp)
 		}
 		s := rsp.Epoch
-		if len(controlACKs[s.Token.Epoch]) != 5 {
+		if early && !s.EarlyRestart {
+			t.Fatal("early native protocol was not selected")
+		}
+		phases := 5
+		if early {
+			phases = 6
+		}
+		if len(controlACKs[s.Token.Epoch]) != phases {
 			t.Fatal("native ACK phase omitted", controlACKs[s.Token.Epoch])
 		}
 		for _, ports := range controlACKs[s.Token.Epoch] {
@@ -229,6 +313,9 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 		reads := map[string]bool{}
 		completedReads := map[string]bool{}
 		for _, e := range f.r.Events[startEvents:] {
+			if early && e.Action == "send" && e.Type == "*mem.WriteReq" && e.Address >= page.PAddr && e.Address-page.PAddr < 4096 && e.NS >= s.Times["isolated"]*1e9 && e.NS <= s.Times["source_released"]*1e9 {
+				t.Fatal("ordinary write modified isolated source after clean cut", e)
+			}
 			if e.Action == "send" && e.Type == "*mem.ReadReq" && e.Src == sourcePort && e.Address >= page.PAddr && e.Address < page.PAddr+4096 {
 				reads[e.ID] = true
 			}
@@ -256,8 +343,29 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 		if delayed && step == 0 && oldWriteACK != 1 {
 			t.Fatal("old write not acknowledged exactly once")
 		}
-		if s.Times["source_retired"] < s.Times["copy_complete"] || s.Times["source_retired"] > s.Times["gpu_restarted"] || s.Times["source_released"] < s.Times["committed"] {
+		if s.Times["source_retired"] < s.Times["copy_complete"] || !early && s.Times["source_retired"] > s.Times["gpu_restarted"] || s.Times["source_released"] < s.Times["committed"] {
 			t.Fatal("lifetime barrier ordering")
+		}
+		if early {
+			inside := 0
+			for _, op := range independent {
+				f.verifyOp(op)
+				if s.Times["copy_started"]*1e9 < op.CompleteNS && op.CompleteNS < s.Times["copy_complete"]*1e9 {
+					inside++
+				}
+			}
+			if inside == 0 {
+				t.Fatal("no unrelated CU completion strictly during physical copying")
+			}
+			if !(s.Times["isolated"] <= s.Times["copy_started"] && s.Times["isolated"] <= s.Times["early_restarted"] && s.Times["early_restarted"] <= s.Times["early_copy_joined"] && s.Times["copy_complete"] <= s.Times["early_copy_joined"]) {
+				t.Fatal("copy before certified early restart")
+			}
+			f.r.Metrics[fmt.Sprintf("copy_%d_unrelated_completions", step)] = inside
+			t.Logf("controlled native epoch%d: actual copy %.0f..%.0f ns, independent CU completions strictly inside=%d; source retired/released after complete copy", s.Token.Epoch, s.Times["copy_started"]*1e9, s.Times["copy_complete"]*1e9, inside)
+			check := p3Issue(f, 4, 5, independentWrite, 128, f.now()+1)
+			check.Expected = pattern(7)[128:192]
+			f.run()
+			f.verifyOp(check)
 		}
 		if s.SourceRetained || !s.SourceRetired || !s.SourceReleased || s.Committed.IsPinned {
 			t.Fatal("native source was not retired/released and destination remains pinned", s)
@@ -381,6 +489,9 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool) {
 			t.Fatal("late old dirty descendant corrupted reused frame after later global flushes")
 		}
 		f.readPage(1, expected)
+	}
+	if early && !retiredWhileBActive {
+		t.Fatal("native retirement was never exercised with unrelated physical traffic active")
 	}
 	if root := os.Getenv("LIBRA_P9J_OUT"); root != "" {
 		dir := filepath.Join(root, t.Name())

@@ -6,6 +6,8 @@ import (
 	"sync"
 )
 
+func validNativeTime(now float64) bool { return now >= 0 && !math.IsNaN(now) && !math.IsInf(now, 0) }
+
 // MappingIdentity is native live-allocation/mapping metadata, not a physical
 // frame reuse generation or a new modeled page-table/TLB level.
 type MappingIdentity struct{ Allocation, Version uint64 }
@@ -67,6 +69,7 @@ type MigrationSnapshot struct {
 	SourceRetained    bool
 	SourceRetired     bool `json:",omitempty"`
 	SourceReleased    bool `json:",omitempty"`
+	EarlyRestart      bool `json:",omitempty"`
 }
 
 func (s MigrationSnapshot) Clone() MigrationSnapshot {
@@ -89,17 +92,22 @@ func cloneTimes(m map[string]float64) map[string]float64 {
 // scheduled event or PPC action. Lifecycle mode authorizes the allocator's
 // checked source-frame release after native retirement and commit.
 type MigrationEpochs struct {
-	mu             sync.Mutex
-	pt             *pageTableImpl
-	cfg            MigrationConfig
-	serial         uint64
-	active         *MigrationSnapshot
-	controlsIssued bool
-	terminal       []MigrationSnapshot
-	Rejected       uint64
-	physicalIdle   func() bool               // serial, cold-bound inspection of existing physical queues.
-	sourceIdle     func(MigrationToken) bool // actual source-copy descendants, for checked reuse.
-	restartOverlap bool                      // default OFF; changes only independent post-copy restart admission.
+	mu              sync.Mutex
+	pt              *pageTableImpl
+	cfg             MigrationConfig
+	serial          uint64
+	active          *MigrationSnapshot
+	controlsIssued  bool
+	terminal        []MigrationSnapshot
+	Rejected        uint64
+	physicalIdle    func() bool               // serial, cold-bound inspection of existing physical queues.
+	sourceIdle      func(MigrationToken) bool // actual source-copy descendants, for checked reuse.
+	restartOverlap  bool                      // default OFF; changes only independent post-copy restart admission.
+	earlyRestart    bool
+	cleanCut        func(MigrationToken) bool
+	isolated        func(MigrationToken) bool
+	isolationToken  *MigrationToken
+	isolationBroken bool
 }
 
 // EnableRestartOverlap is setup before the first migration. All copy,
@@ -181,9 +189,10 @@ func (m *MigrationEpochs) Begin(pid PID, va, dst uint64, request string, now flo
 	}
 	m.serial++
 	m.controlsIssued = false
+	m.isolationToken, m.isolationBroken = nil, false
 	p.IsMigrating = true
 	m.updatePage(p, false)
-	m.active = &MigrationSnapshot{Token: t, Stage: "admitted", Source: p, Committed: p, Times: map[string]float64{"admitted": now}, SourceRetained: true}
+	m.active = &MigrationSnapshot{Token: t, Stage: "admitted", Source: p, Committed: p, Times: map[string]float64{"admitted": now}, SourceRetained: true, EarlyRestart: m.earlyRestart}
 	return t, nil
 }
 func (m *MigrationEpochs) matches(t MigrationToken) bool {
@@ -213,8 +222,16 @@ func (m *MigrationEpochs) advance(stage string, now float64) error {
 	if s == nil || now < 0 || math.IsNaN(now) || math.IsInf(now, 0) {
 		return fmt.Errorf("invalid migration transition")
 	}
-	for i, p := range migrationOrder {
-		if p == s.Stage && i+1 < len(migrationOrder) && migrationOrder[i+1] == stage {
+	if s.EarlyRestart {
+		for _, fact := range []string{"early_receivers_ready", "early_restarted"} {
+			if r, ok := s.Times[fact]; ok && now < r {
+				return fmt.Errorf("migration time precedes actual restart join")
+			}
+		}
+	}
+	order := s.StageOrder()
+	for i, p := range order {
+		if p == s.Stage && i+1 < len(order) && order[i+1] == stage {
 			if now < s.Times[s.Stage] {
 				return fmt.Errorf("migration time reversed")
 			}
@@ -231,8 +248,16 @@ func (m *MigrationEpochs) Advance(t MigrationToken, stage string, now float64, b
 	if !m.matches(t) || !m.currentSource(t) {
 		return fmt.Errorf("stale migration transition")
 	}
-	if stage == "committed" || stage == "complete" {
+	if stage == "committed" || stage == "complete" || stage == "isolated" || stage == "early_copy_joined" {
 		return fmt.Errorf("use committed-mapping barrier")
+	}
+	if m.earlyRestart && (stage == "copy_started" || stage == "copy_complete") && !m.isolationHolds(t) {
+		return fmt.Errorf("source isolation invalidated")
+	}
+	if m.earlyRestart && stage == "copy_started" {
+		if _, ready := m.active.Times["early_receivers_ready"]; !ready {
+			return fmt.Errorf("copy/compute overlap before receiver readiness")
+		}
 	}
 	if stage == "copy_complete" && bytes != t.PageBytes {
 		return fmt.Errorf("incomplete copy bytes")
@@ -270,7 +295,8 @@ func (m *MigrationEpochs) CanReserve(t MigrationToken) bool {
 func (m *MigrationEpochs) Commit(t MigrationToken, now float64) (Page, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.matches(t) || m.active.Stage != "rdma_restarted" || !m.currentSource(t) || m.active.Pending == nil || m.active.Bytes != t.PageBytes || t.Mapping == math.MaxUint64 || m.sourceIdle != nil && !m.active.SourceRetired {
+	stageOK := m.active != nil && (m.active.Stage == "rdma_restarted" && !m.earlyRestart || m.active.Stage == "early_copy_joined" && m.earlyRestart && m.isolationHolds(t))
+	if !m.matches(t) || !stageOK || !m.currentSource(t) || m.active.Pending == nil || m.active.Bytes != t.PageBytes || t.Mapping == math.MaxUint64 || m.sourceIdle != nil && !m.active.SourceRetired {
 		return Page{}, fmt.Errorf("commit barrier not satisfied")
 	}
 	if e := m.advance("committed", now); e != nil {

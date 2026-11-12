@@ -842,7 +842,14 @@ func (d *Driver) handleGPURestartRsp(
 	req *protocol.GPURestartRsp,
 ) bool {
 	if d.MigrationEpochs != nil {
-		return d.processEpochACK(now, "gpu_restart", req)
+		stage := "gpu_restart"
+		if req.BeforeCopy {
+			stage = "early_gpu_restart"
+			if req.RestartPart == "receivers" {
+				stage = "early_receivers"
+			}
+		}
+		return d.processEpochACK(now, stage, req)
 	}
 	d.numRestartACK--
 	if d.numRestartACK == 0 {
@@ -864,7 +871,11 @@ func (d *Driver) processRDMARestartRspToDriver(
 	now sim.VTimeInSec,
 	rsp *protocol.RDMARestartRspToDriver) bool {
 	if d.MigrationEpochs != nil {
-		return d.processEpochACK(now, "rdma_restart", rsp)
+		stage := "rdma_restart"
+		if rsp.BeforeCopy {
+			stage = "early_rdma_restart"
+		}
+		return d.processEpochACK(now, stage, rsp)
 	}
 	d.numRDMARestartACK--
 

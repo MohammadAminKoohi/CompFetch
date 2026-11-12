@@ -23,7 +23,7 @@ type expectedControl struct {
 // a GPU. Duplicate/stale commands do not repeat flush/restart/copy actions.
 func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q epochCommand) bool {
 	if p.MigrationEpochs == nil {
-		if stage == "closure" {
+		if stage == "closure" || stage == "early_receivers" || stage == "early_gpu_restart" || stage == "early_rdma_restart" {
 			p.RejectedEpochControls++
 			p.ToDriver.Retrieve(now)
 			return false
@@ -32,8 +32,42 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 	}
 	v := q.MigrationControlInfo()
 	a := p.MigrationEpochs.Active()
-	want := map[string]string{"closure": "reserved", "drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted"}[stage]
+	want := map[string]string{"closure": "reserved", "drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted", "early_receivers": "isolated", "early_gpu_restart": "isolated", "early_rdma_restart": "isolated"}[stage]
 	stageOK := a != nil && a.Stage == want
+	// P9B changes the allowed global stage, never the identity/phase checks
+	// below and never the separate early-restart protocol.
+	if stage == "rdma_restart" && !p.MigrationEpochs.EarlyRestartEnabled() && p.MigrationEpochs.RestartOverlapEnabled() && a != nil && a.Stage == "copy_complete" {
+		stageOK = true
+	}
+	if stage == "early_gpu_restart" && a != nil {
+		stageOK = a.Stage == "isolated" || a.Stage == "copy_started" || a.Stage == "copy_complete"
+		if _, ready := a.Times["early_receivers_ready"]; !ready {
+			stageOK = false
+		}
+	}
+	if p.MigrationEpochs.EarlyRestartEnabled() && (stage == "gpu_restart" || stage == "rdma_restart") {
+		stageOK = false
+	}
+	early := stage == "early_receivers" || stage == "early_gpu_restart" || stage == "early_rdma_restart"
+	if early && (!p.MigrationEpochs.EarlyRestartEnabled() || !v.BeforeCopy) {
+		stageOK = false
+	}
+	wantPart := ""
+	if stage == "early_receivers" {
+		wantPart = "receivers"
+	}
+	if stage == "early_gpu_restart" {
+		wantPart = "compute"
+	}
+	if v.RestartPart != wantPart || v.BeforeCopy != early {
+		stageOK = false
+	}
+	if p.MigrationEpochs.EarlyRestartEnabled() && (q.Meta().Src != p.Driver || q.Meta().Dst != p.ToDriver) {
+		stageOK = false
+	}
+	if (stage == "gpu_restart" || stage == "rdma_restart") && v.BeforeCopy {
+		stageOK = false
+	}
 	if stage == "closure" && !p.MigrationEpochs.PhysicalQuiescenceEnabled() {
 		stageOK = false
 	}
@@ -41,9 +75,6 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 		stageOK = false
 	}
 
-	if stage == "rdma_restart" && p.MigrationEpochs.RestartOverlapEnabled() && a != nil && a.Stage == "copy_complete" {
-		stageOK = true // Copy and all prior synchronization are already complete.
-	}
 	if v.Migration == nil || a == nil || a.Token != *v.Migration || !stageOK || q.Meta().ID == "" {
 		p.RejectedEpochControls++
 		p.ToDriver.Retrieve(now)
@@ -157,7 +188,7 @@ func (p *CommandProcessor) acceptEpochACK(now sim.VTimeInSec, kind string, q sim
 		return false, false
 	}
 	// Preserve the final real child response until the parent sender has room.
-	final := (kind == "at_flush" && p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure && p.numAddrTranslationFlushAck == 1) || kind == "drain" || kind == "rdma_restart" || kind == "copy" || (kind == "tlb_flush" && p.numTLBAck == 1) || (kind == "cu_restart" && p.numCUAck == 1)
+	final := (kind == "at_flush" && p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure && p.numAddrTranslationFlushAck == 1) || (kind == "at_restart" && p.MigrationEpochs.EarlyRestartEnabled() && p.numAddrTranslationRestartAck == 1) || kind == "drain" || kind == "rdma_restart" || kind == "copy" || (kind == "tlb_flush" && p.numTLBAck == 1) || (kind == "cu_restart" && p.numCUAck == 1)
 	if final && !p.toDriverSender.CanSend(1) {
 		return false, true
 	}
@@ -176,4 +207,6 @@ func (p *CommandProcessor) epochReply(stage string, r epochCommand) {
 	token := *q.MigrationControlInfo().Migration
 	v.Migration = &token
 	v.RespondTo = q.Meta().ID
+	v.BeforeCopy = q.MigrationControlInfo().BeforeCopy
+	v.RestartPart = q.MigrationControlInfo().RestartPart
 }

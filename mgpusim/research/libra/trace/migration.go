@@ -146,7 +146,7 @@ func (v *Validator) processEpoch(r Record) error {
 		return nil
 	}
 	prior, ok := v.epochs[s.Token.Epoch]
-	if !ok || prior.Migration.Token != s.Token || prior.RootID != r.RootID || prior.Migration.ProtocolRequestID != s.ProtocolRequestID || prior.Migration.Source != s.Source {
+	if !ok || prior.Migration.Token != s.Token || prior.Migration.EarlyRestart != s.EarlyRestart || prior.RootID != r.RootID || prior.Migration.ProtocolRequestID != s.ProtocolRequestID || prior.Migration.Source != s.Source {
 		return fmt.Errorf("epoch transition without matching start")
 	}
 	if p := prior.Migration.Pending; p != nil && (s.Pending == nil || *p != *s.Pending) {
@@ -159,7 +159,7 @@ func (v *Validator) processEpoch(r Record) error {
 	}
 	prev := prior.Migration.Stage
 	next := s.Stage
-	order := []string{"admitted", "reserved", "drained", "invalidated", "copy_started", "copy_complete", "gpu_restarted", "rdma_restarted", "committed", "complete"}
+	order := s.StageOrder()
 	allowed := false
 	for i, x := range order {
 		if x == prev && i+1 < len(order) && order[i+1] == next {

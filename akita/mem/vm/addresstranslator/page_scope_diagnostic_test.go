@@ -13,7 +13,7 @@ import (
 // correlated response was valid before admission and waits at the AT port.
 // The current global AT discard prevents this state surviving synchronization.
 // Omitting that discard requires a new native admission fence at this boundary.
-func p9cDelayedTranslation(t *testing.T, write bool) mem.AccessReq {
+func p9cDelayedTranslation(t *testing.T, write bool, setup ...func(*AddressTranslator, *vm.MigrationEpochs)) mem.AccessReq {
 	t.Helper()
 	c := gomock.NewController(t)
 	defer c.Finish()
@@ -50,7 +50,10 @@ func p9cDelayedTranslation(t *testing.T, write bool) mem.AccessReq {
 		t.Fatal("active page unexpectedly validates")
 	}
 	finder := NewMockLowModuleFinder(c)
-	x := MakeBuilder().WithLowModuleFinder(finder).Build("P9CDelayedAT")
+	x := MakeBuilder().WithDeviceID(2).WithLowModuleFinder(finder).Build("P9CDelayedAT")
+	for _, configure := range setup {
+		configure(x, m)
+	}
 	x.translationPort, x.bottomPort = port, bottom
 	x.transactions = []*transaction{{incomingReqs: []mem.AccessReq{demand}, translationReq: translation}}
 	port.EXPECT().Peek().Return(rsp)

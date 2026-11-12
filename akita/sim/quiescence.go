@@ -52,3 +52,29 @@ func BufferedSenderIdle(sender BufferedSender) bool {
 	s, ok := sender.(*bufferedSenderImpl)
 	return ok && s.buffer.Size() == 0
 }
+
+// DirectPortTrafficIdle inspects this endpoint's receive queue and every queued
+// direct transfer whose source OR destination is this endpoint. Unlike the
+// global DirectPortIdle, unrelated endpoints on a shared bus may stay active.
+// A delivered request must still be represented by its caller's inflight parent
+// until the real response; this predicate alone is not physical retirement.
+func DirectPortTrafficIdle(port Port) bool {
+	p, ok := port.(*LimitNumMsgPort)
+	if !ok || p.Peek() != nil {
+		return false
+	}
+	c, ok := p.conn.(*DirectConnection)
+	if !ok {
+		return false
+	}
+	c.Lock()
+	defer c.Unlock()
+	for _, e := range c.ends {
+		for _, q := range e.buf {
+			if q.Meta().Src == port || q.Meta().Dst == port {
+				return false
+			}
+		}
+	}
+	return true
+}

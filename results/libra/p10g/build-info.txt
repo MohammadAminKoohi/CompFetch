@@ -1,0 +1,33 @@
+/tmp/libra-p10g: go1.22.2
+	path	github.com/sarchlab/mgpusim/v3/samples/libra-performance
+	mod	github.com/sarchlab/mgpusim/v3	(devel)	
+	dep	github.com/go-sql-driver/mysql	v1.7.1	h1:lUIinVbN1DY0xBg0eMOzmmtGoHwWBbvnWubQUrtU8EI=
+	dep	github.com/golang/mock	v1.6.0	h1:ErTB+efbowRARo13NNdxyJji2egdxLGQhRaY+DUumQc=
+	dep	github.com/google/pprof	v0.0.0-20231212022811-ec68065c825e	h1:bwOy7hAFd0C91URzMIEBfr6BAz29yk7Qj0cy6S7DJlU=
+	dep	github.com/gorilla/mux	v1.8.1	h1:TuBL49tXwgrFYWhqrNgrUNEY92u81SPhu7sTdzQEiWY=
+	dep	github.com/mattn/go-sqlite3	v1.14.19	h1:fhGleo2h1p8tVChob4I9HpmVFIAkKGpiukdrgQbWfGI=
+	dep	github.com/rs/xid	v1.5.0	h1:mKX4bl4iPYJtEIxp6CYiUuLQ/8DYMoz0PUdtGgMFRVc=
+	dep	github.com/sarchlab/akita/v3	v3.0.0-alpha.31
+	=>	../akita	(devel)	
+	
+	dep	github.com/shirou/gopsutil	v3.21.11+incompatible	h1:+1+c1VGhc88SSonWP6foOcLhvnKlUeu/erjjvaPEYiI=
+	dep	github.com/syifan/goseth	v0.1.1	h1:nLkLsO4nO+fPEZMc6blzDHjQOadWEldEUUtwzXn3DDg=
+	dep	github.com/tebeka/atexit	v0.3.0	h1:jleL99H7Ywt80oJKR+VWmJNnezcCOG0CuzcN3CIpsdI=
+	dep	github.com/tklauser/go-sysconf	v0.3.13	h1:GBUpcahXSpR2xN01jhkNAbTLRk2Yzgggk8IM08lq3r4=
+	dep	github.com/tklauser/numcpus	v0.7.0	h1:yjuerZP127QG9m5Zh/mSO4wqurYil27tHrqwRoRjpr4=
+	dep	golang.org/x/sys	v0.15.0	h1:h48lPFYpsTvQJZF4EKyI4aLHaev3CxivZmv7yZig9pc=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	DefaultGODEBUG=httplaxcontentlength=1,httpmuxgo121=1,panicnil=1,tls10server=1,tlsrsakex=1,tlsunsafeekm=1
+	build	CGO_ENABLED=1
+	build	CGO_CFLAGS=
+	build	CGO_CPPFLAGS=
+	build	CGO_CXXFLAGS=
+	build	CGO_LDFLAGS=
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+	build	vcs=git
+	build	vcs.revision=292e057e8e24026463977ecbbdc769212f15f6e3
+	build	vcs.time=2026-11-12T00:43:09Z
+	build	vcs.modified=true

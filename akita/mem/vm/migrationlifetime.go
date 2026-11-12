@@ -25,7 +25,8 @@ func (m *MigrationEpochs) RetireSource(t MigrationToken, now float64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	s := m.active
-	if !m.matches(t) || s.Stage != "copy_complete" || s.SourceRetired || !m.currentSource(t) || s.Bytes != t.PageBytes || m.sourceIdle == nil || !m.physicalIdle() || !m.sourceIdle(t) || math.IsNaN(now) || math.IsInf(now, 0) || now < s.Times["copy_complete"] {
+	ordinaryRetired := m.physicalIdle != nil && (!m.earlyRestart && m.physicalIdle() || m.earlyRestart && m.isolationHolds(t))
+	if !m.matches(t) || s.Stage != "copy_complete" || s.SourceRetired || !m.currentSource(t) || s.Bytes != t.PageBytes || m.sourceIdle == nil || !ordinaryRetired || !m.sourceIdle(t) || math.IsNaN(now) || math.IsInf(now, 0) || now < s.Times["copy_complete"] {
 		return fmt.Errorf("source physical references not retired")
 	}
 	s.SourceRetired = true
