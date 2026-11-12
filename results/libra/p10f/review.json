@@ -1,0 +1,118 @@
+{
+  "classification": "BLOCKED \u2014 page-scoped physical-reference safety not established",
+  "phase": "P10F",
+  "checkpoint_p10e": "ea9a454551817247bbed93d08baad7d6155fb5dd",
+  "production_changes": [],
+  "intended_review_files": {
+    "akita/mem/vm/addresstranslator/page_scope_transport_test.go": "928a1c21c5dd8af56ad342c109c9d7a0f83ebb604267b09f0029c46c4b7a75f3",
+    "akita/mem/cache/writeback/page_scope_victim_test.go": "cdbc56e85dcdd965d0f6bd44e12273f0eba17157dac21c63c3443791aac92a8a",
+    "docs/libra/10F-page-scoped-migration.md": "c0c5813b572b5e1d70be5a11c51e0947897cc1d576541f3bd22d32a7dcbd81ca",
+    "docs/libra/STATUS.md": "a527fcd1f209929306a28f0e3c7af396b07be980ddd5f41580d8a95373ecfe62",
+    "results/libra/p10f/verify-global.py": "49798db6fd19cf793511ebcb042bee7c3254aa5b652c2da4f436b11451e989d8",
+    "results/libra/p10f/validation-plan.json": "3d380d6dc74bd981a90e1bb1e904cb145b07e9d95f6b88c249a2ecca3732b55f",
+    "results/libra/p10f/global-reference-plan.json": "5f8d06b6a6df5544c6c3dc63e7967dad6b82f6554b1921b33571b481fa03cec6",
+    "results/libra/p10f/additional-commands.json": "b2f34ff674ea73d529f42a73e372d686746c9d37f8cfeffaeadfee536caab25f",
+    "results/libra/p10f/freeze.json": "164ba9c0ca568c494cd540102e4d3e8da6ad57874beafa99272f5d1966c3fe0e",
+    "results/libra/p10f/checkpoint/review.json": "65198a0f43a76f9e4422c127ec75f2cf187f34d4fcdb4e643a0765e42fdbc39d",
+    "results/libra/p10f/validation/commands.json": "a5fe5ff02ab08d44d6760daab48402171a7155ffec32964a5b579cb05073bc0a",
+    "results/libra/p10f/global-reference-commands/commands.json": "7f564bfeac898b62d05f56ebd0f73b859ae3c6fe68da22785c4516ea2696d786",
+    "results/libra/p10f/global-reference-summary.json": "b5ac39f269269c9c2799b80e67b0d192675baaef2f4cce1bc42eb869e5099b41"
+  },
+  "native_global_regression": {
+    "classification": "GLOBAL CORRECTNESS REFERENCE ONLY",
+    "complete": true,
+    "copied_bytes": 253952,
+    "correct": true,
+    "cu_completions_strictly_inside_copy": 0,
+    "exact_replay_checks": {
+      "counter": true,
+      "entire_pipeline_audit": true,
+      "estimator": true,
+      "full_mmat_state": true,
+      "full_ppc_page_state": true,
+      "ppc": true,
+      "stream": true
+    },
+    "initiating": 34,
+    "logical_requests": 193564,
+    "matched_p10e_work_signature": {
+      "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+      "output": [
+        "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+      ],
+      "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+      "work": {
+        "1": {
+          "kernels": 32,
+          "verified_output_values": 32768
+        },
+        "2": {
+          "kernels": 256,
+          "verified_output_values": 262144
+        },
+        "3": {
+          "kernels": 32,
+          "verified_output_values": 32768
+        },
+        "4": {
+          "kernels": 256,
+          "verified_output_values": 262144
+        }
+      }
+    },
+    "migration_proposals": 68,
+    "migrations": 62,
+    "no_new_performance_comparison": true,
+    "per_gpu_work": {
+      "1": {
+        "kernels": 32,
+        "verified_output_values": 32768
+      },
+      "2": {
+        "kernels": 256,
+        "verified_output_values": 262144
+      },
+      "3": {
+        "kernels": 32,
+        "verified_output_values": 32768
+      },
+      "4": {
+        "kernels": 256,
+        "verified_output_values": 262144
+      }
+    },
+    "pte_accuracy": "N/A (0/0)",
+    "rdma_requests": 512,
+    "source_releases": 62,
+    "speculative": 28,
+    "speculative_data_accuracy": {
+      "denominator": 28,
+      "numerator": 28
+    },
+    "total_end_to_end_ns": 3849967,
+    "verified_values": 589824
+  },
+  "all_expected_validation_exits_match": true,
+  "ordinary_commands_passed": 12,
+  "capabilities_still_failing": [
+    "asynchronous AT physical-send fence",
+    "general post-control recovery",
+    "full-aperture routing"
+  ],
+  "final_new_tests_race_exit_code": 0,
+  "final_new_tests_race_log": "new-boundaries-final-race-v2.log",
+  "page_scoped_mode_enabled": false,
+  "real_asynchronous_overlap_proven": false,
+  "new_matched_performance_cohort": "NOT RUN: required page-scoped correctness is blocked",
+  "p10e_original_source_and_sealed_results_preserved": true,
+  "excluded_from_git": [
+    "global-reference detailed captures",
+    "fresh-replay output",
+    "replay-global-reference output",
+    "binaries",
+    "archives",
+    "__pycache__",
+    "unrelated user files",
+    "pre-existing RAW_EVIDENCE.md deletion"
+  ]
+}

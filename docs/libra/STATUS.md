@@ -1,6 +1,39 @@
 # LIBRA status
 
-## Current P10E
+## Current P10F
+
+**BLOCKED — page-scoped physical-reference safety is not established.** P10E
+was reviewed and checkpointed as
+`ea9a454551817247bbed93d08baad7d6155fb5dd`, excluding bulk evidence and
+unrelated files. The sealed P10E dataset is preserved.
+
+- The original strict P9C physical-send test still fails for delayed read and
+  write translations. No asynchronous migration mode was enabled.
+- A new real AT/direct-link test proves that an accepted physical request can
+  remain in a sender queue and arrive after native mapping closure. Its original
+  logical/physical correlation remains outstanding; it is not silently retired.
+- A new real writeback-cache/memory test proves that an unrelated B miss can
+  create a dirty A writeback after A's demand completes and the cache reports
+  physical idle. Demand counts alone cannot certify A's stable snapshot.
+- Existing whole-cache/TLB controls reset unrelated state and depend on global
+  CU replay. The missing capability is a lossless selective producer, victim
+  and transport join, followed by scoped retirement. An AT-only fence or early
+  CU restart does not establish it.
+- P10F changes tests and documentation only. The supported P9J global lifecycle,
+  P9B restart overlap, source-PMC protection, reclamation/repeated movement and
+  original LIBRA policy are preserved. No new computation-overlap or speedup
+  result is claimed. The requested page-scoped performance cohort is BLOCKED.
+- Both complete suites, relevant races and original FIR2/4 references pass.
+  A fresh global four-GPU FIR run verifies589,824 values,193,564 exactly-once
+  requests,62 migrations/releases and28/28 useful timely speculative copies.
+  Its raw complete time is3,849,967ns, with512 RDMA requests and zero CU
+  completions strictly inside copying. Full live/offline state replay passes.
+  This is a correctness reference, not a new matched speedup comparison.
+
+[P10F safety contract, source audit and validation](10F-page-scoped-migration.md)
+· [Compact evidence](../../results/libra/p10f/)
+
+## Historical P10E
 
 **PASS — four-GPU data-prefetch evaluation.** The 30 matched FIR and 15
 matched Simple Convolution runs pass CPU references, initial placement and

@@ -1,0 +1,44 @@
+[
+  {
+    "argv": [
+      "/tmp/libra-p10f-global-reference",
+      "-num-gpus",
+      "4",
+      "-shared-handoff",
+      "-length",
+      "32768",
+      "-unified",
+      "-epoch-visibility",
+      "-mode",
+      "count-combined",
+      "-counter-lookups",
+      "-restart-overlap",
+      "-capture=true",
+      "-causal-audit=true",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10f/global-reference/four-pairs"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "four-pairs",
+    "wall_seconds": 159.823
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p08v/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10f/global-reference/four-pairs",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10f/fresh-replay"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "fresh-exact-replay",
+    "wall_seconds": 35.029
+  }
+]

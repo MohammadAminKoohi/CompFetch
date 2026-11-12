@@ -1,0 +1,45 @@
+{
+  "binary_sha256": "8a6ad1a0e6bf9d5b84c9c070fa27440e86eab364fe47e51d9ca81a659cbd4ec0",
+  "purpose": "Global correctness regression only, not a performance cohort",
+  "jobs": [
+    {
+      "name": "four-pairs",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "argv": [
+        "/tmp/libra-p10f-global-reference",
+        "-num-gpus",
+        "4",
+        "-shared-handoff",
+        "-length",
+        "32768",
+        "-unified",
+        "-epoch-visibility",
+        "-mode",
+        "count-combined",
+        "-counter-lookups",
+        "-restart-overlap",
+        "-capture=true",
+        "-causal-audit=true",
+        "-out",
+        "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10f/global-reference/four-pairs"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "name": "fresh-exact-replay",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "argv": [
+        "go",
+        "run",
+        "-mod=readonly",
+        "../results/libra/p08v/replay.go",
+        "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10f/global-reference/four-pairs",
+        "0",
+        "ppc",
+        "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10f/fresh-replay"
+      ],
+      "expected_exit": 0
+    }
+  ],
+  "scope_reason": "No production changes. One fresh four-GPU FIR correctness capture plus exact replay; original FIR2/4 references and existing application tests run separately. Historical cohorts and other unchanged large profiles are not rerun."
+}
