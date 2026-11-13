@@ -1,6 +1,20 @@
 # LIBRA status
 
-## Current P10I
+## Current P10J
+
+**PASS — requester evidence explained and a genuine four-GPU analysis-bank evaluation completed. No LIBRA-attributable speedup.** P10I was reviewed and checkpointed as `868a2450d3c258bea2ca9b4551359fd4e576b854` on `LIBRA`; its original dataset and unrelated user changes remain preserved.
+
+- Every one of P10I's 320 decisions precedes that CU's first eligible local vector lookup. All 1,054 later local completions reconcile, and no available valid report was lost. Three other preserved detailed pilots independently confirm 320/320. Earlier scalar traffic is outside the declared Tier-1 vector population. No counter, MMP/MMAT, estimator or PPC change is justified; Phase3 remains PARTIAL.
+- Two fixed original-ISA configurations were investigated. The selected 16-tap FIR analysis bank performs 12 useful kernels, 64 issuing CUs/GPU and 196,608 CPU-checked outputs. Four distinct unified frontend regions each have three actual GPU users. Useful frontend computation naturally supplies local evidence; there is no training-only kernel, synthetic count or future-selected placement.
+- Two demonstrated native defects are permanently repaired: writearound discard now resets directory pipeline/buffer children and includes closed ingress before ACK; migration drain distinguishes virtual instruction parents from physical descendants. Mandatory final cache/TLB invalidation, source isolation and actual physical retirement remain. Ordinary DMA retains its stronger natural-reference check; the DMA certificate stays opt-in/default OFF.
+- Four correctness pilots and 20 fresh matched repetitions use one sealed executable. Across the ten active repetitions: 200 migration proposals, 99 completed 4 KiB copies/releases and 101 safe pre-control rejections. Useful and unused speculative prefetches are both retained. Nine later unknown decisions have explicit unmonitored/superseding-current-evidence explanations. Final PPC pending/waiting counts are zero. A genuine resumed PPC action selects GPU1 for GPU4's request from source GPU3 and grants GPU4 a correct remote mapping.
+- Median complete ns: stock 384,475; visibility 85,703; global 137,831; early 168,241. Global/early are 60.824%/96.307% slower than visibility; all active samples exceed paired visibility. Early-minus-global paired differences have mixed signs. Stock's reactive-migration baseline differs from remote visibility; its gap is not prefetch speedup. Active RDMA 27,430–61,472 exceeds visibility 8,696 as global cuts disrupt substantial 16-tap cache reuse. Early mode still demonstrates real vector completions during copying.
+- Both complete suites, focused races, native clean/dirty retirement/reuse/repeat, original application/FIR2/4 checks, two exact active replays and five original-workload regressions pass. Original one-tap controls retain 62/31 copies and 28/14 useful timely prefetches for four/two GPUs. Recovery/full-aperture requirements retain expected failing BLOCKED classifications. No real repeated policy move is observed with maintenance 0.
+- Recommendation: retain current monitoring for this evidence question; the measured future native opportunity is safe page-selective pre-copy/cache protection, with existing delayed-send/dirty-victim/source-lifetime/reuse proofs. False candidates also limit usefulness; no speedup is promised. No next phase or 8-GPU work begins.
+
+[Integrated report and raw timings](10J-counter-evidence-and-workload.md) · [Compact evidence and review inventory](../../results/libra/p10j/)
+
+## Historical P10I
 
 **PASS — safe bounded DMA deduplication and a genuine 16-tap four-GPU FIR evaluation. No application speedup is demonstrated.** P10H was reviewed and checkpointed on `LIBRA` as `d8440991fc5d0d891fcf375c24b39dfed86c0fc1`; historical datasets and unrelated files remain preserved.
 

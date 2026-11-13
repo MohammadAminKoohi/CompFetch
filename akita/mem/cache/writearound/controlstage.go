@@ -36,6 +36,15 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 	if s.shouldWaitForInFlightTransactions() {
 		return false
 	}
+	if s.currFlushReq.DiscardInflight && s.currFlushReq.PauseAfterFlushing {
+		// Upstream logical operations are retained by the native CU/ROB retry
+		// path. Include their finite, producer-closed transport ingress in the
+		// discarded child population before acknowledging the cut.
+		s.flushPort(s.cache.topPort, now)
+		if !sim.DirectPortIngressIdle(s.cache.topPort) {
+			return true
+		}
+	}
 
 	rsp := cache.FlushRspBuilder{}.
 		WithSendTime(now).
@@ -63,6 +72,7 @@ func (s *controlStage) hardResetCache(now sim.VTimeInSec) {
 	}
 
 	s.directory.Reset()
+	s.cache.directoryStage.Reset()
 	s.cache.mshr.Reset()
 	s.cache.coalesceStage.Reset()
 	for _, bankStage := range s.cache.bankStages {

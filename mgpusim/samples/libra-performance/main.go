@@ -261,6 +261,7 @@ func wireBytes(n int) uint64 {
 	return uint64((n + 63) / 64 * 64)
 }
 func main() {
+	bankBranches := flag.Int("fir-bank", 0, "P10J four useful frontend FIR signals;1 peer cascade or2 distinct peer analysis filters; fixed16384")
 	dmaOrdering := flag.Bool("dma-ordering", false, "P10I cold opt-in: producer retirement, real flush ACK join and generation-bound empty-cache certificate")
 	cascade := flag.Bool("fir-cascade", false, "P10I original16-tap FIR two-stage cascade on independent1->2 and3->4 GPU pairs")
 	numGPUs := flag.Int("num-gpus", 2, "2 original profile or4 verified application/shared profiles; no8-GPU activation")
@@ -296,7 +297,7 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -304,6 +305,8 @@ func main() {
 	}
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && *quota == 0), "four-GPU profiles require full capacity and dependency-preserving admission")
+	require(*bankBranches >= 0 && *bankBranches <= 2, "invalid bank branch count")
+	require(*bankBranches == 0 || *numGPUs == 4 && !*dmaOrdering && !*cascade && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && *size == 16384 && *maintenanceNS == 0, "invalid fixed P10J bank profile")
 	require(!*cascade || *numGPUs == 4 && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 32768), "invalid fixed FIR cascade")
 	require(!*pairSubmit || *numGPUs == 4 && *shared && !*coordination && !*stageSubmit, "pair rounds require the four-GPU independent-pair profile")
 	require(!*distributedTranspose || *numGPUs == 4 && *transposeWidth != 0 && *unified && *epochVisibility, "distributed-unified requires four-GPU unified epoch-aware Transpose")
@@ -327,7 +330,7 @@ func main() {
 		*size = *transposeWidth * *transposeWidth
 	} else if *shared {
 		require((*size == 32768 || *numGPUs == 4 && *size == 65536) && *unified && *epochVisibility && !*streaming && *maintenanceNS == 0, "shared profile fixed parameters differ")
-	} else if !*cascade {
+	} else if !*cascade && *bankBranches == 0 {
 		require(!*ownerContinues && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)), "invalid pilot configuration")
 	}
 	require(*maintenanceScope == "ppc" || *maintenanceScope == "coupled", "invalid maintenance scope")
@@ -349,7 +352,7 @@ func main() {
 	input := make([]float32, *size)
 	for i := range input {
 		input[i] = float32(i%127 - 63)
-		if *partitionedFIR || *cascade {
+		if *bankBranches > 0 || *partitionedFIR || *cascade {
 			input[i] = float32(i)
 		}
 		if *convWidth != 0 {
@@ -370,7 +373,10 @@ func main() {
 	coeff := make([]float32, 16)
 	tileSize := *size
 	tiles := 1
-	if *cascade {
+	if *bankBranches > 0 {
+		sharedPlan = prepareFilterBank(d, c, input, *bankBranches)
+		in, queues, parked, launchGPU, launchOffset, maxVA = sharedPlan.Shared, sharedPlan.Queues, sharedPlan.Parked, sharedPlan.GPU, sharedPlan.Offset, sharedPlan.MaxVA
+	} else if *cascade {
 		sharedPlan = prepareCascade(d, c, input)
 		in, queues, parked, launchGPU, launchOffset, maxVA = sharedPlan.Shared, sharedPlan.Queues, sharedPlan.Parked, sharedPlan.GPU, sharedPlan.Offset, sharedPlan.MaxVA
 	} else if *transposeWidth != 0 {
@@ -486,7 +492,7 @@ func main() {
 		if *streaming {
 			visibilityConfig.MaxPages = 512
 		}
-		if *cascade || *shared || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
+		if *bankBranches > 0 || *cascade || *shared || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
 			visibilityConfig.MaxPages = 4096
 		}
 		must(p.EnableDemandVisibility(visibilityConfig))
@@ -511,7 +517,7 @@ func main() {
 	// The separately named unified Transpose stock control must use the original
 	// demand protocol, as the original shared OFF control does. Active modes still
 	// install P9J through the existing executor; no legacy active fallback.
-	if (visibility || *unified) && p.MigrationEpochs == nil && !((*cascade || *shared || *transposeWidth != 0 || *convWidth != 0) && *mode == "off") {
+	if (visibility || *unified) && p.MigrationEpochs == nil && !((*bankBranches > 0 || *cascade || *shared || *transposeWidth != 0 || *convWidth != 0) && *mode == "off") {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(*numGPUs)))
 	}
 	if *physicalQuiescence {
@@ -566,14 +572,14 @@ func main() {
 				// queues, policy state or modeled hardware capacity is enlarged.
 				maxOrigins = counterLimit
 			}
-			if *cascade || *streaming || *shared {
+			if *bankBranches > 0 || *cascade || *streaming || *shared {
 				maxOrigins = 750000
 				if *numGPUs == 4 {
 					maxOrigins = 1000000
 				}
 			}
 			actionLimit := 128 * (*numGPUs / 2)
-			if *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
+			if *bankBranches > 0 || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
 				actionLimit = vm.MaxPageActionHistory
 			}
 			executor, e = active.Attach(p, conn, active.Config{LegacyProtocol: *legacyMigration, Enabled: true, AllowMigration: *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: actionLimit, MaxObservations: maxOrigins, Audit: act.z})
@@ -712,12 +718,12 @@ func main() {
 	if *shared {
 		taps = 1
 	}
-	write(*out, "config.json", map[string]interface{}{"early_restart": *earlyRestart, "transpose_distributed_unified": *distributedTranspose, "fir_partitioned": *partitionedFIR, "convolution_width": *convWidth, "transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "physical_quiescence": p.MigrationEpochs != nil && p.MigrationEpochs.PhysicalQuiescenceEnabled(), "migration_lifecycle": p.MigrationEpochs != nil && p.MigrationEpochs.LifecycleEnabled(), "legacy_migration": *legacyMigration, "changing_handoff": *changing, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "fir_cascade": *cascade, "dma_ordering": *dmaOrdering, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
+	write(*out, "config.json", map[string]interface{}{"fir_bank_branches": *bankBranches, "early_restart": *earlyRestart, "transpose_distributed_unified": *distributedTranspose, "fir_partitioned": *partitionedFIR, "convolution_width": *convWidth, "transpose_width": *transposeWidth, "stage_submit": *stageSubmit, "physical_quiescence": p.MigrationEpochs != nil && p.MigrationEpochs.PhysicalQuiescenceEnabled(), "migration_lifecycle": p.MigrationEpochs != nil && p.MigrationEpochs.LifecycleEnabled(), "legacy_migration": *legacyMigration, "changing_handoff": *changing, "restart_overlap": *restartOverlap, "causal_audit": *causal, "counter_lookups": *counterLookups, "gpu_quota_bytes": *quota, "pcie_link_cycles": *linkCycles, "shared_coordination": *coordination, "fir_cascade": *cascade, "dma_ordering": *dmaOrdering, "shared_handoff": *shared, "owner_continues": *ownerContinues, "launch_phases": sharedPlan.Phase, "maintenance_period_ns": *maintenanceNS, "maintenance_scope": *maintenanceScope, "epoch_visibility": *epochVisibility, "mode": *mode, "length": *size, "taps": taps, "shared_regions": sharedPlan.Regions, "gpu_ids": gpuIDs, "pid": pid, "page_bytes": 4096, "serial": true, "magic_copy": false, "visibility": visibility, "epochs": p.MigrationEpochs != nil, "active": activeOn, "proxy_counts": proxy, "synthetic_hit_triggers": proxy, "remote_cost_ns": *remote, "migration_cost_ns": *migration, "unified_input": *unified, "registrations": registrations, "initial_mappings": initial})
 	population := "completed_L1_vector_TLB_hit_representatives"
 	if *counterLookups {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
 	}
-	write(*out, "workload.json", map[string]interface{}{"real_shared_kernel": *shared, "kernel_count": len(parked), "streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": population, "counter_interrupt_latency_modeled": false})
+	write(*out, "workload.json", map[string]interface{}{"fir_bank_branches": *bankBranches, "real_shared_kernel": *shared, "kernel_count": len(parked), "streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": population, "counter_interrupt_latency_modeled": false})
 	write(*out, "admission.json", map[string]interface{}{"independent_pair_rounds": *pairSubmit, "output_flush_requires_all_kernels_complete": true})
 	write(*out, "maintenance.json", map[string]interface{}{"period_ns": *maintenanceNS, "scope": *maintenanceScope, "delivery": "before actual P3 record at or after deadline", "simulated_control_latency": false, "paper_period_known": false})
 	run := func() {
@@ -752,6 +758,61 @@ func main() {
 	}
 	stageStart := 0
 	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
+	if *bankBranches > 0 {
+		frontend := filterBankReference(input, false)
+		refs := [][]float32{frontend, filterBankReference(frontend, false), filterBankReference(frontend, true)}
+		results := make([][]float32, len(parked))
+		if *bankBranches == 1 {
+			for stage := 0; stage <= *bankBranches; stage++ {
+				round := []int{stage * 4, stage*4 + 1, stage*4 + 2, stage*4 + 3}
+				runPairRound(sharedPlan, round, run)
+				for _, i := range round {
+					results[i] = make([]float32, *size)
+					d.EnqueueMemCopyD2H(queues[launchGPU[i]-1], results[i], sharedPlan.Output[i])
+					run()
+				}
+			}
+		} else {
+			// Unique immutable outputs allow final verification. All original uploads
+			// are cold, before any kernel. Branches reuse frontends on DISTINCT GPUs;
+			// no artificial inter-kernel cache flush or training kernel is introduced.
+			for i := 0; i < 4; i++ {
+				for _, cmd := range parked[i] {
+					queues[launchGPU[i]-1].Enqueue(cmd)
+				}
+			}
+			run()
+			for _, q := range queues {
+				require(q.NumCommand() == 0, "bank frontend pending")
+			}
+			for i := 4; i < len(parked); i++ {
+				for _, cmd := range parked[i] {
+					queues[launchGPU[i]-1].Enqueue(cmd)
+				}
+			}
+			run()
+			for _, q := range queues {
+				require(q.NumCommand() == 0, "bank analysis pending")
+			}
+			for i := range parked {
+				results[i] = make([]float32, *size)
+				d.EnqueueMemCopyD2H(queues[launchGPU[i]-1], results[i], sharedPlan.Output[i])
+				run()
+			}
+		}
+
+		for i, values := range results {
+			for j, v := range values {
+				expected := refs[i/4][j]
+				require(v == expected, fmt.Sprintf("bank stage%d GPU%d[%d] expected%g got%g", i/4, launchGPU[i], j, expected, v))
+				var b [4]byte
+				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+				sharedHash.Write(b[:])
+				verifiedFloats++
+				verifiedByGPU[launchGPU[i]]++
+			}
+		}
+	}
 	if *cascade {
 		refs := [][]float32{cascadeReference(input), nil}
 		refs[1] = cascadeReference(refs[0])
@@ -793,7 +854,7 @@ func main() {
 		}
 	}
 	for i, cmds := range parked {
-		if *pairSubmit || *cascade {
+		if *bankBranches > 0 || *pairSubmit || *cascade {
 			break
 		}
 		q := queues[launchGPU[i]-1]
@@ -955,7 +1016,7 @@ func main() {
 		}
 	}
 	for i, q := range queues {
-		if *cascade || *partitionedFIR || *shared || *transposeWidth != 0 || *convWidth != 0 {
+		if *bankBranches > 0 || *cascade || *partitionedFIR || *shared || *transposeWidth != 0 || *convWidth != 0 {
 			continue
 		}
 		result := make([]float32, *size)
@@ -981,6 +1042,10 @@ func main() {
 		}
 		hashes = append(hashes, fmt.Sprintf("%x", sha256.Sum256(buf)))
 		verifiedByGPU[i+1] = len(result)
+	}
+	if *bankBranches > 0 {
+		hashes = append(hashes, fmt.Sprintf("%x", sharedHash.Sum(nil)))
+		require(verifiedFloats == len(parked)**size, "missing bank verification")
 	}
 	if *cascade {
 		hashes = append(hashes, fmt.Sprintf("%x", sharedHash.Sum(nil)))
@@ -1145,7 +1210,7 @@ func main() {
 	}
 	m.Requests = nil
 	lastKernel := m.Kernels[len(m.Kernels)-1]
-	report := map[string]interface{}{"fir_cascade": *cascade, "dma_ordering": *dmaOrdering, "dma_ordering_stats": d.DMAOrderingStats(), "transpose_distributed_unified": *distributedTranspose, "fir_partitioned": *partitionedFIR, "convolution_width": *convWidth, "transpose_width": *transposeWidth, "verified_transpose_values": func() int {
+	report := map[string]interface{}{"fir_bank_branches": *bankBranches, "fir_cascade": *cascade, "dma_ordering": *dmaOrdering, "dma_ordering_stats": d.DMAOrderingStats(), "transpose_distributed_unified": *distributedTranspose, "fir_partitioned": *partitionedFIR, "convolution_width": *convWidth, "transpose_width": *transposeWidth, "verified_transpose_values": func() int {
 		if *transposeWidth != 0 {
 			return *size
 		}
@@ -1194,7 +1259,7 @@ func main() {
 		for _, region := range sharedPlan.Regions {
 			for va := uint64(region.Address); va < uint64(region.Address)+region.Bytes; va += 4096 {
 				page, b, ok := d.InspectBinding(pid, va)
-				require(ok && page.Valid && !page.IsMigrating && region.allowsOwner(page.DeviceID), "shared page escaped its producer/consumer pair")
+				require(ok && page.Valid && !page.IsMigrating && (region.allowsOwner(page.DeviceID) || *bankBranches > 0 && page.DeviceID >= 1 && page.DeviceID <= 4), "shared page escaped its producer/consumer pair")
 				require(!physical[page.PAddr], "final shared allocations alias a physical frame")
 				physical[page.PAddr] = true
 				var old vm.MappingIdentity

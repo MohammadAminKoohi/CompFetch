@@ -14,7 +14,7 @@ func (p *Platform) EnableDMAOrdering() error {
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok || p.Engine.CurrentTime() != 0 {
 		return fmt.Errorf("DMA ordering requires cold serial setup")
 	}
-	physical, e := p.physicalIdleCheck()
+	physical, e := p.physicalIdleCheck(true)
 	if e != nil {
 		return e
 	}

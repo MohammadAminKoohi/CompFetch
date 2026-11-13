@@ -14,7 +14,7 @@ func (p *Platform) EnablePhysicalQuiescence() error {
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok || p.MigrationEpochs == nil {
 		return fmt.Errorf("physical quiescence requires serial native epochs")
 	}
-	idle, e := p.physicalIdleCheck()
+	idle, e := p.physicalIdleCheck(false)
 	if e != nil {
 		return e
 	}
@@ -27,8 +27,14 @@ func (p *Platform) EnablePhysicalQuiescence() error {
 	return nil
 }
 
-// physicalIdleCheck reuses the transport-inclusive native lifetime query.
-func (p *Platform) physicalIdleCheck() (func() bool, error) {
+// Physical migration drains descendants below the AT. R9's instruction cache
+// is VIRTUAL, upstream of that AT: a cancelled translation may leave a virtual
+// parent waiting until the mandatory final discard/invalidation and CU retry.
+// Waiting for that parent here deadlocks before the final flush. Ordinary DMA
+// has no CU shadow/retry cut, so it still requires virtual parents to retire.
+// AT physical requests, their transports, physical caches and memory remain
+// included in both queries. Final cache/TLB ACKs and isolation are unchanged.
+func (p *Platform) physicalIdleCheck(includeVirtualInstruction bool) (func() bool, error) {
 	var checks []func() bool
 	bind := func(c interface{}) error {
 		q, ok := c.(interface{ PhysicalIdle() bool })
@@ -39,7 +45,11 @@ func (p *Platform) physicalIdleCheck() (func() bool, error) {
 		return nil
 	}
 	for _, g := range p.GPUs {
-		for _, group := range [][]TraceableComponent{g.L1VCaches, g.L1SCaches, g.L1ICaches, g.L2Caches, g.MemControllers} {
+		groups := [][]TraceableComponent{g.L1VCaches, g.L1SCaches, g.L2Caches, g.MemControllers}
+		if includeVirtualInstruction {
+			groups = append(groups, g.L1ICaches)
+		}
+		for _, group := range groups {
 			for _, c := range group {
 				if e := bind(c); e != nil {
 					return nil, e

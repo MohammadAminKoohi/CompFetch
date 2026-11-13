@@ -45,6 +45,7 @@ var _ = Describe("Control Stage", func() {
 		}
 		cache.TickingComponent = sim.NewTickingComponent(
 			"Cache", nil, 1, cache)
+		NewBuilder().buildDirStage(cache)
 
 		s = &controlStage{
 			ctrlPort:     ctrlPort,
@@ -80,6 +81,11 @@ var _ = Describe("Control Stage", func() {
 	})
 
 	It("should reset directory", func() {
+		// The discard ACK now includes real, producer-closed input transport.
+		engine := sim.NewSerialEngine()
+		cache.topPort = sim.NewLimitNumMsgPort(nil, 4, "Input")
+		conn := sim.NewDirectConnection("InputLink", engine, sim.GHz)
+		conn.PlugIn(cache.topPort, 4)
 		flushReq := cache2.FlushReqBuilder{}.
 			InvalidateAllCacheLines().
 			DiscardInflight().
@@ -90,7 +96,6 @@ var _ = Describe("Control Stage", func() {
 			Expect(rsp.RspTo).To(Equal(flushReq.ID))
 		})
 
-		topPort.EXPECT().Peek().Return(nil)
 		bottomPort.EXPECT().Peek().Return(nil)
 		inBuf.EXPECT().Pop()
 		directory.EXPECT().Reset()

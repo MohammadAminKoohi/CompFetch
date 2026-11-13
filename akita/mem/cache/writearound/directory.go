@@ -23,6 +23,14 @@ type directory struct {
 	buf      sim.Buffer
 }
 
+// Reset retires directory children together with their discarded parent
+// transactions. Otherwise restart can recreate an MSHR whose response no
+// longer has a live post-coalescing transaction to complete.
+func (d *directory) Reset() {
+	d.pipeline.Clear()
+	d.buf.Clear()
+}
+
 func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 	for i := 0; i < d.cache.numReqPerCycle; i++ {
 		if !d.pipeline.CanAccept() {
