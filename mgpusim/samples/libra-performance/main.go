@@ -50,6 +50,7 @@ func require(b bool, s string) {
 }
 
 type request struct {
+	CU                string
 	Write             bool
 	OwnerAtCompletion uint64
 	StartNS           float64
@@ -109,7 +110,7 @@ func watch(p *runner.Platform, pid vm.PID) *metrics {
 							page, _, found := p.Driver.InspectBinding(q.GetPID(), q.GetAddress()/4096*4096)
 							require(found, "CU request has no native mapping")
 							_, isWrite := q.(*mem.WriteReq)
-							m.Requests[q.Meta().ID] = &request{Write: isWrite, Owner: page.DeviceID, StartNS: now(), GPU: gpu, VA: q.GetAddress(), Bytes: q.GetByteSize(), Path: kind}
+							m.Requests[q.Meta().ID] = &request{CU: u.Name(), Write: isWrite, Owner: page.DeviceID, StartNS: now(), GPU: gpu, VA: q.GetAddress(), Bytes: q.GetByteSize(), Path: kind}
 							oldID := mem.RetryOf(q)
 							if oldID == "" {
 								oldID = lastSend[q]
@@ -269,10 +270,12 @@ func main() {
 	distributedTranspose := flag.Bool("transpose-distributed-unified", false, "P10C fresh balanced contiguous unified page blocks across four GPUs; requires unified Transpose")
 	transposeWidth := flag.Int("transpose-width", 0, "original AMD APP SDK Matrix Transpose, width128/256/512; four GPUs require256+;0 retains FIR")
 	stageSubmit := flag.Bool("stage-submit", false, "P9B separate controlled experiment: FIFO kernel/output copies, RunChecked at each original phase boundary; default OFF")
+	pairSubmit := flag.Bool("pair-rounds", false, "P10H opt-in independent-pair kernel rounds; verify both outputs after both kernels finish; default OFF")
 	physicalQuiescence := flag.Bool("physical-quiescence", false, "P9I global producer closure and physical drain; default OFF; source retained")
 	earlyRestart := flag.Bool("early-restart", false, "P10G opt-in certified global cut, fenced A, early restart and real copy/computation overlap")
 	restartOverlap := flag.Bool("restart-overlap", false, "P9B post-copy GPU/RDMA restart overlap; all barriers retained; default OFF")
 	causal := flag.Bool("causal-audit", false, "P9A bounded read-only control timing audit; disabled by default")
+	memoryProfile := flag.Bool("memory-profile", false, "P10H read-only accepted DRAM/remote service histograms; default OFF")
 	counterLookups := flag.Bool("counter-lookups", false, "P8V opt-in completed local L1 hit/miss/merge lookup evidence; default retains hit-only")
 	mode := flag.String("mode", "off", "off, trace, shadow, visibility, native, proxy-shadow, proxy-pte, count-shadow, count-pte, counter-disabled, prediction-disabled")
 	shared := flag.Bool("shared-handoff", false, "P8U fixed real shared unified-page kernel profile")
@@ -291,14 +294,15 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
 	require(allowed[*mode] && *out != "", "invalid mode/output")
-	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && *quota == 0 && *linkCycles == 0), "four-GPU profiles require original hardware and dependency-preserving admission")
+	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && *quota == 0), "four-GPU profiles require full capacity and dependency-preserving admission")
+	require(!*pairSubmit || *numGPUs == 4 && *shared && !*coordination && !*stageSubmit, "pair rounds require the four-GPU independent-pair profile")
 	require(!*distributedTranspose || *numGPUs == 4 && *transposeWidth != 0 && *unified && *epochVisibility, "distributed-unified requires four-GPU unified epoch-aware Transpose")
 	require(!*partitionedFIR || *numGPUs == 4 && !*shared && !*streaming && !*unified && *transposeWidth == 0 && *convWidth == 0 && *size%1024 == 0, "invalid original partitioned FIR profile")
 	require(!*changing || *coordination, "changing profile requires four-GPU shared coordination")
@@ -334,6 +338,7 @@ func main() {
 	c := d.Init()
 	pid := c.ProcessID()
 	m := watch(p, pid)
+	services := attachMemoryProfile(p, *memoryProfile)
 	controlAudit := attachCausalAudit(p, *causal, *out)
 	input := make([]float32, *size)
 	for i := range input {
@@ -704,6 +709,7 @@ func main() {
 		population = "completed_local_L1_vector_TLB_hit_miss_merge_roots_v1"
 	}
 	write(*out, "workload.json", map[string]interface{}{"real_shared_kernel": *shared, "kernel_count": len(parked), "streaming": *streaming, "tiles_per_gpu": tiles, "tile_floats": tileSize, "count_enabled": countOn, "counter_population": population, "counter_interrupt_latency_modeled": false})
+	write(*out, "admission.json", map[string]interface{}{"independent_pair_rounds": *pairSubmit, "output_flush_requires_all_kernels_complete": true})
 	write(*out, "maintenance.json", map[string]interface{}{"period_ns": *maintenanceNS, "scope": *maintenanceScope, "delivery": "before actual P3 record at or after deadline", "simulated_control_latency": false, "paper_period_known": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
@@ -737,7 +743,26 @@ func main() {
 	}
 	stageStart := 0
 	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
+	if *pairSubmit {
+		// Keep original command/data identities and original hash order. Only
+		// kernels on disjoint pairs overlap; every D2H/global flush runs idle.
+		results := make([][]float32, len(parked))
+		for _, round := range pairRounds(sharedPlan) {
+			runPairRound(sharedPlan, round, run)
+			for _, i := range round {
+				results[i] = make([]float32, 1024)
+				d.EnqueueMemCopyD2H(queues[launchGPU[i]-1], results[i], sharedPlan.Output[i])
+				run()
+			}
+		}
+		for i, values := range results {
+			verifyShared(i, values)
+		}
+	}
 	for i, cmds := range parked {
+		if *pairSubmit {
+			break
+		}
 		q := queues[launchGPU[i]-1]
 		for _, cmd := range cmds {
 			q.Enqueue(cmd)
@@ -1214,6 +1239,13 @@ func main() {
 	}
 	if controlAudit != nil {
 		report["causal_audit"] = controlAudit.finish()
+	}
+	if services != nil {
+		for _, s := range services {
+			s.update(float64(p.Engine.CurrentTime()) * 1e9)
+			require(len(s.Pending) == 0, "unfinished profiled physical requests")
+		}
+		write(*out, "memory-profile.json", services)
 	}
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")

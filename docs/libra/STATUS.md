@@ -1,6 +1,58 @@
 # LIBRA status
 
-## Current P10G
+## Current P10H
+
+**PASS — causal performance/fidelity audit and safe independent-pair admission.**
+P10G was independently verified and checkpointed on LIBRA as
+`30e1e7b8df078b9eb7ca1a46612793d8b1d20cef`. Its sealed dataset is preserved.
+
+- The opt-in `-pair-rounds` profile completes both original argument uploads
+  before concurrent independent kernels, and completes both kernels before any
+  original output copy/global cache flush. A real warm-start failing test caught
+  four outstanding flushes; the corrected path passes native/CPU/race checks.
+  All 576 kernels, 589,824 checked floats, useful vector requests and cold native
+  placement match. Original serial admission remains default and available.
+- Eight pilots and 26 new measurements use one frozen executable. Five-trial
+  median times: serial visibility **3,676,551 ns**, serial early LIBRA
+  **3,844,481 ns**, paired visibility **2,130,815 ns**, paired early LIBRA
+  **2,377,053 ns**. Admission reduces active runtime 38.170%, but improves its
+  baseline more: LIBRA remains **4.568%** slower than visibility serially and
+  **11.556%** slower in paired admission. No net prefetch speedup is claimed.
+- Serial early keeps 62 copies/releases, 28/28 useful timely speculative copies,
+  43.75% coverage and 512 RDMA requests versus 16,384. Paired execution has 63
+  copies/releases and 29/29 useful timely prefetches (45.3125% coverage), with
+  2,432 RDMA requests. The extra VPN55 action has valid different owner-monitor
+  provenance; original counts, costs and policy were not changed. No real
+  repeated policy move occurs. PTE accuracy is N/A (0/0).
+- Global pre-copy synchronization, serialized native actions, small four-CU
+  kernels and repeated host DMA/cache-flush service explain the performance gap.
+  Early mode still requires receiver readiness before copying. Exact stage
+  unions, critical-path partitions and real CU completions during copies are
+  preserved; overlapping intervals are not added as workload slowdown.
+- One fixed-policy hardware contrast uses the existing native four-cycle link
+  profile, calibrated with real four-GPU RDMA and PMC data. Three exploratory
+  repetitions per changed case increase actual service time; neither half
+  effective bandwidth nor a favorable speedup is claimed. No DRAM or capacity
+  change was justified by measured queue pressure or the tiny memory footprint.
+- The 14-component fidelity audit keeps **Phase3 PARTIAL**: shared MMU/page
+  table, two TLB levels, Tier-1 visibility and untimed counter/CPU callbacks do
+  not reproduce the paper's private GMMUs, L3 and fault/interrupt hardware.
+  Counter saturation loss is zero here. All 129 primary candidates are
+  categorized; selected-copy accuracy is a different population. Conventional
+  recall remains undefined without a prediction horizon/FN contract.
+- Both full suites pass (Akita29 and MGPUSim34 tested packages), as do affected
+  races, original applications/FIR2/4, retirement/reuse/repeat and four exact
+  global/early/paired/finite-link replay comparisons. Recovery and full-aperture
+  routing retain expected failing capability requirements. Native safety and
+  MMP/MMAT/estimator/PPC production code are unchanged.
+- Next priorities: a more representative original four-GPU workload with more
+  useful work per launch; lossless selective pre-copy synchronization; then
+  translation/fault and control-timing fidelity. No next phase started.
+
+[Integrated report, raw timings and source-level findings](10H-performance-and-fidelity-investigation.md)
+· [Compact evidence and review inventory](../../results/libra/p10h/)
+
+## Historical P10G
 
 **PASS — safe global cut, source-page isolation and genuine early-restart
 copy/computation overlap.** P10F was reviewed and checkpointed as

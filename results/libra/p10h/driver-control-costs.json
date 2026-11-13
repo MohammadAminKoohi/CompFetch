@@ -1,0 +1,1650 @@
+{
+  "1-early": {
+    "FlushReq": {
+      "count": 9204,
+      "interval_union_ns": 1630814.000000001,
+      "latency_ns": {
+        "max": 716.0,
+        "median": 703.0,
+        "min": 701.9999999997672
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25867.0,
+          "end_ns": 26570.0,
+          "gpu": 2,
+          "request_id": "440985",
+          "response_id": "445962"
+        },
+        {
+          "begin_ns": 25868.0,
+          "end_ns": 26571.0,
+          "gpu": 3,
+          "request_id": "440986",
+          "response_id": "445970"
+        },
+        {
+          "begin_ns": 25869.0,
+          "end_ns": 26572.0,
+          "gpu": 4,
+          "request_id": "440987",
+          "response_id": "445993"
+        },
+        {
+          "begin_ns": 25866.0,
+          "end_ns": 26581.0,
+          "gpu": 1,
+          "request_id": "440984",
+          "response_id": "446124"
+        },
+        {
+          "begin_ns": 26737.0,
+          "end_ns": 27440.0,
+          "gpu": 1,
+          "request_id": "448748",
+          "response_id": "452159"
+        },
+        {
+          "begin_ns": 26738.0,
+          "end_ns": 27441.0,
+          "gpu": 2,
+          "request_id": "448749",
+          "response_id": "452168"
+        },
+        {
+          "begin_ns": 26739.0,
+          "end_ns": 27442.0,
+          "gpu": 3,
+          "request_id": "448750",
+          "response_id": "452182"
+        },
+        {
+          "begin_ns": 26740.0,
+          "end_ns": 27443.0,
+          "gpu": 4,
+          "request_id": "448751",
+          "response_id": "452204"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 498212.00000000023,
+      "latency_ns": {
+        "max": 867.0,
+        "median": 865.0,
+        "min": 862.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25871.0,
+          "end_ns": 26734.0,
+          "gpu": 1,
+          "request_id": "440988",
+          "response_id": "448238"
+        },
+        {
+          "begin_ns": 33097.0,
+          "end_ns": 33960.0,
+          "gpu": 1,
+          "request_id": "476842",
+          "response_id": "484092"
+        },
+        {
+          "begin_ns": 40323.0,
+          "end_ns": 41186.0,
+          "gpu": 1,
+          "request_id": "512696",
+          "response_id": "519946"
+        },
+        {
+          "begin_ns": 47549.0,
+          "end_ns": 48412.0,
+          "gpu": 1,
+          "request_id": "548550",
+          "response_id": "555800"
+        },
+        {
+          "begin_ns": 54775.0,
+          "end_ns": 55638.0,
+          "gpu": 1,
+          "request_id": "584404",
+          "response_id": "591654"
+        },
+        {
+          "begin_ns": 62001.00000000001,
+          "end_ns": 62864.0,
+          "gpu": 1,
+          "request_id": "620258",
+          "response_id": "627508"
+        },
+        {
+          "begin_ns": 69227.0,
+          "end_ns": 70090.0,
+          "gpu": 1,
+          "request_id": "656157",
+          "response_id": "663407"
+        },
+        {
+          "begin_ns": 76453.0,
+          "end_ns": 77316.0,
+          "gpu": 1,
+          "request_id": "692011",
+          "response_id": "699261"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 1336451.0000000014,
+      "latency_ns": {
+        "max": 5371.0,
+        "median": 744.0,
+        "min": 631.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 746.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "7034"
+        },
+        {
+          "begin_ns": 91.0,
+          "end_ns": 836.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "9409"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 898.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11049"
+        },
+        {
+          "begin_ns": 94.0,
+          "end_ns": 987.9999999999999,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "13513"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1050.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15217"
+        },
+        {
+          "begin_ns": 97.0,
+          "end_ns": 1140.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "17688"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1202.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19393"
+        },
+        {
+          "begin_ns": 100.0,
+          "end_ns": 1292.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "21864"
+        }
+      ]
+    }
+  },
+  "1-global": {
+    "FlushReq": {
+      "count": 9204,
+      "interval_union_ns": 1630816.0,
+      "latency_ns": {
+        "max": 716.0000000001164,
+        "median": 703.0,
+        "min": 701.9999999997672
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25867.0,
+          "end_ns": 26570.0,
+          "gpu": 2,
+          "request_id": "440985",
+          "response_id": "445962"
+        },
+        {
+          "begin_ns": 25868.0,
+          "end_ns": 26571.0,
+          "gpu": 3,
+          "request_id": "440986",
+          "response_id": "445970"
+        },
+        {
+          "begin_ns": 25869.0,
+          "end_ns": 26572.0,
+          "gpu": 4,
+          "request_id": "440987",
+          "response_id": "445993"
+        },
+        {
+          "begin_ns": 25866.0,
+          "end_ns": 26581.0,
+          "gpu": 1,
+          "request_id": "440984",
+          "response_id": "446124"
+        },
+        {
+          "begin_ns": 26737.0,
+          "end_ns": 27440.0,
+          "gpu": 1,
+          "request_id": "448748",
+          "response_id": "452159"
+        },
+        {
+          "begin_ns": 26738.0,
+          "end_ns": 27441.0,
+          "gpu": 2,
+          "request_id": "448749",
+          "response_id": "452168"
+        },
+        {
+          "begin_ns": 26739.0,
+          "end_ns": 27442.0,
+          "gpu": 3,
+          "request_id": "448750",
+          "response_id": "452182"
+        },
+        {
+          "begin_ns": 26740.0,
+          "end_ns": 27443.0,
+          "gpu": 4,
+          "request_id": "448751",
+          "response_id": "452204"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 498214.00000000035,
+      "latency_ns": {
+        "max": 867.0,
+        "median": 865.0,
+        "min": 862.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25871.0,
+          "end_ns": 26734.0,
+          "gpu": 1,
+          "request_id": "440988",
+          "response_id": "448238"
+        },
+        {
+          "begin_ns": 33097.0,
+          "end_ns": 33960.0,
+          "gpu": 1,
+          "request_id": "476842",
+          "response_id": "484092"
+        },
+        {
+          "begin_ns": 40323.0,
+          "end_ns": 41186.0,
+          "gpu": 1,
+          "request_id": "512696",
+          "response_id": "519946"
+        },
+        {
+          "begin_ns": 47549.0,
+          "end_ns": 48412.0,
+          "gpu": 1,
+          "request_id": "548550",
+          "response_id": "555800"
+        },
+        {
+          "begin_ns": 54775.0,
+          "end_ns": 55638.0,
+          "gpu": 1,
+          "request_id": "584404",
+          "response_id": "591654"
+        },
+        {
+          "begin_ns": 62001.00000000001,
+          "end_ns": 62864.0,
+          "gpu": 1,
+          "request_id": "620258",
+          "response_id": "627508"
+        },
+        {
+          "begin_ns": 69227.0,
+          "end_ns": 70090.0,
+          "gpu": 1,
+          "request_id": "656157",
+          "response_id": "663407"
+        },
+        {
+          "begin_ns": 76453.0,
+          "end_ns": 77316.0,
+          "gpu": 1,
+          "request_id": "692011",
+          "response_id": "699261"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 1336450.999999999,
+      "latency_ns": {
+        "max": 5371.0,
+        "median": 744.0,
+        "min": 631.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 746.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "7034"
+        },
+        {
+          "begin_ns": 91.0,
+          "end_ns": 836.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "9409"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 898.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11049"
+        },
+        {
+          "begin_ns": 94.0,
+          "end_ns": 987.9999999999999,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "13513"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1050.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15217"
+        },
+        {
+          "begin_ns": 97.0,
+          "end_ns": 1140.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "17688"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1202.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19393"
+        },
+        {
+          "begin_ns": 100.0,
+          "end_ns": 1292.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "21864"
+        }
+      ]
+    }
+  },
+  "1-link4-early": {
+    "FlushReq": {
+      "count": 9204,
+      "interval_union_ns": 1719199.9999999998,
+      "latency_ns": {
+        "max": 755.0000000009313,
+        "median": 739.0,
+        "min": 732.9999999990687
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 26388.0,
+          "end_ns": 27124.0,
+          "gpu": 2,
+          "request_id": "446746",
+          "response_id": "451822"
+        },
+        {
+          "begin_ns": 26389.0,
+          "end_ns": 27128.0,
+          "gpu": 3,
+          "request_id": "446747",
+          "response_id": "451881"
+        },
+        {
+          "begin_ns": 26387.0,
+          "end_ns": 27132.0,
+          "gpu": 1,
+          "request_id": "446745",
+          "response_id": "451948"
+        },
+        {
+          "begin_ns": 26390.0,
+          "end_ns": 27136.0,
+          "gpu": 4,
+          "request_id": "446748",
+          "response_id": "451946"
+        },
+        {
+          "begin_ns": 27288.0,
+          "end_ns": 28021.0,
+          "gpu": 1,
+          "request_id": "454667",
+          "response_id": "458127"
+        },
+        {
+          "begin_ns": 27289.0,
+          "end_ns": 28025.0,
+          "gpu": 2,
+          "request_id": "454668",
+          "response_id": "458178"
+        },
+        {
+          "begin_ns": 27290.0,
+          "end_ns": 28029.0,
+          "gpu": 3,
+          "request_id": "454669",
+          "response_id": "458229"
+        },
+        {
+          "begin_ns": 27291.0,
+          "end_ns": 28033.0,
+          "gpu": 4,
+          "request_id": "454670",
+          "response_id": "458287"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 519195.0000000011,
+      "latency_ns": {
+        "max": 906.0000000004657,
+        "median": 899.5,
+        "min": 892.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 26392.0,
+          "end_ns": 27285.0,
+          "gpu": 1,
+          "request_id": "446749",
+          "response_id": "454100"
+        },
+        {
+          "begin_ns": 33888.0,
+          "end_ns": 34781.0,
+          "gpu": 1,
+          "request_id": "483447",
+          "response_id": "490798"
+        },
+        {
+          "begin_ns": 41384.0,
+          "end_ns": 42277.0,
+          "gpu": 1,
+          "request_id": "520145",
+          "response_id": "527496"
+        },
+        {
+          "begin_ns": 48880.0,
+          "end_ns": 49773.0,
+          "gpu": 1,
+          "request_id": "556843",
+          "response_id": "564194"
+        },
+        {
+          "begin_ns": 56376.0,
+          "end_ns": 57269.0,
+          "gpu": 1,
+          "request_id": "593586",
+          "response_id": "600937"
+        },
+        {
+          "begin_ns": 63872.0,
+          "end_ns": 64764.99999999999,
+          "gpu": 1,
+          "request_id": "630284",
+          "response_id": "637635"
+        },
+        {
+          "begin_ns": 71368.0,
+          "end_ns": 72261.0,
+          "gpu": 1,
+          "request_id": "667017",
+          "response_id": "674368"
+        },
+        {
+          "begin_ns": 78864.0,
+          "end_ns": 79757.0,
+          "gpu": 1,
+          "request_id": "703715",
+          "response_id": "711066"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 1396826.0000000002,
+      "latency_ns": {
+        "max": 5427.0,
+        "median": 782.0,
+        "min": 661.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 777.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "6888"
+        },
+        {
+          "begin_ns": 80.0,
+          "end_ns": 905.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "10579"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 929.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11198"
+        },
+        {
+          "begin_ns": 83.0,
+          "end_ns": 1057.0,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "14724"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1081.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15378"
+        },
+        {
+          "begin_ns": 86.0,
+          "end_ns": 1209.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "18922"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1233.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19584"
+        },
+        {
+          "begin_ns": 89.0,
+          "end_ns": 1361.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "23127"
+        }
+      ]
+    }
+  },
+  "1-link4-visibility": {
+    "FlushReq": {
+      "count": 9204,
+      "interval_union_ns": 1719170.9999999986,
+      "latency_ns": {
+        "max": 755.0,
+        "median": 739.0,
+        "min": 732.9999999995343
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 26388.0,
+          "end_ns": 27124.0,
+          "gpu": 2,
+          "request_id": "446746",
+          "response_id": "451822"
+        },
+        {
+          "begin_ns": 26389.0,
+          "end_ns": 27128.0,
+          "gpu": 3,
+          "request_id": "446747",
+          "response_id": "451881"
+        },
+        {
+          "begin_ns": 26387.0,
+          "end_ns": 27132.0,
+          "gpu": 1,
+          "request_id": "446745",
+          "response_id": "451948"
+        },
+        {
+          "begin_ns": 26390.0,
+          "end_ns": 27136.0,
+          "gpu": 4,
+          "request_id": "446748",
+          "response_id": "451946"
+        },
+        {
+          "begin_ns": 27288.0,
+          "end_ns": 28021.0,
+          "gpu": 1,
+          "request_id": "454667",
+          "response_id": "458127"
+        },
+        {
+          "begin_ns": 27289.0,
+          "end_ns": 28025.0,
+          "gpu": 2,
+          "request_id": "454668",
+          "response_id": "458178"
+        },
+        {
+          "begin_ns": 27290.0,
+          "end_ns": 28029.0,
+          "gpu": 3,
+          "request_id": "454669",
+          "response_id": "458229"
+        },
+        {
+          "begin_ns": 27291.0,
+          "end_ns": 28033.0,
+          "gpu": 4,
+          "request_id": "454670",
+          "response_id": "458287"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 519165.9999999997,
+      "latency_ns": {
+        "max": 906.0000000004657,
+        "median": 899.4999999999418,
+        "min": 892.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 26392.0,
+          "end_ns": 27285.0,
+          "gpu": 1,
+          "request_id": "446749",
+          "response_id": "454100"
+        },
+        {
+          "begin_ns": 33888.0,
+          "end_ns": 34781.0,
+          "gpu": 1,
+          "request_id": "483447",
+          "response_id": "490798"
+        },
+        {
+          "begin_ns": 41384.0,
+          "end_ns": 42277.0,
+          "gpu": 1,
+          "request_id": "520145",
+          "response_id": "527496"
+        },
+        {
+          "begin_ns": 48880.0,
+          "end_ns": 49773.0,
+          "gpu": 1,
+          "request_id": "556843",
+          "response_id": "564194"
+        },
+        {
+          "begin_ns": 56376.0,
+          "end_ns": 57269.0,
+          "gpu": 1,
+          "request_id": "593586",
+          "response_id": "600937"
+        },
+        {
+          "begin_ns": 63872.0,
+          "end_ns": 64764.99999999999,
+          "gpu": 1,
+          "request_id": "630284",
+          "response_id": "637635"
+        },
+        {
+          "begin_ns": 71368.0,
+          "end_ns": 72261.0,
+          "gpu": 1,
+          "request_id": "667017",
+          "response_id": "674368"
+        },
+        {
+          "begin_ns": 78864.0,
+          "end_ns": 79757.0,
+          "gpu": 1,
+          "request_id": "703715",
+          "response_id": "711066"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 1396826.0000000002,
+      "latency_ns": {
+        "max": 5427.0,
+        "median": 782.0,
+        "min": 661.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 777.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "6888"
+        },
+        {
+          "begin_ns": 80.0,
+          "end_ns": 905.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "10579"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 929.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11198"
+        },
+        {
+          "begin_ns": 83.0,
+          "end_ns": 1057.0,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "14724"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1081.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15378"
+        },
+        {
+          "begin_ns": 86.0,
+          "end_ns": 1209.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "18922"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1233.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19584"
+        },
+        {
+          "begin_ns": 89.0,
+          "end_ns": 1361.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "23127"
+        }
+      ]
+    }
+  },
+  "1-round-early": {
+    "FlushReq": {
+      "count": 9192,
+      "interval_union_ns": 1095685.0,
+      "latency_ns": {
+        "max": 812.0000000000582,
+        "median": 703.0,
+        "min": 701.9999999997672
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25870.0,
+          "end_ns": 26573.0,
+          "gpu": 2,
+          "request_id": "456091",
+          "response_id": "462596"
+        },
+        {
+          "begin_ns": 25872.0,
+          "end_ns": 26575.0,
+          "gpu": 4,
+          "request_id": "456093",
+          "response_id": "462623"
+        },
+        {
+          "begin_ns": 25869.0,
+          "end_ns": 26585.0,
+          "gpu": 1,
+          "request_id": "456090",
+          "response_id": "462860"
+        },
+        {
+          "begin_ns": 25871.0,
+          "end_ns": 26586.0,
+          "gpu": 3,
+          "request_id": "456092",
+          "response_id": "462909"
+        },
+        {
+          "begin_ns": 26741.0,
+          "end_ns": 27444.0,
+          "gpu": 1,
+          "request_id": "465587",
+          "response_id": "468995"
+        },
+        {
+          "begin_ns": 26742.0,
+          "end_ns": 27445.0,
+          "gpu": 2,
+          "request_id": "465588",
+          "response_id": "469004"
+        },
+        {
+          "begin_ns": 26743.0,
+          "end_ns": 27446.0,
+          "gpu": 3,
+          "request_id": "465589",
+          "response_id": "469015"
+        },
+        {
+          "begin_ns": 26744.0,
+          "end_ns": 27447.0,
+          "gpu": 4,
+          "request_id": "465590",
+          "response_id": "469029"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 494731.99999999965,
+      "latency_ns": {
+        "max": 865.0000000002328,
+        "median": 854.0,
+        "min": 851.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25874.0,
+          "end_ns": 26738.0,
+          "gpu": 1,
+          "request_id": "456094",
+          "response_id": "465069"
+        },
+        {
+          "begin_ns": 26746.0,
+          "end_ns": 27598.0,
+          "gpu": 3,
+          "request_id": "465591",
+          "response_id": "471105"
+        },
+        {
+          "begin_ns": 34094.0,
+          "end_ns": 34958.0,
+          "gpu": 1,
+          "request_id": "524626",
+          "response_id": "533601"
+        },
+        {
+          "begin_ns": 34966.0,
+          "end_ns": 35818.0,
+          "gpu": 3,
+          "request_id": "534123",
+          "response_id": "539637"
+        },
+        {
+          "begin_ns": 42314.0,
+          "end_ns": 43178.0,
+          "gpu": 1,
+          "request_id": "593158",
+          "response_id": "602133"
+        },
+        {
+          "begin_ns": 43186.0,
+          "end_ns": 44038.0,
+          "gpu": 3,
+          "request_id": "602655",
+          "response_id": "608169"
+        },
+        {
+          "begin_ns": 50534.0,
+          "end_ns": 51398.0,
+          "gpu": 1,
+          "request_id": "661690",
+          "response_id": "670665"
+        },
+        {
+          "begin_ns": 51406.0,
+          "end_ns": 52258.0,
+          "gpu": 3,
+          "request_id": "671187",
+          "response_id": "676701"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 718389.0000000001,
+      "latency_ns": {
+        "max": 5371.0,
+        "median": 743.0,
+        "min": 629.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 746.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "7034"
+        },
+        {
+          "begin_ns": 91.0,
+          "end_ns": 836.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "9409"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 898.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11049"
+        },
+        {
+          "begin_ns": 94.0,
+          "end_ns": 987.9999999999999,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "13513"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1050.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15217"
+        },
+        {
+          "begin_ns": 97.0,
+          "end_ns": 1140.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "17688"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1202.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19393"
+        },
+        {
+          "begin_ns": 100.0,
+          "end_ns": 1292.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "21864"
+        }
+      ]
+    }
+  },
+  "1-round-visibility": {
+    "FlushReq": {
+      "count": 9192,
+      "interval_union_ns": 1095802.000000002,
+      "latency_ns": {
+        "max": 812.0000000000582,
+        "median": 703.0,
+        "min": 701.9999999997672
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25870.0,
+          "end_ns": 26573.0,
+          "gpu": 2,
+          "request_id": "456091",
+          "response_id": "462596"
+        },
+        {
+          "begin_ns": 25872.0,
+          "end_ns": 26575.0,
+          "gpu": 4,
+          "request_id": "456093",
+          "response_id": "462623"
+        },
+        {
+          "begin_ns": 25869.0,
+          "end_ns": 26585.0,
+          "gpu": 1,
+          "request_id": "456090",
+          "response_id": "462860"
+        },
+        {
+          "begin_ns": 25871.0,
+          "end_ns": 26586.0,
+          "gpu": 3,
+          "request_id": "456092",
+          "response_id": "462909"
+        },
+        {
+          "begin_ns": 26741.0,
+          "end_ns": 27444.0,
+          "gpu": 1,
+          "request_id": "465587",
+          "response_id": "468995"
+        },
+        {
+          "begin_ns": 26742.0,
+          "end_ns": 27445.0,
+          "gpu": 2,
+          "request_id": "465588",
+          "response_id": "469004"
+        },
+        {
+          "begin_ns": 26743.0,
+          "end_ns": 27446.0,
+          "gpu": 3,
+          "request_id": "465589",
+          "response_id": "469015"
+        },
+        {
+          "begin_ns": 26744.0,
+          "end_ns": 27447.0,
+          "gpu": 4,
+          "request_id": "465590",
+          "response_id": "469029"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 494891.9999999992,
+      "latency_ns": {
+        "max": 865.0000000002328,
+        "median": 858.9999999998836,
+        "min": 851.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25874.0,
+          "end_ns": 26738.0,
+          "gpu": 1,
+          "request_id": "456094",
+          "response_id": "465069"
+        },
+        {
+          "begin_ns": 26746.0,
+          "end_ns": 27598.0,
+          "gpu": 3,
+          "request_id": "465591",
+          "response_id": "471105"
+        },
+        {
+          "begin_ns": 34094.0,
+          "end_ns": 34958.0,
+          "gpu": 1,
+          "request_id": "524626",
+          "response_id": "533601"
+        },
+        {
+          "begin_ns": 34966.0,
+          "end_ns": 35818.0,
+          "gpu": 3,
+          "request_id": "534123",
+          "response_id": "539637"
+        },
+        {
+          "begin_ns": 42314.0,
+          "end_ns": 43178.0,
+          "gpu": 1,
+          "request_id": "593158",
+          "response_id": "602133"
+        },
+        {
+          "begin_ns": 43186.0,
+          "end_ns": 44038.0,
+          "gpu": 3,
+          "request_id": "602655",
+          "response_id": "608169"
+        },
+        {
+          "begin_ns": 50534.0,
+          "end_ns": 51398.0,
+          "gpu": 1,
+          "request_id": "661690",
+          "response_id": "670665"
+        },
+        {
+          "begin_ns": 51406.0,
+          "end_ns": 52258.0,
+          "gpu": 3,
+          "request_id": "671187",
+          "response_id": "676701"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 718389.0000000006,
+      "latency_ns": {
+        "max": 5371.0,
+        "median": 743.0,
+        "min": 629.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 746.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "7034"
+        },
+        {
+          "begin_ns": 91.0,
+          "end_ns": 836.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "9409"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 898.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11049"
+        },
+        {
+          "begin_ns": 94.0,
+          "end_ns": 987.9999999999999,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "13513"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1050.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15217"
+        },
+        {
+          "begin_ns": 97.0,
+          "end_ns": 1140.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "17688"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1202.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19393"
+        },
+        {
+          "begin_ns": 100.0,
+          "end_ns": 1292.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "21864"
+        }
+      ]
+    }
+  },
+  "1-stock": {
+    "FlushReq": {
+      "count": 9204,
+      "interval_union_ns": 1630844.0000000007,
+      "latency_ns": {
+        "max": 716.0,
+        "median": 703.0,
+        "min": 701.9999999997672
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25867.0,
+          "end_ns": 26570.0,
+          "gpu": 2,
+          "request_id": "440985",
+          "response_id": "445962"
+        },
+        {
+          "begin_ns": 25868.0,
+          "end_ns": 26571.0,
+          "gpu": 3,
+          "request_id": "440986",
+          "response_id": "445970"
+        },
+        {
+          "begin_ns": 25869.0,
+          "end_ns": 26572.0,
+          "gpu": 4,
+          "request_id": "440987",
+          "response_id": "445993"
+        },
+        {
+          "begin_ns": 25866.0,
+          "end_ns": 26581.0,
+          "gpu": 1,
+          "request_id": "440984",
+          "response_id": "446124"
+        },
+        {
+          "begin_ns": 26737.0,
+          "end_ns": 27440.0,
+          "gpu": 1,
+          "request_id": "448748",
+          "response_id": "452159"
+        },
+        {
+          "begin_ns": 26738.0,
+          "end_ns": 27441.0,
+          "gpu": 2,
+          "request_id": "448749",
+          "response_id": "452168"
+        },
+        {
+          "begin_ns": 26739.0,
+          "end_ns": 27442.0,
+          "gpu": 3,
+          "request_id": "448750",
+          "response_id": "452182"
+        },
+        {
+          "begin_ns": 26740.0,
+          "end_ns": 27443.0,
+          "gpu": 4,
+          "request_id": "448751",
+          "response_id": "452204"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 498242.0000000001,
+      "latency_ns": {
+        "max": 867.0,
+        "median": 865.0,
+        "min": 862.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25871.0,
+          "end_ns": 26734.0,
+          "gpu": 1,
+          "request_id": "440988",
+          "response_id": "448238"
+        },
+        {
+          "begin_ns": 33097.0,
+          "end_ns": 33960.0,
+          "gpu": 1,
+          "request_id": "476842",
+          "response_id": "484092"
+        },
+        {
+          "begin_ns": 40323.0,
+          "end_ns": 41186.0,
+          "gpu": 1,
+          "request_id": "512696",
+          "response_id": "519946"
+        },
+        {
+          "begin_ns": 47549.0,
+          "end_ns": 48412.0,
+          "gpu": 1,
+          "request_id": "548550",
+          "response_id": "555800"
+        },
+        {
+          "begin_ns": 54775.0,
+          "end_ns": 55638.0,
+          "gpu": 1,
+          "request_id": "584404",
+          "response_id": "591654"
+        },
+        {
+          "begin_ns": 62001.00000000001,
+          "end_ns": 62864.0,
+          "gpu": 1,
+          "request_id": "620258",
+          "response_id": "627508"
+        },
+        {
+          "begin_ns": 69227.0,
+          "end_ns": 70090.0,
+          "gpu": 1,
+          "request_id": "656157",
+          "response_id": "663407"
+        },
+        {
+          "begin_ns": 76453.0,
+          "end_ns": 77316.0,
+          "gpu": 1,
+          "request_id": "692011",
+          "response_id": "699261"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 1336451.0000000005,
+      "latency_ns": {
+        "max": 5371.0,
+        "median": 744.0,
+        "min": 631.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 746.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "7034"
+        },
+        {
+          "begin_ns": 91.0,
+          "end_ns": 836.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "9409"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 898.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11049"
+        },
+        {
+          "begin_ns": 94.0,
+          "end_ns": 987.9999999999999,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "13513"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1050.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15217"
+        },
+        {
+          "begin_ns": 97.0,
+          "end_ns": 1140.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "17688"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1202.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19393"
+        },
+        {
+          "begin_ns": 100.0,
+          "end_ns": 1292.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "21864"
+        }
+      ]
+    }
+  },
+  "1-visibility": {
+    "FlushReq": {
+      "count": 9204,
+      "interval_union_ns": 1630813.000000001,
+      "latency_ns": {
+        "max": 716.0,
+        "median": 703.0,
+        "min": 701.9999999997672
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25867.0,
+          "end_ns": 26570.0,
+          "gpu": 2,
+          "request_id": "440985",
+          "response_id": "445962"
+        },
+        {
+          "begin_ns": 25868.0,
+          "end_ns": 26571.0,
+          "gpu": 3,
+          "request_id": "440986",
+          "response_id": "445970"
+        },
+        {
+          "begin_ns": 25869.0,
+          "end_ns": 26572.0,
+          "gpu": 4,
+          "request_id": "440987",
+          "response_id": "445993"
+        },
+        {
+          "begin_ns": 25866.0,
+          "end_ns": 26581.0,
+          "gpu": 1,
+          "request_id": "440984",
+          "response_id": "446124"
+        },
+        {
+          "begin_ns": 26737.0,
+          "end_ns": 27440.0,
+          "gpu": 1,
+          "request_id": "448748",
+          "response_id": "452159"
+        },
+        {
+          "begin_ns": 26738.0,
+          "end_ns": 27441.0,
+          "gpu": 2,
+          "request_id": "448749",
+          "response_id": "452168"
+        },
+        {
+          "begin_ns": 26739.0,
+          "end_ns": 27442.0,
+          "gpu": 3,
+          "request_id": "448750",
+          "response_id": "452182"
+        },
+        {
+          "begin_ns": 26740.0,
+          "end_ns": 27443.0,
+          "gpu": 4,
+          "request_id": "448751",
+          "response_id": "452204"
+        }
+      ]
+    },
+    "MemCopyD2HReq": {
+      "count": 576,
+      "interval_union_ns": 498210.99999999953,
+      "latency_ns": {
+        "max": 867.0,
+        "median": 865.0,
+        "min": 862.9999999999709
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 25871.0,
+          "end_ns": 26734.0,
+          "gpu": 1,
+          "request_id": "440988",
+          "response_id": "448238"
+        },
+        {
+          "begin_ns": 33097.0,
+          "end_ns": 33960.0,
+          "gpu": 1,
+          "request_id": "476842",
+          "response_id": "484092"
+        },
+        {
+          "begin_ns": 40323.0,
+          "end_ns": 41186.0,
+          "gpu": 1,
+          "request_id": "512696",
+          "response_id": "519946"
+        },
+        {
+          "begin_ns": 47549.0,
+          "end_ns": 48412.0,
+          "gpu": 1,
+          "request_id": "548550",
+          "response_id": "555800"
+        },
+        {
+          "begin_ns": 54775.0,
+          "end_ns": 55638.0,
+          "gpu": 1,
+          "request_id": "584404",
+          "response_id": "591654"
+        },
+        {
+          "begin_ns": 62001.00000000001,
+          "end_ns": 62864.0,
+          "gpu": 1,
+          "request_id": "620258",
+          "response_id": "627508"
+        },
+        {
+          "begin_ns": 69227.0,
+          "end_ns": 70090.0,
+          "gpu": 1,
+          "request_id": "656157",
+          "response_id": "663407"
+        },
+        {
+          "begin_ns": 76453.0,
+          "end_ns": 77316.0,
+          "gpu": 1,
+          "request_id": "692011",
+          "response_id": "699261"
+        }
+      ]
+    },
+    "MemCopyH2DReq": {
+      "count": 1930,
+      "interval_union_ns": 1336451.000000001,
+      "latency_ns": {
+        "max": 5371.0,
+        "median": 744.0,
+        "min": 631.0
+      },
+      "overlap_kernel_union_ns": 0,
+      "sample": [
+        {
+          "begin_ns": 2.0,
+          "end_ns": 746.0,
+          "gpu": 1,
+          "request_id": "2322",
+          "response_id": "7034"
+        },
+        {
+          "begin_ns": 91.0,
+          "end_ns": 836.0,
+          "gpu": 3,
+          "request_id": "2354",
+          "response_id": "9409"
+        },
+        {
+          "begin_ns": 3.0,
+          "end_ns": 898.0,
+          "gpu": 1,
+          "request_id": "2323",
+          "response_id": "11049"
+        },
+        {
+          "begin_ns": 94.0,
+          "end_ns": 987.9999999999999,
+          "gpu": 3,
+          "request_id": "2355",
+          "response_id": "13513"
+        },
+        {
+          "begin_ns": 4.0,
+          "end_ns": 1050.0,
+          "gpu": 1,
+          "request_id": "2324",
+          "response_id": "15217"
+        },
+        {
+          "begin_ns": 97.0,
+          "end_ns": 1140.0,
+          "gpu": 3,
+          "request_id": "2356",
+          "response_id": "17688"
+        },
+        {
+          "begin_ns": 5.0,
+          "end_ns": 1202.0,
+          "gpu": 1,
+          "request_id": "2325",
+          "response_id": "19393"
+        },
+        {
+          "begin_ns": 100.0,
+          "end_ns": 1292.0,
+          "gpu": 3,
+          "request_id": "2357",
+          "response_id": "21864"
+        }
+      ]
+    }
+  }
+}

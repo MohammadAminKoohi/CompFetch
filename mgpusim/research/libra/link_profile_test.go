@@ -26,6 +26,16 @@ type profileTransfer struct {
 // Actual CU/AT/cache/RDMA/DRAM traffic and native driver/PMC copies. This is
 // transfer calibration, not synthetic predictor evidence or kernel speedup.
 func TestP8UNativeTransfers(t *testing.T) {
+	testNativeTransfers(t, 2, 32*1024*1024)
+}
+
+// Same real traffic calibration on the four-participant default-capacity
+// platform. Link service is changed; no policy constants or DRAM geometry are.
+func TestP10HFourGPUNativeTransfers(t *testing.T) {
+	testNativeTransfers(t, 4, 0)
+}
+
+func testNativeTransfers(t *testing.T, gpus int, quota uint64) {
 	var results []profileTransfer
 	for _, kind := range []string{"rdma64", "rdma_page", "rdma_burst", "pmc_page", "pmc_pages"} {
 		pair := []profileTransfer{}
@@ -36,8 +46,8 @@ func TestP8UNativeTransfers(t *testing.T) {
 				if kind == "rdma_burst" || kind == "pmc_pages" {
 					pages = 16
 				}
-				f := newFixtureGPUs(t, migration, 2, func(b runner.R9NanoPlatformBuilder) runner.R9NanoPlatformBuilder {
-					return b.WithGPUAllocatableBytes(32 * 1024 * 1024).WithPCIeLinkCycles(cycles)
+				f := newFixtureGPUs(t, migration, gpus, func(b runner.R9NanoPlatformBuilder) runner.R9NanoPlatformBuilder {
+					return b.WithGPUAllocatableBytes(quota).WithPCIeLinkCycles(cycles)
 				})
 				first := f.addr
 				addrs := []driver.Ptr{first}
@@ -55,7 +65,7 @@ func TestP8UNativeTransfers(t *testing.T) {
 				f.p.Driver.TickLater(f.p.Engine.CurrentTime())
 				f.run()
 				if migration {
-					if err := f.p.EnableMigrationEpochs(vm.DefaultMigrationConfig(2)); err != nil {
+					if err := f.p.EnableMigrationEpochs(vm.DefaultMigrationConfig(gpus)); err != nil {
 						t.Fatal(err)
 					}
 				}

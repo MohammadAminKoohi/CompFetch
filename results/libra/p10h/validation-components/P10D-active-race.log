@@ -1,0 +1,43 @@
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/stale_generation
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/wrong_process
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/moving_page
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/invalid_requester
+=== RUN   TestP8BNativeIdentityAndDuplicateGuards/duplicate
+--- PASS: TestP8BNativeIdentityAndDuplicateGuards (9.81s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/stale_generation (2.07s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/wrong_process (1.90s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/moving_page (1.94s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/invalid_requester (1.93s)
+    --- PASS: TestP8BNativeIdentityAndDuplicateGuards/duplicate (1.96s)
+=== RUN   TestP10DMigrationCompletionResumesThirdGPUWithCurrentVersion
+    deferred_native_test.go:68: resumed actual native map: requester3 owner2 destination2 version2 original-request=98476
+--- PASS: TestP10DMigrationCompletionResumesThirdGPUWithCurrentVersion (4.88s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	15.774s
+=== RUN   TestP10DMappingCompletionResumesOriginalFIFO
+--- PASS: TestP10DMappingCompletionResumesOriginalFIFO (3.19s)
+=== RUN   TestP10DPrecontrolRejectionAndCancellationReleaseWaiters
+=== RUN   TestP10DPrecontrolRejectionAndCancellationReleaseWaiters/false
+=== RUN   TestP10DPrecontrolRejectionAndCancellationReleaseWaiters/true
+--- PASS: TestP10DPrecontrolRejectionAndCancellationReleaseWaiters (5.71s)
+    --- PASS: TestP10DPrecontrolRejectionAndCancellationReleaseWaiters/false (2.89s)
+    --- PASS: TestP10DPrecontrolRejectionAndCancellationReleaseWaiters/true (2.82s)
+=== RUN   TestP10DAdmittedMapSurvivesMonitorRetirement
+=== RUN   TestP10DAdmittedMapSurvivesMonitorRetirement/false
+=== RUN   TestP10DAdmittedMapSurvivesMonitorRetirement/true
+--- PASS: TestP10DAdmittedMapSurvivesMonitorRetirement (5.65s)
+    --- PASS: TestP10DAdmittedMapSurvivesMonitorRetirement/false (2.95s)
+    --- PASS: TestP10DAdmittedMapSurvivesMonitorRetirement/true (2.71s)
+=== RUN   TestP10DResetAndStaleMappingRetireWaitingOrigins
+=== RUN   TestP10DResetAndStaleMappingRetireWaitingOrigins/false
+=== RUN   TestP10DResetAndStaleMappingRetireWaitingOrigins/true
+--- PASS: TestP10DResetAndStaleMappingRetireWaitingOrigins (5.53s)
+    --- PASS: TestP10DResetAndStaleMappingRetireWaitingOrigins/false (2.78s)
+    --- PASS: TestP10DResetAndStaleMappingRetireWaitingOrigins/true (2.75s)
+=== RUN   TestP10DObsoletePIDCannotUseSameVPNOfAnotherAllocation
+--- PASS: TestP10DObsoletePIDCannotUseSameVPNOfAnotherAllocation (2.84s)
+=== RUN   TestP10DUnknownAfterCancellationHasOneDisposition
+--- PASS: TestP10DUnknownAfterCancellationHasOneDisposition (2.84s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/active	26.948s

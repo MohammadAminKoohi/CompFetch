@@ -1,0 +1,2059 @@
+[
+  {
+    "stage": "pilots",
+    "name": "1-stock",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3810643,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 0,
+    "copy_bytes": 262144,
+    "wire_bytes": {
+      "RDMA": 0,
+      "PMC": 786432
+    },
+    "verification": {
+      "complete_ns": 3810643,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-global",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3848507,
+    "verified_values": 589824,
+    "logical_completed": 193564,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3848507,
+      "logical_requests": 193564,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3683561,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3683561,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3844469,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3844469,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-round-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2132567,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 2132567,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-round-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2376579,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 35,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 170,
+      "DuplicatePages": 0,
+      "Evaluations": 170,
+      "Proposals": 69,
+      "MigrationProposals": 69,
+      "MappingProposals": 0,
+      "NoOps": 67,
+      "Defers": 34,
+      "Rejects": 0,
+      "Confirmed": 63,
+      "Failed": 5,
+      "TimedOut": 0,
+      "Cancelled": 1,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 63,
+    "reclaimed": 63,
+    "remote_RDMA": 2432,
+    "copy_bytes": 258048,
+    "wire_bytes": {
+      "RDMA": 466944,
+      "PMC": 774144
+    },
+    "verification": {
+      "complete_ns": 2376579,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-link4-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3907178,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3907178,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "pilots",
+    "name": "1-link4-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 4023363.9999999995,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 4023363.9999999995,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "1-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3676551,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3676551,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "1-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3845121,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3845121,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "1-round-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2130405,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 2130405,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "1-round-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2377053,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 35,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 170,
+      "DuplicatePages": 0,
+      "Evaluations": 170,
+      "Proposals": 69,
+      "MigrationProposals": 69,
+      "MappingProposals": 0,
+      "NoOps": 67,
+      "Defers": 34,
+      "Rejects": 0,
+      "Confirmed": 63,
+      "Failed": 5,
+      "TimedOut": 0,
+      "Cancelled": 1,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 63,
+    "reclaimed": 63,
+    "remote_RDMA": 2432,
+    "copy_bytes": 258048,
+    "wire_bytes": {
+      "RDMA": 466944,
+      "PMC": 774144
+    },
+    "verification": {
+      "complete_ns": 2377053,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "1-link4-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3907178,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3907178,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "1-link4-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 4023344,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 4023344,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "2-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3675569,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3675569,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "2-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3844489,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3844489,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "2-round-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2130015,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 2130015,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "2-round-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2377201,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 35,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 170,
+      "DuplicatePages": 0,
+      "Evaluations": 170,
+      "Proposals": 69,
+      "MigrationProposals": 69,
+      "MappingProposals": 0,
+      "NoOps": 67,
+      "Defers": 34,
+      "Rejects": 0,
+      "Confirmed": 63,
+      "Failed": 5,
+      "TimedOut": 0,
+      "Cancelled": 1,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 63,
+    "reclaimed": 63,
+    "remote_RDMA": 2432,
+    "copy_bytes": 258048,
+    "wire_bytes": {
+      "RDMA": 466944,
+      "PMC": 774144
+    },
+    "verification": {
+      "complete_ns": 2377201,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "2-link4-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3907178,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3907178,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "2-link4-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 4023327.9999999995,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 4023327.9999999995,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "3-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3675649,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3675649,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "3-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3844469,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3844469,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "3-round-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2130815,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 2130815,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "3-round-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2377951,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 35,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 170,
+      "DuplicatePages": 0,
+      "Evaluations": 170,
+      "Proposals": 69,
+      "MigrationProposals": 69,
+      "MappingProposals": 0,
+      "NoOps": 67,
+      "Defers": 34,
+      "Rejects": 0,
+      "Confirmed": 63,
+      "Failed": 5,
+      "TimedOut": 0,
+      "Cancelled": 1,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 63,
+    "reclaimed": 63,
+    "remote_RDMA": 2432,
+    "copy_bytes": 258048,
+    "wire_bytes": {
+      "RDMA": 466944,
+      "PMC": 774144
+    },
+    "verification": {
+      "complete_ns": 2377951,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "3-link4-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3907178,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3907178,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "3-link4-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 4023355.9999999995,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 4023355.9999999995,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "4-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3676571,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3676571,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "4-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3844375,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3844375,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "4-round-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2132035,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 2132035,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "4-round-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2376433,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 35,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 170,
+      "DuplicatePages": 0,
+      "Evaluations": 170,
+      "Proposals": 69,
+      "MigrationProposals": 69,
+      "MappingProposals": 0,
+      "NoOps": 67,
+      "Defers": 34,
+      "Rejects": 0,
+      "Confirmed": 63,
+      "Failed": 5,
+      "TimedOut": 0,
+      "Cancelled": 1,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 63,
+    "reclaimed": 63,
+    "remote_RDMA": 2432,
+    "copy_bytes": 258048,
+    "wire_bytes": {
+      "RDMA": 466944,
+      "PMC": 774144
+    },
+    "verification": {
+      "complete_ns": 2376433,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "5-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3683555,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 3683555,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "5-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 3844481,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 36,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 169,
+      "DuplicatePages": 0,
+      "Evaluations": 169,
+      "Proposals": 68,
+      "MigrationProposals": 68,
+      "MappingProposals": 0,
+      "NoOps": 68,
+      "Defers": 33,
+      "Rejects": 0,
+      "Confirmed": 62,
+      "Failed": 4,
+      "TimedOut": 0,
+      "Cancelled": 2,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 62,
+    "reclaimed": 62,
+    "remote_RDMA": 512,
+    "copy_bytes": 253952,
+    "wire_bytes": {
+      "RDMA": 98304,
+      "PMC": 761856
+    },
+    "verification": {
+      "complete_ns": 3844481,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "5-round-visibility",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2131787,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": null,
+    "native_migrations": 0,
+    "reclaimed": 0,
+    "remote_RDMA": 16384,
+    "copy_bytes": 0,
+    "wire_bytes": {
+      "RDMA": 3145728,
+      "PMC": 0
+    },
+    "verification": {
+      "complete_ns": 2131787,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  },
+  {
+    "stage": "evaluation",
+    "name": "5-round-early",
+    "binary_sha256": "c83151e8eaa52f0d4b0cbc7be443e774c4012a6a3985bb0de03642cf2934cde1",
+    "exit_code": 0,
+    "correct": true,
+    "complete": true,
+    "time_ns": 2376521,
+    "verified_values": 589824,
+    "logical_completed": 193536,
+    "PPC": {
+      "Batches": 35,
+      "SuppressedBatches": 0,
+      "DuplicateBatches": 0,
+      "RejectedBatches": 0,
+      "InputPages": 168,
+      "DuplicatePages": 0,
+      "Evaluations": 168,
+      "Proposals": 69,
+      "MigrationProposals": 69,
+      "MappingProposals": 0,
+      "NoOps": 67,
+      "Defers": 32,
+      "Rejects": 0,
+      "Confirmed": 63,
+      "Failed": 5,
+      "TimedOut": 0,
+      "Cancelled": 1,
+      "DuplicateOutcomes": 0,
+      "StaleOutcomes": 0,
+      "Resumed": 0,
+      "Pending": 0,
+      "Waiting": 0
+    },
+    "native_migrations": 63,
+    "reclaimed": 63,
+    "remote_RDMA": 2432,
+    "copy_bytes": 258048,
+    "wire_bytes": {
+      "RDMA": 466944,
+      "PMC": 774144
+    },
+    "verification": {
+      "complete_ns": 2376521,
+      "logical_requests": 193536,
+      "signature": {
+        "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+        "output": [
+          "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+        ],
+        "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+        "work": {
+          "1": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "2": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          },
+          "3": {
+            "kernels": 32,
+            "verified_output_values": 32768
+          },
+          "4": {
+            "kernels": 256,
+            "verified_output_values": 262144
+          }
+        }
+      }
+    }
+  }
+]
