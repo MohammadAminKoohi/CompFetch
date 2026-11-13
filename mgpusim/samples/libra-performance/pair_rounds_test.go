@@ -13,7 +13,9 @@ import (
 // The same first original producer kernel from each independent pair. Both
 // outputs are copied only after the round's kernels have completed: D2H may
 // flush all GPUs and must never race another live kernel.
-func TestP10HIndependentPairAdmission(t *testing.T) {
+func TestP10HIndependentPairAdmission(t *testing.T)   { testIndependentPairAdmission(t, false) }
+func TestP10IPairedAdmissionDMAOrdering(t *testing.T) { testIndependentPairAdmission(t, true) }
+func testIndependentPairAdmission(t *testing.T, ordered bool) {
 	cwd, e := os.Getwd()
 	if e != nil {
 		t.Fatal(e)
@@ -23,6 +25,11 @@ func TestP10HIndependentPairAdmission(t *testing.T) {
 	}
 	defer os.Chdir(cwd)
 	p := runner.MakeR9NanoBuilder().WithNumGPU(4).WithLog2PageSize(12).Build()
+	if ordered {
+		if e := p.EnableDMAOrdering(); e != nil {
+			t.Fatal(e)
+		}
+	}
 	d := p.Driver
 	c := d.Init()
 	input := make([]float32, 32768)

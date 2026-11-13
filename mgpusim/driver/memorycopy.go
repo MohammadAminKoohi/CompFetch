@@ -34,10 +34,17 @@ func (m *defaultMemoryCopyMiddleware) processMemCopyH2DCommand(
 	cmd *MemCopyH2DCommand,
 	queue *CommandQueue,
 ) bool {
+	if m.driver.dmaOrdering != nil {
+		return m.processOrderedCopy(now, cmd, queue)
+	}
 	if m.needFlushing(queue.Context, cmd.Dst, uint64(binary.Size(cmd.Src))) {
 		m.sendFlushRequest(now, cmd)
 	}
 
+	return m.issueMemCopyH2D(now, cmd, queue)
+}
+
+func (m *defaultMemoryCopyMiddleware) issueMemCopyH2D(now sim.VTimeInSec, cmd *MemCopyH2DCommand, queue *CommandQueue) bool {
 	buffer := bytes.NewBuffer(nil)
 	err := binary.Write(buffer, binary.LittleEndian, cmd.Src)
 	if err != nil {
@@ -86,11 +93,18 @@ func (m *defaultMemoryCopyMiddleware) processMemCopyD2HCommand(
 	cmd *MemCopyD2HCommand,
 	queue *CommandQueue,
 ) bool {
+	if m.driver.dmaOrdering != nil {
+		return m.processOrderedCopy(now, cmd, queue)
+	}
 	if m.needFlushing(queue.Context, cmd.Src, uint64(binary.Size(cmd.Dst))) {
 		m.sendFlushRequest(now, cmd)
 		queue.Context.removeFreedBuffers()
 	}
 
+	return m.issueMemCopyD2H(now, cmd, queue)
+}
+
+func (m *defaultMemoryCopyMiddleware) issueMemCopyD2H(now sim.VTimeInSec, cmd *MemCopyD2HCommand, queue *CommandQueue) bool {
 	cmd.RawData = make([]byte, binary.Size(cmd.Dst))
 
 	offset := uint64(0)
@@ -179,9 +193,12 @@ func (m *defaultMemoryCopyMiddleware) sendFlushRequest(
 func (m *defaultMemoryCopyMiddleware) Tick(
 	now sim.VTimeInSec,
 ) (madeProgress bool) {
+	if m.driver.dmaOrdering != nil {
+		madeProgress = m.finishOrderedFlush(now)
+	}
 	req := m.driver.gpuPort.Peek()
 	if req == nil {
-		return false
+		return madeProgress
 	}
 
 	switch req := req.(type) {
@@ -189,7 +206,7 @@ func (m *defaultMemoryCopyMiddleware) Tick(
 		return m.processGeneralRsp(now, req)
 	}
 
-	return false
+	return madeProgress
 }
 
 func (m *defaultMemoryCopyMiddleware) processGeneralRsp(
@@ -200,6 +217,9 @@ func (m *defaultMemoryCopyMiddleware) processGeneralRsp(
 
 	switch originalReq := originalReq.(type) {
 	case *protocol.FlushReq:
+		if m.driver.dmaOrdering != nil {
+			return m.processOrderedFlushACK(now, rsp)
+		}
 		return m.processFlushReturn(now, originalReq)
 	case *protocol.MemCopyH2DReq:
 		return m.processMemCopyH2DReturn(now, originalReq)
@@ -230,6 +250,12 @@ func (m *defaultMemoryCopyMiddleware) processMemCopyH2DReturn(
 	copyCmd.Reqs = newReqs
 
 	if len(copyCmd.Reqs) == 0 {
+		if x := m.driver.dmaOrdering; x != nil {
+			x.copies--
+			if x.copies < 0 {
+				panic("unmatched ordered DMA completion")
+			}
+		}
 		cmdQueue.IsRunning = false
 		cmdQueue.Dequeue()
 
@@ -253,6 +279,12 @@ func (m *defaultMemoryCopyMiddleware) processMemCopyD2HReturn(
 	copyCmd.RemoveReq(req)
 
 	if len(copyCmd.Reqs) == 0 {
+		if x := m.driver.dmaOrdering; x != nil {
+			x.copies--
+			if x.copies < 0 {
+				panic("unmatched ordered DMA completion")
+			}
+		}
 		cmdQueue.IsRunning = false
 		buf := bytes.NewReader(copyCmd.RawData)
 		err := binary.Read(buf, binary.LittleEndian, copyCmd.Dst)

@@ -275,7 +275,7 @@ func (d *Driver) FreeMemory(ctx *Context, ptr Ptr) error {
 	if target == nil {
 		return fmt.Errorf("pointer is not a live allocation base for PID %d", ctx.pid)
 	}
-	if target.l2Dirty || d.isCurrentlyHandlingMigrationReq {
+	if target.l2Dirty || !d.dmaCachesClean() || d.isCurrentlyHandlingMigrationReq {
 		return fmt.Errorf("cannot free a dirty or migrating GPU buffer without quiescence")
 	}
 	if err := d.memAllocator.FreeRangeForPID(ctx.pid, uint64(ptr), target.size); err != nil {

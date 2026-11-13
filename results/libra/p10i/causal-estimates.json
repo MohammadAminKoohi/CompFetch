@@ -1,0 +1,5919 @@
+{
+  "all_evaluations": 320,
+  "all_unknown_requester": 320,
+  "counter_statuses_by_GPU": {
+    "1": {
+      "admitted": 4969,
+      "ignored_unmonitored": 6060,
+      "no_monitor_at_lookup": 31467
+    },
+    "2": {
+      "admitted": 383,
+      "ignored_unmonitored": 416,
+      "no_monitor_at_lookup": 1264
+    },
+    "3": {
+      "admitted": 4961,
+      "ignored_unmonitored": 6121,
+      "no_monitor_at_lookup": 31414
+    },
+    "4": {
+      "admitted": 413,
+      "ignored_unmonitored": 448,
+      "no_monitor_at_lookup": 1202
+    }
+  },
+  "note": "Counts stay per original source CU and MMAT way. Later estimates are retrospective explanations only; none is imported into an online decision.",
+  "predicting_CUs": [
+    {
+      "cu": 0,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 4,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 8,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 12,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 16,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 20,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 24,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 28,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 32,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 36,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 40,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 44,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 48,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 52,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 56,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 60,
+      "gpu": 2,
+      "predictions": 2
+    },
+    {
+      "cu": 0,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 4,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 8,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 12,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 16,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 20,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 24,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 28,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 32,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 36,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 40,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 44,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 48,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 52,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 56,
+      "gpu": 4,
+      "predictions": 2
+    },
+    {
+      "cu": 60,
+      "gpu": 4,
+      "predictions": 2
+    }
+  ],
+  "representative_requests": [
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463487,
+            "id": "prediction:1:2:56:463487:6104357",
+            "sim_time_s": 4.6173e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463487,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6104357",
+              "sim_time_s": 4.6173e-05,
+              "sm_id": 56,
+              "vpn": 47
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 47
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463487,
+            "id": "prediction:1:2:56:463487:6104357",
+            "sim_time_s": 4.6173e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463487,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6104357",
+              "sim_time_s": 4.6173e-05,
+              "sm_id": 56,
+              "vpn": 47
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 63
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463487,
+            "id": "prediction:1:2:56:463487:6104357",
+            "sim_time_s": 4.6173e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463487,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6104357",
+              "sim_time_s": 4.6173e-05,
+              "sm_id": 56,
+              "vpn": 47
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 79
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463487,
+            "id": "prediction:1:2:56:463487:6104357",
+            "sim_time_s": 4.6173e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463487,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6104357",
+              "sim_time_s": 4.6173e-05,
+              "sm_id": 56,
+              "vpn": 47
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 95
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463487,
+            "id": "prediction:1:2:56:463487:6104357",
+            "sim_time_s": 4.6173e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463487,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6104357",
+              "sim_time_s": 4.6173e-05,
+              "sm_id": 56,
+              "vpn": 47
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 111
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 856078,
+          "id": "local-tlb:856078:11342702:local_owner_estimate",
+          "sim_time_s": 5.5558e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 86,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 856078,
+              "id": "local-tlb:856078:11342702:lookup:tlb_merge:849423:complete:sample:220:0",
+              "sim_time_s": 5.5558e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 86,
+              "generation": 220,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 86,
+              "process_id": 1,
+              "sm_id": 56,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 86
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 56
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 455954,
+            "id": "event:455954:6090490:monitor",
+            "sim_time_s": 4.5777e-05
+          },
+          "data": {
+            "generation": 130,
+            "gpu_id": 2,
+            "monitor_vpn": 47,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460302,
+            "id": "event:460302:6151852:monitor",
+            "sim_time_s": 4.5811e-05
+          },
+          "data": {
+            "generation": 130,
+            "gpu_id": 2,
+            "monitor_vpn": 47,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[14].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[14].CU[0]",
+        "event_id": 455039,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 47,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6058982",
+        "root_request_id": "6058982",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 56,
+        "source_tlb_level": null,
+        "virtual_address": 192512,
+        "vpn": 47
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 63
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 79
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 95
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 111
+          }
+        ],
+        "event_id": 463487,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 47
+        },
+        "process_id": 1,
+        "request_id": "6104357",
+        "sim_time_s": 4.6173e-05,
+        "sm_id": 56,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-218",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 47,
+            "Generation": 47,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295159808,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 192512,
+            "Writable": true
+          },
+          "translation_request_id": "6104357"
+        },
+        "vpn": 47,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463489,
+            "id": "prediction:1:2:60:463489:6106735",
+            "sim_time_s": 4.6174e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463489,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6106735",
+              "sim_time_s": 4.6174e-05,
+              "sm_id": 60,
+              "vpn": 48
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 48
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463489,
+            "id": "prediction:1:2:60:463489:6106735",
+            "sim_time_s": 4.6174e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463489,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6106735",
+              "sim_time_s": 4.6174e-05,
+              "sm_id": 60,
+              "vpn": 48
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 64
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463489,
+            "id": "prediction:1:2:60:463489:6106735",
+            "sim_time_s": 4.6174e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463489,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6106735",
+              "sim_time_s": 4.6174e-05,
+              "sm_id": 60,
+              "vpn": 48
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 80
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463489,
+            "id": "prediction:1:2:60:463489:6106735",
+            "sim_time_s": 4.6174e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463489,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6106735",
+              "sim_time_s": 4.6174e-05,
+              "sm_id": 60,
+              "vpn": 48
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 96
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463489,
+            "id": "prediction:1:2:60:463489:6106735",
+            "sim_time_s": 4.6174e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463489,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6106735",
+              "sim_time_s": 4.6174e-05,
+              "sm_id": 60,
+              "vpn": 48
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 112
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 856085,
+          "id": "local-tlb:856085:11366894:local_owner_estimate",
+          "sim_time_s": 5.5559e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 87,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 856085,
+              "id": "local-tlb:856085:11366894:lookup:tlb_merge:850840:complete:sample:226:0",
+              "sim_time_s": 5.5559e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 87,
+              "generation": 226,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 87,
+              "process_id": 1,
+              "sm_id": 60,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 87
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 60
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456013,
+            "id": "event:456013:6090341:monitor",
+            "sim_time_s": 4.5778e-05
+          },
+          "data": {
+            "generation": 131,
+            "gpu_id": 2,
+            "monitor_vpn": 48,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460504,
+            "id": "event:460504:6152338:monitor",
+            "sim_time_s": 4.5812e-05
+          },
+          "data": {
+            "generation": 131,
+            "gpu_id": 2,
+            "monitor_vpn": 48,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[15].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[15].CU[0]",
+        "event_id": 455028,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 48,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6059168",
+        "root_request_id": "6059168",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 60,
+        "source_tlb_level": null,
+        "virtual_address": 196608,
+        "vpn": 48
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 64
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 80
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 96
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 112
+          }
+        ],
+        "event_id": 463489,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 48
+        },
+        "process_id": 1,
+        "request_id": "6106735",
+        "sim_time_s": 4.6174e-05,
+        "sm_id": 60,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-219",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 48,
+            "Generation": 48,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295163904,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 196608,
+            "Writable": true
+          },
+          "translation_request_id": "6106735"
+        },
+        "vpn": 48,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463493,
+            "id": "prediction:1:2:0:463493:6107966",
+            "sim_time_s": 4.6176e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463493,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6107966",
+              "sim_time_s": 4.6176e-05,
+              "sm_id": 0,
+              "vpn": 33
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 33
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463493,
+            "id": "prediction:1:2:0:463493:6107966",
+            "sim_time_s": 4.6176e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463493,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6107966",
+              "sim_time_s": 4.6176e-05,
+              "sm_id": 0,
+              "vpn": 33
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 49
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463493,
+            "id": "prediction:1:2:0:463493:6107966",
+            "sim_time_s": 4.6176e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463493,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6107966",
+              "sim_time_s": 4.6176e-05,
+              "sm_id": 0,
+              "vpn": 33
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 65
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463493,
+            "id": "prediction:1:2:0:463493:6107966",
+            "sim_time_s": 4.6176e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463493,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6107966",
+              "sim_time_s": 4.6176e-05,
+              "sm_id": 0,
+              "vpn": 33
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 81
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463493,
+            "id": "prediction:1:2:0:463493:6107966",
+            "sim_time_s": 4.6176e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463493,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6107966",
+              "sim_time_s": 4.6176e-05,
+              "sm_id": 0,
+              "vpn": 33
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 97
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 515479,
+          "id": "local-tlb:515479:7315528:local_owner_estimate",
+          "sim_time_s": 5.1153e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 71,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 515479,
+              "id": "local-tlb:515479:7315528:lookup:tlb_hit:511263:complete:sample:155:0",
+              "sim_time_s": 5.1153e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 71,
+              "generation": 155,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 71,
+              "process_id": 1,
+              "sm_id": 0,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 71
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 0
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456042,
+            "id": "event:456042:6090550:monitor",
+            "sim_time_s": 4.5779e-05
+          },
+          "data": {
+            "generation": 132,
+            "gpu_id": 2,
+            "monitor_vpn": 33,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460701,
+            "id": "event:460701:6152442:monitor",
+            "sim_time_s": 4.5813e-05
+          },
+          "data": {
+            "generation": 132,
+            "gpu_id": 2,
+            "monitor_vpn": 33,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[0].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[0].CU[0]",
+        "event_id": 455009,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 33,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6059116",
+        "root_request_id": "6059116",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 0,
+        "source_tlb_level": null,
+        "virtual_address": 135168,
+        "vpn": 33
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 49
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 65
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 81
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 97
+          }
+        ],
+        "event_id": 463493,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 33
+        },
+        "process_id": 1,
+        "request_id": "6107966",
+        "sim_time_s": 4.6176e-05,
+        "sm_id": 0,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-221",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 33,
+            "Generation": 33,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295102464,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 135168,
+            "Writable": true
+          },
+          "translation_request_id": "6107966"
+        },
+        "vpn": 33,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463495,
+            "id": "prediction:1:2:4:463495:6109158",
+            "sim_time_s": 4.6177e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463495,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6109158",
+              "sim_time_s": 4.6177e-05,
+              "sm_id": 4,
+              "vpn": 34
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 34
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463495,
+            "id": "prediction:1:2:4:463495:6109158",
+            "sim_time_s": 4.6177e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463495,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6109158",
+              "sim_time_s": 4.6177e-05,
+              "sm_id": 4,
+              "vpn": 34
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 50
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463495,
+            "id": "prediction:1:2:4:463495:6109158",
+            "sim_time_s": 4.6177e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463495,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6109158",
+              "sim_time_s": 4.6177e-05,
+              "sm_id": 4,
+              "vpn": 34
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 66
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463495,
+            "id": "prediction:1:2:4:463495:6109158",
+            "sim_time_s": 4.6177e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463495,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6109158",
+              "sim_time_s": 4.6177e-05,
+              "sm_id": 4,
+              "vpn": 34
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 82
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463495,
+            "id": "prediction:1:2:4:463495:6109158",
+            "sim_time_s": 4.6177e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463495,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6109158",
+              "sim_time_s": 4.6177e-05,
+              "sm_id": 4,
+              "vpn": 34
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 98
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 850406,
+          "id": "local-tlb:850406:10779391:local_owner_estimate",
+          "sim_time_s": 5.4884e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 73,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 850406,
+              "id": "local-tlb:850406:10779391:lookup:tlb_merge:806597:complete:sample:171:0",
+              "sim_time_s": 5.4884e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 73,
+              "generation": 171,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 73,
+              "process_id": 1,
+              "sm_id": 4,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 73
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 4
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456043,
+            "id": "event:456043:6090530:monitor",
+            "sim_time_s": 4.578e-05
+          },
+          "data": {
+            "generation": 133,
+            "gpu_id": 2,
+            "monitor_vpn": 34,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460894,
+            "id": "event:460894:6151887:monitor",
+            "sim_time_s": 4.5814e-05
+          },
+          "data": {
+            "generation": 133,
+            "gpu_id": 2,
+            "monitor_vpn": 34,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[1].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[1].CU[0]",
+        "event_id": 455036,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 34,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6059079",
+        "root_request_id": "6059079",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 4,
+        "source_tlb_level": null,
+        "virtual_address": 139264,
+        "vpn": 34
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 50
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 66
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 82
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 98
+          }
+        ],
+        "event_id": 463495,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 34
+        },
+        "process_id": 1,
+        "request_id": "6109158",
+        "sim_time_s": 4.6177e-05,
+        "sm_id": 4,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-222",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 34,
+            "Generation": 34,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295106560,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 139264,
+            "Writable": true
+          },
+          "translation_request_id": "6109158"
+        },
+        "vpn": 34,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463497,
+            "id": "prediction:1:4:56:463497:6103319",
+            "sim_time_s": 4.6178e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463497,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6103319",
+              "sim_time_s": 4.6178e-05,
+              "sm_id": 56,
+              "vpn": 153
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 153
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463497,
+            "id": "prediction:1:4:56:463497:6103319",
+            "sim_time_s": 4.6178e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463497,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6103319",
+              "sim_time_s": 4.6178e-05,
+              "sm_id": 56,
+              "vpn": 153
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 169
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463497,
+            "id": "prediction:1:4:56:463497:6103319",
+            "sim_time_s": 4.6178e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463497,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6103319",
+              "sim_time_s": 4.6178e-05,
+              "sm_id": 56,
+              "vpn": 153
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 185
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463497,
+            "id": "prediction:1:4:56:463497:6103319",
+            "sim_time_s": 4.6178e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463497,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6103319",
+              "sim_time_s": 4.6178e-05,
+              "sm_id": 56,
+              "vpn": 153
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 201
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463497,
+            "id": "prediction:1:4:56:463497:6103319",
+            "sim_time_s": 4.6178e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463497,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6103319",
+              "sim_time_s": 4.6178e-05,
+              "sm_id": 56,
+              "vpn": 153
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 217
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 852245,
+          "id": "local-tlb:852245:10977194:local_owner_estimate",
+          "sim_time_s": 5.5068e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 192,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 852245,
+              "id": "local-tlb:852245:10977194:lookup:tlb_merge:822592:complete:sample:177:0",
+              "sim_time_s": 5.5068e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 192,
+              "generation": 177,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 192,
+              "process_id": 1,
+              "sm_id": 56,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 192
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 56
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 455950,
+            "id": "event:455950:6090516:monitor",
+            "sim_time_s": 4.5777e-05
+          },
+          "data": {
+            "generation": 129,
+            "gpu_id": 4,
+            "monitor_vpn": 153,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460300,
+            "id": "event:460300:6152047:monitor",
+            "sim_time_s": 4.5811e-05
+          },
+          "data": {
+            "generation": 129,
+            "gpu_id": 4,
+            "monitor_vpn": 153,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[14].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[14].CU[0]",
+        "event_id": 455022,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 153,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6059295",
+        "root_request_id": "6059295",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 56,
+        "source_tlb_level": null,
+        "virtual_address": 626688,
+        "vpn": 153
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 169
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 185
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 201
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 217
+          }
+        ],
+        "event_id": 463497,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 153
+        },
+        "process_id": 1,
+        "request_id": "6103319",
+        "sim_time_s": 4.6178e-05,
+        "sm_id": 56,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-223",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 153,
+            "Generation": 153,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885094400,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 626688,
+            "Writable": true
+          },
+          "translation_request_id": "6103319"
+        },
+        "vpn": 153,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463503,
+            "id": "prediction:1:4:60:463503:6110297",
+            "sim_time_s": 4.6181e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463503,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6110297",
+              "sim_time_s": 4.6181e-05,
+              "sm_id": 60,
+              "vpn": 154
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 154
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463503,
+            "id": "prediction:1:4:60:463503:6110297",
+            "sim_time_s": 4.6181e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463503,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6110297",
+              "sim_time_s": 4.6181e-05,
+              "sm_id": 60,
+              "vpn": 154
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 170
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463503,
+            "id": "prediction:1:4:60:463503:6110297",
+            "sim_time_s": 4.6181e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463503,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6110297",
+              "sim_time_s": 4.6181e-05,
+              "sm_id": 60,
+              "vpn": 154
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 186
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463503,
+            "id": "prediction:1:4:60:463503:6110297",
+            "sim_time_s": 4.6181e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463503,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6110297",
+              "sim_time_s": 4.6181e-05,
+              "sm_id": 60,
+              "vpn": 154
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 202
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463503,
+            "id": "prediction:1:4:60:463503:6110297",
+            "sim_time_s": 4.6181e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463503,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6110297",
+              "sim_time_s": 4.6181e-05,
+              "sm_id": 60,
+              "vpn": 154
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 218
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 856199,
+          "id": "local-tlb:856199:11357937:local_owner_estimate",
+          "sim_time_s": 5.5569e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 193,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 856199,
+              "id": "local-tlb:856199:11357937:lookup:tlb_merge:850393:complete:sample:225:0",
+              "sim_time_s": 5.5569e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 193,
+              "generation": 225,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 193,
+              "process_id": 1,
+              "sm_id": 60,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 193
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 60
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456044,
+            "id": "event:456044:6090548:monitor",
+            "sim_time_s": 4.578e-05
+          },
+          "data": {
+            "generation": 134,
+            "gpu_id": 4,
+            "monitor_vpn": 154,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460507,
+            "id": "event:460507:6151937:monitor",
+            "sim_time_s": 4.5812e-05
+          },
+          "data": {
+            "generation": 134,
+            "gpu_id": 4,
+            "monitor_vpn": 154,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[15].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[15].CU[0]",
+        "event_id": 455037,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 154,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6059000",
+        "root_request_id": "6059000",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 60,
+        "source_tlb_level": null,
+        "virtual_address": 630784,
+        "vpn": 154
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 170
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 186
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 202
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 218
+          }
+        ],
+        "event_id": 463503,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 154
+        },
+        "process_id": 1,
+        "request_id": "6110297",
+        "sim_time_s": 4.6181e-05,
+        "sm_id": 60,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-226",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 154,
+            "Generation": 154,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885098496,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 630784,
+            "Writable": true
+          },
+          "translation_request_id": "6110297"
+        },
+        "vpn": 154,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463541,
+            "id": "prediction:1:4:0:463541:6112529",
+            "sim_time_s": 4.6269e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463541,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6112529",
+              "sim_time_s": 4.6269e-05,
+              "sm_id": 0,
+              "vpn": 139
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 139
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463541,
+            "id": "prediction:1:4:0:463541:6112529",
+            "sim_time_s": 4.6269e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463541,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6112529",
+              "sim_time_s": 4.6269e-05,
+              "sm_id": 0,
+              "vpn": 139
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 155
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463541,
+            "id": "prediction:1:4:0:463541:6112529",
+            "sim_time_s": 4.6269e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463541,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6112529",
+              "sim_time_s": 4.6269e-05,
+              "sm_id": 0,
+              "vpn": 139
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 171
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463541,
+            "id": "prediction:1:4:0:463541:6112529",
+            "sim_time_s": 4.6269e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463541,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6112529",
+              "sim_time_s": 4.6269e-05,
+              "sm_id": 0,
+              "vpn": 139
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 187
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463541,
+            "id": "prediction:1:4:0:463541:6112529",
+            "sim_time_s": 4.6269e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463541,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6112529",
+              "sim_time_s": 4.6269e-05,
+              "sm_id": 0,
+              "vpn": 139
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 203
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 526745,
+          "id": "local-tlb:526745:7428194:local_owner_estimate",
+          "sim_time_s": 5.1319e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 177,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 526745,
+              "id": "local-tlb:526745:7428194:lookup:tlb_hit:522156:complete:sample:156:0",
+              "sim_time_s": 5.1319e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 177,
+              "generation": 156,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 177,
+              "process_id": 1,
+              "sm_id": 0,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 177
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 0
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456045,
+            "id": "event:456045:6090370:monitor",
+            "sim_time_s": 4.5781e-05
+          },
+          "data": {
+            "generation": 135,
+            "gpu_id": 4,
+            "monitor_vpn": 139,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460705,
+            "id": "event:460705:6152018:monitor",
+            "sim_time_s": 4.5813e-05
+          },
+          "data": {
+            "generation": 135,
+            "gpu_id": 4,
+            "monitor_vpn": 139,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[0].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[0].CU[0]",
+        "event_id": 455011,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 139,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6059043",
+        "root_request_id": "6059043",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 0,
+        "source_tlb_level": null,
+        "virtual_address": 569344,
+        "vpn": 139
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 155
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 171
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 187
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 203
+          }
+        ],
+        "event_id": 463541,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 139
+        },
+        "process_id": 1,
+        "request_id": "6112529",
+        "sim_time_s": 4.6269e-05,
+        "sm_id": 0,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-229",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 139,
+            "Generation": 139,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885037056,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 569344,
+            "Writable": true
+          },
+          "translation_request_id": "6112529"
+        },
+        "vpn": 139,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463547,
+            "id": "prediction:1:4:4:463547:6114730",
+            "sim_time_s": 4.6272e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463547,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6114730",
+              "sim_time_s": 4.6272e-05,
+              "sm_id": 4,
+              "vpn": 140
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 140
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463547,
+            "id": "prediction:1:4:4:463547:6114730",
+            "sim_time_s": 4.6272e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463547,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6114730",
+              "sim_time_s": 4.6272e-05,
+              "sm_id": 4,
+              "vpn": 140
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 156
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463547,
+            "id": "prediction:1:4:4:463547:6114730",
+            "sim_time_s": 4.6272e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463547,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6114730",
+              "sim_time_s": 4.6272e-05,
+              "sm_id": 4,
+              "vpn": 140
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 172
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463547,
+            "id": "prediction:1:4:4:463547:6114730",
+            "sim_time_s": 4.6272e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463547,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6114730",
+              "sim_time_s": 4.6272e-05,
+              "sm_id": 4,
+              "vpn": 140
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 188
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463547,
+            "id": "prediction:1:4:4:463547:6114730",
+            "sim_time_s": 4.6272e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463547,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6114730",
+              "sim_time_s": 4.6272e-05,
+              "sm_id": 4,
+              "vpn": 140
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 204
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 852561,
+          "id": "local-tlb:852561:11020647:local_owner_estimate",
+          "sim_time_s": 5.511e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 179,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 852561,
+              "id": "local-tlb:852561:11020647:lookup:tlb_merge:825994:complete:sample:181:0",
+              "sim_time_s": 5.511e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 179,
+              "generation": 181,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 179,
+              "process_id": 1,
+              "sm_id": 4,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 179
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 4
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456047,
+            "id": "event:456047:6090842:monitor",
+            "sim_time_s": 4.5782e-05
+          },
+          "data": {
+            "generation": 137,
+            "gpu_id": 4,
+            "monitor_vpn": 140,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460886,
+            "id": "event:460886:6152426:monitor",
+            "sim_time_s": 4.5814e-05
+          },
+          "data": {
+            "generation": 137,
+            "gpu_id": 4,
+            "monitor_vpn": 140,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[1].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[1].CU[0]",
+        "event_id": 455010,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 140,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6058989",
+        "root_request_id": "6058989",
+        "schema_version": 3,
+        "sim_time_s": 4.5769e-05,
+        "sm_id": 4,
+        "source_tlb_level": null,
+        "virtual_address": 573440,
+        "vpn": 140
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 156
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 172
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 188
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 204
+          }
+        ],
+        "event_id": 463547,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 140
+        },
+        "process_id": 1,
+        "request_id": "6114730",
+        "sim_time_s": 4.6272e-05,
+        "sm_id": 4,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-232",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 140,
+            "Generation": 140,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885041152,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 573440,
+            "Writable": true
+          },
+          "translation_request_id": "6114730"
+        },
+        "vpn": 140,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463611,
+            "id": "prediction:1:2:56:463611:6164001",
+            "sim_time_s": 4.6373e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463611,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6164001",
+              "sim_time_s": 4.6373e-05,
+              "sm_id": 56,
+              "vpn": 63
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 63
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463611,
+            "id": "prediction:1:2:56:463611:6164001",
+            "sim_time_s": 4.6373e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463611,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6164001",
+              "sim_time_s": 4.6373e-05,
+              "sm_id": 56,
+              "vpn": 63
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 79
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463611,
+            "id": "prediction:1:2:56:463611:6164001",
+            "sim_time_s": 4.6373e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463611,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6164001",
+              "sim_time_s": 4.6373e-05,
+              "sm_id": 56,
+              "vpn": 63
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 95
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463611,
+            "id": "prediction:1:2:56:463611:6164001",
+            "sim_time_s": 4.6373e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463611,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6164001",
+              "sim_time_s": 4.6373e-05,
+              "sm_id": 56,
+              "vpn": 63
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 111
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463611,
+            "id": "prediction:1:2:56:463611:6164001",
+            "sim_time_s": 4.6373e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463611,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6164001",
+              "sim_time_s": 4.6373e-05,
+              "sm_id": 56,
+              "vpn": 63
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 127
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 856078,
+          "id": "local-tlb:856078:11342702:local_owner_estimate",
+          "sim_time_s": 5.5558e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 86,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 856078,
+              "id": "local-tlb:856078:11342702:lookup:tlb_merge:849423:complete:sample:220:0",
+              "sim_time_s": 5.5558e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 86,
+              "generation": 220,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 86,
+              "process_id": 1,
+              "sm_id": 56,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 86
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 56
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 455954,
+            "id": "event:455954:6090490:monitor",
+            "sim_time_s": 4.5777e-05
+          },
+          "data": {
+            "generation": 130,
+            "gpu_id": 2,
+            "monitor_vpn": 47,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460302,
+            "id": "event:460302:6151852:monitor",
+            "sim_time_s": 4.5811e-05
+          },
+          "data": {
+            "generation": 130,
+            "gpu_id": 2,
+            "monitor_vpn": 47,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[14].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[14].CU[0]",
+        "event_id": 458854,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 63,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072611",
+        "root_request_id": "6072611",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 56,
+        "source_tlb_level": null,
+        "virtual_address": 258048,
+        "vpn": 63
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 79
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 95
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 111
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 127
+          }
+        ],
+        "event_id": 463611,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 63
+        },
+        "process_id": 1,
+        "request_id": "6164001",
+        "sim_time_s": 4.6373e-05,
+        "sm_id": 56,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-248",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 63,
+            "Generation": 63,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295225344,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 258048,
+            "Writable": true
+          },
+          "translation_request_id": "6164001"
+        },
+        "vpn": 63,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463613,
+            "id": "prediction:1:2:60:463613:6166149",
+            "sim_time_s": 4.6374e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463613,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6166149",
+              "sim_time_s": 4.6374e-05,
+              "sm_id": 60,
+              "vpn": 64
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 64
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463613,
+            "id": "prediction:1:2:60:463613:6166149",
+            "sim_time_s": 4.6374e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463613,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6166149",
+              "sim_time_s": 4.6374e-05,
+              "sm_id": 60,
+              "vpn": 64
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 80
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463613,
+            "id": "prediction:1:2:60:463613:6166149",
+            "sim_time_s": 4.6374e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463613,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6166149",
+              "sim_time_s": 4.6374e-05,
+              "sm_id": 60,
+              "vpn": 64
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 96
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463613,
+            "id": "prediction:1:2:60:463613:6166149",
+            "sim_time_s": 4.6374e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463613,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6166149",
+              "sim_time_s": 4.6374e-05,
+              "sm_id": 60,
+              "vpn": 64
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 112
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463613,
+            "id": "prediction:1:2:60:463613:6166149",
+            "sim_time_s": 4.6374e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463613,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6166149",
+              "sim_time_s": 4.6374e-05,
+              "sm_id": 60,
+              "vpn": 64
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 128
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 856085,
+          "id": "local-tlb:856085:11366894:local_owner_estimate",
+          "sim_time_s": 5.5559e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 87,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 856085,
+              "id": "local-tlb:856085:11366894:lookup:tlb_merge:850840:complete:sample:226:0",
+              "sim_time_s": 5.5559e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 87,
+              "generation": 226,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 87,
+              "process_id": 1,
+              "sm_id": 60,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 87
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 60
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456013,
+            "id": "event:456013:6090341:monitor",
+            "sim_time_s": 4.5778e-05
+          },
+          "data": {
+            "generation": 131,
+            "gpu_id": 2,
+            "monitor_vpn": 48,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460504,
+            "id": "event:460504:6152338:monitor",
+            "sim_time_s": 4.5812e-05
+          },
+          "data": {
+            "generation": 131,
+            "gpu_id": 2,
+            "monitor_vpn": 48,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[15].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[15].CU[0]",
+        "event_id": 458773,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 64,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072711",
+        "root_request_id": "6072711",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 60,
+        "source_tlb_level": null,
+        "virtual_address": 262144,
+        "vpn": 64
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 80
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 96
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 112
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 128
+          }
+        ],
+        "event_id": 463613,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 64
+        },
+        "process_id": 1,
+        "request_id": "6166149",
+        "sim_time_s": 4.6374e-05,
+        "sm_id": 60,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-249",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 64,
+            "Generation": 64,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295229440,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 262144,
+            "Writable": true
+          },
+          "translation_request_id": "6166149"
+        },
+        "vpn": 64,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463617,
+            "id": "prediction:1:2:0:463617:6169301",
+            "sim_time_s": 4.6376e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463617,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6169301",
+              "sim_time_s": 4.6376e-05,
+              "sm_id": 0,
+              "vpn": 49
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 49
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463617,
+            "id": "prediction:1:2:0:463617:6169301",
+            "sim_time_s": 4.6376e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463617,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6169301",
+              "sim_time_s": 4.6376e-05,
+              "sm_id": 0,
+              "vpn": 49
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 65
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463617,
+            "id": "prediction:1:2:0:463617:6169301",
+            "sim_time_s": 4.6376e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463617,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6169301",
+              "sim_time_s": 4.6376e-05,
+              "sm_id": 0,
+              "vpn": 49
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 81
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463617,
+            "id": "prediction:1:2:0:463617:6169301",
+            "sim_time_s": 4.6376e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463617,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6169301",
+              "sim_time_s": 4.6376e-05,
+              "sm_id": 0,
+              "vpn": 49
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 97
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463617,
+            "id": "prediction:1:2:0:463617:6169301",
+            "sim_time_s": 4.6376e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463617,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6169301",
+              "sim_time_s": 4.6376e-05,
+              "sm_id": 0,
+              "vpn": 49
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 113
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 515479,
+          "id": "local-tlb:515479:7315528:local_owner_estimate",
+          "sim_time_s": 5.1153e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 71,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 515479,
+              "id": "local-tlb:515479:7315528:lookup:tlb_hit:511263:complete:sample:155:0",
+              "sim_time_s": 5.1153e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 71,
+              "generation": 155,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 71,
+              "process_id": 1,
+              "sm_id": 0,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 71
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 0
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456042,
+            "id": "event:456042:6090550:monitor",
+            "sim_time_s": 4.5779e-05
+          },
+          "data": {
+            "generation": 132,
+            "gpu_id": 2,
+            "monitor_vpn": 33,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460701,
+            "id": "event:460701:6152442:monitor",
+            "sim_time_s": 4.5813e-05
+          },
+          "data": {
+            "generation": 132,
+            "gpu_id": 2,
+            "monitor_vpn": 33,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[0].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[0].CU[0]",
+        "event_id": 458900,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 49,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072738",
+        "root_request_id": "6072738",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 0,
+        "source_tlb_level": null,
+        "virtual_address": 200704,
+        "vpn": 49
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 65
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 81
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 97
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 113
+          }
+        ],
+        "event_id": 463617,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 49
+        },
+        "process_id": 1,
+        "request_id": "6169301",
+        "sim_time_s": 4.6376e-05,
+        "sm_id": 0,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-251",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 49,
+            "Generation": 49,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295168000,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 200704,
+            "Writable": true
+          },
+          "translation_request_id": "6169301"
+        },
+        "vpn": 49,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463619,
+            "id": "prediction:1:2:4:463619:6173530",
+            "sim_time_s": 4.6377e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463619,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6173530",
+              "sim_time_s": 4.6377e-05,
+              "sm_id": 4,
+              "vpn": 50
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 50
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463619,
+            "id": "prediction:1:2:4:463619:6173530",
+            "sim_time_s": 4.6377e-05
+          },
+          "CostUnit": "",
+          "From": 1,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463619,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6173530",
+              "sim_time_s": 4.6377e-05,
+              "sm_id": 4,
+              "vpn": 50
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 66
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463619,
+            "id": "prediction:1:2:4:463619:6173530",
+            "sim_time_s": 4.6377e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463619,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6173530",
+              "sim_time_s": 4.6377e-05,
+              "sm_id": 4,
+              "vpn": 50
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 82
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463619,
+            "id": "prediction:1:2:4:463619:6173530",
+            "sim_time_s": 4.6377e-05
+          },
+          "CostUnit": "",
+          "From": 2,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463619,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6173530",
+              "sim_time_s": 4.6377e-05,
+              "sm_id": 4,
+              "vpn": 50
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 98
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 2,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463619,
+            "id": "prediction:1:2:4:463619:6173530",
+            "sim_time_s": 4.6377e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463619,
+              "gpu_id": 2,
+              "process_id": 1,
+              "request_id": "6173530",
+              "sim_time_s": 4.6377e-05,
+              "sm_id": 4,
+              "vpn": 50
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 114
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 850406,
+          "id": "local-tlb:850406:10779391:local_owner_estimate",
+          "sim_time_s": 5.4884e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 73,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 850406,
+              "id": "local-tlb:850406:10779391:lookup:tlb_merge:806597:complete:sample:171:0",
+              "sim_time_s": 5.4884e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 73,
+              "generation": 171,
+              "gpu_id": 2,
+              "mapping_version": 1,
+              "monitor_vpn": 73,
+              "process_id": 1,
+              "sm_id": 4,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 73
+          },
+          "Source": {
+            "gpu_id": 2,
+            "process_id": 1,
+            "sm_id": 4
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456043,
+            "id": "event:456043:6090530:monitor",
+            "sim_time_s": 4.578e-05
+          },
+          "data": {
+            "generation": 133,
+            "gpu_id": 2,
+            "monitor_vpn": 34,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460894,
+            "id": "event:460894:6151887:monitor",
+            "sim_time_s": 4.5814e-05
+          },
+          "data": {
+            "generation": 133,
+            "gpu_id": 2,
+            "monitor_vpn": 34,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[2].SA[1].CU[0].ToVectorMem",
+        "cu_name": "GPU[2].SA[1].CU[0]",
+        "event_id": 458842,
+        "event_type": "demand_access",
+        "gpu_id": 2,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 50,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072545",
+        "root_request_id": "6072545",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 4,
+        "source_tlb_level": null,
+        "virtual_address": 204800,
+        "vpn": 50
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 66
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 82
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 98
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 114
+          }
+        ],
+        "event_id": 463619,
+        "gpu_id": 2,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 50
+        },
+        "process_id": 1,
+        "request_id": "6173530",
+        "sim_time_s": 4.6377e-05,
+        "sm_id": 4,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 2,
+          "requester_was_absent": true,
+          "service_id": "visibility-252",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 50,
+            "Generation": 50,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 1,
+            "PAddr": 4295172096,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 204800,
+            "Writable": true
+          },
+          "translation_request_id": "6173530"
+        },
+        "vpn": 50,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463621,
+            "id": "prediction:1:4:56:463621:6162971",
+            "sim_time_s": 4.6378e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463621,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6162971",
+              "sim_time_s": 4.6378e-05,
+              "sm_id": 56,
+              "vpn": 169
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 169
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463621,
+            "id": "prediction:1:4:56:463621:6162971",
+            "sim_time_s": 4.6378e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463621,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6162971",
+              "sim_time_s": 4.6378e-05,
+              "sm_id": 56,
+              "vpn": 169
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 185
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463621,
+            "id": "prediction:1:4:56:463621:6162971",
+            "sim_time_s": 4.6378e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463621,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6162971",
+              "sim_time_s": 4.6378e-05,
+              "sm_id": 56,
+              "vpn": 169
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 201
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463621,
+            "id": "prediction:1:4:56:463621:6162971",
+            "sim_time_s": 4.6378e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463621,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6162971",
+              "sim_time_s": 4.6378e-05,
+              "sm_id": 56,
+              "vpn": 169
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 217
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463621,
+            "id": "prediction:1:4:56:463621:6162971",
+            "sim_time_s": 4.6378e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463621,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6162971",
+              "sim_time_s": 4.6378e-05,
+              "sm_id": 56,
+              "vpn": 169
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 233
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 852245,
+          "id": "local-tlb:852245:10977194:local_owner_estimate",
+          "sim_time_s": 5.5068e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 192,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 852245,
+              "id": "local-tlb:852245:10977194:lookup:tlb_merge:822592:complete:sample:177:0",
+              "sim_time_s": 5.5068e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 192,
+              "generation": 177,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 192,
+              "process_id": 1,
+              "sm_id": 56,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 192
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 56
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 455950,
+            "id": "event:455950:6090516:monitor",
+            "sim_time_s": 4.5777e-05
+          },
+          "data": {
+            "generation": 129,
+            "gpu_id": 4,
+            "monitor_vpn": 153,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460300,
+            "id": "event:460300:6152047:monitor",
+            "sim_time_s": 4.5811e-05
+          },
+          "data": {
+            "generation": 129,
+            "gpu_id": 4,
+            "monitor_vpn": 153,
+            "process_id": 1,
+            "sm_id": 56,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[14].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[14].CU[0]",
+        "event_id": 458794,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 169,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072856",
+        "root_request_id": "6072856",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 56,
+        "source_tlb_level": null,
+        "virtual_address": 692224,
+        "vpn": 169
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 185
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 201
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 217
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 233
+          }
+        ],
+        "event_id": 463621,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 169
+        },
+        "process_id": 1,
+        "request_id": "6162971",
+        "sim_time_s": 4.6378e-05,
+        "sm_id": 56,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-253",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 169,
+            "Generation": 169,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885159936,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 692224,
+            "Writable": true
+          },
+          "translation_request_id": "6162971"
+        },
+        "vpn": 169,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463627,
+            "id": "prediction:1:4:60:463627:6167176",
+            "sim_time_s": 4.6381e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463627,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6167176",
+              "sim_time_s": 4.6381e-05,
+              "sm_id": 60,
+              "vpn": 170
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 170
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463627,
+            "id": "prediction:1:4:60:463627:6167176",
+            "sim_time_s": 4.6381e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463627,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6167176",
+              "sim_time_s": 4.6381e-05,
+              "sm_id": 60,
+              "vpn": 170
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 186
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463627,
+            "id": "prediction:1:4:60:463627:6167176",
+            "sim_time_s": 4.6381e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463627,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6167176",
+              "sim_time_s": 4.6381e-05,
+              "sm_id": 60,
+              "vpn": 170
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 202
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463627,
+            "id": "prediction:1:4:60:463627:6167176",
+            "sim_time_s": 4.6381e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463627,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6167176",
+              "sim_time_s": 4.6381e-05,
+              "sm_id": 60,
+              "vpn": 170
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 218
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463627,
+            "id": "prediction:1:4:60:463627:6167176",
+            "sim_time_s": 4.6381e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463627,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6167176",
+              "sim_time_s": 4.6381e-05,
+              "sm_id": 60,
+              "vpn": 170
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 234
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 856199,
+          "id": "local-tlb:856199:11357937:local_owner_estimate",
+          "sim_time_s": 5.5569e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 193,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 856199,
+              "id": "local-tlb:856199:11357937:lookup:tlb_merge:850393:complete:sample:225:0",
+              "sim_time_s": 5.5569e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 193,
+              "generation": 225,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 193,
+              "process_id": 1,
+              "sm_id": 60,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 193
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 60
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456044,
+            "id": "event:456044:6090548:monitor",
+            "sim_time_s": 4.578e-05
+          },
+          "data": {
+            "generation": 134,
+            "gpu_id": 4,
+            "monitor_vpn": 154,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460507,
+            "id": "event:460507:6151937:monitor",
+            "sim_time_s": 4.5812e-05
+          },
+          "data": {
+            "generation": 134,
+            "gpu_id": 4,
+            "monitor_vpn": 154,
+            "process_id": 1,
+            "sm_id": 60,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[15].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[15].CU[0]",
+        "event_id": 458810,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 170,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072871",
+        "root_request_id": "6072871",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 60,
+        "source_tlb_level": null,
+        "virtual_address": 696320,
+        "vpn": 170
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 186
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 202
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 218
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 234
+          }
+        ],
+        "event_id": 463627,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 170
+        },
+        "process_id": 1,
+        "request_id": "6167176",
+        "sim_time_s": 4.6381e-05,
+        "sm_id": 60,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-256",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 170,
+            "Generation": 170,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885164032,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 696320,
+            "Writable": true
+          },
+          "translation_request_id": "6167176"
+        },
+        "vpn": 170,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463661,
+            "id": "prediction:1:4:0:463661:6170341",
+            "sim_time_s": 4.6421e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463661,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6170341",
+              "sim_time_s": 4.6421e-05,
+              "sm_id": 0,
+              "vpn": 155
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 155
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463661,
+            "id": "prediction:1:4:0:463661:6170341",
+            "sim_time_s": 4.6421e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463661,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6170341",
+              "sim_time_s": 4.6421e-05,
+              "sm_id": 0,
+              "vpn": 155
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 171
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463661,
+            "id": "prediction:1:4:0:463661:6170341",
+            "sim_time_s": 4.6421e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463661,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6170341",
+              "sim_time_s": 4.6421e-05,
+              "sm_id": 0,
+              "vpn": 155
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 187
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463661,
+            "id": "prediction:1:4:0:463661:6170341",
+            "sim_time_s": 4.6421e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463661,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6170341",
+              "sim_time_s": 4.6421e-05,
+              "sm_id": 0,
+              "vpn": 155
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 203
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463661,
+            "id": "prediction:1:4:0:463661:6170341",
+            "sim_time_s": 4.6421e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463661,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6170341",
+              "sim_time_s": 4.6421e-05,
+              "sm_id": 0,
+              "vpn": 155
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 219
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 526745,
+          "id": "local-tlb:526745:7428194:local_owner_estimate",
+          "sim_time_s": 5.1319e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 177,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 526745,
+              "id": "local-tlb:526745:7428194:lookup:tlb_hit:522156:complete:sample:156:0",
+              "sim_time_s": 5.1319e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 177,
+              "generation": 156,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 177,
+              "process_id": 1,
+              "sm_id": 0,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 177
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 0
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456045,
+            "id": "event:456045:6090370:monitor",
+            "sim_time_s": 4.5781e-05
+          },
+          "data": {
+            "generation": 135,
+            "gpu_id": 4,
+            "monitor_vpn": 139,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460705,
+            "id": "event:460705:6152018:monitor",
+            "sim_time_s": 4.5813e-05
+          },
+          "data": {
+            "generation": 135,
+            "gpu_id": 4,
+            "monitor_vpn": 139,
+            "process_id": 1,
+            "sm_id": 0,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[0].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[0].CU[0]",
+        "event_id": 458805,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 155,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072955",
+        "root_request_id": "6072955",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 0,
+        "source_tlb_level": null,
+        "virtual_address": 634880,
+        "vpn": 155
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 171
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 187
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 203
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 219
+          }
+        ],
+        "event_id": 463661,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 155
+        },
+        "process_id": 1,
+        "request_id": "6170341",
+        "sim_time_s": 4.6421e-05,
+        "sm_id": 0,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-259",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 155,
+            "Generation": 155,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885102592,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 634880,
+            "Writable": true
+          },
+          "translation_request_id": "6170341"
+        },
+        "vpn": 155,
+        "way": 0
+      }
+    },
+    {
+      "decisions": [
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463670,
+            "id": "prediction:1:4:4:463670:6172481",
+            "sim_time_s": 4.6472e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463670,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6172481",
+              "sim_time_s": 4.6472e-05,
+              "sm_id": 4,
+              "vpn": 156
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 156
+            },
+            "Reported": null,
+            "Speculative": false
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463670,
+            "id": "prediction:1:4:4:463670:6172481",
+            "sim_time_s": 4.6472e-05
+          },
+          "CostUnit": "",
+          "From": 3,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463670,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6172481",
+              "sim_time_s": 4.6472e-05,
+              "sm_id": 4,
+              "vpn": 156
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 172
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 3,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463670,
+            "id": "prediction:1:4:4:463670:6172481",
+            "sim_time_s": 4.6472e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463670,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6172481",
+              "sim_time_s": 4.6472e-05,
+              "sm_id": 4,
+              "vpn": 156
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 188
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463670,
+            "id": "prediction:1:4:4:463670:6172481",
+            "sim_time_s": 4.6472e-05
+          },
+          "CostUnit": "",
+          "From": 4,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463670,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6172481",
+              "sim_time_s": 4.6472e-05,
+              "sm_id": 4,
+              "vpn": 156
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 204
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": 4,
+          "UsedRequesterEstimate": null
+        },
+        {
+          "Action": "defer",
+          "Benefit": "",
+          "Cause": {
+            "event_id": 463670,
+            "id": "prediction:1:4:4:463670:6172481",
+            "sim_time_s": 4.6472e-05
+          },
+          "CostUnit": "",
+          "From": null,
+          "ID": "",
+          "NeedsRequesterMapping": false,
+          "Reason": "insufficient_requester_estimate",
+          "RelatedPending": "",
+          "Request": {
+            "Event": {
+              "event_id": 463670,
+              "gpu_id": 4,
+              "process_id": 1,
+              "request_id": "6172481",
+              "sim_time_s": 4.6472e-05,
+              "sm_id": 4,
+              "vpn": 156
+            },
+            "Invalidated": "",
+            "Kind": "tier1_demand_visibility_fault",
+            "Page": {
+              "PID": 1,
+              "VPN": 220
+            },
+            "Reported": null,
+            "Speculative": true
+          },
+          "To": -1,
+          "UsedRequesterEstimate": null
+        }
+      ],
+      "first_later_estimate": {
+        "cause": {
+          "event_id": 852561,
+          "id": "local-tlb:852561:11020647:local_owner_estimate",
+          "sim_time_s": 5.511e-05
+        },
+        "data": {
+          "Binding": {
+            "Allocation": 179,
+            "Version": 1
+          },
+          "Count": 4,
+          "Monitor": {
+            "cause": {
+              "event_id": 852561,
+              "id": "local-tlb:852561:11020647:lookup:tlb_merge:825994:complete:sample:181:0",
+              "sim_time_s": 5.511e-05
+            },
+            "label": "tier1_modeled_local_l1_lookup_counter_v1",
+            "token": {
+              "allocation_generation": 179,
+              "generation": 181,
+              "gpu_id": 4,
+              "mapping_version": 1,
+              "monitor_vpn": 179,
+              "process_id": 1,
+              "sm_id": 4,
+              "way": 0
+            }
+          },
+          "Page": {
+            "PID": 1,
+            "VPN": 179
+          },
+          "Source": {
+            "gpu_id": 4,
+            "process_id": 1,
+            "sm_id": 4
+          }
+        },
+        "kind": "local_owner_estimate"
+      },
+      "latest_prior_estimate": null,
+      "local_estimates_before": 0,
+      "monitor_creation_before": [
+        {
+          "cause": {
+            "event_id": 456047,
+            "id": "event:456047:6090842:monitor",
+            "sim_time_s": 4.5782e-05
+          },
+          "data": {
+            "generation": 137,
+            "gpu_id": 4,
+            "monitor_vpn": 140,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        },
+        {
+          "cause": {
+            "event_id": 460886,
+            "id": "event:460886:6152426:monitor",
+            "sim_time_s": 4.5814e-05
+          },
+          "data": {
+            "generation": 137,
+            "gpu_id": 4,
+            "monitor_vpn": 140,
+            "process_id": 1,
+            "sm_id": 4,
+            "way": 0
+          },
+          "kind": "monitor"
+        }
+      ],
+      "original_demand": {
+        "access_path": "vector",
+        "classification": "coalesced_cu_request",
+        "component": "GPU[4].SA[1].CU[0].ToVectorMem",
+        "cu_name": "GPU[4].SA[1].CU[0]",
+        "event_id": 458737,
+        "event_type": "demand_access",
+        "gpu_id": 4,
+        "is_write": false,
+        "mapping_identity": {
+          "Allocation": 156,
+          "Version": 1
+        },
+        "page_bytes": 4096,
+        "page_owner_after": null,
+        "page_owner_before": null,
+        "physical_address": null,
+        "process_id": 1,
+        "related_request_id": null,
+        "request_id": "6072665",
+        "root_request_id": "6072665",
+        "schema_version": 3,
+        "sim_time_s": 4.5804e-05,
+        "sm_id": 4,
+        "source_tlb_level": null,
+        "virtual_address": 638976,
+        "vpn": 156
+      },
+      "prediction": {
+        "Duplicates": 0,
+        "Filtered": 0,
+        "Invalid": 0,
+        "ZeroStride": 0,
+        "candidates": [
+          {
+            "estimated_accesses": null,
+            "vpn": 172
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 188
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 204
+          },
+          {
+            "estimated_accesses": null,
+            "vpn": 220
+          }
+        ],
+        "event_id": 463670,
+        "gpu_id": 4,
+        "initiating": {
+          "estimated_accesses": null,
+          "vpn": 156
+        },
+        "process_id": 1,
+        "request_id": "6172481",
+        "sim_time_s": 4.6472e-05,
+        "sm_id": 4,
+        "stride_predictions": [
+          {
+            "count": 1,
+            "depth": 4,
+            "probability": 1,
+            "stride": 16,
+            "total": 1
+          }
+        ],
+        "suppressed": false,
+        "trigger_entry_evicted": false,
+        "trigger_source": "tier1_demand_visibility_fault",
+        "visibility": {
+          "requester_gpu": 4,
+          "requester_was_absent": true,
+          "service_id": "visibility-262",
+          "status": "absent_admitted",
+          "token": {
+            "Allocation": 156,
+            "Generation": 156,
+            "Incarnation": 1,
+            "Mapping": 1,
+            "Owner": 3,
+            "PAddr": 12885106688,
+            "PID": 1,
+            "PageBytes": 4096,
+            "Unified": true,
+            "VAddr": 638976,
+            "Writable": true
+          },
+          "translation_request_id": "6172481"
+        },
+        "vpn": 156,
+        "way": 0
+      }
+    }
+  ]
+}

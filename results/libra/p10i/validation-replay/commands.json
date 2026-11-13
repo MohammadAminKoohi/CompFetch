@@ -1,0 +1,53 @@
+[
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p08v/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/pilots/1-legacy-global",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/validation-replay/1-legacy-global"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "1-legacy-global",
+    "wall_seconds": 57.711
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p08v/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/pilots/1-ordered-global",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/validation-replay/1-ordered-global"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "1-ordered-global",
+    "wall_seconds": 57.64
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p08v/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/pilots/1-ordered-early",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/validation-replay/1-ordered-early"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "1-ordered-early",
+    "wall_seconds": 57.872
+  }
+]

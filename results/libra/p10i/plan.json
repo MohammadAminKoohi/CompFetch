@@ -1,0 +1,60 @@
+{
+  "cases": [
+    {
+      "name": "legacy-stock",
+      "mode": "off",
+      "early": false,
+      "ordered": false
+    },
+    {
+      "name": "legacy-visibility",
+      "mode": "visibility",
+      "early": false,
+      "ordered": false
+    },
+    {
+      "name": "legacy-global",
+      "mode": "count-combined",
+      "early": false,
+      "ordered": false
+    },
+    {
+      "name": "legacy-early",
+      "mode": "count-combined",
+      "early": true,
+      "ordered": false
+    },
+    {
+      "name": "ordered-stock",
+      "mode": "off",
+      "early": false,
+      "ordered": true
+    },
+    {
+      "name": "ordered-visibility",
+      "mode": "visibility",
+      "early": false,
+      "ordered": true
+    },
+    {
+      "name": "ordered-global",
+      "mode": "count-combined",
+      "early": false,
+      "ordered": true
+    },
+    {
+      "name": "ordered-early",
+      "mode": "count-combined",
+      "early": true,
+      "ordered": true
+    }
+  ],
+  "repetitions": 5,
+  "small_length": 16384,
+  "length": 32768,
+  "workload": "original16-tap FIR two-stage cascade1->2,3->4",
+  "placement": "shared intermediate initially on producer; private seed/filter/history/output",
+  "hardware": "default unchanged",
+  "policy": "370/4648ns threshold4 maintenance0",
+  "verification": "exact independent float32 convolution each stage"
+}

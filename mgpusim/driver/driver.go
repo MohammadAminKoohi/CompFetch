@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 	"runtime/debug"
@@ -19,6 +20,7 @@ import (
 
 // Driver is an Akita component that controls the simulated GPUs
 type Driver struct {
+	dmaOrdering           *dmaOrdering
 	MigrationEpochs       *vm.MigrationEpochs
 	epochState            *epochDriverState
 	MigrationError        error
@@ -145,6 +147,14 @@ func (d *Driver) runEngine() {
 // use the same check; stock engine Handler error propagation is unchanged.
 func (d *Driver) SetMemoryFailureCheck(check func() error) { d.memoryFailureCheck = check }
 func (d *Driver) CheckMemoryFailures() error {
+	if x := d.dmaOrdering; x != nil {
+		if x.err != nil {
+			return x.err
+		}
+		if x.group != nil || x.waiting {
+			return fmt.Errorf("ordinary DMA reference proof incomplete")
+		}
+	}
 	if d.MigrationEpochs != nil {
 		if d.MigrationError != nil {
 			return d.MigrationError
@@ -289,6 +299,9 @@ func (d *Driver) processNewCommandFromCmdQueue(
 	now sim.VTimeInSec,
 	q *CommandQueue,
 ) bool {
+	if d.dmaControlBusy() {
+		return false
+	}
 	if q.NumCommand() == 0 {
 		return false
 	}
@@ -308,12 +321,18 @@ func (d *Driver) processOneCommand(
 
 	switch cmd := cmd.(type) {
 	case *LaunchKernelCommand:
+		if d.dmaOrdering != nil && d.dmaOrdering.copies != 0 {
+			return false
+		}
 		d.logCmdStart(cmd, now)
 		return d.processLaunchKernelCommand(now, cmd, cmdQueue)
 	case *NoopCommand:
 		d.logCmdStart(cmd, now)
 		return d.processNoopCommand(now, cmd, cmdQueue)
 	case *LaunchUnifiedMultiGPUKernelCommand:
+		if d.dmaOrdering != nil && d.dmaOrdering.copies != 0 {
+			return false
+		}
 		d.logCmdStart(cmd, now)
 		return d.processUnifiedMultiGPULaunchKernelCommand(now, cmd, cmdQueue)
 	default:
@@ -396,6 +415,10 @@ func (d *Driver) processLaunchKernelCommand(
 	d.requestsToSend = append(d.requestsToSend, req)
 
 	queue.Context.markAllBuffersDirty()
+	if d.dmaOrdering != nil {
+		d.dmaOrdering.kernels++
+		d.NoteCacheActivity()
+	}
 
 	d.logTaskToGPUInitiate(now, cmd, req)
 
@@ -448,6 +471,10 @@ func (d *Driver) processUnifiedMultiGPULaunchKernelCommand(
 		d.requestsToSend = append(d.requestsToSend, req)
 
 		queue.Context.markAllBuffersDirty()
+		if d.dmaOrdering != nil {
+			d.dmaOrdering.kernels++
+			d.NoteCacheActivity()
+		}
 
 		d.logTaskToGPUInitiate(now, cmd, req)
 	}
@@ -494,6 +521,12 @@ func (d *Driver) processLaunchKernelReturn(
 	rsp *protocol.LaunchKernelRsp,
 ) bool {
 	req, cmd, cmdQueue := d.findCommandByReqID(rsp.RspTo)
+	if d.dmaOrdering != nil {
+		d.dmaOrdering.kernels--
+		if d.dmaOrdering.kernels < 0 {
+			panic("unmatched DMA producer completion")
+		}
+	}
 	cmd.RemoveReq(req)
 
 	d.logTaskToGPUClear(now, req)
@@ -567,6 +600,9 @@ func (d *Driver) findCommandByReqID(reqID string) (
 }
 
 func (d *Driver) parseFromMMU(now sim.VTimeInSec) bool {
+	if d.dmaControlBusy() {
+		return false
+	}
 	if d.isCurrentlyHandlingMigrationReq {
 		return false
 	}

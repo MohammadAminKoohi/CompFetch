@@ -1,0 +1,6 @@
+--- FAIL: TestP8URequireDefaultFullApertureRouting (0.28s)
+    default_capacity_boundary_test.go:31: default first=0x100001000 last=0x200000000 routes bank2, expected GPU1; quota profile must preserve default and avoid this boundary
+    default_capacity_boundary_test.go:31: default first=0x200001000 last=0x300000000 routes bank3, expected GPU2; quota profile must preserve default and avoid this boundary
+FAIL
+FAIL	github.com/sarchlab/mgpusim/v3/samples/runner	0.305s
+FAIL

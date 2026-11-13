@@ -1,6 +1,20 @@
 # LIBRA status
 
-## Current P10H
+## Current P10I
+
+**PASS — safe bounded DMA deduplication and a genuine 16-tap four-GPU FIR evaluation. No application speedup is demonstrated.** P10H was reviewed and checkpointed on `LIBRA` as `d8440991fc5d0d891fcf375c24b39dfed86c0fc1`; historical datasets and unrelated files remain preserved.
+
+- A cold opt-in `-dma-ordering` path uses the existing driver and real native producer/physical retirement plus four correlated flush ACKs to establish a global DMA-only cache-empty generation. Kernel/cache activity invalidates it. The original ordinary-DMA path remains default. No predictor, estimator, PPC, native migration algorithm or hardware parameter changed.
+- Failing-first tests reproduce a duplicate second-read flush and catch an unsafe intermediate hot-free transition. Ordinary cache flushes leave TLB mappings, so the original hot-allocation free guard remains; DMA deduplication does not authorize general hot frame retirement. Native P9J source release/reuse/repeated migration remains separate and passing. Real live-producer/backpressured DMA tests verify bytes and acknowledgments without dropping requests.
+- The new `-fir-cascade` profile uses the original Hetero-Mark ISA and original16-tap coefficients/input in two useful producer–consumer filter stages per independent pair. At32,768 floats, each GPU runs128 workgroups and all64 CUs issue actual requests. All131,072 output values and319,488 logical request completions verify. The original one-tap control remains unchanged.
+- Four small pilots, eight larger correctness pilots and40 fresh matched repetitions use one final executable. Ordinary flushes fall40→8; H2D/D2H work and dirty-output bytes are unchanged. Median complete ns, original DMA versus certificate: stock347,343/347,797; visibility67,521/67,957; global67,491/68,003; early67,523/67,941. The conservative driver ACK join exposes another transport round trip; fewer flushes do not yield a runtime win. Active/visibility differences are within variation.
+- The real multi-tap application produces64 predictions and256 candidates:100/160 unique and168/256 instance accuracy. All320 PPC evaluations correctly defer for unknown requester estimates; no proactive mappings/migrations occur. Data/PTE accuracy is N/A(0/0), coverage0/64 pages and0/80,866 accesses. Its16-tap cache-line reuse produces4,350 RDMA requests, not16 remote transfers per tap. Stock performs64 reactive copies; its roughly5.1× baseline gap is not LIBRA prefetch speedup.
+- Six separate single-run original-control regressions retain68 proposals,62 completed/reclaimed4KiB copies,34 initiating and28 timely speculative moves,28/28 useful data accuracy,43.75% coverage and512 RDMA versus16,384. Early mode still permits4,032 actual CU completions during28 speculative copies. Global pre-copy closure/drain/cache/TLB/receiver barriers remain the incremental migration bottleneck in that positive control. These descriptive regressions are not a new five-trial speedup claim.
+- Both full Go suites, focused races, original applications/FIR2/4, P10D/P10B/P10C/P9J/P10G regressions and five complete live/offline replay comparisons pass. Recovery/full-aperture requirements retain expected failing BLOCKED classifications. Phase3 remains PARTIAL; fully selective pre-copy synchronization is not implemented. No next phase began.
+
+[Integrated report and all raw timings](10I-runtime-overhead-and-workload.md) · [Compact evidence, plots and intended review inventory](../../results/libra/p10i/)
+
+## Historical P10H
 
 **PASS — causal performance/fidelity audit and safe independent-pair admission.**
 P10G was independently verified and checkpointed on LIBRA as

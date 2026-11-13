@@ -1,0 +1,8682 @@
+[
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593223680,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 135168,
+      "Valid": true
+    },
+    "decision_id": "ppc-1",
+    "later_local_uses": 192,
+    "native_request": "6133497",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6140587",
+          "6140599",
+          "6140608",
+          "6140611"
+        ],
+        "commands": [
+          "6133659",
+          "6133660",
+          "6133661",
+          "6133662"
+        ],
+        "first_send_ns": 1027577.0,
+        "last_ack_ns": 1028430.0
+      },
+      "copy": {
+        "acks": [
+          "6155884"
+        ],
+        "commands": [
+          "6148444"
+        ],
+        "first_send_ns": 1029835.0,
+        "last_ack_ns": 1031016.0
+      },
+      "drain": {
+        "acks": [
+          "6141651",
+          "6141661",
+          "6141669",
+          "6141682"
+        ],
+        "commands": [
+          "6141113",
+          "6141114",
+          "6141115",
+          "6141116"
+        ],
+        "first_send_ns": 1028431.0,
+        "last_ack_ns": 1029028.0
+      },
+      "flush": {
+        "acks": [
+          "6147921",
+          "6147930",
+          "6147937",
+          "6147950"
+        ],
+        "commands": [
+          "6142186",
+          "6142187",
+          "6142188",
+          "6142189"
+        ],
+        "first_send_ns": 1029029.0,
+        "last_ack_ns": 1029834.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6169372",
+          "6169385",
+          "6169389",
+          "6169409"
+        ],
+        "commands": [
+          "6156231",
+          "6156232",
+          "6156233",
+          "6156234"
+        ],
+        "first_send_ns": 1031017.0,
+        "last_ack_ns": 1032082.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6156235",
+          "6156236",
+          "6156237",
+          "6156238"
+        ],
+        "first_send_ns": 1031022.0,
+        "last_ack_ns": 1031623.0
+      }
+    },
+    "prediction_event": 144169,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1027426.0,
+      "committed": 1032082.0,
+      "complete": 1032233.0,
+      "copy_complete": 1031016.0,
+      "copy_started": 1029835.0,
+      "drained": 1029028.0,
+      "gpu_restarted": 1032082.0,
+      "invalidated": 1029834.0,
+      "rdma_restarted": 1032082.0,
+      "reserved": 1027576.0,
+      "source_released": 1032082.0,
+      "source_retired": 1031016.0
+    },
+    "token": {
+      "Allocation": 33,
+      "DestinationGPU": 2,
+      "Epoch": 1,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6133488",
+      "SourceGPU": 1,
+      "SourcePA": 4295102464,
+      "VAddr": 135168
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593227776,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 139264,
+      "Valid": true
+    },
+    "decision_id": "ppc-3",
+    "later_local_uses": 192,
+    "native_request": "6205936",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6213026",
+          "6213038",
+          "6213047",
+          "6213050"
+        ],
+        "commands": [
+          "6206098",
+          "6206099",
+          "6206100",
+          "6206101"
+        ],
+        "first_send_ns": 1039019.0,
+        "last_ack_ns": 1039872.0
+      },
+      "copy": {
+        "acks": [
+          "6228319"
+        ],
+        "commands": [
+          "6220883"
+        ],
+        "first_send_ns": 1041277.0,
+        "last_ack_ns": 1042458.0
+      },
+      "drain": {
+        "acks": [
+          "6214090",
+          "6214100",
+          "6214108",
+          "6214121"
+        ],
+        "commands": [
+          "6213552",
+          "6213553",
+          "6213554",
+          "6213555"
+        ],
+        "first_send_ns": 1039873.0,
+        "last_ack_ns": 1040470.0
+      },
+      "flush": {
+        "acks": [
+          "6220360",
+          "6220369",
+          "6220376",
+          "6220389"
+        ],
+        "commands": [
+          "6214625",
+          "6214626",
+          "6214627",
+          "6214628"
+        ],
+        "first_send_ns": 1040471.0,
+        "last_ack_ns": 1041276.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6241424",
+          "6241432",
+          "6241445",
+          "6241456"
+        ],
+        "commands": [
+          "6228665",
+          "6228666",
+          "6228667",
+          "6228668"
+        ],
+        "first_send_ns": 1042459.0,
+        "last_ack_ns": 1043524.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6228669",
+          "6228670",
+          "6228671",
+          "6228672"
+        ],
+        "first_send_ns": 1042464.0,
+        "last_ack_ns": 1043065.0
+      }
+    },
+    "prediction_event": 145215,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1038868.0,
+      "committed": 1043524.0,
+      "complete": 1043675.0,
+      "copy_complete": 1042458.0,
+      "copy_started": 1041277.0,
+      "drained": 1040470.0,
+      "gpu_restarted": 1043524.0,
+      "invalidated": 1041276.0,
+      "rdma_restarted": 1043524.0,
+      "reserved": 1039018.0,
+      "source_released": 1043524.0,
+      "source_retired": 1042458.0
+    },
+    "token": {
+      "Allocation": 34,
+      "DestinationGPU": 2,
+      "Epoch": 2,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6205927",
+      "SourceGPU": 1,
+      "SourcePA": 4295106560,
+      "VAddr": 139264
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593231872,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 204800,
+      "Valid": true
+    },
+    "decision_id": "ppc-4",
+    "later_local_uses": 256,
+    "native_request": "6242296",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6253035",
+          "6253062",
+          "6253092",
+          "6253112"
+        ],
+        "commands": [
+          "6242509",
+          "6242510",
+          "6242511",
+          "6242512"
+        ],
+        "first_send_ns": 1043830.0,
+        "last_ack_ns": 1044689.0
+      },
+      "copy": {
+        "acks": [
+          "6268374"
+        ],
+        "commands": [
+          "6260937"
+        ],
+        "first_send_ns": 1046094.0,
+        "last_ack_ns": 1047276.0
+      },
+      "drain": {
+        "acks": [
+          "6254144",
+          "6254154",
+          "6254162",
+          "6254175"
+        ],
+        "commands": [
+          "6253606",
+          "6253607",
+          "6253608",
+          "6253609"
+        ],
+        "first_send_ns": 1044690.0,
+        "last_ack_ns": 1045287.0
+      },
+      "flush": {
+        "acks": [
+          "6260414",
+          "6260423",
+          "6260430",
+          "6260443"
+        ],
+        "commands": [
+          "6254679",
+          "6254680",
+          "6254681",
+          "6254682"
+        ],
+        "first_send_ns": 1045288.0,
+        "last_ack_ns": 1046093.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6282154",
+          "6282186",
+          "6282226",
+          "6282272"
+        ],
+        "commands": [
+          "6268716",
+          "6268717",
+          "6268718",
+          "6268719"
+        ],
+        "first_send_ns": 1047277.0,
+        "last_ack_ns": 1048342.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6268720",
+          "6268721",
+          "6268722",
+          "6268723"
+        ],
+        "first_send_ns": 1047282.0,
+        "last_ack_ns": 1047883.0
+      }
+    },
+    "prediction_event": 145215,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1043679.0,
+      "committed": 1048342.0,
+      "complete": 1048493.0,
+      "copy_complete": 1047276.0,
+      "copy_started": 1046094.0,
+      "drained": 1045287.0,
+      "gpu_restarted": 1048342.0,
+      "invalidated": 1046093.0,
+      "rdma_restarted": 1048342.0,
+      "reserved": 1043829.0,
+      "source_released": 1048342.0,
+      "source_retired": 1047276.0
+    },
+    "token": {
+      "Allocation": 50,
+      "DestinationGPU": 2,
+      "Epoch": 3,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6205928",
+      "SourceGPU": 1,
+      "SourcePA": 4295172096,
+      "VAddr": 204800
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593235968,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 143360,
+      "Valid": true
+    },
+    "decision_id": "ppc-5",
+    "later_local_uses": 192,
+    "native_request": "6316224",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6323314",
+          "6323326",
+          "6323335",
+          "6323338"
+        ],
+        "commands": [
+          "6316386",
+          "6316387",
+          "6316388",
+          "6316389"
+        ],
+        "first_send_ns": 1054373.0,
+        "last_ack_ns": 1055226.0
+      },
+      "copy": {
+        "acks": [
+          "6338611"
+        ],
+        "commands": [
+          "6331171"
+        ],
+        "first_send_ns": 1056631.0,
+        "last_ack_ns": 1057812.0
+      },
+      "drain": {
+        "acks": [
+          "6324378",
+          "6324388",
+          "6324396",
+          "6324409"
+        ],
+        "commands": [
+          "6323840",
+          "6323841",
+          "6323842",
+          "6323843"
+        ],
+        "first_send_ns": 1055227.0,
+        "last_ack_ns": 1055824.0
+      },
+      "flush": {
+        "acks": [
+          "6330648",
+          "6330657",
+          "6330664",
+          "6330677"
+        ],
+        "commands": [
+          "6324913",
+          "6324914",
+          "6324915",
+          "6324916"
+        ],
+        "first_send_ns": 1055825.0,
+        "last_ack_ns": 1056630.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6351718",
+          "6351726",
+          "6351733",
+          "6351752"
+        ],
+        "commands": [
+          "6338958",
+          "6338959",
+          "6338960",
+          "6338961"
+        ],
+        "first_send_ns": 1057813.0,
+        "last_ack_ns": 1058878.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6338962",
+          "6338963",
+          "6338964",
+          "6338965"
+        ],
+        "first_send_ns": 1057818.0,
+        "last_ack_ns": 1058419.0
+      }
+    },
+    "prediction_event": 146335,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1054222.0,
+      "committed": 1058878.0,
+      "complete": 1059029.0,
+      "copy_complete": 1057812.0,
+      "copy_started": 1056631.0,
+      "drained": 1055824.0,
+      "gpu_restarted": 1058878.0,
+      "invalidated": 1056630.0,
+      "rdma_restarted": 1058878.0,
+      "reserved": 1054372.0,
+      "source_released": 1058878.0,
+      "source_retired": 1057812.0
+    },
+    "token": {
+      "Allocation": 35,
+      "DestinationGPU": 2,
+      "Epoch": 4,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6316215",
+      "SourceGPU": 1,
+      "SourcePA": 4295110656,
+      "VAddr": 143360
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593240064,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 208896,
+      "Valid": true
+    },
+    "decision_id": "ppc-6",
+    "later_local_uses": 256,
+    "native_request": "6352589",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6363328",
+          "6363355",
+          "6363385",
+          "6363405"
+        ],
+        "commands": [
+          "6352802",
+          "6352803",
+          "6352804",
+          "6352805"
+        ],
+        "first_send_ns": 1059184.0,
+        "last_ack_ns": 1060043.0
+      },
+      "copy": {
+        "acks": [
+          "6378666"
+        ],
+        "commands": [
+          "6371230"
+        ],
+        "first_send_ns": 1061448.0,
+        "last_ack_ns": 1062630.0
+      },
+      "drain": {
+        "acks": [
+          "6364437",
+          "6364447",
+          "6364455",
+          "6364468"
+        ],
+        "commands": [
+          "6363899",
+          "6363900",
+          "6363901",
+          "6363902"
+        ],
+        "first_send_ns": 1060044.0,
+        "last_ack_ns": 1060641.0
+      },
+      "flush": {
+        "acks": [
+          "6370707",
+          "6370716",
+          "6370723",
+          "6370736"
+        ],
+        "commands": [
+          "6364972",
+          "6364973",
+          "6364974",
+          "6364975"
+        ],
+        "first_send_ns": 1060642.0,
+        "last_ack_ns": 1061447.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6392447",
+          "6392460",
+          "6392539",
+          "6392558"
+        ],
+        "commands": [
+          "6379010",
+          "6379011",
+          "6379012",
+          "6379013"
+        ],
+        "first_send_ns": 1062631.0,
+        "last_ack_ns": 1063696.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6379014",
+          "6379015",
+          "6379016",
+          "6379017"
+        ],
+        "first_send_ns": 1062636.0,
+        "last_ack_ns": 1063237.0
+      }
+    },
+    "prediction_event": 146335,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1059033.0,
+      "committed": 1063696.0,
+      "complete": 1063847.0,
+      "copy_complete": 1062630.0,
+      "copy_started": 1061448.0,
+      "drained": 1060641.0,
+      "gpu_restarted": 1063696.0,
+      "invalidated": 1061447.0,
+      "rdma_restarted": 1063696.0,
+      "reserved": 1059183.0,
+      "source_released": 1063696.0,
+      "source_retired": 1062630.0
+    },
+    "token": {
+      "Allocation": 51,
+      "DestinationGPU": 2,
+      "Epoch": 5,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6316216",
+      "SourceGPU": 1,
+      "SourcePA": 4295176192,
+      "VAddr": 208896
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593244160,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 147456,
+      "Valid": true
+    },
+    "decision_id": "ppc-7",
+    "later_local_uses": 192,
+    "native_request": "6426518",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6433608",
+          "6433620",
+          "6433629",
+          "6433632"
+        ],
+        "commands": [
+          "6426680",
+          "6426681",
+          "6426682",
+          "6426683"
+        ],
+        "first_send_ns": 1069727.0,
+        "last_ack_ns": 1070580.0
+      },
+      "copy": {
+        "acks": [
+          "6448896"
+        ],
+        "commands": [
+          "6441465"
+        ],
+        "first_send_ns": 1071985.0,
+        "last_ack_ns": 1073166.0
+      },
+      "drain": {
+        "acks": [
+          "6434672",
+          "6434682",
+          "6434690",
+          "6434703"
+        ],
+        "commands": [
+          "6434134",
+          "6434135",
+          "6434136",
+          "6434137"
+        ],
+        "first_send_ns": 1070581.0,
+        "last_ack_ns": 1071178.0
+      },
+      "flush": {
+        "acks": [
+          "6440942",
+          "6440951",
+          "6440958",
+          "6440971"
+        ],
+        "commands": [
+          "6435207",
+          "6435208",
+          "6435209",
+          "6435210"
+        ],
+        "first_send_ns": 1071179.0,
+        "last_ack_ns": 1071984.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6462000",
+          "6462013",
+          "6462021",
+          "6462035"
+        ],
+        "commands": [
+          "6449243",
+          "6449244",
+          "6449245",
+          "6449246"
+        ],
+        "first_send_ns": 1073167.0,
+        "last_ack_ns": 1074232.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6449247",
+          "6449248",
+          "6449249",
+          "6449250"
+        ],
+        "first_send_ns": 1073172.0,
+        "last_ack_ns": 1073773.0
+      }
+    },
+    "prediction_event": 147455,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1069576.0,
+      "committed": 1074232.0,
+      "complete": 1074383.0,
+      "copy_complete": 1073166.0,
+      "copy_started": 1071985.0,
+      "drained": 1071178.0,
+      "gpu_restarted": 1074232.0,
+      "invalidated": 1071984.0,
+      "rdma_restarted": 1074232.0,
+      "reserved": 1069726.0,
+      "source_released": 1074232.0,
+      "source_retired": 1073166.0
+    },
+    "token": {
+      "Allocation": 36,
+      "DestinationGPU": 2,
+      "Epoch": 6,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6426509",
+      "SourceGPU": 1,
+      "SourcePA": 4295114752,
+      "VAddr": 147456
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593248256,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 212992,
+      "Valid": true
+    },
+    "decision_id": "ppc-8",
+    "later_local_uses": 256,
+    "native_request": "6462874",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6473613",
+          "6473640",
+          "6473670",
+          "6473690"
+        ],
+        "commands": [
+          "6463087",
+          "6463088",
+          "6463089",
+          "6463090"
+        ],
+        "first_send_ns": 1074538.0,
+        "last_ack_ns": 1075397.0
+      },
+      "copy": {
+        "acks": [
+          "6488958"
+        ],
+        "commands": [
+          "6481515"
+        ],
+        "first_send_ns": 1076802.0,
+        "last_ack_ns": 1077984.0
+      },
+      "drain": {
+        "acks": [
+          "6474722",
+          "6474732",
+          "6474740",
+          "6474753"
+        ],
+        "commands": [
+          "6474184",
+          "6474185",
+          "6474186",
+          "6474187"
+        ],
+        "first_send_ns": 1075398.0,
+        "last_ack_ns": 1075995.0
+      },
+      "flush": {
+        "acks": [
+          "6480992",
+          "6481001",
+          "6481008",
+          "6481021"
+        ],
+        "commands": [
+          "6475257",
+          "6475258",
+          "6475259",
+          "6475260"
+        ],
+        "first_send_ns": 1075996.0,
+        "last_ack_ns": 1076801.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6502720",
+          "6502771",
+          "6502801",
+          "6502868"
+        ],
+        "commands": [
+          "6489302",
+          "6489303",
+          "6489304",
+          "6489305"
+        ],
+        "first_send_ns": 1077985.0,
+        "last_ack_ns": 1079050.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6489306",
+          "6489307",
+          "6489308",
+          "6489309"
+        ],
+        "first_send_ns": 1077990.0,
+        "last_ack_ns": 1078591.0
+      }
+    },
+    "prediction_event": 147455,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1074387.0,
+      "committed": 1079050.0,
+      "complete": 1079201.0,
+      "copy_complete": 1077984.0,
+      "copy_started": 1076802.0,
+      "drained": 1075995.0,
+      "gpu_restarted": 1079050.0,
+      "invalidated": 1076801.0,
+      "rdma_restarted": 1079050.0,
+      "reserved": 1074537.0,
+      "source_released": 1079050.0,
+      "source_retired": 1077984.0
+    },
+    "token": {
+      "Allocation": 52,
+      "DestinationGPU": 2,
+      "Epoch": 7,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6426510",
+      "SourceGPU": 1,
+      "SourcePA": 4295180288,
+      "VAddr": 212992
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593252352,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 151552,
+      "Valid": true
+    },
+    "decision_id": "ppc-9",
+    "later_local_uses": 192,
+    "native_request": "6536810",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6543900",
+          "6543912",
+          "6543921",
+          "6543924"
+        ],
+        "commands": [
+          "6536972",
+          "6536973",
+          "6536974",
+          "6536975"
+        ],
+        "first_send_ns": 1085081.0,
+        "last_ack_ns": 1085934.0
+      },
+      "copy": {
+        "acks": [
+          "6559193"
+        ],
+        "commands": [
+          "6551757"
+        ],
+        "first_send_ns": 1087339.0,
+        "last_ack_ns": 1088520.0
+      },
+      "drain": {
+        "acks": [
+          "6544964",
+          "6544974",
+          "6544982",
+          "6544995"
+        ],
+        "commands": [
+          "6544426",
+          "6544427",
+          "6544428",
+          "6544429"
+        ],
+        "first_send_ns": 1085935.0,
+        "last_ack_ns": 1086532.0
+      },
+      "flush": {
+        "acks": [
+          "6551234",
+          "6551243",
+          "6551250",
+          "6551263"
+        ],
+        "commands": [
+          "6545499",
+          "6545500",
+          "6545501",
+          "6545502"
+        ],
+        "first_send_ns": 1086533.0,
+        "last_ack_ns": 1087338.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6572297",
+          "6572307",
+          "6572315",
+          "6572330"
+        ],
+        "commands": [
+          "6559538",
+          "6559539",
+          "6559540",
+          "6559541"
+        ],
+        "first_send_ns": 1088521.0,
+        "last_ack_ns": 1089586.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6559542",
+          "6559543",
+          "6559544",
+          "6559545"
+        ],
+        "first_send_ns": 1088526.0,
+        "last_ack_ns": 1089127.0
+      }
+    },
+    "prediction_event": 148575,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1084930.0,
+      "committed": 1089586.0,
+      "complete": 1089737.0,
+      "copy_complete": 1088520.0,
+      "copy_started": 1087339.0,
+      "drained": 1086532.0,
+      "gpu_restarted": 1089586.0,
+      "invalidated": 1087338.0,
+      "rdma_restarted": 1089586.0,
+      "reserved": 1085080.0,
+      "source_released": 1089586.0,
+      "source_retired": 1088520.0
+    },
+    "token": {
+      "Allocation": 37,
+      "DestinationGPU": 2,
+      "Epoch": 8,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6536801",
+      "SourceGPU": 1,
+      "SourcePA": 4295118848,
+      "VAddr": 151552
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593256448,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 217088,
+      "Valid": true
+    },
+    "decision_id": "ppc-10",
+    "later_local_uses": 256,
+    "native_request": "6573169",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6583908",
+          "6583935",
+          "6583965",
+          "6583985"
+        ],
+        "commands": [
+          "6573382",
+          "6573383",
+          "6573384",
+          "6573385"
+        ],
+        "first_send_ns": 1089892.0,
+        "last_ack_ns": 1090751.0
+      },
+      "copy": {
+        "acks": [
+          "6599251"
+        ],
+        "commands": [
+          "6591810"
+        ],
+        "first_send_ns": 1092156.0,
+        "last_ack_ns": 1093338.0
+      },
+      "drain": {
+        "acks": [
+          "6585017",
+          "6585027",
+          "6585035",
+          "6585048"
+        ],
+        "commands": [
+          "6584479",
+          "6584480",
+          "6584481",
+          "6584482"
+        ],
+        "first_send_ns": 1090752.0,
+        "last_ack_ns": 1091349.0
+      },
+      "flush": {
+        "acks": [
+          "6591287",
+          "6591296",
+          "6591303",
+          "6591316"
+        ],
+        "commands": [
+          "6585552",
+          "6585553",
+          "6585554",
+          "6585555"
+        ],
+        "first_send_ns": 1091350.0,
+        "last_ack_ns": 1092155.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6613030",
+          "6613069",
+          "6613112",
+          "6613179"
+        ],
+        "commands": [
+          "6599599",
+          "6599600",
+          "6599601",
+          "6599602"
+        ],
+        "first_send_ns": 1093339.0,
+        "last_ack_ns": 1094404.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6599603",
+          "6599604",
+          "6599605",
+          "6599606"
+        ],
+        "first_send_ns": 1093344.0,
+        "last_ack_ns": 1093945.0
+      }
+    },
+    "prediction_event": 148575,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1089741.0,
+      "committed": 1094404.0,
+      "complete": 1094555.0,
+      "copy_complete": 1093338.0,
+      "copy_started": 1092156.0,
+      "drained": 1091349.0,
+      "gpu_restarted": 1094404.0,
+      "invalidated": 1092155.0,
+      "rdma_restarted": 1094404.0,
+      "reserved": 1089891.0,
+      "source_released": 1094404.0,
+      "source_retired": 1093338.0
+    },
+    "token": {
+      "Allocation": 53,
+      "DestinationGPU": 2,
+      "Epoch": 9,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6536802",
+      "SourceGPU": 1,
+      "SourcePA": 4295184384,
+      "VAddr": 217088
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593260544,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 155648,
+      "Valid": true
+    },
+    "decision_id": "ppc-11",
+    "later_local_uses": 192,
+    "native_request": "6647107",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6654197",
+          "6654209",
+          "6654218",
+          "6654221"
+        ],
+        "commands": [
+          "6647269",
+          "6647270",
+          "6647271",
+          "6647272"
+        ],
+        "first_send_ns": 1100435.0,
+        "last_ack_ns": 1101288.0
+      },
+      "copy": {
+        "acks": [
+          "6669494"
+        ],
+        "commands": [
+          "6662054"
+        ],
+        "first_send_ns": 1102693.0,
+        "last_ack_ns": 1103874.0
+      },
+      "drain": {
+        "acks": [
+          "6655261",
+          "6655271",
+          "6655279",
+          "6655292"
+        ],
+        "commands": [
+          "6654723",
+          "6654724",
+          "6654725",
+          "6654726"
+        ],
+        "first_send_ns": 1101289.0,
+        "last_ack_ns": 1101886.0
+      },
+      "flush": {
+        "acks": [
+          "6661531",
+          "6661540",
+          "6661547",
+          "6661560"
+        ],
+        "commands": [
+          "6655796",
+          "6655797",
+          "6655798",
+          "6655799"
+        ],
+        "first_send_ns": 1101887.0,
+        "last_ack_ns": 1102692.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6682598",
+          "6682606",
+          "6682615",
+          "6682635"
+        ],
+        "commands": [
+          "6669841",
+          "6669842",
+          "6669843",
+          "6669844"
+        ],
+        "first_send_ns": 1103875.0,
+        "last_ack_ns": 1104940.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6669845",
+          "6669846",
+          "6669847",
+          "6669848"
+        ],
+        "first_send_ns": 1103880.0,
+        "last_ack_ns": 1104481.0
+      }
+    },
+    "prediction_event": 149695,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1100284.0,
+      "committed": 1104940.0,
+      "complete": 1105091.0,
+      "copy_complete": 1103874.0,
+      "copy_started": 1102693.0,
+      "drained": 1101886.0,
+      "gpu_restarted": 1104940.0,
+      "invalidated": 1102692.0,
+      "rdma_restarted": 1104940.0,
+      "reserved": 1100434.0,
+      "source_released": 1104940.0,
+      "source_retired": 1103874.0
+    },
+    "token": {
+      "Allocation": 38,
+      "DestinationGPU": 2,
+      "Epoch": 10,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6647098",
+      "SourceGPU": 1,
+      "SourcePA": 4295122944,
+      "VAddr": 155648
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593264640,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 221184,
+      "Valid": true
+    },
+    "decision_id": "ppc-12",
+    "later_local_uses": 256,
+    "native_request": "6683472",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6694211",
+          "6694238",
+          "6694268",
+          "6694288"
+        ],
+        "commands": [
+          "6683685",
+          "6683686",
+          "6683687",
+          "6683688"
+        ],
+        "first_send_ns": 1105246.0,
+        "last_ack_ns": 1106105.0
+      },
+      "copy": {
+        "acks": [
+          "6709552"
+        ],
+        "commands": [
+          "6702113"
+        ],
+        "first_send_ns": 1107510.0,
+        "last_ack_ns": 1108692.0
+      },
+      "drain": {
+        "acks": [
+          "6695320",
+          "6695330",
+          "6695338",
+          "6695351"
+        ],
+        "commands": [
+          "6694782",
+          "6694783",
+          "6694784",
+          "6694785"
+        ],
+        "first_send_ns": 1106106.0,
+        "last_ack_ns": 1106703.0
+      },
+      "flush": {
+        "acks": [
+          "6701590",
+          "6701599",
+          "6701606",
+          "6701619"
+        ],
+        "commands": [
+          "6695855",
+          "6695856",
+          "6695857",
+          "6695858"
+        ],
+        "first_send_ns": 1106704.0,
+        "last_ack_ns": 1107509.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6723316",
+          "6723350",
+          "6723400",
+          "6723470"
+        ],
+        "commands": [
+          "6709894",
+          "6709895",
+          "6709896",
+          "6709897"
+        ],
+        "first_send_ns": 1108693.0,
+        "last_ack_ns": 1109758.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6709898",
+          "6709899",
+          "6709900",
+          "6709901"
+        ],
+        "first_send_ns": 1108698.0,
+        "last_ack_ns": 1109299.0
+      }
+    },
+    "prediction_event": 149695,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1105095.0,
+      "committed": 1109758.0,
+      "complete": 1109909.0,
+      "copy_complete": 1108692.0,
+      "copy_started": 1107510.0,
+      "drained": 1106703.0,
+      "gpu_restarted": 1109758.0,
+      "invalidated": 1107509.0,
+      "rdma_restarted": 1109758.0,
+      "reserved": 1105245.0,
+      "source_released": 1109758.0,
+      "source_retired": 1108692.0
+    },
+    "token": {
+      "Allocation": 54,
+      "DestinationGPU": 2,
+      "Epoch": 11,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6647099",
+      "SourceGPU": 1,
+      "SourcePA": 4295188480,
+      "VAddr": 221184
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593268736,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 159744,
+      "Valid": true
+    },
+    "decision_id": "ppc-13",
+    "later_local_uses": 192,
+    "native_request": "6757402",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6764492",
+          "6764504",
+          "6764513",
+          "6764516"
+        ],
+        "commands": [
+          "6757564",
+          "6757565",
+          "6757566",
+          "6757567"
+        ],
+        "first_send_ns": 1115789.0,
+        "last_ack_ns": 1116642.0
+      },
+      "copy": {
+        "acks": [
+          "6779789"
+        ],
+        "commands": [
+          "6772349"
+        ],
+        "first_send_ns": 1118047.0,
+        "last_ack_ns": 1119228.0
+      },
+      "drain": {
+        "acks": [
+          "6765556",
+          "6765566",
+          "6765574",
+          "6765587"
+        ],
+        "commands": [
+          "6765018",
+          "6765019",
+          "6765020",
+          "6765021"
+        ],
+        "first_send_ns": 1116643.0,
+        "last_ack_ns": 1117240.0
+      },
+      "flush": {
+        "acks": [
+          "6771826",
+          "6771835",
+          "6771842",
+          "6771855"
+        ],
+        "commands": [
+          "6766091",
+          "6766092",
+          "6766093",
+          "6766094"
+        ],
+        "first_send_ns": 1117241.0,
+        "last_ack_ns": 1118046.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6792894",
+          "6792902",
+          "6792910",
+          "6792919"
+        ],
+        "commands": [
+          "6780136",
+          "6780137",
+          "6780138",
+          "6780139"
+        ],
+        "first_send_ns": 1119229.0,
+        "last_ack_ns": 1120294.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6780140",
+          "6780141",
+          "6780142",
+          "6780143"
+        ],
+        "first_send_ns": 1119234.0,
+        "last_ack_ns": 1119835.0
+      }
+    },
+    "prediction_event": 150815,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1115638.0,
+      "committed": 1120294.0,
+      "complete": 1120445.0,
+      "copy_complete": 1119228.0,
+      "copy_started": 1118047.0,
+      "drained": 1117240.0,
+      "gpu_restarted": 1120294.0,
+      "invalidated": 1118046.0,
+      "rdma_restarted": 1120294.0,
+      "reserved": 1115788.0,
+      "source_released": 1120294.0,
+      "source_retired": 1119228.0
+    },
+    "token": {
+      "Allocation": 39,
+      "DestinationGPU": 2,
+      "Epoch": 12,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6757393",
+      "SourceGPU": 1,
+      "SourcePA": 4295127040,
+      "VAddr": 159744
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593272832,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 163840,
+      "Valid": true
+    },
+    "decision_id": "ppc-15",
+    "later_local_uses": 192,
+    "native_request": "6829449",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6836539",
+          "6836551",
+          "6836560",
+          "6836563"
+        ],
+        "commands": [
+          "6829611",
+          "6829612",
+          "6829613",
+          "6829614"
+        ],
+        "first_send_ns": 1127231.0,
+        "last_ack_ns": 1128084.0
+      },
+      "copy": {
+        "acks": [
+          "6851834"
+        ],
+        "commands": [
+          "6844396"
+        ],
+        "first_send_ns": 1129489.0,
+        "last_ack_ns": 1130670.0
+      },
+      "drain": {
+        "acks": [
+          "6837603",
+          "6837613",
+          "6837621",
+          "6837634"
+        ],
+        "commands": [
+          "6837065",
+          "6837066",
+          "6837067",
+          "6837068"
+        ],
+        "first_send_ns": 1128085.0,
+        "last_ack_ns": 1128682.0
+      },
+      "flush": {
+        "acks": [
+          "6843873",
+          "6843882",
+          "6843889",
+          "6843902"
+        ],
+        "commands": [
+          "6838138",
+          "6838139",
+          "6838140",
+          "6838141"
+        ],
+        "first_send_ns": 1128683.0,
+        "last_ack_ns": 1129488.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6864938",
+          "6864945",
+          "6864960",
+          "6864967"
+        ],
+        "commands": [
+          "6852180",
+          "6852181",
+          "6852182",
+          "6852183"
+        ],
+        "first_send_ns": 1130671.0,
+        "last_ack_ns": 1131736.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6852184",
+          "6852185",
+          "6852186",
+          "6852187"
+        ],
+        "first_send_ns": 1130676.0,
+        "last_ack_ns": 1131277.0
+      }
+    },
+    "prediction_event": 151861,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1127080.0,
+      "committed": 1131736.0,
+      "complete": 1131887.0,
+      "copy_complete": 1130670.0,
+      "copy_started": 1129489.0,
+      "drained": 1128682.0,
+      "gpu_restarted": 1131736.0,
+      "invalidated": 1129488.0,
+      "rdma_restarted": 1131736.0,
+      "reserved": 1127230.0,
+      "source_released": 1131736.0,
+      "source_retired": 1130670.0
+    },
+    "token": {
+      "Allocation": 40,
+      "DestinationGPU": 2,
+      "Epoch": 13,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6829440",
+      "SourceGPU": 1,
+      "SourcePA": 4295131136,
+      "VAddr": 163840
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593276928,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 229376,
+      "Valid": true
+    },
+    "decision_id": "ppc-16",
+    "later_local_uses": 256,
+    "native_request": "6865811",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6876550",
+          "6876577",
+          "6876607",
+          "6876627"
+        ],
+        "commands": [
+          "6866024",
+          "6866025",
+          "6866026",
+          "6866027"
+        ],
+        "first_send_ns": 1132042.0,
+        "last_ack_ns": 1132901.0
+      },
+      "copy": {
+        "acks": [
+          "6891889"
+        ],
+        "commands": [
+          "6884452"
+        ],
+        "first_send_ns": 1134306.0,
+        "last_ack_ns": 1135488.0
+      },
+      "drain": {
+        "acks": [
+          "6877659",
+          "6877669",
+          "6877677",
+          "6877690"
+        ],
+        "commands": [
+          "6877121",
+          "6877122",
+          "6877123",
+          "6877124"
+        ],
+        "first_send_ns": 1132902.0,
+        "last_ack_ns": 1133499.0
+      },
+      "flush": {
+        "acks": [
+          "6883929",
+          "6883938",
+          "6883945",
+          "6883958"
+        ],
+        "commands": [
+          "6878194",
+          "6878195",
+          "6878196",
+          "6878197"
+        ],
+        "first_send_ns": 1133500.0,
+        "last_ack_ns": 1134305.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6905667",
+          "6905692",
+          "6905747",
+          "6905779"
+        ],
+        "commands": [
+          "6892231",
+          "6892232",
+          "6892233",
+          "6892234"
+        ],
+        "first_send_ns": 1135489.0,
+        "last_ack_ns": 1136554.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6892235",
+          "6892236",
+          "6892237",
+          "6892238"
+        ],
+        "first_send_ns": 1135494.0,
+        "last_ack_ns": 1136095.0
+      }
+    },
+    "prediction_event": 151861,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1131891.0,
+      "committed": 1136554.0,
+      "complete": 1136705.0,
+      "copy_complete": 1135488.0,
+      "copy_started": 1134306.0,
+      "drained": 1133499.0,
+      "gpu_restarted": 1136554.0,
+      "invalidated": 1134305.0,
+      "rdma_restarted": 1136554.0,
+      "reserved": 1132041.0,
+      "source_released": 1136554.0,
+      "source_retired": 1135488.0
+    },
+    "token": {
+      "Allocation": 56,
+      "DestinationGPU": 2,
+      "Epoch": 14,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6829441",
+      "SourceGPU": 1,
+      "SourcePA": 4295196672,
+      "VAddr": 229376
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593281024,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 167936,
+      "Valid": true
+    },
+    "decision_id": "ppc-17",
+    "later_local_uses": 192,
+    "native_request": "6939739",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6946829",
+          "6946841",
+          "6946850",
+          "6946853"
+        ],
+        "commands": [
+          "6939901",
+          "6939902",
+          "6939903",
+          "6939904"
+        ],
+        "first_send_ns": 1142585.0,
+        "last_ack_ns": 1143438.0
+      },
+      "copy": {
+        "acks": [
+          "6962126"
+        ],
+        "commands": [
+          "6954686"
+        ],
+        "first_send_ns": 1144843.0,
+        "last_ack_ns": 1146024.0
+      },
+      "drain": {
+        "acks": [
+          "6947893",
+          "6947903",
+          "6947911",
+          "6947924"
+        ],
+        "commands": [
+          "6947355",
+          "6947356",
+          "6947357",
+          "6947358"
+        ],
+        "first_send_ns": 1143439.0,
+        "last_ack_ns": 1144036.0
+      },
+      "flush": {
+        "acks": [
+          "6954163",
+          "6954172",
+          "6954179",
+          "6954192"
+        ],
+        "commands": [
+          "6948428",
+          "6948429",
+          "6948430",
+          "6948431"
+        ],
+        "first_send_ns": 1144037.0,
+        "last_ack_ns": 1144842.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "6975231",
+          "6975241",
+          "6975253",
+          "6975264"
+        ],
+        "commands": [
+          "6962473",
+          "6962474",
+          "6962475",
+          "6962476"
+        ],
+        "first_send_ns": 1146025.0,
+        "last_ack_ns": 1147090.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "6962477",
+          "6962478",
+          "6962479",
+          "6962480"
+        ],
+        "first_send_ns": 1146030.0,
+        "last_ack_ns": 1146631.0
+      }
+    },
+    "prediction_event": 152981,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1142434.0,
+      "committed": 1147090.0,
+      "complete": 1147241.0,
+      "copy_complete": 1146024.0,
+      "copy_started": 1144843.0,
+      "drained": 1144036.0,
+      "gpu_restarted": 1147090.0,
+      "invalidated": 1144842.0,
+      "rdma_restarted": 1147090.0,
+      "reserved": 1142584.0,
+      "source_released": 1147090.0,
+      "source_retired": 1146024.0
+    },
+    "token": {
+      "Allocation": 41,
+      "DestinationGPU": 2,
+      "Epoch": 15,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6939730",
+      "SourceGPU": 1,
+      "SourcePA": 4295135232,
+      "VAddr": 167936
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593285120,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 233472,
+      "Valid": true
+    },
+    "decision_id": "ppc-18",
+    "later_local_uses": 256,
+    "native_request": "6976104",
+    "participants": {
+      "closure": {
+        "acks": [
+          "6986843",
+          "6986870",
+          "6986900",
+          "6986920"
+        ],
+        "commands": [
+          "6976317",
+          "6976318",
+          "6976319",
+          "6976320"
+        ],
+        "first_send_ns": 1147396.0,
+        "last_ack_ns": 1148255.0
+      },
+      "copy": {
+        "acks": [
+          "7002183"
+        ],
+        "commands": [
+          "6994745"
+        ],
+        "first_send_ns": 1149660.0,
+        "last_ack_ns": 1150842.0
+      },
+      "drain": {
+        "acks": [
+          "6987952",
+          "6987962",
+          "6987970",
+          "6987983"
+        ],
+        "commands": [
+          "6987414",
+          "6987415",
+          "6987416",
+          "6987417"
+        ],
+        "first_send_ns": 1148256.0,
+        "last_ack_ns": 1148853.0
+      },
+      "flush": {
+        "acks": [
+          "6994222",
+          "6994231",
+          "6994238",
+          "6994251"
+        ],
+        "commands": [
+          "6988487",
+          "6988488",
+          "6988489",
+          "6988490"
+        ],
+        "first_send_ns": 1148854.0,
+        "last_ack_ns": 1149659.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7015965",
+          "7015977",
+          "7016037",
+          "7016094"
+        ],
+        "commands": [
+          "7002527",
+          "7002528",
+          "7002529",
+          "7002530"
+        ],
+        "first_send_ns": 1150843.0,
+        "last_ack_ns": 1151908.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7002531",
+          "7002532",
+          "7002533",
+          "7002534"
+        ],
+        "first_send_ns": 1150848.0,
+        "last_ack_ns": 1151449.0
+      }
+    },
+    "prediction_event": 152981,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1147245.0,
+      "committed": 1151908.0,
+      "complete": 1152059.0,
+      "copy_complete": 1150842.0,
+      "copy_started": 1149660.0,
+      "drained": 1148853.0,
+      "gpu_restarted": 1151908.0,
+      "invalidated": 1149659.0,
+      "rdma_restarted": 1151908.0,
+      "reserved": 1147395.0,
+      "source_released": 1151908.0,
+      "source_retired": 1150842.0
+    },
+    "token": {
+      "Allocation": 57,
+      "DestinationGPU": 2,
+      "Epoch": 16,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "6939731",
+      "SourceGPU": 1,
+      "SourcePA": 4295200768,
+      "VAddr": 233472
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593289216,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 172032,
+      "Valid": true
+    },
+    "decision_id": "ppc-19",
+    "later_local_uses": 192,
+    "native_request": "7050035",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7057125",
+          "7057137",
+          "7057146",
+          "7057149"
+        ],
+        "commands": [
+          "7050197",
+          "7050198",
+          "7050199",
+          "7050200"
+        ],
+        "first_send_ns": 1157939.0,
+        "last_ack_ns": 1158792.0
+      },
+      "copy": {
+        "acks": [
+          "7072417"
+        ],
+        "commands": [
+          "7064982"
+        ],
+        "first_send_ns": 1160197.0,
+        "last_ack_ns": 1161378.0
+      },
+      "drain": {
+        "acks": [
+          "7058189",
+          "7058199",
+          "7058207",
+          "7058220"
+        ],
+        "commands": [
+          "7057651",
+          "7057652",
+          "7057653",
+          "7057654"
+        ],
+        "first_send_ns": 1158793.0,
+        "last_ack_ns": 1159390.0
+      },
+      "flush": {
+        "acks": [
+          "7064459",
+          "7064468",
+          "7064475",
+          "7064488"
+        ],
+        "commands": [
+          "7058724",
+          "7058725",
+          "7058726",
+          "7058727"
+        ],
+        "first_send_ns": 1159391.0,
+        "last_ack_ns": 1160196.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7085521",
+          "7085534",
+          "7085541",
+          "7085557"
+        ],
+        "commands": [
+          "7072764",
+          "7072765",
+          "7072766",
+          "7072767"
+        ],
+        "first_send_ns": 1161379.0,
+        "last_ack_ns": 1162444.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7072768",
+          "7072769",
+          "7072770",
+          "7072771"
+        ],
+        "first_send_ns": 1161384.0,
+        "last_ack_ns": 1161985.0
+      }
+    },
+    "prediction_event": 154101,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1157788.0,
+      "committed": 1162444.0,
+      "complete": 1162595.0,
+      "copy_complete": 1161378.0,
+      "copy_started": 1160197.0,
+      "drained": 1159390.0,
+      "gpu_restarted": 1162444.0,
+      "invalidated": 1160196.0,
+      "rdma_restarted": 1162444.0,
+      "reserved": 1157938.0,
+      "source_released": 1162444.0,
+      "source_retired": 1161378.0
+    },
+    "token": {
+      "Allocation": 42,
+      "DestinationGPU": 2,
+      "Epoch": 17,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7050026",
+      "SourceGPU": 1,
+      "SourcePA": 4295139328,
+      "VAddr": 172032
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593293312,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 237568,
+      "Valid": true
+    },
+    "decision_id": "ppc-20",
+    "later_local_uses": 256,
+    "native_request": "7086395",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7097134",
+          "7097161",
+          "7097191",
+          "7097211"
+        ],
+        "commands": [
+          "7086608",
+          "7086609",
+          "7086610",
+          "7086611"
+        ],
+        "first_send_ns": 1162750.0,
+        "last_ack_ns": 1163609.0
+      },
+      "copy": {
+        "acks": [
+          "7112473"
+        ],
+        "commands": [
+          "7105036"
+        ],
+        "first_send_ns": 1165014.0,
+        "last_ack_ns": 1166196.0
+      },
+      "drain": {
+        "acks": [
+          "7098243",
+          "7098253",
+          "7098261",
+          "7098274"
+        ],
+        "commands": [
+          "7097705",
+          "7097706",
+          "7097707",
+          "7097708"
+        ],
+        "first_send_ns": 1163610.0,
+        "last_ack_ns": 1164207.0
+      },
+      "flush": {
+        "acks": [
+          "7104513",
+          "7104522",
+          "7104529",
+          "7104542"
+        ],
+        "commands": [
+          "7098778",
+          "7098779",
+          "7098780",
+          "7098781"
+        ],
+        "first_send_ns": 1164208.0,
+        "last_ack_ns": 1165013.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7126255",
+          "7126275",
+          "7126328",
+          "7126376"
+        ],
+        "commands": [
+          "7112817",
+          "7112818",
+          "7112819",
+          "7112820"
+        ],
+        "first_send_ns": 1166197.0,
+        "last_ack_ns": 1167262.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7112821",
+          "7112822",
+          "7112823",
+          "7112824"
+        ],
+        "first_send_ns": 1166202.0,
+        "last_ack_ns": 1166803.0
+      }
+    },
+    "prediction_event": 154101,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1162599.0,
+      "committed": 1167262.0,
+      "complete": 1167413.0,
+      "copy_complete": 1166196.0,
+      "copy_started": 1165014.0,
+      "drained": 1164207.0,
+      "gpu_restarted": 1167262.0,
+      "invalidated": 1165013.0,
+      "rdma_restarted": 1167262.0,
+      "reserved": 1162749.0,
+      "source_released": 1167262.0,
+      "source_retired": 1166196.0
+    },
+    "token": {
+      "Allocation": 58,
+      "DestinationGPU": 2,
+      "Epoch": 18,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7050027",
+      "SourceGPU": 1,
+      "SourcePA": 4295204864,
+      "VAddr": 237568
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593297408,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 176128,
+      "Valid": true
+    },
+    "decision_id": "ppc-21",
+    "later_local_uses": 192,
+    "native_request": "7160325",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7167415",
+          "7167427",
+          "7167436",
+          "7167439"
+        ],
+        "commands": [
+          "7160487",
+          "7160488",
+          "7160489",
+          "7160490"
+        ],
+        "first_send_ns": 1173293.0,
+        "last_ack_ns": 1174146.0
+      },
+      "copy": {
+        "acks": [
+          "7182702"
+        ],
+        "commands": [
+          "7175272"
+        ],
+        "first_send_ns": 1175551.0,
+        "last_ack_ns": 1176732.0
+      },
+      "drain": {
+        "acks": [
+          "7168479",
+          "7168489",
+          "7168497",
+          "7168510"
+        ],
+        "commands": [
+          "7167941",
+          "7167942",
+          "7167943",
+          "7167944"
+        ],
+        "first_send_ns": 1174147.0,
+        "last_ack_ns": 1174744.0
+      },
+      "flush": {
+        "acks": [
+          "7174749",
+          "7174758",
+          "7174765",
+          "7174778"
+        ],
+        "commands": [
+          "7169014",
+          "7169015",
+          "7169016",
+          "7169017"
+        ],
+        "first_send_ns": 1174745.0,
+        "last_ack_ns": 1175550.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7195804",
+          "7195814",
+          "7195822",
+          "7195831"
+        ],
+        "commands": [
+          "7183048",
+          "7183049",
+          "7183050",
+          "7183051"
+        ],
+        "first_send_ns": 1176733.0,
+        "last_ack_ns": 1177798.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7183052",
+          "7183053",
+          "7183054",
+          "7183055"
+        ],
+        "first_send_ns": 1176738.0,
+        "last_ack_ns": 1177339.0
+      }
+    },
+    "prediction_event": 155221,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1173142.0,
+      "committed": 1177798.0,
+      "complete": 1177949.0,
+      "copy_complete": 1176732.0,
+      "copy_started": 1175551.0,
+      "drained": 1174744.0,
+      "gpu_restarted": 1177798.0,
+      "invalidated": 1175550.0,
+      "rdma_restarted": 1177798.0,
+      "reserved": 1173292.0,
+      "source_released": 1177798.0,
+      "source_retired": 1176732.0
+    },
+    "token": {
+      "Allocation": 43,
+      "DestinationGPU": 2,
+      "Epoch": 19,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7160316",
+      "SourceGPU": 1,
+      "SourcePA": 4295143424,
+      "VAddr": 176128
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593301504,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 241664,
+      "Valid": true
+    },
+    "decision_id": "ppc-22",
+    "later_local_uses": 256,
+    "native_request": "7196679",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7207418",
+          "7207445",
+          "7207475",
+          "7207495"
+        ],
+        "commands": [
+          "7196892",
+          "7196893",
+          "7196894",
+          "7196895"
+        ],
+        "first_send_ns": 1178104.0,
+        "last_ack_ns": 1178963.0
+      },
+      "copy": {
+        "acks": [
+          "7222761"
+        ],
+        "commands": [
+          "7215320"
+        ],
+        "first_send_ns": 1180368.0,
+        "last_ack_ns": 1181550.0
+      },
+      "drain": {
+        "acks": [
+          "7208527",
+          "7208537",
+          "7208545",
+          "7208558"
+        ],
+        "commands": [
+          "7207989",
+          "7207990",
+          "7207991",
+          "7207992"
+        ],
+        "first_send_ns": 1178964.0,
+        "last_ack_ns": 1179561.0
+      },
+      "flush": {
+        "acks": [
+          "7214797",
+          "7214806",
+          "7214813",
+          "7214826"
+        ],
+        "commands": [
+          "7209062",
+          "7209063",
+          "7209064",
+          "7209065"
+        ],
+        "first_send_ns": 1179562.0,
+        "last_ack_ns": 1180367.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7236527",
+          "7236579",
+          "7236638",
+          "7236661"
+        ],
+        "commands": [
+          "7223109",
+          "7223110",
+          "7223111",
+          "7223112"
+        ],
+        "first_send_ns": 1181551.0,
+        "last_ack_ns": 1182616.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7223113",
+          "7223114",
+          "7223115",
+          "7223116"
+        ],
+        "first_send_ns": 1181556.0,
+        "last_ack_ns": 1182157.0
+      }
+    },
+    "prediction_event": 155221,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1177953.0,
+      "committed": 1182616.0,
+      "complete": 1182767.0,
+      "copy_complete": 1181550.0,
+      "copy_started": 1180368.0,
+      "drained": 1179561.0,
+      "gpu_restarted": 1182616.0,
+      "invalidated": 1180367.0,
+      "rdma_restarted": 1182616.0,
+      "reserved": 1178103.0,
+      "source_released": 1182616.0,
+      "source_retired": 1181550.0
+    },
+    "token": {
+      "Allocation": 59,
+      "DestinationGPU": 2,
+      "Epoch": 20,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7160317",
+      "SourceGPU": 1,
+      "SourcePA": 4295208960,
+      "VAddr": 241664
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593305600,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 180224,
+      "Valid": true
+    },
+    "decision_id": "ppc-23",
+    "later_local_uses": 192,
+    "native_request": "7270617",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7277707",
+          "7277719",
+          "7277728",
+          "7277731"
+        ],
+        "commands": [
+          "7270779",
+          "7270780",
+          "7270781",
+          "7270782"
+        ],
+        "first_send_ns": 1188647.0,
+        "last_ack_ns": 1189500.0
+      },
+      "copy": {
+        "acks": [
+          "7293000"
+        ],
+        "commands": [
+          "7285564"
+        ],
+        "first_send_ns": 1190905.0,
+        "last_ack_ns": 1192086.0
+      },
+      "drain": {
+        "acks": [
+          "7278771",
+          "7278781",
+          "7278789",
+          "7278802"
+        ],
+        "commands": [
+          "7278233",
+          "7278234",
+          "7278235",
+          "7278236"
+        ],
+        "first_send_ns": 1189501.0,
+        "last_ack_ns": 1190098.0
+      },
+      "flush": {
+        "acks": [
+          "7285041",
+          "7285050",
+          "7285057",
+          "7285070"
+        ],
+        "commands": [
+          "7279306",
+          "7279307",
+          "7279308",
+          "7279309"
+        ],
+        "first_send_ns": 1190099.0,
+        "last_ack_ns": 1190904.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7306106",
+          "7306111",
+          "7306126",
+          "7306138"
+        ],
+        "commands": [
+          "7293346",
+          "7293347",
+          "7293348",
+          "7293349"
+        ],
+        "first_send_ns": 1192087.0,
+        "last_ack_ns": 1193152.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7293350",
+          "7293351",
+          "7293352",
+          "7293353"
+        ],
+        "first_send_ns": 1192092.0,
+        "last_ack_ns": 1192693.0
+      }
+    },
+    "prediction_event": 156341,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1188496.0,
+      "committed": 1193152.0,
+      "complete": 1193303.0,
+      "copy_complete": 1192086.0,
+      "copy_started": 1190905.0,
+      "drained": 1190098.0,
+      "gpu_restarted": 1193152.0,
+      "invalidated": 1190904.0,
+      "rdma_restarted": 1193152.0,
+      "reserved": 1188646.0,
+      "source_released": 1193152.0,
+      "source_retired": 1192086.0
+    },
+    "token": {
+      "Allocation": 44,
+      "DestinationGPU": 2,
+      "Epoch": 21,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7270608",
+      "SourceGPU": 1,
+      "SourcePA": 4295147520,
+      "VAddr": 180224
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593309696,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 245760,
+      "Valid": true
+    },
+    "decision_id": "ppc-24",
+    "later_local_uses": 256,
+    "native_request": "7306977",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7317716",
+          "7317743",
+          "7317773",
+          "7317793"
+        ],
+        "commands": [
+          "7307190",
+          "7307191",
+          "7307192",
+          "7307193"
+        ],
+        "first_send_ns": 1193458.0,
+        "last_ack_ns": 1194317.0
+      },
+      "copy": {
+        "acks": [
+          "7333055"
+        ],
+        "commands": [
+          "7325618"
+        ],
+        "first_send_ns": 1195722.0,
+        "last_ack_ns": 1196904.0
+      },
+      "drain": {
+        "acks": [
+          "7318825",
+          "7318835",
+          "7318843",
+          "7318856"
+        ],
+        "commands": [
+          "7318287",
+          "7318288",
+          "7318289",
+          "7318290"
+        ],
+        "first_send_ns": 1194318.0,
+        "last_ack_ns": 1194915.0
+      },
+      "flush": {
+        "acks": [
+          "7325095",
+          "7325104",
+          "7325111",
+          "7325124"
+        ],
+        "commands": [
+          "7319360",
+          "7319361",
+          "7319362",
+          "7319363"
+        ],
+        "first_send_ns": 1194916.0,
+        "last_ack_ns": 1195721.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7346834",
+          "7346847",
+          "7346924",
+          "7346943"
+        ],
+        "commands": [
+          "7333397",
+          "7333398",
+          "7333399",
+          "7333400"
+        ],
+        "first_send_ns": 1196905.0,
+        "last_ack_ns": 1197970.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7333401",
+          "7333402",
+          "7333403",
+          "7333404"
+        ],
+        "first_send_ns": 1196910.0,
+        "last_ack_ns": 1197511.0
+      }
+    },
+    "prediction_event": 156341,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1193307.0,
+      "committed": 1197970.0,
+      "complete": 1198121.0,
+      "copy_complete": 1196904.0,
+      "copy_started": 1195722.0,
+      "drained": 1194915.0,
+      "gpu_restarted": 1197970.0,
+      "invalidated": 1195721.0,
+      "rdma_restarted": 1197970.0,
+      "reserved": 1193457.0,
+      "source_released": 1197970.0,
+      "source_retired": 1196904.0
+    },
+    "token": {
+      "Allocation": 60,
+      "DestinationGPU": 2,
+      "Epoch": 22,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7270609",
+      "SourceGPU": 1,
+      "SourcePA": 4295213056,
+      "VAddr": 245760
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593313792,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 184320,
+      "Valid": true
+    },
+    "decision_id": "ppc-25",
+    "later_local_uses": 192,
+    "native_request": "7380905",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7387995",
+          "7388007",
+          "7388016",
+          "7388019"
+        ],
+        "commands": [
+          "7381067",
+          "7381068",
+          "7381069",
+          "7381070"
+        ],
+        "first_send_ns": 1204001.0,
+        "last_ack_ns": 1204854.0
+      },
+      "copy": {
+        "acks": [
+          "7403292"
+        ],
+        "commands": [
+          "7395852"
+        ],
+        "first_send_ns": 1206259.0,
+        "last_ack_ns": 1207440.0
+      },
+      "drain": {
+        "acks": [
+          "7389059",
+          "7389069",
+          "7389077",
+          "7389090"
+        ],
+        "commands": [
+          "7388521",
+          "7388522",
+          "7388523",
+          "7388524"
+        ],
+        "first_send_ns": 1204855.0,
+        "last_ack_ns": 1205452.0
+      },
+      "flush": {
+        "acks": [
+          "7395329",
+          "7395338",
+          "7395345",
+          "7395358"
+        ],
+        "commands": [
+          "7389594",
+          "7389595",
+          "7389596",
+          "7389597"
+        ],
+        "first_send_ns": 1205453.0,
+        "last_ack_ns": 1206258.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7416399",
+          "7416408",
+          "7416415",
+          "7416428"
+        ],
+        "commands": [
+          "7403639",
+          "7403640",
+          "7403641",
+          "7403642"
+        ],
+        "first_send_ns": 1207441.0,
+        "last_ack_ns": 1208506.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7403643",
+          "7403644",
+          "7403645",
+          "7403646"
+        ],
+        "first_send_ns": 1207446.0,
+        "last_ack_ns": 1208047.0
+      }
+    },
+    "prediction_event": 157461,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1203850.0,
+      "committed": 1208506.0,
+      "complete": 1208657.0,
+      "copy_complete": 1207440.0,
+      "copy_started": 1206259.0,
+      "drained": 1205452.0,
+      "gpu_restarted": 1208506.0,
+      "invalidated": 1206258.0,
+      "rdma_restarted": 1208506.0,
+      "reserved": 1204000.0,
+      "source_released": 1208506.0,
+      "source_retired": 1207440.0
+    },
+    "token": {
+      "Allocation": 45,
+      "DestinationGPU": 2,
+      "Epoch": 23,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7380896",
+      "SourceGPU": 1,
+      "SourcePA": 4295151616,
+      "VAddr": 184320
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593317888,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 249856,
+      "Valid": true
+    },
+    "decision_id": "ppc-26",
+    "later_local_uses": 256,
+    "native_request": "7417270",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7428009",
+          "7428036",
+          "7428066",
+          "7428086"
+        ],
+        "commands": [
+          "7417483",
+          "7417484",
+          "7417485",
+          "7417486"
+        ],
+        "first_send_ns": 1208812.0,
+        "last_ack_ns": 1209671.0
+      },
+      "copy": {
+        "acks": [
+          "7443347"
+        ],
+        "commands": [
+          "7435911"
+        ],
+        "first_send_ns": 1211076.0,
+        "last_ack_ns": 1212258.0
+      },
+      "drain": {
+        "acks": [
+          "7429118",
+          "7429128",
+          "7429136",
+          "7429149"
+        ],
+        "commands": [
+          "7428580",
+          "7428581",
+          "7428582",
+          "7428583"
+        ],
+        "first_send_ns": 1209672.0,
+        "last_ack_ns": 1210269.0
+      },
+      "flush": {
+        "acks": [
+          "7435388",
+          "7435397",
+          "7435404",
+          "7435417"
+        ],
+        "commands": [
+          "7429653",
+          "7429654",
+          "7429655",
+          "7429656"
+        ],
+        "first_send_ns": 1210270.0,
+        "last_ack_ns": 1211075.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7457129",
+          "7457149",
+          "7457205",
+          "7457243"
+        ],
+        "commands": [
+          "7443691",
+          "7443692",
+          "7443693",
+          "7443694"
+        ],
+        "first_send_ns": 1212259.0,
+        "last_ack_ns": 1213324.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7443695",
+          "7443696",
+          "7443697",
+          "7443698"
+        ],
+        "first_send_ns": 1212264.0,
+        "last_ack_ns": 1212865.0
+      }
+    },
+    "prediction_event": 157461,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1208661.0,
+      "committed": 1213324.0,
+      "complete": 1213475.0,
+      "copy_complete": 1212258.0,
+      "copy_started": 1211076.0,
+      "drained": 1210269.0,
+      "gpu_restarted": 1213324.0,
+      "invalidated": 1211075.0,
+      "rdma_restarted": 1213324.0,
+      "reserved": 1208811.0,
+      "source_released": 1213324.0,
+      "source_retired": 1212258.0
+    },
+    "token": {
+      "Allocation": 61,
+      "DestinationGPU": 2,
+      "Epoch": 24,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7380897",
+      "SourceGPU": 1,
+      "SourcePA": 4295217152,
+      "VAddr": 249856
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593321984,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 188416,
+      "Valid": true
+    },
+    "decision_id": "ppc-27",
+    "later_local_uses": 192,
+    "native_request": "7491199",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7498289",
+          "7498301",
+          "7498310",
+          "7498313"
+        ],
+        "commands": [
+          "7491361",
+          "7491362",
+          "7491363",
+          "7491364"
+        ],
+        "first_send_ns": 1219355.0,
+        "last_ack_ns": 1220208.0
+      },
+      "copy": {
+        "acks": [
+          "7513577"
+        ],
+        "commands": [
+          "7506146"
+        ],
+        "first_send_ns": 1221613.0,
+        "last_ack_ns": 1222794.0
+      },
+      "drain": {
+        "acks": [
+          "7499353",
+          "7499363",
+          "7499371",
+          "7499384"
+        ],
+        "commands": [
+          "7498815",
+          "7498816",
+          "7498817",
+          "7498818"
+        ],
+        "first_send_ns": 1220209.0,
+        "last_ack_ns": 1220806.0
+      },
+      "flush": {
+        "acks": [
+          "7505623",
+          "7505632",
+          "7505639",
+          "7505652"
+        ],
+        "commands": [
+          "7499888",
+          "7499889",
+          "7499890",
+          "7499891"
+        ],
+        "first_send_ns": 1220807.0,
+        "last_ack_ns": 1221612.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7526684",
+          "7526692",
+          "7526699",
+          "7526718"
+        ],
+        "commands": [
+          "7513924",
+          "7513925",
+          "7513926",
+          "7513927"
+        ],
+        "first_send_ns": 1222795.0,
+        "last_ack_ns": 1223860.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7513928",
+          "7513929",
+          "7513930",
+          "7513931"
+        ],
+        "first_send_ns": 1222800.0,
+        "last_ack_ns": 1223401.0
+      }
+    },
+    "prediction_event": 158581,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1219204.0,
+      "committed": 1223860.0,
+      "complete": 1224011.0,
+      "copy_complete": 1222794.0,
+      "copy_started": 1221613.0,
+      "drained": 1220806.0,
+      "gpu_restarted": 1223860.0,
+      "invalidated": 1221612.0,
+      "rdma_restarted": 1223860.0,
+      "reserved": 1219354.0,
+      "source_released": 1223860.0,
+      "source_retired": 1222794.0
+    },
+    "token": {
+      "Allocation": 46,
+      "DestinationGPU": 2,
+      "Epoch": 25,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7491190",
+      "SourceGPU": 1,
+      "SourcePA": 4295155712,
+      "VAddr": 188416
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593326080,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 253952,
+      "Valid": true
+    },
+    "decision_id": "ppc-28",
+    "later_local_uses": 256,
+    "native_request": "7527555",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7538294",
+          "7538321",
+          "7538351",
+          "7538371"
+        ],
+        "commands": [
+          "7527768",
+          "7527769",
+          "7527770",
+          "7527771"
+        ],
+        "first_send_ns": 1224166.0,
+        "last_ack_ns": 1225025.0
+      },
+      "copy": {
+        "acks": [
+          "7553639"
+        ],
+        "commands": [
+          "7546196"
+        ],
+        "first_send_ns": 1226430.0,
+        "last_ack_ns": 1227612.0
+      },
+      "drain": {
+        "acks": [
+          "7539403",
+          "7539413",
+          "7539421",
+          "7539434"
+        ],
+        "commands": [
+          "7538865",
+          "7538866",
+          "7538867",
+          "7538868"
+        ],
+        "first_send_ns": 1225026.0,
+        "last_ack_ns": 1225623.0
+      },
+      "flush": {
+        "acks": [
+          "7545673",
+          "7545682",
+          "7545689",
+          "7545702"
+        ],
+        "commands": [
+          "7539938",
+          "7539939",
+          "7539940",
+          "7539941"
+        ],
+        "first_send_ns": 1225624.0,
+        "last_ack_ns": 1226429.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7567419",
+          "7567442",
+          "7567476",
+          "7567554"
+        ],
+        "commands": [
+          "7553983",
+          "7553984",
+          "7553985",
+          "7553986"
+        ],
+        "first_send_ns": 1227613.0,
+        "last_ack_ns": 1228678.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7553987",
+          "7553988",
+          "7553989",
+          "7553990"
+        ],
+        "first_send_ns": 1227618.0,
+        "last_ack_ns": 1228219.0
+      }
+    },
+    "prediction_event": 158581,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1224015.0,
+      "committed": 1228678.0,
+      "complete": 1228829.0,
+      "copy_complete": 1227612.0,
+      "copy_started": 1226430.0,
+      "drained": 1225623.0,
+      "gpu_restarted": 1228678.0,
+      "invalidated": 1226429.0,
+      "rdma_restarted": 1228678.0,
+      "reserved": 1224165.0,
+      "source_released": 1228678.0,
+      "source_retired": 1227612.0
+    },
+    "token": {
+      "Allocation": 62,
+      "DestinationGPU": 2,
+      "Epoch": 26,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7491191",
+      "SourceGPU": 1,
+      "SourcePA": 4295221248,
+      "VAddr": 253952
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593330176,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 192512,
+      "Valid": true
+    },
+    "decision_id": "ppc-29",
+    "later_local_uses": 192,
+    "native_request": "7601491",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7608581",
+          "7608593",
+          "7608602",
+          "7608605"
+        ],
+        "commands": [
+          "7601653",
+          "7601654",
+          "7601655",
+          "7601656"
+        ],
+        "first_send_ns": 1234709.0,
+        "last_ack_ns": 1235562.0
+      },
+      "copy": {
+        "acks": [
+          "7623874"
+        ],
+        "commands": [
+          "7616438"
+        ],
+        "first_send_ns": 1236967.0,
+        "last_ack_ns": 1238148.0
+      },
+      "drain": {
+        "acks": [
+          "7609645",
+          "7609655",
+          "7609663",
+          "7609676"
+        ],
+        "commands": [
+          "7609107",
+          "7609108",
+          "7609109",
+          "7609110"
+        ],
+        "first_send_ns": 1235563.0,
+        "last_ack_ns": 1236160.0
+      },
+      "flush": {
+        "acks": [
+          "7615915",
+          "7615924",
+          "7615931",
+          "7615944"
+        ],
+        "commands": [
+          "7610180",
+          "7610181",
+          "7610182",
+          "7610183"
+        ],
+        "first_send_ns": 1236161.0,
+        "last_ack_ns": 1236966.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7636975",
+          "7636984",
+          "7636996",
+          "7637011"
+        ],
+        "commands": [
+          "7624219",
+          "7624220",
+          "7624221",
+          "7624222"
+        ],
+        "first_send_ns": 1238149.0,
+        "last_ack_ns": 1239214.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7624223",
+          "7624224",
+          "7624225",
+          "7624226"
+        ],
+        "first_send_ns": 1238154.0,
+        "last_ack_ns": 1238755.0
+      }
+    },
+    "prediction_event": 159701,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1234558.0,
+      "committed": 1239214.0,
+      "complete": 1239365.0,
+      "copy_complete": 1238148.0,
+      "copy_started": 1236967.0,
+      "drained": 1236160.0,
+      "gpu_restarted": 1239214.0,
+      "invalidated": 1236966.0,
+      "rdma_restarted": 1239214.0,
+      "reserved": 1234708.0,
+      "source_released": 1239214.0,
+      "source_retired": 1238148.0
+    },
+    "token": {
+      "Allocation": 47,
+      "DestinationGPU": 2,
+      "Epoch": 27,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7601482",
+      "SourceGPU": 1,
+      "SourcePA": 4295159808,
+      "VAddr": 192512
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593334272,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 258048,
+      "Valid": true
+    },
+    "decision_id": "ppc-30",
+    "later_local_uses": 256,
+    "native_request": "7637850",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7648589",
+          "7648616",
+          "7648646",
+          "7648666"
+        ],
+        "commands": [
+          "7638063",
+          "7638064",
+          "7638065",
+          "7638066"
+        ],
+        "first_send_ns": 1239520.0,
+        "last_ack_ns": 1240379.0
+      },
+      "copy": {
+        "acks": [
+          "7663932"
+        ],
+        "commands": [
+          "7656491"
+        ],
+        "first_send_ns": 1241784.0,
+        "last_ack_ns": 1242966.0
+      },
+      "drain": {
+        "acks": [
+          "7649698",
+          "7649708",
+          "7649716",
+          "7649729"
+        ],
+        "commands": [
+          "7649160",
+          "7649161",
+          "7649162",
+          "7649163"
+        ],
+        "first_send_ns": 1240380.0,
+        "last_ack_ns": 1240977.0
+      },
+      "flush": {
+        "acks": [
+          "7655968",
+          "7655977",
+          "7655984",
+          "7655997"
+        ],
+        "commands": [
+          "7650233",
+          "7650234",
+          "7650235",
+          "7650236"
+        ],
+        "first_send_ns": 1240978.0,
+        "last_ack_ns": 1241783.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7677702",
+          "7677737",
+          "7677809",
+          "7677828"
+        ],
+        "commands": [
+          "7664280",
+          "7664281",
+          "7664282",
+          "7664283"
+        ],
+        "first_send_ns": 1242967.0,
+        "last_ack_ns": 1244032.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7664284",
+          "7664285",
+          "7664286",
+          "7664287"
+        ],
+        "first_send_ns": 1242972.0,
+        "last_ack_ns": 1243573.0
+      }
+    },
+    "prediction_event": 159701,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1239369.0,
+      "committed": 1244032.0,
+      "complete": 1244183.0,
+      "copy_complete": 1242966.0,
+      "copy_started": 1241784.0,
+      "drained": 1240977.0,
+      "gpu_restarted": 1244032.0,
+      "invalidated": 1241783.0,
+      "rdma_restarted": 1244032.0,
+      "reserved": 1239519.0,
+      "source_released": 1244032.0,
+      "source_retired": 1242966.0
+    },
+    "token": {
+      "Allocation": 63,
+      "DestinationGPU": 2,
+      "Epoch": 28,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7601483",
+      "SourceGPU": 1,
+      "SourcePA": 4295225344,
+      "VAddr": 258048
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593338368,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 196608,
+      "Valid": true
+    },
+    "decision_id": "ppc-31",
+    "later_local_uses": 192,
+    "native_request": "7711788",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7718878",
+          "7718890",
+          "7718899",
+          "7718902"
+        ],
+        "commands": [
+          "7711950",
+          "7711951",
+          "7711952",
+          "7711953"
+        ],
+        "first_send_ns": 1250063.0,
+        "last_ack_ns": 1250916.0
+      },
+      "copy": {
+        "acks": [
+          "7734175"
+        ],
+        "commands": [
+          "7726735"
+        ],
+        "first_send_ns": 1252321.0,
+        "last_ack_ns": 1253502.0
+      },
+      "drain": {
+        "acks": [
+          "7719942",
+          "7719952",
+          "7719960",
+          "7719973"
+        ],
+        "commands": [
+          "7719404",
+          "7719405",
+          "7719406",
+          "7719407"
+        ],
+        "first_send_ns": 1250917.0,
+        "last_ack_ns": 1251514.0
+      },
+      "flush": {
+        "acks": [
+          "7726212",
+          "7726221",
+          "7726228",
+          "7726241"
+        ],
+        "commands": [
+          "7720477",
+          "7720478",
+          "7720479",
+          "7720480"
+        ],
+        "first_send_ns": 1251515.0,
+        "last_ack_ns": 1252320.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7747278",
+          "7747292",
+          "7747302",
+          "7747305"
+        ],
+        "commands": [
+          "7734522",
+          "7734523",
+          "7734524",
+          "7734525"
+        ],
+        "first_send_ns": 1253503.0,
+        "last_ack_ns": 1254568.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7734526",
+          "7734527",
+          "7734528",
+          "7734529"
+        ],
+        "first_send_ns": 1253508.0,
+        "last_ack_ns": 1254109.0
+      }
+    },
+    "prediction_event": 160821,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1249912.0,
+      "committed": 1254568.0,
+      "complete": 1254719.0,
+      "copy_complete": 1253502.0,
+      "copy_started": 1252321.0,
+      "drained": 1251514.0,
+      "gpu_restarted": 1254568.0,
+      "invalidated": 1252320.0,
+      "rdma_restarted": 1254568.0,
+      "reserved": 1250062.0,
+      "source_released": 1254568.0,
+      "source_retired": 1253502.0
+    },
+    "token": {
+      "Allocation": 48,
+      "DestinationGPU": 2,
+      "Epoch": 29,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7711779",
+      "SourceGPU": 1,
+      "SourcePA": 4295163904,
+      "VAddr": 196608
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593342464,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 262144,
+      "Valid": true
+    },
+    "decision_id": "ppc-32",
+    "later_local_uses": 256,
+    "native_request": "7748153",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7758892",
+          "7758919",
+          "7758949",
+          "7758969"
+        ],
+        "commands": [
+          "7748366",
+          "7748367",
+          "7748368",
+          "7748369"
+        ],
+        "first_send_ns": 1254874.0,
+        "last_ack_ns": 1255733.0
+      },
+      "copy": {
+        "acks": [
+          "7774233"
+        ],
+        "commands": [
+          "7766794"
+        ],
+        "first_send_ns": 1257138.0,
+        "last_ack_ns": 1258320.0
+      },
+      "drain": {
+        "acks": [
+          "7760001",
+          "7760011",
+          "7760019",
+          "7760032"
+        ],
+        "commands": [
+          "7759463",
+          "7759464",
+          "7759465",
+          "7759466"
+        ],
+        "first_send_ns": 1255734.0,
+        "last_ack_ns": 1256331.0
+      },
+      "flush": {
+        "acks": [
+          "7766271",
+          "7766280",
+          "7766287",
+          "7766300"
+        ],
+        "commands": [
+          "7760536",
+          "7760537",
+          "7760538",
+          "7760539"
+        ],
+        "first_send_ns": 1256332.0,
+        "last_ack_ns": 1257137.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7787993",
+          "7788033",
+          "7788068",
+          "7788151"
+        ],
+        "commands": [
+          "7774575",
+          "7774576",
+          "7774577",
+          "7774578"
+        ],
+        "first_send_ns": 1258321.0,
+        "last_ack_ns": 1259386.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7774579",
+          "7774580",
+          "7774581",
+          "7774582"
+        ],
+        "first_send_ns": 1258326.0,
+        "last_ack_ns": 1258927.0
+      }
+    },
+    "prediction_event": 160821,
+    "requester": 2,
+    "role": "early_complete",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1254723.0,
+      "committed": 1259386.0,
+      "complete": 1259537.0,
+      "copy_complete": 1258320.0,
+      "copy_started": 1257138.0,
+      "drained": 1256331.0,
+      "gpu_restarted": 1259386.0,
+      "invalidated": 1257137.0,
+      "rdma_restarted": 1259386.0,
+      "reserved": 1254873.0,
+      "source_released": 1259386.0,
+      "source_retired": 1258320.0
+    },
+    "token": {
+      "Allocation": 64,
+      "DestinationGPU": 2,
+      "Epoch": 30,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7711780",
+      "SourceGPU": 1,
+      "SourcePA": 4295229440,
+      "VAddr": 262144
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 2,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 8593346560,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 200704,
+      "Valid": true
+    },
+    "decision_id": "ppc-33",
+    "later_local_uses": 192,
+    "native_request": "7822085",
+    "participants": {
+      "closure": {
+        "acks": [
+          "7829175",
+          "7829187",
+          "7829196",
+          "7829199"
+        ],
+        "commands": [
+          "7822247",
+          "7822248",
+          "7822249",
+          "7822250"
+        ],
+        "first_send_ns": 1265417.0,
+        "last_ack_ns": 1266270.0
+      },
+      "copy": {
+        "acks": [
+          "7844472"
+        ],
+        "commands": [
+          "7837032"
+        ],
+        "first_send_ns": 1267675.0,
+        "last_ack_ns": 1268856.0
+      },
+      "drain": {
+        "acks": [
+          "7830239",
+          "7830249",
+          "7830257",
+          "7830270"
+        ],
+        "commands": [
+          "7829701",
+          "7829702",
+          "7829703",
+          "7829704"
+        ],
+        "first_send_ns": 1266271.0,
+        "last_ack_ns": 1266868.0
+      },
+      "flush": {
+        "acks": [
+          "7836509",
+          "7836518",
+          "7836525",
+          "7836538"
+        ],
+        "commands": [
+          "7830774",
+          "7830775",
+          "7830776",
+          "7830777"
+        ],
+        "first_send_ns": 1266869.0,
+        "last_ack_ns": 1267674.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "7857577",
+          "7857584",
+          "7857594",
+          "7857607"
+        ],
+        "commands": [
+          "7844819",
+          "7844820",
+          "7844821",
+          "7844822"
+        ],
+        "first_send_ns": 1268857.0,
+        "last_ack_ns": 1269922.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "7844823",
+          "7844824",
+          "7844825",
+          "7844826"
+        ],
+        "first_send_ns": 1268862.0,
+        "last_ack_ns": 1269463.0
+      }
+    },
+    "prediction_event": 161941,
+    "requester": 2,
+    "role": "initiating_demand",
+    "selected_destination": 2,
+    "times_ns": {
+      "admitted": 1265266.0,
+      "committed": 1269922.0,
+      "complete": 1270073.0,
+      "copy_complete": 1268856.0,
+      "copy_started": 1267675.0,
+      "drained": 1266868.0,
+      "gpu_restarted": 1269922.0,
+      "invalidated": 1267674.0,
+      "rdma_restarted": 1269922.0,
+      "reserved": 1265416.0,
+      "source_released": 1269922.0,
+      "source_retired": 1268856.0
+    },
+    "token": {
+      "Allocation": 49,
+      "DestinationGPU": 2,
+      "Epoch": 31,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "7822076",
+      "SourceGPU": 1,
+      "SourcePA": 4295168000,
+      "VAddr": 200704
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183158272,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4087808,
+      "Valid": true
+    },
+    "decision_id": "ppc-35",
+    "later_local_uses": 192,
+    "native_request": "17562340",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17569430",
+          "17569442",
+          "17569451",
+          "17569454"
+        ],
+        "commands": [
+          "17562502",
+          "17562503",
+          "17562504",
+          "17562505"
+        ],
+        "first_send_ns": 2942979.0,
+        "last_ack_ns": 2943832.0
+      },
+      "copy": {
+        "acks": [
+          "17583543"
+        ],
+        "commands": [
+          "17577287"
+        ],
+        "first_send_ns": 2945237.0,
+        "last_ack_ns": 2946372.0
+      },
+      "drain": {
+        "acks": [
+          "17570494",
+          "17570504",
+          "17570512",
+          "17570525"
+        ],
+        "commands": [
+          "17569956",
+          "17569957",
+          "17569958",
+          "17569959"
+        ],
+        "first_send_ns": 2943833.0,
+        "last_ack_ns": 2944430.0
+      },
+      "flush": {
+        "acks": [
+          "17576764",
+          "17576773",
+          "17576780",
+          "17576793"
+        ],
+        "commands": [
+          "17571029",
+          "17571030",
+          "17571031",
+          "17571032"
+        ],
+        "first_send_ns": 2944431.0,
+        "last_ack_ns": 2945236.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17596636",
+          "17596646",
+          "17596658",
+          "17596669"
+        ],
+        "commands": [
+          "17583880",
+          "17583881",
+          "17583882",
+          "17583883"
+        ],
+        "first_send_ns": 2946373.0,
+        "last_ack_ns": 2947438.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17583884",
+          "17583885",
+          "17583886",
+          "17583887"
+        ],
+        "first_send_ns": 2946378.0,
+        "last_ack_ns": 2946979.0
+      }
+    },
+    "prediction_event": 406016,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2942828.0,
+      "committed": 2947438.0,
+      "complete": 2947589.0,
+      "copy_complete": 2946372.0,
+      "copy_started": 2945237.0,
+      "drained": 2944430.0,
+      "gpu_restarted": 2947438.0,
+      "invalidated": 2945236.0,
+      "rdma_restarted": 2947438.0,
+      "reserved": 2942978.0,
+      "source_released": 2947438.0,
+      "source_retired": 2946372.0
+    },
+    "token": {
+      "Allocation": 998,
+      "DestinationGPU": 4,
+      "Epoch": 32,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17562331",
+      "SourceGPU": 3,
+      "SourcePA": 12885037056,
+      "VAddr": 4087808
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183162368,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4091904,
+      "Valid": true
+    },
+    "decision_id": "ppc-37",
+    "later_local_uses": 192,
+    "native_request": "17633188",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17640278",
+          "17640290",
+          "17640299",
+          "17640302"
+        ],
+        "commands": [
+          "17633350",
+          "17633351",
+          "17633352",
+          "17633353"
+        ],
+        "first_send_ns": 2954383.0,
+        "last_ack_ns": 2955236.0
+      },
+      "copy": {
+        "acks": [
+          "17654391"
+        ],
+        "commands": [
+          "17648135"
+        ],
+        "first_send_ns": 2956641.0,
+        "last_ack_ns": 2957776.0
+      },
+      "drain": {
+        "acks": [
+          "17641342",
+          "17641352",
+          "17641360",
+          "17641373"
+        ],
+        "commands": [
+          "17640804",
+          "17640805",
+          "17640806",
+          "17640807"
+        ],
+        "first_send_ns": 2955237.0,
+        "last_ack_ns": 2955834.0
+      },
+      "flush": {
+        "acks": [
+          "17647612",
+          "17647621",
+          "17647628",
+          "17647641"
+        ],
+        "commands": [
+          "17641877",
+          "17641878",
+          "17641879",
+          "17641880"
+        ],
+        "first_send_ns": 2955835.0,
+        "last_ack_ns": 2956640.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17667483",
+          "17667495",
+          "17667504",
+          "17667517"
+        ],
+        "commands": [
+          "17654728",
+          "17654729",
+          "17654730",
+          "17654731"
+        ],
+        "first_send_ns": 2957777.0,
+        "last_ack_ns": 2958842.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17654732",
+          "17654733",
+          "17654734",
+          "17654735"
+        ],
+        "first_send_ns": 2957782.0,
+        "last_ack_ns": 2958383.0
+      }
+    },
+    "prediction_event": 407062,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2954232.0,
+      "committed": 2958842.0,
+      "complete": 2958993.0,
+      "copy_complete": 2957776.0,
+      "copy_started": 2956641.0,
+      "drained": 2955834.0,
+      "gpu_restarted": 2958842.0,
+      "invalidated": 2956640.0,
+      "rdma_restarted": 2958842.0,
+      "reserved": 2954382.0,
+      "source_released": 2958842.0,
+      "source_retired": 2957776.0
+    },
+    "token": {
+      "Allocation": 999,
+      "DestinationGPU": 4,
+      "Epoch": 33,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17633179",
+      "SourceGPU": 3,
+      "SourcePA": 12885041152,
+      "VAddr": 4091904
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183166464,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4157440,
+      "Valid": true
+    },
+    "decision_id": "ppc-38",
+    "later_local_uses": 256,
+    "native_request": "17668357",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17679267",
+          "17679298",
+          "17679325",
+          "17679347"
+        ],
+        "commands": [
+          "17668570",
+          "17668571",
+          "17668572",
+          "17668573"
+        ],
+        "first_send_ns": 2959148.0,
+        "last_ack_ns": 2960007.0
+      },
+      "copy": {
+        "acks": [
+          "17693373"
+        ],
+        "commands": [
+          "17687171"
+        ],
+        "first_send_ns": 2961412.0,
+        "last_ack_ns": 2962542.0
+      },
+      "drain": {
+        "acks": [
+          "17680378",
+          "17680388",
+          "17680396",
+          "17680409"
+        ],
+        "commands": [
+          "17679840",
+          "17679841",
+          "17679842",
+          "17679843"
+        ],
+        "first_send_ns": 2960008.0,
+        "last_ack_ns": 2960605.0
+      },
+      "flush": {
+        "acks": [
+          "17686648",
+          "17686657",
+          "17686664",
+          "17686677"
+        ],
+        "commands": [
+          "17680913",
+          "17680914",
+          "17680915",
+          "17680916"
+        ],
+        "first_send_ns": 2960606.0,
+        "last_ack_ns": 2961411.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17706385",
+          "17706410",
+          "17706431",
+          "17706453"
+        ],
+        "commands": [
+          "17693719",
+          "17693720",
+          "17693721",
+          "17693722"
+        ],
+        "first_send_ns": 2962543.0,
+        "last_ack_ns": 2963608.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17693723",
+          "17693724",
+          "17693725",
+          "17693726"
+        ],
+        "first_send_ns": 2962548.0,
+        "last_ack_ns": 2963149.0
+      }
+    },
+    "prediction_event": 407062,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2958997.0,
+      "committed": 2963608.0,
+      "complete": 2963759.0,
+      "copy_complete": 2962542.0,
+      "copy_started": 2961412.0,
+      "drained": 2960605.0,
+      "gpu_restarted": 2963608.0,
+      "invalidated": 2961411.0,
+      "rdma_restarted": 2963608.0,
+      "reserved": 2959147.0,
+      "source_released": 2963608.0,
+      "source_retired": 2962542.0
+    },
+    "token": {
+      "Allocation": 1015,
+      "DestinationGPU": 4,
+      "Epoch": 34,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17633180",
+      "SourceGPU": 3,
+      "SourcePA": 12885106688,
+      "VAddr": 4157440
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183170560,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4096000,
+      "Valid": true
+    },
+    "decision_id": "ppc-39",
+    "later_local_uses": 192,
+    "native_request": "17739289",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17746379",
+          "17746391",
+          "17746400",
+          "17746403"
+        ],
+        "commands": [
+          "17739451",
+          "17739452",
+          "17739453",
+          "17739454"
+        ],
+        "first_send_ns": 2969641.0,
+        "last_ack_ns": 2970494.0
+      },
+      "copy": {
+        "acks": [
+          "17760494"
+        ],
+        "commands": [
+          "17754236"
+        ],
+        "first_send_ns": 2971899.0,
+        "last_ack_ns": 2973034.0
+      },
+      "drain": {
+        "acks": [
+          "17747443",
+          "17747453",
+          "17747461",
+          "17747474"
+        ],
+        "commands": [
+          "17746905",
+          "17746906",
+          "17746907",
+          "17746908"
+        ],
+        "first_send_ns": 2970495.0,
+        "last_ack_ns": 2971092.0
+      },
+      "flush": {
+        "acks": [
+          "17753713",
+          "17753722",
+          "17753729",
+          "17753742"
+        ],
+        "commands": [
+          "17747978",
+          "17747979",
+          "17747980",
+          "17747981"
+        ],
+        "first_send_ns": 2971093.0,
+        "last_ack_ns": 2971898.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17773589",
+          "17773599",
+          "17773603",
+          "17773618"
+        ],
+        "commands": [
+          "17760831",
+          "17760832",
+          "17760833",
+          "17760834"
+        ],
+        "first_send_ns": 2973035.0,
+        "last_ack_ns": 2974100.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17760835",
+          "17760836",
+          "17760837",
+          "17760838"
+        ],
+        "first_send_ns": 2973040.0,
+        "last_ack_ns": 2973641.0
+      }
+    },
+    "prediction_event": 408141,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2969490.0,
+      "committed": 2974100.0,
+      "complete": 2974251.0,
+      "copy_complete": 2973034.0,
+      "copy_started": 2971899.0,
+      "drained": 2971092.0,
+      "gpu_restarted": 2974100.0,
+      "invalidated": 2971898.0,
+      "rdma_restarted": 2974100.0,
+      "reserved": 2969640.0,
+      "source_released": 2974100.0,
+      "source_retired": 2973034.0
+    },
+    "token": {
+      "Allocation": 1000,
+      "DestinationGPU": 4,
+      "Epoch": 35,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17739280",
+      "SourceGPU": 3,
+      "SourcePA": 12885045248,
+      "VAddr": 4096000
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183174656,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4161536,
+      "Valid": true
+    },
+    "decision_id": "ppc-40",
+    "later_local_uses": 256,
+    "native_request": "17774460",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17785370",
+          "17785401",
+          "17785428",
+          "17785450"
+        ],
+        "commands": [
+          "17774673",
+          "17774674",
+          "17774675",
+          "17774676"
+        ],
+        "first_send_ns": 2974406.0,
+        "last_ack_ns": 2975265.0
+      },
+      "copy": {
+        "acks": [
+          "17799476"
+        ],
+        "commands": [
+          "17793274"
+        ],
+        "first_send_ns": 2976670.0,
+        "last_ack_ns": 2977800.0
+      },
+      "drain": {
+        "acks": [
+          "17786481",
+          "17786491",
+          "17786499",
+          "17786512"
+        ],
+        "commands": [
+          "17785943",
+          "17785944",
+          "17785945",
+          "17785946"
+        ],
+        "first_send_ns": 2975266.0,
+        "last_ack_ns": 2975863.0
+      },
+      "flush": {
+        "acks": [
+          "17792751",
+          "17792760",
+          "17792767",
+          "17792780"
+        ],
+        "commands": [
+          "17787016",
+          "17787017",
+          "17787018",
+          "17787019"
+        ],
+        "first_send_ns": 2975864.0,
+        "last_ack_ns": 2976669.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17812484",
+          "17812506",
+          "17812523",
+          "17812567"
+        ],
+        "commands": [
+          "17799822",
+          "17799823",
+          "17799824",
+          "17799825"
+        ],
+        "first_send_ns": 2977801.0,
+        "last_ack_ns": 2978866.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17799826",
+          "17799827",
+          "17799828",
+          "17799829"
+        ],
+        "first_send_ns": 2977806.0,
+        "last_ack_ns": 2978407.0
+      }
+    },
+    "prediction_event": 408141,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2974255.0,
+      "committed": 2978866.0,
+      "complete": 2979017.0,
+      "copy_complete": 2977800.0,
+      "copy_started": 2976670.0,
+      "drained": 2975863.0,
+      "gpu_restarted": 2978866.0,
+      "invalidated": 2976669.0,
+      "rdma_restarted": 2978866.0,
+      "reserved": 2974405.0,
+      "source_released": 2978866.0,
+      "source_retired": 2977800.0
+    },
+    "token": {
+      "Allocation": 1016,
+      "DestinationGPU": 4,
+      "Epoch": 36,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17739281",
+      "SourceGPU": 3,
+      "SourcePA": 12885110784,
+      "VAddr": 4161536
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183178752,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4100096,
+      "Valid": true
+    },
+    "decision_id": "ppc-41",
+    "later_local_uses": 192,
+    "native_request": "17845392",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17852482",
+          "17852494",
+          "17852503",
+          "17852506"
+        ],
+        "commands": [
+          "17845554",
+          "17845555",
+          "17845556",
+          "17845557"
+        ],
+        "first_send_ns": 2984899.0,
+        "last_ack_ns": 2985752.0
+      },
+      "copy": {
+        "acks": [
+          "17866595"
+        ],
+        "commands": [
+          "17860339"
+        ],
+        "first_send_ns": 2987157.0,
+        "last_ack_ns": 2988292.0
+      },
+      "drain": {
+        "acks": [
+          "17853546",
+          "17853556",
+          "17853564",
+          "17853577"
+        ],
+        "commands": [
+          "17853008",
+          "17853009",
+          "17853010",
+          "17853011"
+        ],
+        "first_send_ns": 2985753.0,
+        "last_ack_ns": 2986350.0
+      },
+      "flush": {
+        "acks": [
+          "17859816",
+          "17859825",
+          "17859832",
+          "17859845"
+        ],
+        "commands": [
+          "17854081",
+          "17854082",
+          "17854083",
+          "17854084"
+        ],
+        "first_send_ns": 2986351.0,
+        "last_ack_ns": 2987156.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17879686",
+          "17879697",
+          "17879704",
+          "17879713"
+        ],
+        "commands": [
+          "17866932",
+          "17866933",
+          "17866934",
+          "17866935"
+        ],
+        "first_send_ns": 2988293.0,
+        "last_ack_ns": 2989358.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17866936",
+          "17866937",
+          "17866938",
+          "17866939"
+        ],
+        "first_send_ns": 2988298.0,
+        "last_ack_ns": 2988899.0
+      }
+    },
+    "prediction_event": 409220,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2984748.0,
+      "committed": 2989358.0,
+      "complete": 2989509.0,
+      "copy_complete": 2988292.0,
+      "copy_started": 2987157.0,
+      "drained": 2986350.0,
+      "gpu_restarted": 2989358.0,
+      "invalidated": 2987156.0,
+      "rdma_restarted": 2989358.0,
+      "reserved": 2984898.0,
+      "source_released": 2989358.0,
+      "source_retired": 2988292.0
+    },
+    "token": {
+      "Allocation": 1001,
+      "DestinationGPU": 4,
+      "Epoch": 37,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17845383",
+      "SourceGPU": 3,
+      "SourcePA": 12885049344,
+      "VAddr": 4100096
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183182848,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4165632,
+      "Valid": true
+    },
+    "decision_id": "ppc-42",
+    "later_local_uses": 256,
+    "native_request": "17880561",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17891471",
+          "17891502",
+          "17891529",
+          "17891551"
+        ],
+        "commands": [
+          "17880774",
+          "17880775",
+          "17880776",
+          "17880777"
+        ],
+        "first_send_ns": 2989664.0,
+        "last_ack_ns": 2990523.0
+      },
+      "copy": {
+        "acks": [
+          "17905582"
+        ],
+        "commands": [
+          "17899375"
+        ],
+        "first_send_ns": 2991928.0,
+        "last_ack_ns": 2993060.0
+      },
+      "drain": {
+        "acks": [
+          "17892582",
+          "17892592",
+          "17892600",
+          "17892613"
+        ],
+        "commands": [
+          "17892044",
+          "17892045",
+          "17892046",
+          "17892047"
+        ],
+        "first_send_ns": 2990524.0,
+        "last_ack_ns": 2991121.0
+      },
+      "flush": {
+        "acks": [
+          "17898852",
+          "17898861",
+          "17898868",
+          "17898881"
+        ],
+        "commands": [
+          "17893117",
+          "17893118",
+          "17893119",
+          "17893120"
+        ],
+        "first_send_ns": 2991122.0,
+        "last_ack_ns": 2991927.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17918589",
+          "17918609",
+          "17918624",
+          "17918649"
+        ],
+        "commands": [
+          "17905923",
+          "17905924",
+          "17905925",
+          "17905926"
+        ],
+        "first_send_ns": 2993061.0,
+        "last_ack_ns": 2994126.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17905927",
+          "17905928",
+          "17905929",
+          "17905930"
+        ],
+        "first_send_ns": 2993066.0,
+        "last_ack_ns": 2993667.0
+      }
+    },
+    "prediction_event": 409220,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 2989513.0,
+      "committed": 2994126.0,
+      "complete": 2994277.0,
+      "copy_complete": 2993060.0,
+      "copy_started": 2991928.0,
+      "drained": 2991121.0,
+      "gpu_restarted": 2994126.0,
+      "invalidated": 2991927.0,
+      "rdma_restarted": 2994126.0,
+      "reserved": 2989663.0,
+      "source_released": 2994126.0,
+      "source_retired": 2993060.0
+    },
+    "token": {
+      "Allocation": 1017,
+      "DestinationGPU": 4,
+      "Epoch": 38,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17845384",
+      "SourceGPU": 3,
+      "SourcePA": 12885114880,
+      "VAddr": 4165632
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183186944,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4104192,
+      "Valid": true
+    },
+    "decision_id": "ppc-43",
+    "later_local_uses": 192,
+    "native_request": "17951493",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17958583",
+          "17958595",
+          "17958604",
+          "17958607"
+        ],
+        "commands": [
+          "17951655",
+          "17951656",
+          "17951657",
+          "17951658"
+        ],
+        "first_send_ns": 3000159.0,
+        "last_ack_ns": 3001012.0
+      },
+      "copy": {
+        "acks": [
+          "17972696"
+        ],
+        "commands": [
+          "17966440"
+        ],
+        "first_send_ns": 3002417.0,
+        "last_ack_ns": 3003552.0
+      },
+      "drain": {
+        "acks": [
+          "17959647",
+          "17959657",
+          "17959665",
+          "17959678"
+        ],
+        "commands": [
+          "17959109",
+          "17959110",
+          "17959111",
+          "17959112"
+        ],
+        "first_send_ns": 3001013.0,
+        "last_ack_ns": 3001610.0
+      },
+      "flush": {
+        "acks": [
+          "17965917",
+          "17965926",
+          "17965933",
+          "17965946"
+        ],
+        "commands": [
+          "17960182",
+          "17960183",
+          "17960184",
+          "17960185"
+        ],
+        "first_send_ns": 3001611.0,
+        "last_ack_ns": 3002416.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "17985789",
+          "17985799",
+          "17985808",
+          "17985820"
+        ],
+        "commands": [
+          "17973033",
+          "17973034",
+          "17973035",
+          "17973036"
+        ],
+        "first_send_ns": 3003553.0,
+        "last_ack_ns": 3004618.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "17973037",
+          "17973038",
+          "17973039",
+          "17973040"
+        ],
+        "first_send_ns": 3003558.0,
+        "last_ack_ns": 3004159.0
+      }
+    },
+    "prediction_event": 410299,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3000008.0,
+      "committed": 3004618.0,
+      "complete": 3004769.0,
+      "copy_complete": 3003552.0,
+      "copy_started": 3002417.0,
+      "drained": 3001610.0,
+      "gpu_restarted": 3004618.0,
+      "invalidated": 3002416.0,
+      "rdma_restarted": 3004618.0,
+      "reserved": 3000158.0,
+      "source_released": 3004618.0,
+      "source_retired": 3003552.0
+    },
+    "token": {
+      "Allocation": 1002,
+      "DestinationGPU": 4,
+      "Epoch": 39,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17951484",
+      "SourceGPU": 3,
+      "SourcePA": 12885053440,
+      "VAddr": 4104192
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183191040,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4169728,
+      "Valid": true
+    },
+    "decision_id": "ppc-44",
+    "later_local_uses": 256,
+    "native_request": "17986662",
+    "participants": {
+      "closure": {
+        "acks": [
+          "17997572",
+          "17997603",
+          "17997630",
+          "17997652"
+        ],
+        "commands": [
+          "17986875",
+          "17986876",
+          "17986877",
+          "17986878"
+        ],
+        "first_send_ns": 3004924.0,
+        "last_ack_ns": 3005783.0
+      },
+      "copy": {
+        "acks": [
+          "18011682"
+        ],
+        "commands": [
+          "18005476"
+        ],
+        "first_send_ns": 3007188.0,
+        "last_ack_ns": 3008320.0
+      },
+      "drain": {
+        "acks": [
+          "17998683",
+          "17998693",
+          "17998701",
+          "17998714"
+        ],
+        "commands": [
+          "17998145",
+          "17998146",
+          "17998147",
+          "17998148"
+        ],
+        "first_send_ns": 3005784.0,
+        "last_ack_ns": 3006381.0
+      },
+      "flush": {
+        "acks": [
+          "18004953",
+          "18004962",
+          "18004969",
+          "18004982"
+        ],
+        "commands": [
+          "17999218",
+          "17999219",
+          "17999220",
+          "17999221"
+        ],
+        "first_send_ns": 3006382.0,
+        "last_ack_ns": 3007187.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18024689",
+          "18024714",
+          "18024735",
+          "18024757"
+        ],
+        "commands": [
+          "18012023",
+          "18012024",
+          "18012025",
+          "18012026"
+        ],
+        "first_send_ns": 3008321.0,
+        "last_ack_ns": 3009386.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18012027",
+          "18012028",
+          "18012029",
+          "18012030"
+        ],
+        "first_send_ns": 3008326.0,
+        "last_ack_ns": 3008927.0
+      }
+    },
+    "prediction_event": 410299,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3004773.0,
+      "committed": 3009386.0,
+      "complete": 3009537.0,
+      "copy_complete": 3008320.0,
+      "copy_started": 3007188.0,
+      "drained": 3006381.0,
+      "gpu_restarted": 3009386.0,
+      "invalidated": 3007187.0,
+      "rdma_restarted": 3009386.0,
+      "reserved": 3004923.0,
+      "source_released": 3009386.0,
+      "source_retired": 3008320.0
+    },
+    "token": {
+      "Allocation": 1018,
+      "DestinationGPU": 4,
+      "Epoch": 40,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "17951485",
+      "SourceGPU": 3,
+      "SourcePA": 12885118976,
+      "VAddr": 4169728
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183195136,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4108288,
+      "Valid": true
+    },
+    "decision_id": "ppc-45",
+    "later_local_uses": 192,
+    "native_request": "18057593",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18064683",
+          "18064695",
+          "18064704",
+          "18064707"
+        ],
+        "commands": [
+          "18057755",
+          "18057756",
+          "18057757",
+          "18057758"
+        ],
+        "first_send_ns": 3015419.0,
+        "last_ack_ns": 3016272.0
+      },
+      "copy": {
+        "acks": [
+          "18078796"
+        ],
+        "commands": [
+          "18072540"
+        ],
+        "first_send_ns": 3017677.0,
+        "last_ack_ns": 3018812.0
+      },
+      "drain": {
+        "acks": [
+          "18065747",
+          "18065757",
+          "18065765",
+          "18065778"
+        ],
+        "commands": [
+          "18065209",
+          "18065210",
+          "18065211",
+          "18065212"
+        ],
+        "first_send_ns": 3016273.0,
+        "last_ack_ns": 3016870.0
+      },
+      "flush": {
+        "acks": [
+          "18072017",
+          "18072026",
+          "18072033",
+          "18072046"
+        ],
+        "commands": [
+          "18066282",
+          "18066283",
+          "18066284",
+          "18066285"
+        ],
+        "first_send_ns": 3016871.0,
+        "last_ack_ns": 3017676.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18091890",
+          "18091900",
+          "18091907",
+          "18091920"
+        ],
+        "commands": [
+          "18079133",
+          "18079134",
+          "18079135",
+          "18079136"
+        ],
+        "first_send_ns": 3018813.0,
+        "last_ack_ns": 3019878.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18079137",
+          "18079138",
+          "18079139",
+          "18079140"
+        ],
+        "first_send_ns": 3018818.0,
+        "last_ack_ns": 3019419.0
+      }
+    },
+    "prediction_event": 411378,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3015268.0,
+      "committed": 3019878.0,
+      "complete": 3020029.0,
+      "copy_complete": 3018812.0,
+      "copy_started": 3017677.0,
+      "drained": 3016870.0,
+      "gpu_restarted": 3019878.0,
+      "invalidated": 3017676.0,
+      "rdma_restarted": 3019878.0,
+      "reserved": 3015418.0,
+      "source_released": 3019878.0,
+      "source_retired": 3018812.0
+    },
+    "token": {
+      "Allocation": 1003,
+      "DestinationGPU": 4,
+      "Epoch": 41,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18057584",
+      "SourceGPU": 3,
+      "SourcePA": 12885057536,
+      "VAddr": 4108288
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183199232,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4173824,
+      "Valid": true
+    },
+    "decision_id": "ppc-46",
+    "later_local_uses": 256,
+    "native_request": "18092762",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18103672",
+          "18103703",
+          "18103730",
+          "18103752"
+        ],
+        "commands": [
+          "18092975",
+          "18092976",
+          "18092977",
+          "18092978"
+        ],
+        "first_send_ns": 3020184.0,
+        "last_ack_ns": 3021043.0
+      },
+      "copy": {
+        "acks": [
+          "18117778"
+        ],
+        "commands": [
+          "18111576"
+        ],
+        "first_send_ns": 3022448.0,
+        "last_ack_ns": 3023578.0
+      },
+      "drain": {
+        "acks": [
+          "18104783",
+          "18104793",
+          "18104801",
+          "18104814"
+        ],
+        "commands": [
+          "18104245",
+          "18104246",
+          "18104247",
+          "18104248"
+        ],
+        "first_send_ns": 3021044.0,
+        "last_ack_ns": 3021641.0
+      },
+      "flush": {
+        "acks": [
+          "18111053",
+          "18111062",
+          "18111069",
+          "18111082"
+        ],
+        "commands": [
+          "18105318",
+          "18105319",
+          "18105320",
+          "18105321"
+        ],
+        "first_send_ns": 3021642.0,
+        "last_ack_ns": 3022447.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18130790",
+          "18130811",
+          "18130823",
+          "18130850"
+        ],
+        "commands": [
+          "18118124",
+          "18118125",
+          "18118126",
+          "18118127"
+        ],
+        "first_send_ns": 3023579.0,
+        "last_ack_ns": 3024644.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18118128",
+          "18118129",
+          "18118130",
+          "18118131"
+        ],
+        "first_send_ns": 3023584.0,
+        "last_ack_ns": 3024185.0
+      }
+    },
+    "prediction_event": 411378,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3020033.0,
+      "committed": 3024644.0,
+      "complete": 3024795.0,
+      "copy_complete": 3023578.0,
+      "copy_started": 3022448.0,
+      "drained": 3021641.0,
+      "gpu_restarted": 3024644.0,
+      "invalidated": 3022447.0,
+      "rdma_restarted": 3024644.0,
+      "reserved": 3020183.0,
+      "source_released": 3024644.0,
+      "source_retired": 3023578.0
+    },
+    "token": {
+      "Allocation": 1019,
+      "DestinationGPU": 4,
+      "Epoch": 42,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18057585",
+      "SourceGPU": 3,
+      "SourcePA": 12885123072,
+      "VAddr": 4173824
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183203328,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4112384,
+      "Valid": true
+    },
+    "decision_id": "ppc-47",
+    "later_local_uses": 192,
+    "native_request": "18163694",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18170784",
+          "18170796",
+          "18170805",
+          "18170808"
+        ],
+        "commands": [
+          "18163856",
+          "18163857",
+          "18163858",
+          "18163859"
+        ],
+        "first_send_ns": 3030677.0,
+        "last_ack_ns": 3031530.0
+      },
+      "copy": {
+        "acks": [
+          "18184897"
+        ],
+        "commands": [
+          "18178641"
+        ],
+        "first_send_ns": 3032935.0,
+        "last_ack_ns": 3034070.0
+      },
+      "drain": {
+        "acks": [
+          "18171848",
+          "18171858",
+          "18171866",
+          "18171879"
+        ],
+        "commands": [
+          "18171310",
+          "18171311",
+          "18171312",
+          "18171313"
+        ],
+        "first_send_ns": 3031531.0,
+        "last_ack_ns": 3032128.0
+      },
+      "flush": {
+        "acks": [
+          "18178118",
+          "18178127",
+          "18178134",
+          "18178147"
+        ],
+        "commands": [
+          "18172383",
+          "18172384",
+          "18172385",
+          "18172386"
+        ],
+        "first_send_ns": 3032129.0,
+        "last_ack_ns": 3032934.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18197988",
+          "18197998",
+          "18198006",
+          "18198016"
+        ],
+        "commands": [
+          "18185234",
+          "18185235",
+          "18185236",
+          "18185237"
+        ],
+        "first_send_ns": 3034071.0,
+        "last_ack_ns": 3035136.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18185238",
+          "18185239",
+          "18185240",
+          "18185241"
+        ],
+        "first_send_ns": 3034076.0,
+        "last_ack_ns": 3034677.0
+      }
+    },
+    "prediction_event": 412457,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3030526.0,
+      "committed": 3035136.0,
+      "complete": 3035287.0,
+      "copy_complete": 3034070.0,
+      "copy_started": 3032935.0,
+      "drained": 3032128.0,
+      "gpu_restarted": 3035136.0,
+      "invalidated": 3032934.0,
+      "rdma_restarted": 3035136.0,
+      "reserved": 3030676.0,
+      "source_released": 3035136.0,
+      "source_retired": 3034070.0
+    },
+    "token": {
+      "Allocation": 1004,
+      "DestinationGPU": 4,
+      "Epoch": 43,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18163685",
+      "SourceGPU": 3,
+      "SourcePA": 12885061632,
+      "VAddr": 4112384
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183207424,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4116480,
+      "Valid": true
+    },
+    "decision_id": "ppc-49",
+    "later_local_uses": 192,
+    "native_request": "18234534",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18241624",
+          "18241636",
+          "18241645",
+          "18241648"
+        ],
+        "commands": [
+          "18234696",
+          "18234697",
+          "18234698",
+          "18234699"
+        ],
+        "first_send_ns": 3042081.0,
+        "last_ack_ns": 3042934.0
+      },
+      "copy": {
+        "acks": [
+          "18255737"
+        ],
+        "commands": [
+          "18249481"
+        ],
+        "first_send_ns": 3044339.0,
+        "last_ack_ns": 3045474.0
+      },
+      "drain": {
+        "acks": [
+          "18242688",
+          "18242698",
+          "18242706",
+          "18242719"
+        ],
+        "commands": [
+          "18242150",
+          "18242151",
+          "18242152",
+          "18242153"
+        ],
+        "first_send_ns": 3042935.0,
+        "last_ack_ns": 3043532.0
+      },
+      "flush": {
+        "acks": [
+          "18248958",
+          "18248967",
+          "18248974",
+          "18248987"
+        ],
+        "commands": [
+          "18243223",
+          "18243224",
+          "18243225",
+          "18243226"
+        ],
+        "first_send_ns": 3043533.0,
+        "last_ack_ns": 3044338.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18268831",
+          "18268841",
+          "18268848",
+          "18268861"
+        ],
+        "commands": [
+          "18256074",
+          "18256075",
+          "18256076",
+          "18256077"
+        ],
+        "first_send_ns": 3045475.0,
+        "last_ack_ns": 3046540.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18256078",
+          "18256079",
+          "18256080",
+          "18256081"
+        ],
+        "first_send_ns": 3045480.0,
+        "last_ack_ns": 3046081.0
+      }
+    },
+    "prediction_event": 413503,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3041930.0,
+      "committed": 3046540.0,
+      "complete": 3046691.0,
+      "copy_complete": 3045474.0,
+      "copy_started": 3044339.0,
+      "drained": 3043532.0,
+      "gpu_restarted": 3046540.0,
+      "invalidated": 3044338.0,
+      "rdma_restarted": 3046540.0,
+      "reserved": 3042080.0,
+      "source_released": 3046540.0,
+      "source_retired": 3045474.0
+    },
+    "token": {
+      "Allocation": 1005,
+      "DestinationGPU": 4,
+      "Epoch": 44,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18234525",
+      "SourceGPU": 3,
+      "SourcePA": 12885065728,
+      "VAddr": 4116480
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183211520,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4182016,
+      "Valid": true
+    },
+    "decision_id": "ppc-50",
+    "later_local_uses": 256,
+    "native_request": "18269703",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18280613",
+          "18280644",
+          "18280671",
+          "18280693"
+        ],
+        "commands": [
+          "18269916",
+          "18269917",
+          "18269918",
+          "18269919"
+        ],
+        "first_send_ns": 3046846.0,
+        "last_ack_ns": 3047705.0
+      },
+      "copy": {
+        "acks": [
+          "18294719"
+        ],
+        "commands": [
+          "18288517"
+        ],
+        "first_send_ns": 3049110.0,
+        "last_ack_ns": 3050240.0
+      },
+      "drain": {
+        "acks": [
+          "18281724",
+          "18281734",
+          "18281742",
+          "18281755"
+        ],
+        "commands": [
+          "18281186",
+          "18281187",
+          "18281188",
+          "18281189"
+        ],
+        "first_send_ns": 3047706.0,
+        "last_ack_ns": 3048303.0
+      },
+      "flush": {
+        "acks": [
+          "18287994",
+          "18288003",
+          "18288010",
+          "18288023"
+        ],
+        "commands": [
+          "18282259",
+          "18282260",
+          "18282261",
+          "18282262"
+        ],
+        "first_send_ns": 3048304.0,
+        "last_ack_ns": 3049109.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18307727",
+          "18307756",
+          "18307768",
+          "18307799"
+        ],
+        "commands": [
+          "18295065",
+          "18295066",
+          "18295067",
+          "18295068"
+        ],
+        "first_send_ns": 3050241.0,
+        "last_ack_ns": 3051306.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18295069",
+          "18295070",
+          "18295071",
+          "18295072"
+        ],
+        "first_send_ns": 3050246.0,
+        "last_ack_ns": 3050847.0
+      }
+    },
+    "prediction_event": 413503,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3046695.0,
+      "committed": 3051306.0,
+      "complete": 3051457.0,
+      "copy_complete": 3050240.0,
+      "copy_started": 3049110.0,
+      "drained": 3048303.0,
+      "gpu_restarted": 3051306.0,
+      "invalidated": 3049109.0,
+      "rdma_restarted": 3051306.0,
+      "reserved": 3046845.0,
+      "source_released": 3051306.0,
+      "source_retired": 3050240.0
+    },
+    "token": {
+      "Allocation": 1021,
+      "DestinationGPU": 4,
+      "Epoch": 45,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18234526",
+      "SourceGPU": 3,
+      "SourcePA": 12885131264,
+      "VAddr": 4182016
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183215616,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4120576,
+      "Valid": true
+    },
+    "decision_id": "ppc-51",
+    "later_local_uses": 192,
+    "native_request": "18340635",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18347725",
+          "18347737",
+          "18347746",
+          "18347749"
+        ],
+        "commands": [
+          "18340797",
+          "18340798",
+          "18340799",
+          "18340800"
+        ],
+        "first_send_ns": 3057339.0,
+        "last_ack_ns": 3058192.0
+      },
+      "copy": {
+        "acks": [
+          "18361840"
+        ],
+        "commands": [
+          "18355582"
+        ],
+        "first_send_ns": 3059597.0,
+        "last_ack_ns": 3060732.0
+      },
+      "drain": {
+        "acks": [
+          "18348789",
+          "18348799",
+          "18348807",
+          "18348820"
+        ],
+        "commands": [
+          "18348251",
+          "18348252",
+          "18348253",
+          "18348254"
+        ],
+        "first_send_ns": 3058193.0,
+        "last_ack_ns": 3058790.0
+      },
+      "flush": {
+        "acks": [
+          "18355059",
+          "18355068",
+          "18355075",
+          "18355088"
+        ],
+        "commands": [
+          "18349324",
+          "18349325",
+          "18349326",
+          "18349327"
+        ],
+        "first_send_ns": 3058791.0,
+        "last_ack_ns": 3059596.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18374935",
+          "18374940",
+          "18374949",
+          "18374965"
+        ],
+        "commands": [
+          "18362177",
+          "18362178",
+          "18362179",
+          "18362180"
+        ],
+        "first_send_ns": 3060733.0,
+        "last_ack_ns": 3061798.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18362181",
+          "18362182",
+          "18362183",
+          "18362184"
+        ],
+        "first_send_ns": 3060738.0,
+        "last_ack_ns": 3061339.0
+      }
+    },
+    "prediction_event": 414582,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3057188.0,
+      "committed": 3061798.0,
+      "complete": 3061949.0,
+      "copy_complete": 3060732.0,
+      "copy_started": 3059597.0,
+      "drained": 3058790.0,
+      "gpu_restarted": 3061798.0,
+      "invalidated": 3059596.0,
+      "rdma_restarted": 3061798.0,
+      "reserved": 3057338.0,
+      "source_released": 3061798.0,
+      "source_retired": 3060732.0
+    },
+    "token": {
+      "Allocation": 1006,
+      "DestinationGPU": 4,
+      "Epoch": 46,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18340626",
+      "SourceGPU": 3,
+      "SourcePA": 12885069824,
+      "VAddr": 4120576
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183219712,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4186112,
+      "Valid": true
+    },
+    "decision_id": "ppc-52",
+    "later_local_uses": 256,
+    "native_request": "18375806",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18386716",
+          "18386747",
+          "18386774",
+          "18386796"
+        ],
+        "commands": [
+          "18376019",
+          "18376020",
+          "18376021",
+          "18376022"
+        ],
+        "first_send_ns": 3062104.0,
+        "last_ack_ns": 3062963.0
+      },
+      "copy": {
+        "acks": [
+          "18400822"
+        ],
+        "commands": [
+          "18394620"
+        ],
+        "first_send_ns": 3064368.0,
+        "last_ack_ns": 3065498.0
+      },
+      "drain": {
+        "acks": [
+          "18387827",
+          "18387837",
+          "18387845",
+          "18387858"
+        ],
+        "commands": [
+          "18387289",
+          "18387290",
+          "18387291",
+          "18387292"
+        ],
+        "first_send_ns": 3062964.0,
+        "last_ack_ns": 3063561.0
+      },
+      "flush": {
+        "acks": [
+          "18394097",
+          "18394106",
+          "18394113",
+          "18394126"
+        ],
+        "commands": [
+          "18388362",
+          "18388363",
+          "18388364",
+          "18388365"
+        ],
+        "first_send_ns": 3063562.0,
+        "last_ack_ns": 3064367.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18413830",
+          "18413855",
+          "18413871",
+          "18413913"
+        ],
+        "commands": [
+          "18401168",
+          "18401169",
+          "18401170",
+          "18401171"
+        ],
+        "first_send_ns": 3065499.0,
+        "last_ack_ns": 3066564.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18401172",
+          "18401173",
+          "18401174",
+          "18401175"
+        ],
+        "first_send_ns": 3065504.0,
+        "last_ack_ns": 3066105.0
+      }
+    },
+    "prediction_event": 414582,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3061953.0,
+      "committed": 3066564.0,
+      "complete": 3066715.0,
+      "copy_complete": 3065498.0,
+      "copy_started": 3064368.0,
+      "drained": 3063561.0,
+      "gpu_restarted": 3066564.0,
+      "invalidated": 3064367.0,
+      "rdma_restarted": 3066564.0,
+      "reserved": 3062103.0,
+      "source_released": 3066564.0,
+      "source_retired": 3065498.0
+    },
+    "token": {
+      "Allocation": 1022,
+      "DestinationGPU": 4,
+      "Epoch": 47,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18340627",
+      "SourceGPU": 3,
+      "SourcePA": 12885135360,
+      "VAddr": 4186112
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183223808,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4124672,
+      "Valid": true
+    },
+    "decision_id": "ppc-53",
+    "later_local_uses": 192,
+    "native_request": "18446738",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18453828",
+          "18453840",
+          "18453849",
+          "18453852"
+        ],
+        "commands": [
+          "18446900",
+          "18446901",
+          "18446902",
+          "18446903"
+        ],
+        "first_send_ns": 3072597.0,
+        "last_ack_ns": 3073450.0
+      },
+      "copy": {
+        "acks": [
+          "18467941"
+        ],
+        "commands": [
+          "18461685"
+        ],
+        "first_send_ns": 3074855.0,
+        "last_ack_ns": 3075990.0
+      },
+      "drain": {
+        "acks": [
+          "18454892",
+          "18454902",
+          "18454910",
+          "18454923"
+        ],
+        "commands": [
+          "18454354",
+          "18454355",
+          "18454356",
+          "18454357"
+        ],
+        "first_send_ns": 3073451.0,
+        "last_ack_ns": 3074048.0
+      },
+      "flush": {
+        "acks": [
+          "18461162",
+          "18461171",
+          "18461178",
+          "18461191"
+        ],
+        "commands": [
+          "18455427",
+          "18455428",
+          "18455429",
+          "18455430"
+        ],
+        "first_send_ns": 3074049.0,
+        "last_ack_ns": 3074854.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18481035",
+          "18481045",
+          "18481056",
+          "18481067"
+        ],
+        "commands": [
+          "18468278",
+          "18468279",
+          "18468280",
+          "18468281"
+        ],
+        "first_send_ns": 3075991.0,
+        "last_ack_ns": 3077056.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18468282",
+          "18468283",
+          "18468284",
+          "18468285"
+        ],
+        "first_send_ns": 3075996.0,
+        "last_ack_ns": 3076597.0
+      }
+    },
+    "prediction_event": 415661,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3072446.0,
+      "committed": 3077056.0,
+      "complete": 3077207.0,
+      "copy_complete": 3075990.0,
+      "copy_started": 3074855.0,
+      "drained": 3074048.0,
+      "gpu_restarted": 3077056.0,
+      "invalidated": 3074854.0,
+      "rdma_restarted": 3077056.0,
+      "reserved": 3072596.0,
+      "source_released": 3077056.0,
+      "source_retired": 3075990.0
+    },
+    "token": {
+      "Allocation": 1007,
+      "DestinationGPU": 4,
+      "Epoch": 48,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18446729",
+      "SourceGPU": 3,
+      "SourcePA": 12885073920,
+      "VAddr": 4124672
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183227904,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4190208,
+      "Valid": true
+    },
+    "decision_id": "ppc-54",
+    "later_local_uses": 256,
+    "native_request": "18481907",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18492817",
+          "18492848",
+          "18492875",
+          "18492897"
+        ],
+        "commands": [
+          "18482120",
+          "18482121",
+          "18482122",
+          "18482123"
+        ],
+        "first_send_ns": 3077362.0,
+        "last_ack_ns": 3078221.0
+      },
+      "copy": {
+        "acks": [
+          "18506928"
+        ],
+        "commands": [
+          "18500721"
+        ],
+        "first_send_ns": 3079626.0,
+        "last_ack_ns": 3080758.0
+      },
+      "drain": {
+        "acks": [
+          "18493928",
+          "18493938",
+          "18493946",
+          "18493959"
+        ],
+        "commands": [
+          "18493390",
+          "18493391",
+          "18493392",
+          "18493393"
+        ],
+        "first_send_ns": 3078222.0,
+        "last_ack_ns": 3078819.0
+      },
+      "flush": {
+        "acks": [
+          "18500198",
+          "18500207",
+          "18500214",
+          "18500227"
+        ],
+        "commands": [
+          "18494463",
+          "18494464",
+          "18494465",
+          "18494466"
+        ],
+        "first_send_ns": 3078820.0,
+        "last_ack_ns": 3079625.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18519927",
+          "18519960",
+          "18519981",
+          "18519997"
+        ],
+        "commands": [
+          "18507269",
+          "18507270",
+          "18507271",
+          "18507272"
+        ],
+        "first_send_ns": 3080759.0,
+        "last_ack_ns": 3081824.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18507273",
+          "18507274",
+          "18507275",
+          "18507276"
+        ],
+        "first_send_ns": 3080764.0,
+        "last_ack_ns": 3081365.0
+      }
+    },
+    "prediction_event": 415661,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3077211.0,
+      "committed": 3081824.0,
+      "complete": 3081975.0,
+      "copy_complete": 3080758.0,
+      "copy_started": 3079626.0,
+      "drained": 3078819.0,
+      "gpu_restarted": 3081824.0,
+      "invalidated": 3079625.0,
+      "rdma_restarted": 3081824.0,
+      "reserved": 3077361.0,
+      "source_released": 3081824.0,
+      "source_retired": 3080758.0
+    },
+    "token": {
+      "Allocation": 1023,
+      "DestinationGPU": 4,
+      "Epoch": 49,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18446730",
+      "SourceGPU": 3,
+      "SourcePA": 12885139456,
+      "VAddr": 4190208
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183232000,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4128768,
+      "Valid": true
+    },
+    "decision_id": "ppc-55",
+    "later_local_uses": 192,
+    "native_request": "18552839",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18559929",
+          "18559941",
+          "18559950",
+          "18559953"
+        ],
+        "commands": [
+          "18553001",
+          "18553002",
+          "18553003",
+          "18553004"
+        ],
+        "first_send_ns": 3087857.0,
+        "last_ack_ns": 3088710.0
+      },
+      "copy": {
+        "acks": [
+          "18574042"
+        ],
+        "commands": [
+          "18567786"
+        ],
+        "first_send_ns": 3090115.0,
+        "last_ack_ns": 3091250.0
+      },
+      "drain": {
+        "acks": [
+          "18560993",
+          "18561003",
+          "18561011",
+          "18561024"
+        ],
+        "commands": [
+          "18560455",
+          "18560456",
+          "18560457",
+          "18560458"
+        ],
+        "first_send_ns": 3088711.0,
+        "last_ack_ns": 3089308.0
+      },
+      "flush": {
+        "acks": [
+          "18567263",
+          "18567272",
+          "18567279",
+          "18567292"
+        ],
+        "commands": [
+          "18561528",
+          "18561529",
+          "18561530",
+          "18561531"
+        ],
+        "first_send_ns": 3089309.0,
+        "last_ack_ns": 3090114.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18587137",
+          "18587146",
+          "18587154",
+          "18587166"
+        ],
+        "commands": [
+          "18574379",
+          "18574380",
+          "18574381",
+          "18574382"
+        ],
+        "first_send_ns": 3091251.0,
+        "last_ack_ns": 3092316.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18574383",
+          "18574384",
+          "18574385",
+          "18574386"
+        ],
+        "first_send_ns": 3091256.0,
+        "last_ack_ns": 3091857.0
+      }
+    },
+    "prediction_event": 416740,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3087706.0,
+      "committed": 3092316.0,
+      "complete": 3092467.0,
+      "copy_complete": 3091250.0,
+      "copy_started": 3090115.0,
+      "drained": 3089308.0,
+      "gpu_restarted": 3092316.0,
+      "invalidated": 3090114.0,
+      "rdma_restarted": 3092316.0,
+      "reserved": 3087856.0,
+      "source_released": 3092316.0,
+      "source_retired": 3091250.0
+    },
+    "token": {
+      "Allocation": 1008,
+      "DestinationGPU": 4,
+      "Epoch": 50,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18552830",
+      "SourceGPU": 3,
+      "SourcePA": 12885078016,
+      "VAddr": 4128768
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183236096,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4194304,
+      "Valid": true
+    },
+    "decision_id": "ppc-56",
+    "later_local_uses": 256,
+    "native_request": "18588008",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18598918",
+          "18598949",
+          "18598976",
+          "18598998"
+        ],
+        "commands": [
+          "18588221",
+          "18588222",
+          "18588223",
+          "18588224"
+        ],
+        "first_send_ns": 3092622.0,
+        "last_ack_ns": 3093481.0
+      },
+      "copy": {
+        "acks": [
+          "18613028"
+        ],
+        "commands": [
+          "18606822"
+        ],
+        "first_send_ns": 3094886.0,
+        "last_ack_ns": 3096018.0
+      },
+      "drain": {
+        "acks": [
+          "18600029",
+          "18600039",
+          "18600047",
+          "18600060"
+        ],
+        "commands": [
+          "18599491",
+          "18599492",
+          "18599493",
+          "18599494"
+        ],
+        "first_send_ns": 3093482.0,
+        "last_ack_ns": 3094079.0
+      },
+      "flush": {
+        "acks": [
+          "18606299",
+          "18606308",
+          "18606315",
+          "18606328"
+        ],
+        "commands": [
+          "18600564",
+          "18600565",
+          "18600566",
+          "18600567"
+        ],
+        "first_send_ns": 3094080.0,
+        "last_ack_ns": 3094885.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18626031",
+          "18626056",
+          "18626072",
+          "18626114"
+        ],
+        "commands": [
+          "18613369",
+          "18613370",
+          "18613371",
+          "18613372"
+        ],
+        "first_send_ns": 3096019.0,
+        "last_ack_ns": 3097084.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18613373",
+          "18613374",
+          "18613375",
+          "18613376"
+        ],
+        "first_send_ns": 3096024.0,
+        "last_ack_ns": 3096625.0
+      }
+    },
+    "prediction_event": 416740,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3092471.0,
+      "committed": 3097084.0,
+      "complete": 3097235.0,
+      "copy_complete": 3096018.0,
+      "copy_started": 3094886.0,
+      "drained": 3094079.0,
+      "gpu_restarted": 3097084.0,
+      "invalidated": 3094885.0,
+      "rdma_restarted": 3097084.0,
+      "reserved": 3092621.0,
+      "source_released": 3097084.0,
+      "source_retired": 3096018.0
+    },
+    "token": {
+      "Allocation": 1024,
+      "DestinationGPU": 4,
+      "Epoch": 51,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18552831",
+      "SourceGPU": 3,
+      "SourcePA": 12885143552,
+      "VAddr": 4194304
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183240192,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4132864,
+      "Valid": true
+    },
+    "decision_id": "ppc-57",
+    "later_local_uses": 192,
+    "native_request": "18658939",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18666029",
+          "18666041",
+          "18666050",
+          "18666053"
+        ],
+        "commands": [
+          "18659101",
+          "18659102",
+          "18659103",
+          "18659104"
+        ],
+        "first_send_ns": 3103117.0,
+        "last_ack_ns": 3103970.0
+      },
+      "copy": {
+        "acks": [
+          "18680142"
+        ],
+        "commands": [
+          "18673886"
+        ],
+        "first_send_ns": 3105375.0,
+        "last_ack_ns": 3106510.0
+      },
+      "drain": {
+        "acks": [
+          "18667093",
+          "18667103",
+          "18667111",
+          "18667124"
+        ],
+        "commands": [
+          "18666555",
+          "18666556",
+          "18666557",
+          "18666558"
+        ],
+        "first_send_ns": 3103971.0,
+        "last_ack_ns": 3104568.0
+      },
+      "flush": {
+        "acks": [
+          "18673363",
+          "18673372",
+          "18673379",
+          "18673392"
+        ],
+        "commands": [
+          "18667628",
+          "18667629",
+          "18667630",
+          "18667631"
+        ],
+        "first_send_ns": 3104569.0,
+        "last_ack_ns": 3105374.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18693235",
+          "18693245",
+          "18693254",
+          "18693266"
+        ],
+        "commands": [
+          "18680479",
+          "18680480",
+          "18680481",
+          "18680482"
+        ],
+        "first_send_ns": 3106511.0,
+        "last_ack_ns": 3107576.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18680483",
+          "18680484",
+          "18680485",
+          "18680486"
+        ],
+        "first_send_ns": 3106516.0,
+        "last_ack_ns": 3107117.0
+      }
+    },
+    "prediction_event": 417819,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3102966.0,
+      "committed": 3107576.0,
+      "complete": 3107727.0,
+      "copy_complete": 3106510.0,
+      "copy_started": 3105375.0,
+      "drained": 3104568.0,
+      "gpu_restarted": 3107576.0,
+      "invalidated": 3105374.0,
+      "rdma_restarted": 3107576.0,
+      "reserved": 3103116.0,
+      "source_released": 3107576.0,
+      "source_retired": 3106510.0
+    },
+    "token": {
+      "Allocation": 1009,
+      "DestinationGPU": 4,
+      "Epoch": 52,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18658930",
+      "SourceGPU": 3,
+      "SourcePA": 12885082112,
+      "VAddr": 4132864
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183244288,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4198400,
+      "Valid": true
+    },
+    "decision_id": "ppc-58",
+    "later_local_uses": 256,
+    "native_request": "18694108",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18705018",
+          "18705049",
+          "18705076",
+          "18705098"
+        ],
+        "commands": [
+          "18694321",
+          "18694322",
+          "18694323",
+          "18694324"
+        ],
+        "first_send_ns": 3107882.0,
+        "last_ack_ns": 3108741.0
+      },
+      "copy": {
+        "acks": [
+          "18719124"
+        ],
+        "commands": [
+          "18712922"
+        ],
+        "first_send_ns": 3110146.0,
+        "last_ack_ns": 3111276.0
+      },
+      "drain": {
+        "acks": [
+          "18706129",
+          "18706139",
+          "18706147",
+          "18706160"
+        ],
+        "commands": [
+          "18705591",
+          "18705592",
+          "18705593",
+          "18705594"
+        ],
+        "first_send_ns": 3108742.0,
+        "last_ack_ns": 3109339.0
+      },
+      "flush": {
+        "acks": [
+          "18712399",
+          "18712408",
+          "18712415",
+          "18712428"
+        ],
+        "commands": [
+          "18706664",
+          "18706665",
+          "18706666",
+          "18706667"
+        ],
+        "first_send_ns": 3109340.0,
+        "last_ack_ns": 3110145.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18732132",
+          "18732161",
+          "18732173",
+          "18732204"
+        ],
+        "commands": [
+          "18719470",
+          "18719471",
+          "18719472",
+          "18719473"
+        ],
+        "first_send_ns": 3111277.0,
+        "last_ack_ns": 3112342.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18719474",
+          "18719475",
+          "18719476",
+          "18719477"
+        ],
+        "first_send_ns": 3111282.0,
+        "last_ack_ns": 3111883.0
+      }
+    },
+    "prediction_event": 417819,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3107731.0,
+      "committed": 3112342.0,
+      "complete": 3112493.0,
+      "copy_complete": 3111276.0,
+      "copy_started": 3110146.0,
+      "drained": 3109339.0,
+      "gpu_restarted": 3112342.0,
+      "invalidated": 3110145.0,
+      "rdma_restarted": 3112342.0,
+      "reserved": 3107881.0,
+      "source_released": 3112342.0,
+      "source_retired": 3111276.0
+    },
+    "token": {
+      "Allocation": 1025,
+      "DestinationGPU": 4,
+      "Epoch": 53,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18658931",
+      "SourceGPU": 3,
+      "SourcePA": 12885147648,
+      "VAddr": 4198400
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183248384,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4136960,
+      "Valid": true
+    },
+    "decision_id": "ppc-59",
+    "later_local_uses": 192,
+    "native_request": "18765040",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18772130",
+          "18772142",
+          "18772151",
+          "18772154"
+        ],
+        "commands": [
+          "18765202",
+          "18765203",
+          "18765204",
+          "18765205"
+        ],
+        "first_send_ns": 3118375.0,
+        "last_ack_ns": 3119228.0
+      },
+      "copy": {
+        "acks": [
+          "18786243"
+        ],
+        "commands": [
+          "18779987"
+        ],
+        "first_send_ns": 3120633.0,
+        "last_ack_ns": 3121768.0
+      },
+      "drain": {
+        "acks": [
+          "18773194",
+          "18773204",
+          "18773212",
+          "18773225"
+        ],
+        "commands": [
+          "18772656",
+          "18772657",
+          "18772658",
+          "18772659"
+        ],
+        "first_send_ns": 3119229.0,
+        "last_ack_ns": 3119826.0
+      },
+      "flush": {
+        "acks": [
+          "18779464",
+          "18779473",
+          "18779480",
+          "18779493"
+        ],
+        "commands": [
+          "18773729",
+          "18773730",
+          "18773731",
+          "18773732"
+        ],
+        "first_send_ns": 3119827.0,
+        "last_ack_ns": 3120632.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18799335",
+          "18799347",
+          "18799354",
+          "18799369"
+        ],
+        "commands": [
+          "18786580",
+          "18786581",
+          "18786582",
+          "18786583"
+        ],
+        "first_send_ns": 3121769.0,
+        "last_ack_ns": 3122834.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18786584",
+          "18786585",
+          "18786586",
+          "18786587"
+        ],
+        "first_send_ns": 3121774.0,
+        "last_ack_ns": 3122375.0
+      }
+    },
+    "prediction_event": 418898,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3118224.0,
+      "committed": 3122834.0,
+      "complete": 3122985.0,
+      "copy_complete": 3121768.0,
+      "copy_started": 3120633.0,
+      "drained": 3119826.0,
+      "gpu_restarted": 3122834.0,
+      "invalidated": 3120632.0,
+      "rdma_restarted": 3122834.0,
+      "reserved": 3118374.0,
+      "source_released": 3122834.0,
+      "source_retired": 3121768.0
+    },
+    "token": {
+      "Allocation": 1010,
+      "DestinationGPU": 4,
+      "Epoch": 54,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18765031",
+      "SourceGPU": 3,
+      "SourcePA": 12885086208,
+      "VAddr": 4136960
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183252480,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4202496,
+      "Valid": true
+    },
+    "decision_id": "ppc-60",
+    "later_local_uses": 256,
+    "native_request": "18800209",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18811119",
+          "18811150",
+          "18811177",
+          "18811199"
+        ],
+        "commands": [
+          "18800422",
+          "18800423",
+          "18800424",
+          "18800425"
+        ],
+        "first_send_ns": 3123140.0,
+        "last_ack_ns": 3123999.0
+      },
+      "copy": {
+        "acks": [
+          "18825230"
+        ],
+        "commands": [
+          "18819023"
+        ],
+        "first_send_ns": 3125404.0,
+        "last_ack_ns": 3126536.0
+      },
+      "drain": {
+        "acks": [
+          "18812230",
+          "18812240",
+          "18812248",
+          "18812261"
+        ],
+        "commands": [
+          "18811692",
+          "18811693",
+          "18811694",
+          "18811695"
+        ],
+        "first_send_ns": 3124000.0,
+        "last_ack_ns": 3124597.0
+      },
+      "flush": {
+        "acks": [
+          "18818500",
+          "18818509",
+          "18818516",
+          "18818529"
+        ],
+        "commands": [
+          "18812765",
+          "18812766",
+          "18812767",
+          "18812768"
+        ],
+        "first_send_ns": 3124598.0,
+        "last_ack_ns": 3125403.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18838237",
+          "18838257",
+          "18838270",
+          "18838303"
+        ],
+        "commands": [
+          "18825571",
+          "18825572",
+          "18825573",
+          "18825574"
+        ],
+        "first_send_ns": 3126537.0,
+        "last_ack_ns": 3127602.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18825575",
+          "18825576",
+          "18825577",
+          "18825578"
+        ],
+        "first_send_ns": 3126542.0,
+        "last_ack_ns": 3127143.0
+      }
+    },
+    "prediction_event": 418898,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3122989.0,
+      "committed": 3127602.0,
+      "complete": 3127753.0,
+      "copy_complete": 3126536.0,
+      "copy_started": 3125404.0,
+      "drained": 3124597.0,
+      "gpu_restarted": 3127602.0,
+      "invalidated": 3125403.0,
+      "rdma_restarted": 3127602.0,
+      "reserved": 3123139.0,
+      "source_released": 3127602.0,
+      "source_retired": 3126536.0
+    },
+    "token": {
+      "Allocation": 1026,
+      "DestinationGPU": 4,
+      "Epoch": 55,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18765032",
+      "SourceGPU": 3,
+      "SourcePA": 12885151744,
+      "VAddr": 4202496
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183256576,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4141056,
+      "Valid": true
+    },
+    "decision_id": "ppc-61",
+    "later_local_uses": 192,
+    "native_request": "18871141",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18878231",
+          "18878243",
+          "18878252",
+          "18878255"
+        ],
+        "commands": [
+          "18871303",
+          "18871304",
+          "18871305",
+          "18871306"
+        ],
+        "first_send_ns": 3133635.0,
+        "last_ack_ns": 3134488.0
+      },
+      "copy": {
+        "acks": [
+          "18892344"
+        ],
+        "commands": [
+          "18886088"
+        ],
+        "first_send_ns": 3135893.0,
+        "last_ack_ns": 3137028.0
+      },
+      "drain": {
+        "acks": [
+          "18879295",
+          "18879305",
+          "18879313",
+          "18879326"
+        ],
+        "commands": [
+          "18878757",
+          "18878758",
+          "18878759",
+          "18878760"
+        ],
+        "first_send_ns": 3134489.0,
+        "last_ack_ns": 3135086.0
+      },
+      "flush": {
+        "acks": [
+          "18885565",
+          "18885574",
+          "18885581",
+          "18885594"
+        ],
+        "commands": [
+          "18879830",
+          "18879831",
+          "18879832",
+          "18879833"
+        ],
+        "first_send_ns": 3135087.0,
+        "last_ack_ns": 3135892.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18905438",
+          "18905449",
+          "18905459",
+          "18905471"
+        ],
+        "commands": [
+          "18892681",
+          "18892682",
+          "18892683",
+          "18892684"
+        ],
+        "first_send_ns": 3137029.0,
+        "last_ack_ns": 3138094.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18892685",
+          "18892686",
+          "18892687",
+          "18892688"
+        ],
+        "first_send_ns": 3137034.0,
+        "last_ack_ns": 3137635.0
+      }
+    },
+    "prediction_event": 419977,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3133484.0,
+      "committed": 3138094.0,
+      "complete": 3138245.0,
+      "copy_complete": 3137028.0,
+      "copy_started": 3135893.0,
+      "drained": 3135086.0,
+      "gpu_restarted": 3138094.0,
+      "invalidated": 3135892.0,
+      "rdma_restarted": 3138094.0,
+      "reserved": 3133634.0,
+      "source_released": 3138094.0,
+      "source_retired": 3137028.0
+    },
+    "token": {
+      "Allocation": 1011,
+      "DestinationGPU": 4,
+      "Epoch": 56,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18871132",
+      "SourceGPU": 3,
+      "SourcePA": 12885090304,
+      "VAddr": 4141056
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183260672,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4206592,
+      "Valid": true
+    },
+    "decision_id": "ppc-62",
+    "later_local_uses": 256,
+    "native_request": "18906310",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18917220",
+          "18917251",
+          "18917278",
+          "18917300"
+        ],
+        "commands": [
+          "18906523",
+          "18906524",
+          "18906525",
+          "18906526"
+        ],
+        "first_send_ns": 3138400.0,
+        "last_ack_ns": 3139259.0
+      },
+      "copy": {
+        "acks": [
+          "18931331"
+        ],
+        "commands": [
+          "18925124"
+        ],
+        "first_send_ns": 3140664.0,
+        "last_ack_ns": 3141796.0
+      },
+      "drain": {
+        "acks": [
+          "18918331",
+          "18918341",
+          "18918349",
+          "18918362"
+        ],
+        "commands": [
+          "18917793",
+          "18917794",
+          "18917795",
+          "18917796"
+        ],
+        "first_send_ns": 3139260.0,
+        "last_ack_ns": 3139857.0
+      },
+      "flush": {
+        "acks": [
+          "18924601",
+          "18924610",
+          "18924617",
+          "18924630"
+        ],
+        "commands": [
+          "18918866",
+          "18918867",
+          "18918868",
+          "18918869"
+        ],
+        "first_send_ns": 3139858.0,
+        "last_ack_ns": 3140663.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "18944330",
+          "18944356",
+          "18944371",
+          "18944398"
+        ],
+        "commands": [
+          "18931672",
+          "18931673",
+          "18931674",
+          "18931675"
+        ],
+        "first_send_ns": 3141797.0,
+        "last_ack_ns": 3142862.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18931676",
+          "18931677",
+          "18931678",
+          "18931679"
+        ],
+        "first_send_ns": 3141802.0,
+        "last_ack_ns": 3142403.0
+      }
+    },
+    "prediction_event": 419977,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3138249.0,
+      "committed": 3142862.0,
+      "complete": 3143013.0,
+      "copy_complete": 3141796.0,
+      "copy_started": 3140664.0,
+      "drained": 3139857.0,
+      "gpu_restarted": 3142862.0,
+      "invalidated": 3140663.0,
+      "rdma_restarted": 3142862.0,
+      "reserved": 3138399.0,
+      "source_released": 3142862.0,
+      "source_retired": 3141796.0
+    },
+    "token": {
+      "Allocation": 1027,
+      "DestinationGPU": 4,
+      "Epoch": 57,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18871133",
+      "SourceGPU": 3,
+      "SourcePA": 12885155840,
+      "VAddr": 4206592
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183264768,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4145152,
+      "Valid": true
+    },
+    "decision_id": "ppc-63",
+    "later_local_uses": 192,
+    "native_request": "18977242",
+    "participants": {
+      "closure": {
+        "acks": [
+          "18984332",
+          "18984344",
+          "18984353",
+          "18984356"
+        ],
+        "commands": [
+          "18977404",
+          "18977405",
+          "18977406",
+          "18977407"
+        ],
+        "first_send_ns": 3148895.0,
+        "last_ack_ns": 3149748.0
+      },
+      "copy": {
+        "acks": [
+          "18998445"
+        ],
+        "commands": [
+          "18992189"
+        ],
+        "first_send_ns": 3151153.0,
+        "last_ack_ns": 3152288.0
+      },
+      "drain": {
+        "acks": [
+          "18985396",
+          "18985406",
+          "18985414",
+          "18985427"
+        ],
+        "commands": [
+          "18984858",
+          "18984859",
+          "18984860",
+          "18984861"
+        ],
+        "first_send_ns": 3149749.0,
+        "last_ack_ns": 3150346.0
+      },
+      "flush": {
+        "acks": [
+          "18991666",
+          "18991675",
+          "18991682",
+          "18991695"
+        ],
+        "commands": [
+          "18985931",
+          "18985932",
+          "18985933",
+          "18985934"
+        ],
+        "first_send_ns": 3150347.0,
+        "last_ack_ns": 3151152.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "19011539",
+          "19011550",
+          "19011554",
+          "19011570"
+        ],
+        "commands": [
+          "18998782",
+          "18998783",
+          "18998784",
+          "18998785"
+        ],
+        "first_send_ns": 3152289.0,
+        "last_ack_ns": 3153354.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "18998786",
+          "18998787",
+          "18998788",
+          "18998789"
+        ],
+        "first_send_ns": 3152294.0,
+        "last_ack_ns": 3152895.0
+      }
+    },
+    "prediction_event": 421056,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3148744.0,
+      "committed": 3153354.0,
+      "complete": 3153505.0,
+      "copy_complete": 3152288.0,
+      "copy_started": 3151153.0,
+      "drained": 3150346.0,
+      "gpu_restarted": 3153354.0,
+      "invalidated": 3151152.0,
+      "rdma_restarted": 3153354.0,
+      "reserved": 3148894.0,
+      "source_released": 3153354.0,
+      "source_retired": 3152288.0
+    },
+    "token": {
+      "Allocation": 1012,
+      "DestinationGPU": 4,
+      "Epoch": 58,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18977233",
+      "SourceGPU": 3,
+      "SourcePA": 12885094400,
+      "VAddr": 4145152
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183268864,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4210688,
+      "Valid": true
+    },
+    "decision_id": "ppc-64",
+    "later_local_uses": 256,
+    "native_request": "19012411",
+    "participants": {
+      "closure": {
+        "acks": [
+          "19023321",
+          "19023352",
+          "19023379",
+          "19023401"
+        ],
+        "commands": [
+          "19012624",
+          "19012625",
+          "19012626",
+          "19012627"
+        ],
+        "first_send_ns": 3153660.0,
+        "last_ack_ns": 3154519.0
+      },
+      "copy": {
+        "acks": [
+          "19037431"
+        ],
+        "commands": [
+          "19031225"
+        ],
+        "first_send_ns": 3155924.0,
+        "last_ack_ns": 3157056.0
+      },
+      "drain": {
+        "acks": [
+          "19024432",
+          "19024442",
+          "19024450",
+          "19024463"
+        ],
+        "commands": [
+          "19023894",
+          "19023895",
+          "19023896",
+          "19023897"
+        ],
+        "first_send_ns": 3154520.0,
+        "last_ack_ns": 3155117.0
+      },
+      "flush": {
+        "acks": [
+          "19030702",
+          "19030711",
+          "19030718",
+          "19030731"
+        ],
+        "commands": [
+          "19024967",
+          "19024968",
+          "19024969",
+          "19024970"
+        ],
+        "first_send_ns": 3155118.0,
+        "last_ack_ns": 3155923.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "19050434",
+          "19050459",
+          "19050471",
+          "19050500"
+        ],
+        "commands": [
+          "19037772",
+          "19037773",
+          "19037774",
+          "19037775"
+        ],
+        "first_send_ns": 3157057.0,
+        "last_ack_ns": 3158122.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "19037776",
+          "19037777",
+          "19037778",
+          "19037779"
+        ],
+        "first_send_ns": 3157062.0,
+        "last_ack_ns": 3157663.0
+      }
+    },
+    "prediction_event": 421056,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3153509.0,
+      "committed": 3158122.0,
+      "complete": 3158273.0,
+      "copy_complete": 3157056.0,
+      "copy_started": 3155924.0,
+      "drained": 3155117.0,
+      "gpu_restarted": 3158122.0,
+      "invalidated": 3155923.0,
+      "rdma_restarted": 3158122.0,
+      "reserved": 3153659.0,
+      "source_released": 3158122.0,
+      "source_retired": 3157056.0
+    },
+    "token": {
+      "Allocation": 1028,
+      "DestinationGPU": 4,
+      "Epoch": 59,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "18977234",
+      "SourceGPU": 3,
+      "SourcePA": 12885159936,
+      "VAddr": 4210688
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183272960,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4149248,
+      "Valid": true
+    },
+    "decision_id": "ppc-65",
+    "later_local_uses": 192,
+    "native_request": "19083342",
+    "participants": {
+      "closure": {
+        "acks": [
+          "19090432",
+          "19090444",
+          "19090453",
+          "19090456"
+        ],
+        "commands": [
+          "19083504",
+          "19083505",
+          "19083506",
+          "19083507"
+        ],
+        "first_send_ns": 3164155.0,
+        "last_ack_ns": 3165008.0
+      },
+      "copy": {
+        "acks": [
+          "19104544"
+        ],
+        "commands": [
+          "19098289"
+        ],
+        "first_send_ns": 3166413.0,
+        "last_ack_ns": 3167548.0
+      },
+      "drain": {
+        "acks": [
+          "19091496",
+          "19091506",
+          "19091514",
+          "19091527"
+        ],
+        "commands": [
+          "19090958",
+          "19090959",
+          "19090960",
+          "19090961"
+        ],
+        "first_send_ns": 3165009.0,
+        "last_ack_ns": 3165606.0
+      },
+      "flush": {
+        "acks": [
+          "19097766",
+          "19097775",
+          "19097782",
+          "19097795"
+        ],
+        "commands": [
+          "19092031",
+          "19092032",
+          "19092033",
+          "19092034"
+        ],
+        "first_send_ns": 3165607.0,
+        "last_ack_ns": 3166412.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "19117641",
+          "19117646",
+          "19117656",
+          "19117673"
+        ],
+        "commands": [
+          "19104883",
+          "19104884",
+          "19104885",
+          "19104886"
+        ],
+        "first_send_ns": 3167549.0,
+        "last_ack_ns": 3168614.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "19104887",
+          "19104888",
+          "19104889",
+          "19104890"
+        ],
+        "first_send_ns": 3167554.0,
+        "last_ack_ns": 3168155.0
+      }
+    },
+    "prediction_event": 422135,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3164004.0,
+      "committed": 3168614.0,
+      "complete": 3168765.0,
+      "copy_complete": 3167548.0,
+      "copy_started": 3166413.0,
+      "drained": 3165606.0,
+      "gpu_restarted": 3168614.0,
+      "invalidated": 3166412.0,
+      "rdma_restarted": 3168614.0,
+      "reserved": 3164154.0,
+      "source_released": 3168614.0,
+      "source_retired": 3167548.0
+    },
+    "token": {
+      "Allocation": 1013,
+      "DestinationGPU": 4,
+      "Epoch": 60,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "19083333",
+      "SourceGPU": 3,
+      "SourcePA": 12885098496,
+      "VAddr": 4149248
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183277056,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4214784,
+      "Valid": true
+    },
+    "decision_id": "ppc-66",
+    "later_local_uses": 256,
+    "native_request": "19118512",
+    "participants": {
+      "closure": {
+        "acks": [
+          "19129422",
+          "19129453",
+          "19129480",
+          "19129502"
+        ],
+        "commands": [
+          "19118725",
+          "19118726",
+          "19118727",
+          "19118728"
+        ],
+        "first_send_ns": 3168920.0,
+        "last_ack_ns": 3169779.0
+      },
+      "copy": {
+        "acks": [
+          "19143528"
+        ],
+        "commands": [
+          "19137326"
+        ],
+        "first_send_ns": 3171184.0,
+        "last_ack_ns": 3172314.0
+      },
+      "drain": {
+        "acks": [
+          "19130533",
+          "19130543",
+          "19130551",
+          "19130564"
+        ],
+        "commands": [
+          "19129995",
+          "19129996",
+          "19129997",
+          "19129998"
+        ],
+        "first_send_ns": 3169780.0,
+        "last_ack_ns": 3170377.0
+      },
+      "flush": {
+        "acks": [
+          "19136803",
+          "19136812",
+          "19136819",
+          "19136832"
+        ],
+        "commands": [
+          "19131068",
+          "19131069",
+          "19131070",
+          "19131071"
+        ],
+        "first_send_ns": 3170378.0,
+        "last_ack_ns": 3171183.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "19156532",
+          "19156558",
+          "19156586",
+          "19156606"
+        ],
+        "commands": [
+          "19143874",
+          "19143875",
+          "19143876",
+          "19143877"
+        ],
+        "first_send_ns": 3172315.0,
+        "last_ack_ns": 3173380.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "19143878",
+          "19143879",
+          "19143880",
+          "19143881"
+        ],
+        "first_send_ns": 3172320.0,
+        "last_ack_ns": 3172921.0
+      }
+    },
+    "prediction_event": 422135,
+    "requester": 4,
+    "role": "early_complete",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3168769.0,
+      "committed": 3173380.0,
+      "complete": 3173531.0,
+      "copy_complete": 3172314.0,
+      "copy_started": 3171184.0,
+      "drained": 3170377.0,
+      "gpu_restarted": 3173380.0,
+      "invalidated": 3171183.0,
+      "rdma_restarted": 3173380.0,
+      "reserved": 3168919.0,
+      "source_released": 3173380.0,
+      "source_retired": 3172314.0
+    },
+    "token": {
+      "Allocation": 1029,
+      "DestinationGPU": 4,
+      "Epoch": 61,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "19083334",
+      "SourceGPU": 3,
+      "SourcePA": 12885164032,
+      "VAddr": 4214784
+    }
+  },
+  {
+    "CU_completions_during_copy": 0,
+    "bytes": 4096,
+    "committed": {
+      "DeviceID": 4,
+      "IsMigrating": false,
+      "IsPinned": false,
+      "PAddr": 17183281152,
+      "PID": 1,
+      "PageSize": 4096,
+      "Unified": true,
+      "VAddr": 4153344,
+      "Valid": true
+    },
+    "decision_id": "ppc-67",
+    "later_local_uses": 192,
+    "native_request": "19189446",
+    "participants": {
+      "closure": {
+        "acks": [
+          "19196536",
+          "19196548",
+          "19196557",
+          "19196560"
+        ],
+        "commands": [
+          "19189608",
+          "19189609",
+          "19189610",
+          "19189611"
+        ],
+        "first_send_ns": 3179413.0,
+        "last_ack_ns": 3180266.0
+      },
+      "copy": {
+        "acks": [
+          "19210649"
+        ],
+        "commands": [
+          "19204393"
+        ],
+        "first_send_ns": 3181671.0,
+        "last_ack_ns": 3182806.0
+      },
+      "drain": {
+        "acks": [
+          "19197600",
+          "19197610",
+          "19197618",
+          "19197631"
+        ],
+        "commands": [
+          "19197062",
+          "19197063",
+          "19197064",
+          "19197065"
+        ],
+        "first_send_ns": 3180267.0,
+        "last_ack_ns": 3180864.0
+      },
+      "flush": {
+        "acks": [
+          "19203870",
+          "19203879",
+          "19203886",
+          "19203899"
+        ],
+        "commands": [
+          "19198135",
+          "19198136",
+          "19198137",
+          "19198138"
+        ],
+        "first_send_ns": 3180865.0,
+        "last_ack_ns": 3181670.0
+      },
+      "gpu_restart": {
+        "acks": [
+          "19223742",
+          "19223752",
+          "19223764",
+          "19223775"
+        ],
+        "commands": [
+          "19210986",
+          "19210987",
+          "19210988",
+          "19210989"
+        ],
+        "first_send_ns": 3182807.0,
+        "last_ack_ns": 3183872.0
+      },
+      "rdma_restart": {
+        "acks": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "commands": [
+          "19210990",
+          "19210991",
+          "19210992",
+          "19210993"
+        ],
+        "first_send_ns": 3182812.0,
+        "last_ack_ns": 3183413.0
+      }
+    },
+    "prediction_event": 423214,
+    "requester": 4,
+    "role": "initiating_demand",
+    "selected_destination": 4,
+    "times_ns": {
+      "admitted": 3179262.0,
+      "committed": 3183872.0,
+      "complete": 3184023.0,
+      "copy_complete": 3182806.0,
+      "copy_started": 3181671.0,
+      "drained": 3180864.0,
+      "gpu_restarted": 3183872.0,
+      "invalidated": 3181670.0,
+      "rdma_restarted": 3183872.0,
+      "reserved": 3179412.0,
+      "source_released": 3183872.0,
+      "source_retired": 3182806.0
+    },
+    "token": {
+      "Allocation": 1014,
+      "DestinationGPU": 4,
+      "Epoch": 62,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "19189437",
+      "SourceGPU": 3,
+      "SourcePA": 12885102592,
+      "VAddr": 4153344
+    }
+  }
+]
