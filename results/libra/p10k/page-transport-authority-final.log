@@ -1,0 +1,33 @@
+--- FAIL: TestP10KMatchingQueueInspectionRetainsBackpressuredParents (0.00s)
+panic: Name element must start with a capital letter [recovered]
+	panic: Name source.Buf is not valid: Name element must start with a capital letter [recovered]
+	panic: Name source.Buf is not valid: Name element must start with a capital letter
+
+goroutine 19 [running]:
+testing.tRunner.func1.2({0xa04620, 0xc0000a1f10})
+	/usr/lib/go-1.22/src/testing/testing.go:1631 +0x3f7
+testing.tRunner.func1()
+	/usr/lib/go-1.22/src/testing/testing.go:1634 +0x6b6
+panic({0xa04620?, 0xc0000a1f10?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.NameMustBeValid.func1()
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:78 +0xb4
+panic({0xa04620?, 0xb87060?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.tokenMustBeValid({{0xc0000b1786, 0x6}, {0xec40c0, 0x0, 0x0}})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:104 +0x1b8
+github.com/sarchlab/akita/v3/sim.NameMustBeValid({0xc0000b1786, 0xa})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:84 +0x185
+github.com/sarchlab/akita/v3/sim.NewBuffer(...)
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/buffer.go:29
+github.com/sarchlab/akita/v3/sim.NewLimitNumMsgPort({0x0, 0x0}, 0x4, {0xa97276, 0x6})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/port.go:173 +0xbc
+github.com/sarchlab/akita/v3/sim.TestP10KMatchingQueueInspectionRetainsBackpressuredParents(0xc0000eb6c0)
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/matchingquiescence_test.go:7 +0x53
+testing.tRunner(0xc0000eb6c0, 0xad6a70)
+	/usr/lib/go-1.22/src/testing/testing.go:1689 +0x21f
+created by testing.(*T).Run in goroutine 1
+	/usr/lib/go-1.22/src/testing/testing.go:1742 +0x826
+FAIL	github.com/sarchlab/akita/v3/sim	0.017s
+ok  	github.com/sarchlab/akita/v3/mem/vm	1.022s
+FAIL

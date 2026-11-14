@@ -59,6 +59,10 @@ func (d *Driver) acceptEpochMigration(now sim.VTimeInSec, r *vm.PageMigrationReq
 		d.MigrationError = e
 		return true
 	}
+	if d.MigrationEpochs.PageSelectiveEnabled() {
+		d.queuePageControls(now, true)
+		return true
+	}
 	if d.MigrationEpochs.PhysicalQuiescenceEnabled() {
 		for _, port := range d.GPUs {
 			q := protocol.NewShootdownCommand(now, d.gpuPort, port, []uint64{r.Epoch.VAddr}, r.PID)
@@ -85,12 +89,16 @@ func (d *Driver) expectEpoch(stage string, q epochControl, port sim.Port) {
 	}
 	token := d.epochState.token
 	q.MigrationControlInfo().Migration = &token
+	q.MigrationControlInfo().PageSelective = d.MigrationEpochs.PageSelectiveEnabled()
 	if d.epochState.expected[stage] == nil {
 		d.epochState.expected[stage] = map[string]sim.Port{}
 	}
 	d.epochState.expected[stage][q.Meta().ID] = port
 }
 func (d *Driver) processEpochACK(now sim.VTimeInSec, stage string, r epochControl) bool {
+	if d.MigrationEpochs.PageSelectiveEnabled() {
+		return d.processPageACK(now, stage, r)
+	}
 	// Post-control errors are fail-stop. A late positive response cannot turn a
 	// previously rejected synchronization barrier into a committed migration.
 	if d.MigrationError != nil {

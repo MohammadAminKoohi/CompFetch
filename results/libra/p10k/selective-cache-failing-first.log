@@ -1,0 +1,6 @@
+=== RUN   TestP10KSelectiveDirtyFlushPreservesUnrelatedWork
+    page_selective_test.go:147: page-A flush destroyed unrelated B cache contents or stopped B
+--- FAIL: TestP10KSelectiveDirtyFlushPreservesUnrelatedWork (0.00s)
+FAIL
+FAIL	github.com/sarchlab/akita/v3/mem/cache/writeback	0.004s
+FAIL

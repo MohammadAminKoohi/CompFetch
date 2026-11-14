@@ -410,6 +410,13 @@ func (s *bankStage) finalizeBankEviction(
 		panic(err)
 	}
 	trans.evictingData = data
+	if trans.flush != nil && trans.flush.PageScope != nil {
+		// The immutable victim bytes/mask now belong to the existing eviction
+		// parent. B may reuse this way while A's actual write ACK is outstanding.
+		block := trans.block
+		block.IsValid, block.IsDirty, block.IsLocked = false, false, false
+		block.DirtyMask = nil
+	}
 
 	switch trans.action {
 	case bankEvict:

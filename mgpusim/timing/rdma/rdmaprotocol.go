@@ -7,6 +7,7 @@ import (
 
 // DrainReq asks the rdma to stop processing requests from L1 while allowing pending requests to L2 to complete
 type DrainReq struct {
+	PageSelective bool
 	DrainAccepted bool // producer closure already joined; keep consumers running until real physical idle.
 	Migration     *vm.MigrationToken
 	Correlate     bool
@@ -104,6 +105,8 @@ func (b RestartReqBuilder) Build() *RestartReq {
 
 // DrainRsp is a drain complete response to a RDMA Drain Req
 type DrainRsp struct {
+	PageScope *vm.MigrationToken
+	Failure   string
 	RespondTo string
 	sim.MsgMeta
 }

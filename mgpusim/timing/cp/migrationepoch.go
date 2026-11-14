@@ -32,7 +32,7 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 	}
 	v := q.MigrationControlInfo()
 	a := p.MigrationEpochs.Active()
-	want := map[string]string{"closure": "reserved", "drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted", "early_receivers": "isolated", "early_gpu_restart": "isolated", "early_rdma_restart": "isolated"}[stage]
+	want := map[string]string{"page_close": "reserved", "page_drain": "reserved", "page_flush": "drained", "closure": "reserved", "drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted", "early_receivers": "isolated", "early_gpu_restart": "isolated", "early_rdma_restart": "isolated"}[stage]
 	stageOK := a != nil && a.Stage == want
 	// P9B changes the allowed global stage, never the identity/phase checks
 	// below and never the separate early-restart protocol.
@@ -71,10 +71,14 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 	if stage == "closure" && !p.MigrationEpochs.PhysicalQuiescenceEnabled() {
 		stageOK = false
 	}
-	if p.MigrationEpochs.PhysicalQuiescenceEnabled() && (stage == "drain" || stage == "shootdown") && (!p.producerClosed || a == nil || p.epochToken == nil || *p.epochToken != a.Token) {
+	if !p.MigrationEpochs.PageSelectiveEnabled() && p.MigrationEpochs.PhysicalQuiescenceEnabled() && (stage == "drain" || stage == "shootdown") && (!p.producerClosed || a == nil || p.epochToken == nil || *p.epochToken != a.Token) {
 		stageOK = false
 	}
 
+	selectiveStage := stage == "page_close" || stage == "page_drain" || stage == "page_flush"
+	if v.PageSelective != p.MigrationEpochs.PageSelectiveEnabled() || selectiveStage != (v.PageSelective && stage != "copy") || v.PageSelective && (q.Meta().Src != p.Driver || q.Meta().Dst != p.ToDriver) {
+		stageOK = false
+	}
 	if v.Migration == nil || a == nil || a.Token != *v.Migration || !stageOK || q.Meta().ID == "" {
 		p.RejectedEpochControls++
 		p.ToDriver.Retrieve(now)
@@ -121,11 +125,17 @@ func (p *CommandProcessor) trackEpochControl(q sim.Msg) {
 	case *tlb.FlushReq:
 		r.Correlate = true
 		kind = "tlb_flush"
+		if r.PageScope != nil {
+			kind = "page_tlb"
+		}
 	case *tlb.RestartReq:
 		r.Correlate = true
 		kind = "tlb_restart"
 	case *cache.FlushReq:
 		kind = "cache_flush"
+		if r.PageScope != nil {
+			kind = "page_cache"
+		}
 	case *cache.RestartReq:
 		r.Correlate = true
 		kind = "cache_restart"
@@ -133,6 +143,9 @@ func (p *CommandProcessor) trackEpochControl(q sim.Msg) {
 		r.Correlate = true
 		r.Migration = p.epochToken
 		kind = "drain"
+		if r.PageSelective {
+			kind = "page_drain"
+		}
 	case *rdma.RestartReq:
 		r.Correlate = true
 		r.Migration = p.epochToken
@@ -161,16 +174,31 @@ func (p *CommandProcessor) acceptEpochACK(now sim.VTimeInSec, kind string, q sim
 		id = r.RespondTo
 	case *tlb.FlushRsp:
 		id = r.RespondTo
+		if kind == "page_tlb" && (r.PageScope == nil || p.epochToken == nil || *r.PageScope != *p.epochToken || r.Failure != "") {
+			p.RejectedEpochControls++
+			port.Retrieve(now)
+			return false, false
+		}
 	case *tlb.RestartRsp:
 		id = r.RespondTo
 	case *mem.ControlMsg:
 		id = r.RespondTo
 	case *cache.FlushRsp:
 		id = r.RspTo
+		if kind == "page_cache" && (r.PageScope == nil || p.epochToken == nil || *r.PageScope != *p.epochToken || r.Failure != "") {
+			p.RejectedEpochControls++
+			port.Retrieve(now)
+			return false, false
+		}
 	case *cache.RestartRsp:
 		id = r.RspTo
 	case *rdma.DrainRsp:
 		id = r.RespondTo
+		if kind == "page_drain" && (r.PageScope == nil || p.epochToken == nil || *r.PageScope != *p.epochToken || r.Failure != "") {
+			p.RejectedEpochControls++
+			port.Retrieve(now)
+			return false, false
+		}
 	case *rdma.RestartRsp:
 		id = r.RespondTo
 	case *pagemigrationcontroller.PageMigrationRspFromPMC:
@@ -189,7 +217,7 @@ func (p *CommandProcessor) acceptEpochACK(now sim.VTimeInSec, kind string, q sim
 	}
 	// Preserve the final real child response until the parent sender has room.
 	final := (kind == "at_flush" && p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure && p.numAddrTranslationFlushAck == 1) || (kind == "at_restart" && p.MigrationEpochs.EarlyRestartEnabled() && p.numAddrTranslationRestartAck == 1) || kind == "drain" || kind == "rdma_restart" || kind == "copy" || (kind == "tlb_flush" && p.numTLBAck == 1) || (kind == "cu_restart" && p.numCUAck == 1)
-	if final && !p.toDriverSender.CanSend(1) {
+	if (final || kind == "page_tlb" && p.numTLBAck == 1 || kind == "page_cache" && p.numCacheACK == 1 || kind == "page_drain") && !p.toDriverSender.CanSend(1) {
 		return false, true
 	}
 	delete(p.epochExpected, id)
@@ -205,6 +233,7 @@ func (p *CommandProcessor) epochReply(stage string, r epochCommand) {
 	}
 	v := r.MigrationControlInfo()
 	token := *q.MigrationControlInfo().Migration
+	v.PageSelective = q.MigrationControlInfo().PageSelective
 	v.Migration = &token
 	v.RespondTo = q.Meta().ID
 	v.BeforeCopy = q.MigrationControlInfo().BeforeCopy

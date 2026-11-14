@@ -32,6 +32,9 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 	if s.currFlushReq == nil {
 		return false
 	}
+	if s.currFlushReq.PageScope != nil {
+		return s.processPageFlush(now)
+	}
 
 	if s.shouldWaitForInFlightTransactions() {
 		return false

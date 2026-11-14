@@ -9,7 +9,7 @@ import "fmt"
 func (m *MigrationEpochs) EnableEarlyRestart(cleanCut, protected func(MigrationToken) bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.earlyRestart || m.serial != 0 || m.active != nil || m.physicalIdle == nil || m.sourceIdle == nil || cleanCut == nil || protected == nil {
+	if m.earlyRestart || m.pageSelective || m.serial != 0 || m.active != nil || m.physicalIdle == nil || m.sourceIdle == nil || cleanCut == nil || protected == nil {
 		return fmt.Errorf("early restart requires cold native lifecycle and isolation inspectors")
 	}
 	m.earlyRestart, m.cleanCut, m.isolated = true, cleanCut, protected
@@ -24,8 +24,17 @@ func (m *MigrationEpochs) EarlyRestartEnabled() bool { return m.earlyRestart }
 func (m *MigrationEpochs) CertifySourceIsolation(t MigrationToken, now float64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.earlyRestart || !m.matches(t) || m.active.Stage != "invalidated" || !m.controlsIssued || !m.currentSource(t) || !m.physicalIdle() || !m.cleanCut(t) || !m.isolated(t) || m.isolationToken != nil {
-		return fmt.Errorf("source isolation cut not established")
+	if !(m.earlyRestart || m.pageSelective) || !m.matches(t) || m.active.Stage != "invalidated" || !m.controlsIssued || !m.currentSource(t) || m.isolationToken != nil {
+		return fmt.Errorf("source isolation identity/stage not established")
+	}
+	if !m.cutTrafficIdle(t) {
+		return fmt.Errorf("source physical references remain at isolation")
+	}
+	if !m.cleanCut(t) {
+		return fmt.Errorf("source cache/control cut not established")
+	}
+	if !m.isolated(t) {
+		return fmt.Errorf("source admission/cache protection not established")
 	}
 	if err := m.advance("isolated", now); err != nil {
 		return err
@@ -104,6 +113,9 @@ func (s MigrationSnapshot) StageOrder() []string {
 	order := migrationOrder
 	if s.EarlyRestart {
 		order = earlyMigrationOrder
+	}
+	if s.PageSelective {
+		order = selectiveMigrationOrder
 	}
 	return append([]string(nil), order...)
 }

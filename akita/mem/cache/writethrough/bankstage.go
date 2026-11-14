@@ -153,6 +153,9 @@ func (s *bankStage) finalizeWriteFetchedTrans(
 
 	block.DirtyMask = trans.writeFetchedDirtyMask
 	block.IsLocked = false
+	// A selective virtual-page cut may retain an invalid MSHR reservation.
+	// Only this actual acknowledged/newly translated fill makes it valid again.
+	block.IsValid = true
 
 	s.postPipelineBuf.Pop()
 

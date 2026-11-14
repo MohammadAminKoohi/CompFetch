@@ -1,0 +1,464 @@
+[
+  {
+    "path": "akita/mem/cache/protocol.go",
+    "status": "modified",
+    "bytes": 6091,
+    "sha256": "2bb17863cf0970b5ac4e8c90c48df2d9668169a0bbd32a3b260c798ca8d1297f",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writearound/cache.go",
+    "status": "modified",
+    "bytes": 2757,
+    "sha256": "5965480975e9c559fe1a3777e17871b088f0575626c93ab20cdcce6f7fc7dcc1",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writearound/controlstage.go",
+    "status": "modified",
+    "bytes": 4207,
+    "sha256": "abadb7f31737ed5fb752c3c54b61bf146c20b6dae8a1af05a3104e80a861f536",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writearound/pageflush.go",
+    "status": "new",
+    "bytes": 1686,
+    "sha256": "fe2b856535bc428f19ecb50771eb701f7bebd2df44f9c3f5d2d58aeb2b6a0c0a",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writearound/quiescence.go",
+    "status": "modified",
+    "bytes": 1420,
+    "sha256": "8bfe91d66ae3e718a94110af335d7dde39456bd04db4f373c5dcd64d0353cbd9",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writeback/bankstage.go",
+    "status": "modified",
+    "bytes": 9505,
+    "sha256": "b4f97b605432389a48a2f1d0241c265e79afbc0407e3e56a8b48ccb486439dbd",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writeback/flusher.go",
+    "status": "modified",
+    "bytes": 4815,
+    "sha256": "4cce6dbb17513336ee635e41ea6914492aca1846fb0ab8c0eabc0ce67a0ac613",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writeback/page_selective_test.go",
+    "status": "new",
+    "bytes": 12386,
+    "sha256": "2d55e2d52dfd89dba5a7b829ea302cf38e8c1beafa4f28cdab08751ce5ff5a36",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "akita/mem/cache/writeback/pageflush.go",
+    "status": "new",
+    "bytes": 5321,
+    "sha256": "a124a8983976b9d9c5aa1c9df3906d633380fee95855717364001c4ae0f1caec",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writeback/writebackcache.go",
+    "status": "modified",
+    "bytes": 3182,
+    "sha256": "1b9614d7405fd244a2924b79e88733b466e7277b88c473ee6dbe65e92369a2a5",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writeback/writebufferstage.go",
+    "status": "modified",
+    "bytes": 10235,
+    "sha256": "b1ad0d6d4ff054f3947125f07865f83812ff00d747e6e663e3d9179b1fbe27bf",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/bankstage.go",
+    "status": "modified",
+    "bytes": 3641,
+    "sha256": "54d3ee0c28805deda8d3c83281079001027d2acefe9dc0a49bbd45b6ffbeceeb",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/cache.go",
+    "status": "modified",
+    "bytes": 2868,
+    "sha256": "3a441feb8c0fadc5c697aeb8baad0d1e19577496a8265c7c5aea170e19439ee6",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/controlstage.go",
+    "status": "modified",
+    "bytes": 4272,
+    "sha256": "9ee5e3761cfae126713927af146c7feca439ef27add1214882063bb508fecf11",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/directory.go",
+    "status": "modified",
+    "bytes": 8271,
+    "sha256": "0b04a81873264a3f3817bf4690f81748a6da9a897c128e2fa212c865ca4dacc8",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/page_selective_test.go",
+    "status": "new",
+    "bytes": 5767,
+    "sha256": "0918ea503c2419169e781a70fa489f6cd1e7ab6ba869894cfeb008d808f87880",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/pagefence.go",
+    "status": "new",
+    "bytes": 2269,
+    "sha256": "3af88207a3efd5cf81067782cf83689833377b6f3bc3d1f060f4809526c4ec03",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/pageflush.go",
+    "status": "new",
+    "bytes": 2852,
+    "sha256": "b870f0bf2fecf5f0ce5bbabd7387e09e33085d144e47a097c6af549aa0119940",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/quiescence.go",
+    "status": "modified",
+    "bytes": 1421,
+    "sha256": "e747d5ab2f04271219976bf82f3f0311d7117d029b01befd5fe8eb70eb2fade8",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/respondstage.go",
+    "status": "modified",
+    "bytes": 2060,
+    "sha256": "3230a06f670c63e6286730679fe776fbb85ac2e241fde3ff636d7ee72cc5cff0",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/cache/writethrough/transaction.go",
+    "status": "modified",
+    "bytes": 924,
+    "sha256": "42f0f147c8e628c1e09bed82518ff220eb8da1d2727fce7fe1257c7daa1152de",
+    "purpose": "page-token cache controls, real dirty/victim ACK lifetime, unrelated cache/MSHR preservation and page-reference inspection"
+  },
+  {
+    "path": "akita/mem/dram/quiescence.go",
+    "status": "modified",
+    "bytes": 709,
+    "sha256": "7534ae7d0bd22e61a38553b55f28b613fdf0b94ccf9d53e9ff7bff1ba75c9958",
+    "purpose": "read-only accepted physical source-page operation inspection"
+  },
+  {
+    "path": "akita/mem/vm/addresstranslator/addresstranslator.go",
+    "status": "modified",
+    "bytes": 14588,
+    "sha256": "c7ae7ae1570660cb64f1454432ba21b0e35cea868740c3ada6f6f21cb822206c",
+    "purpose": "original logical/birth retention, actual-send fence integration and physical parent inspection"
+  },
+  {
+    "path": "akita/mem/vm/addresstranslator/migrationfence.go",
+    "status": "modified",
+    "bytes": 4154,
+    "sha256": "d1001cf03efa91ae03c6657cfd75ca8d993ee76f869b3a67280c40d33939a5d0",
+    "purpose": "original logical/birth retention, actual-send fence integration and physical parent inspection"
+  },
+  {
+    "path": "akita/mem/vm/addresstranslator/page_retry_test.go",
+    "status": "new",
+    "bytes": 5242,
+    "sha256": "ae79d60f497e4b5fd4b85fd15e8fe63b1458ca5d2ea29bd5a8170efdb542e8db",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "akita/mem/vm/addresstranslator/quiescence.go",
+    "status": "modified",
+    "bytes": 1045,
+    "sha256": "9ebe50b4d671b4fbd708934a5a2beb20de566fa703db7dca46488c97414e1de8",
+    "purpose": "original logical/birth retention, actual-send fence integration and physical parent inspection"
+  },
+  {
+    "path": "akita/mem/vm/earlyrestart.go",
+    "status": "modified",
+    "bytes": 4851,
+    "sha256": "e761541f76e4a9b0978b43409a81ce345c626637a317c8889bdbf69e62ebcd79",
+    "purpose": "existing native epoch page-isolation mode, authoritative token/generation/source retirement, evidence and physical range checks"
+  },
+  {
+    "path": "akita/mem/vm/migrationepoch.go",
+    "status": "modified",
+    "bytes": 16742,
+    "sha256": "11a4eb635ebcd6e3d9886e99f6ed47985ee858dc70885169df6015ce40cf5826",
+    "purpose": "existing native epoch page-isolation mode, authoritative token/generation/source retirement, evidence and physical range checks"
+  },
+  {
+    "path": "akita/mem/vm/migrationlifetime.go",
+    "status": "modified",
+    "bytes": 2617,
+    "sha256": "07283cf81a7f0e462ff2a9083e5a978d169d97007a16b49f9cf3a130c28f429e",
+    "purpose": "existing native epoch page-isolation mode, authoritative token/generation/source retirement, evidence and physical range checks"
+  },
+  {
+    "path": "akita/mem/vm/migrationobservation.go",
+    "status": "modified",
+    "bytes": 5677,
+    "sha256": "cd7d1f0e7af9e9391ce327e5c7f4b1744cbc60d16dd2e09b10a96b8dcb41230c",
+    "purpose": "existing native epoch page-isolation mode, authoritative token/generation/source retirement, evidence and physical range checks"
+  },
+  {
+    "path": "akita/mem/vm/pageselective.go",
+    "status": "new",
+    "bytes": 2152,
+    "sha256": "c05a812e1cfb50d5b9158c912f3854e6a4425d7777e5fdd5864f381c4c4d2d01",
+    "purpose": "existing native epoch page-isolation mode, authoritative token/generation/source retirement, evidence and physical range checks"
+  },
+  {
+    "path": "akita/mem/vm/pageselective_test.go",
+    "status": "new",
+    "bytes": 2758,
+    "sha256": "72cde944a55ef9604c504a3aff040e72c1560c2895e5a877ce3989be4141b961",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "akita/mem/vm/pagespan.go",
+    "status": "new",
+    "bytes": 439,
+    "sha256": "365fc36d893cfb0bfc91fae98281f3f9743bd982921e5e543c3266b4945aa592",
+    "purpose": "existing native epoch page-isolation mode, authoritative token/generation/source retirement, evidence and physical range checks"
+  },
+  {
+    "path": "akita/mem/vm/tlb/page_selective_test.go",
+    "status": "new",
+    "bytes": 9303,
+    "sha256": "4a60701b2d793ab06a51a4251e5f8783d302b13e765f0f176a0c5232f046574f",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "akita/mem/vm/tlb/pageflush.go",
+    "status": "new",
+    "bytes": 1764,
+    "sha256": "46fe7e08f8cfdbca35b90459a75968d2aa5773f05bee9f43213b01f5c879c1e8",
+    "purpose": "A-only invalidation, preserved B misses/responses, retained negative translation attempt and older-page lifetime"
+  },
+  {
+    "path": "akita/mem/vm/tlb/tlb.go",
+    "status": "modified",
+    "bytes": 13836,
+    "sha256": "cde7fe45989b3c73a469056004e994103e8c6924c75119eaee1812a4613e4261",
+    "purpose": "A-only invalidation, preserved B misses/responses, retained negative translation attempt and older-page lifetime"
+  },
+  {
+    "path": "akita/mem/vm/tlb/tlbprotocol.go",
+    "status": "modified",
+    "bytes": 4997,
+    "sha256": "3dcfcad0f74a55e0d7b8a2f89ef4bdb2da2053418bbca9c3cc419bffc54acd77",
+    "purpose": "A-only invalidation, preserved B misses/responses, retained negative translation attempt and older-page lifetime"
+  },
+  {
+    "path": "akita/sim/matchingquiescence.go",
+    "status": "new",
+    "bytes": 1395,
+    "sha256": "1179b0a2d9e3ab29580fd3851755f29eeb7118cf8412724b18a3677d55f86826",
+    "purpose": "read-only matching sender/receiver transport inspection; no queue mutation or scheduling"
+  },
+  {
+    "path": "akita/sim/matchingquiescence_test.go",
+    "status": "new",
+    "bytes": 1306,
+    "sha256": "092984a632405e15d822238ec22aa6e8b9784b34548c2081864b49ec8cd09e61",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/driver/migrationepoch.go",
+    "status": "modified",
+    "bytes": 12854,
+    "sha256": "315a8342cccd33b6399cdefa51321d680fb8f4680e0edf8096eb82fe944a24f0",
+    "purpose": "existing native driver page-specific participant joins, full copy, checked release and terminal handling"
+  },
+  {
+    "path": "mgpusim/driver/pageselective.go",
+    "status": "new",
+    "bytes": 3414,
+    "sha256": "acc10b313045aaf3fa25f7366fc83944ee32772853badb09507f223645ea4155",
+    "purpose": "existing native driver page-specific participant joins, full copy, checked release and terminal handling"
+  },
+  {
+    "path": "mgpusim/driver/pageselective_test.go",
+    "status": "new",
+    "bytes": 3351,
+    "sha256": "f6f9fe40572d103fa7b2e9ac3a0cd2c3a9bd4c1cc40aa067845eb859c005cb81",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/driver/restart_barrier_test.go",
+    "status": "modified",
+    "bytes": 9698,
+    "sha256": "e990110f43cc91911a35bdda7ac5796c0c377c18ad4d3928140be797419fe667",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/protocol/migrationepoch.go",
+    "status": "modified",
+    "bytes": 831,
+    "sha256": "89c54cafa3f46e72d4223334f07830e30ae7771ac86cc44c29c13c5599d97d0a",
+    "purpose": "existing native migration-control correlation envelope"
+  },
+  {
+    "path": "mgpusim/research/libra/coordination_test.go",
+    "status": "modified",
+    "bytes": 7327,
+    "sha256": "19b3fdd5e0c589f830a9be7a38553a20540168434962b776bfe93c9295651b82",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/research/libra/matched_page_actions_test.go",
+    "status": "new",
+    "bytes": 4249,
+    "sha256": "d3c57b3cf9853d547eba7ae3961d95e1ee038739e5928ffc04c6dbb30dc8a933",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/research/libra/migration_epoch_validation_test.go",
+    "status": "modified",
+    "bytes": 4213,
+    "sha256": "332c1038474ad03e7fcbf14e6c55aa6afb9ac6d75741658b0913a8f2ff402f68",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/research/libra/native_lifecycle_test.go",
+    "status": "modified",
+    "bytes": 20651,
+    "sha256": "175a90d2e858be9ab12dff072ac5c57fae25b9e61ee37d7a9587e0f8834b586f",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/research/libra/page_selective_test.go",
+    "status": "new",
+    "bytes": 1998,
+    "sha256": "cd889ab399850d4ac61ca11a051579433c8c07aef829700ddebbef9d3ea1f3dc",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/research/libra/trace/migration.go",
+    "status": "modified",
+    "bytes": 8777,
+    "sha256": "705d71cfab658aa450cb4bb45b3c1f0c30f8c3fb47e9ce1e4dab86b0cb05336b",
+    "purpose": "native protocol discriminator preserved in original stream validation/replay"
+  },
+  {
+    "path": "mgpusim/samples/libra-performance/causal_audit.go",
+    "status": "modified",
+    "bytes": 9024,
+    "sha256": "f959d3eebb6049fe39180c92ab64dd2b4f37059bf8672ccf902cdc7627586211",
+    "purpose": "explicit opt-in mode and existing causal audit actual PMC command/ACK and selective terminal correlation"
+  },
+  {
+    "path": "mgpusim/samples/libra-performance/main.go",
+    "status": "modified",
+    "bytes": 58267,
+    "sha256": "5979ba7ebb1b36405c262b6514818e8aa1ea35486d1a62d8539205dc700856d0",
+    "purpose": "explicit opt-in mode and existing causal audit actual PMC command/ACK and selective terminal correlation"
+  },
+  {
+    "path": "mgpusim/samples/libra-performance/page_pending_test.go",
+    "status": "new",
+    "bytes": 996,
+    "sha256": "bfaa7c14f86b4a3322dd70f73bd7717a496bad9f1147d57383d1130d9b9ae465",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/samples/runner/page_instruction_test.go",
+    "status": "new",
+    "bytes": 4984,
+    "sha256": "2ac12099cf2ec03cada51688f7e47b751098822f2c3f4035b1c2ec72466268a2",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/samples/runner/pageselective.go",
+    "status": "new",
+    "bytes": 6223,
+    "sha256": "977f0e59b22c62ec69a9ba8ecaab00b7daa7aa1490fd0f33df95e1444e239d97",
+    "purpose": "cold native component binding, page-idle/isolation inspections and actual terminal wake of retained roots"
+  },
+  {
+    "path": "mgpusim/timing/cp/commandprocessor.go",
+    "status": "modified",
+    "bytes": 24024,
+    "sha256": "558e25f264688654461eeefe7c14d37c02b2752f428e7d55ce7dcbc1b316a194",
+    "purpose": "existing CP correlated page-close/drain/cache child joins and own DMA endpoint lifetime"
+  },
+  {
+    "path": "mgpusim/timing/cp/migrationepoch.go",
+    "status": "modified",
+    "bytes": 8265,
+    "sha256": "a9f50583498ba2256fb18d12604d4be3c4e29ca8bac9734603e233ccdf08170b",
+    "purpose": "existing CP correlated page-close/drain/cache child joins and own DMA endpoint lifetime"
+  },
+  {
+    "path": "mgpusim/timing/cp/page_dma_idle_test.go",
+    "status": "new",
+    "bytes": 1440,
+    "sha256": "cf61d50e8cea33e556067277608b2272c7cf4232f278daeafcd2641d1fd39903",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/timing/cp/pageselective.go",
+    "status": "new",
+    "bytes": 3690,
+    "sha256": "47321e14120624ef9098bbe69648a790443ac462a10d03a94f11d9a97ca1d977",
+    "purpose": "existing CP correlated page-close/drain/cache child joins and own DMA endpoint lifetime"
+  },
+  {
+    "path": "mgpusim/timing/cp/quiescence.go",
+    "status": "modified",
+    "bytes": 1495,
+    "sha256": "50b61632cf3b0026dbbc4138376d46f0a9c6ea3a8fe911869b7bf0adaed2906c",
+    "purpose": "existing CP correlated page-close/drain/cache child joins and own DMA endpoint lifetime"
+  },
+  {
+    "path": "mgpusim/timing/pagemigrationcontroller/page_source_idle_test.go",
+    "status": "new",
+    "bytes": 1710,
+    "sha256": "f5511ad74fe83d586c01ad50643c57389159cebfde971246e0ea19eb654b6fd9",
+    "purpose": "focused native/component regression or existing fixture extension; controlled stimuli remain separate from ISA workload evidence"
+  },
+  {
+    "path": "mgpusim/timing/pagemigrationcontroller/source_lifetime.go",
+    "status": "modified",
+    "bytes": 3203,
+    "sha256": "4883b9b7cb4f001faab12fdc873bb13c25d1bddf889723d1ef9a2022e05354d6",
+    "purpose": "reuse endpoint-specific source-PMC lifetime inspection while preserving own copy descendants"
+  },
+  {
+    "path": "mgpusim/timing/rdma/comp.go",
+    "status": "modified",
+    "bytes": 11490,
+    "sha256": "0a29fb69c48a0917ab6682186dac438500912ddc224cc33aa24792cb87d045b4",
+    "purpose": "existing RDMA page-drain observation and physical parent/transport joins without pausing B ingress"
+  },
+  {
+    "path": "mgpusim/timing/rdma/pagecontrol.go",
+    "status": "new",
+    "bytes": 765,
+    "sha256": "b9e387048ecaf084ea2ea1a01ec1667d3be260c7558a3f93eb326575018e91ab",
+    "purpose": "existing RDMA page-drain observation and physical parent/transport joins without pausing B ingress"
+  },
+  {
+    "path": "mgpusim/timing/rdma/quiescence.go",
+    "status": "modified",
+    "bytes": 1194,
+    "sha256": "716022bf560cdb13a2985be456faf792f70f011bee0c35fdae255f64a7e6c39c",
+    "purpose": "existing RDMA page-drain observation and physical parent/transport joins without pausing B ingress"
+  },
+  {
+    "path": "mgpusim/timing/rdma/rdmaprotocol.go",
+    "status": "modified",
+    "bytes": 4572,
+    "sha256": "d6094040013d01c4b5468d3a37142aa85cb878d927029e0e8cf016610fb27ca3",
+    "purpose": "existing RDMA page-drain observation and physical parent/transport joins without pausing B ingress"
+  }
+]

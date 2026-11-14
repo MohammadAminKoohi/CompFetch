@@ -14,9 +14,14 @@ type flusher struct {
 
 	blockToEvict    []*cache.Block
 	processingFlush *cache.FlushReq
+	pagePrepared    bool
+	pageEvictions   []*transaction // existing eviction children until their real write ACK
 }
 
 func (f *flusher) Tick(now sim.VTimeInSec) bool {
+	if f.processingFlush != nil && f.processingFlush.PageScope != nil {
+		return f.processPageFlush(now)
+	}
 	if f.processingFlush != nil && f.cache.state == cacheStatePreFlushing {
 		return f.processPreFlushing(now)
 	}
@@ -84,6 +89,13 @@ func (f *flusher) processFlush(now sim.VTimeInSec) bool {
 		evictingAddr:      block.Tag,
 		evictingDirtyMask: block.DirtyMask,
 	}
+	if f.processingFlush.PageScope != nil {
+		victim := *block
+		trans.victim = &victim
+		trans.block = block
+		trans.evictingPID = block.PID
+		f.pageEvictions = append(f.pageEvictions, trans)
+	}
 	bankBuf.Push(trans)
 
 	f.blockToEvict = f.blockToEvict[1:]
@@ -113,6 +125,9 @@ func (f *flusher) startProcessingFlush(
 	now sim.VTimeInSec,
 	req *cache.FlushReq,
 ) bool {
+	if req.PageScope != nil {
+		return f.startPageFlush(now, req)
+	}
 	f.processingFlush = req
 	if req.DiscardInflight {
 		f.cache.discardInflightTransactions(now)

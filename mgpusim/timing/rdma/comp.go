@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/akita/v3/tracing"
 )
@@ -32,6 +33,8 @@ type Comp struct {
 	isDraining              bool
 	pauseIncomingReqsFromL1 bool
 	currentDrainReq         *DrainReq
+	PageEpochs              *vm.MigrationEpochs
+	PageIdle                func(vm.MigrationToken) bool
 	PhysicalIdle            func() bool // opt-in serial global inspection, not an empty-array certificate.
 
 	localModules           mem.LowModuleFinder
@@ -103,6 +106,9 @@ func (c *Comp) processRDMARestartReq(now sim.VTimeInSec) bool {
 }
 
 func (c *Comp) drainRDMA(now sim.VTimeInSec) bool {
+	if c.currentDrainReq.PageSelective {
+		return c.drainPage(now)
+	}
 	if c.currentDrainReq.DrainAccepted && (c.PhysicalIdle == nil || !c.PhysicalIdle()) {
 		// Other GPUs may own the last outstanding operation; keep this existing
 		// ticking component awake until their real responses arrive.

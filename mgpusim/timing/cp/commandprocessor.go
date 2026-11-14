@@ -334,6 +334,9 @@ func (p *CommandProcessor) processRDMADrainCmd(
 	now sim.VTimeInSec,
 	cmd *protocol.RDMADrainCmdFromDriver,
 ) bool {
+	if cmd.PageSelective {
+		return p.processPageDrain(now, cmd)
+	}
 	if !p.beginEpochCommand(now, "drain", cmd) {
 		return true
 	}
@@ -357,6 +360,9 @@ func (p *CommandProcessor) processRDMADrainRsp(
 	now sim.VTimeInSec,
 	rsp *rdma.DrainRsp,
 ) bool {
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() {
+		return p.processPageDrainRsp(now, rsp)
+	}
 	if ok, blocked := p.acceptEpochACK(now, "drain", rsp, p.ToRDMA); !ok {
 		return !blocked
 	}
@@ -373,6 +379,9 @@ func (p *CommandProcessor) processShootdownCommand(
 	now sim.VTimeInSec,
 	cmd *protocol.ShootDownCommand,
 ) bool {
+	if cmd.PageSelective {
+		return p.processPageControl(now, cmd)
+	}
 	if p.shootDownInProcess == true {
 		return false
 	}
@@ -519,6 +528,9 @@ func (p *CommandProcessor) processCacheFlushRsp(
 	now sim.VTimeInSec,
 	rsp *cache.FlushRsp,
 ) bool {
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() && p.shootDownInProcess {
+		return p.processPageCacheRsp(now, rsp)
+	}
 	if ok, blocked := p.acceptEpochACK(now, "cache_flush", rsp, p.ToCaches); !ok {
 		return !blocked
 	}
@@ -582,6 +594,9 @@ func (p *CommandProcessor) processTLBFlushRsp(
 	now sim.VTimeInSec,
 	rsp *tlb.FlushRsp,
 ) bool {
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() {
+		return p.processPageTLBRsp(now, rsp)
+	}
 	if ok, blocked := p.acceptEpochACK(now, "tlb_flush", rsp, p.ToTLBs); !ok {
 		return !blocked
 	}

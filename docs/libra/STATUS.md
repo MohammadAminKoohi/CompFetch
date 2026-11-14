@@ -1,6 +1,21 @@
 # LIBRA status
 
-## Current P10J
+## Current P10K
+
+**PASS — safe opt-in page-selective migration, real GPU progress during isolation and copying, and checked source reclamation/reuse. No net LIBRA speedup versus visibility-only.** P10J was reviewed and checkpointed as `e65df79d7837a6966d070ae4dedacc53e29ef39f`, preserving unrelated files and historical datasets. Global migration remains the default; early restart and page-selective execution are separate explicit options.
+
+- Existing AT physical-send fencing, A-only TLB controls, lossless selective cache flushing, actual physical-parent/queue joins, epoch-bound isolation, original PMC copying and checked retirement/reuse are connected through the existing driver/CP authority. No CU/ROB global pause, whole-cache reset or fabricated restart ACK belongs to this mode. Original algorithms, ISA, placement, hardware and policy costs are unchanged.
+- Dirty-victim ACK/source correlation, retained old translation attempts across successive page controls, virtual instruction-cache hold/MSHR lifetime and endpoint-specific DMA/PMC inspection have focused failing-first proofs. All earlier native source/retry guarantees remain required.
+- Five correctness pilots and 25 fresh sequential measurements use one sealed executable. The unchanged 16-tap bank verifies 196,608 outputs, twelve kernels, all 64 CUs/GPU and identical useful vector work/placement. Median complete ns: stock 384,687; visibility 85,703; global 143,951; early 142,715; selective 102,997. Selective is 28.45% shorter than global but 20.18% slower than visibility; policy feedback differs, so controlled matched-action tests separately isolate native overhead.
+- The detailed selective pilot records 119,272 unrelated CU completions after all page-close ACKs before isolation and 44,691 strictly inside actual PMC command/full-copy ACK intervals. Controlled tests preserve B caches/MSHRs/TLB lifetimes; three identical A moves force three B-line DRAM refetches globally/early and zero selectively. All detailed RDMA parents join original retry ancestry. Aggregate traffic changes also include placement and policy feedback.
+- Across five selective bank runs: 95 migration proposals, 46 completed 4KiB copies/releases, 49 safe stationary-allocation rejections; 28 initiating and 18 speculative copies. Speculative data accuracy remains 0/18 and timely coverage 0/640 pages and 0/808,360 accesses; no unused copy is excluded. Global/early have 9/26 and 4/12 useful speculative copies. Selective RDMA 8,764–8,964 stays near visibility 8,696, versus 33,136–61,472 global and 41,489–65,519 early. No real repeated policy move is observed; clean/dirty native repeated movement/reuse is independently proven.
+- The unchanged four-GPU one-tap control retains 62 copies/releases, 28/28 useful timely speculative copies, 43.75% coverage and 512 RDMA, with verified 589,824 outputs under global and selective execution. Two-GPU control retains 31 copies/releases and 14 useful timely copies. These controls are descriptive checks, not new five-run speedup claims.
+- Both complete suites, focused native/component races, original application/FIR2/4 checks and global/early/selective exact live-offline replay pass. The first sealed P10K cohort remains excluded after a fail-closed isolation certificate; its failures and timings are preserved. All accepted measurements follow the demonstrated endpoint-lifetime repair and final executable seal.
+- General post-control recovery and full-aperture routing remain BLOCKED; historical Phase3 remains PARTIAL. No eight-GPU or subsequent phase begins.
+
+[Implementation and evidence](10K-page-selective-migration.md) · [Reproducible P10K files](../../results/libra/p10k/)
+
+## Historical P10J
 
 **PASS — requester evidence explained and a genuine four-GPU analysis-bank evaluation completed. No LIBRA-attributable speedup.** P10I was reviewed and checkpointed as `868a2450d3c258bea2ca9b4551359fd4e576b854` on `LIBRA`; its original dataset and unrelated user changes remain preserved.
 

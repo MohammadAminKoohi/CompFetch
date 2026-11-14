@@ -70,6 +70,7 @@ type MigrationSnapshot struct {
 	SourceRetired     bool `json:",omitempty"`
 	SourceReleased    bool `json:",omitempty"`
 	EarlyRestart      bool `json:",omitempty"`
+	PageSelective     bool `json:",omitempty"`
 }
 
 func (s MigrationSnapshot) Clone() MigrationSnapshot {
@@ -103,6 +104,8 @@ type MigrationEpochs struct {
 	physicalIdle    func() bool               // serial, cold-bound inspection of existing physical queues.
 	sourceIdle      func(MigrationToken) bool // actual source-copy descendants, for checked reuse.
 	restartOverlap  bool                      // default OFF; changes only independent post-copy restart admission.
+	pageSelective   bool
+	pageIdle        func(MigrationToken) bool
 	earlyRestart    bool
 	cleanCut        func(MigrationToken) bool
 	isolated        func(MigrationToken) bool
@@ -182,6 +185,9 @@ func (m *MigrationEpochs) Begin(pid PID, va, dst uint64, request string, now flo
 	if e := t.Validate(); e != nil {
 		return MigrationToken{}, e
 	}
+	if m.pageSelective && !m.uniqueSource(t) {
+		return MigrationToken{}, fmt.Errorf("aliased source is not page-selective eligible")
+	}
 	if v := m.pt.visibility; v != nil {
 		if e := v.closeEpoch(t); e != nil {
 			return MigrationToken{}, e
@@ -192,7 +198,7 @@ func (m *MigrationEpochs) Begin(pid PID, va, dst uint64, request string, now flo
 	m.isolationToken, m.isolationBroken = nil, false
 	p.IsMigrating = true
 	m.updatePage(p, false)
-	m.active = &MigrationSnapshot{Token: t, Stage: "admitted", Source: p, Committed: p, Times: map[string]float64{"admitted": now}, SourceRetained: true, EarlyRestart: m.earlyRestart}
+	m.active = &MigrationSnapshot{Token: t, Stage: "admitted", Source: p, Committed: p, Times: map[string]float64{"admitted": now}, SourceRetained: true, EarlyRestart: m.earlyRestart, PageSelective: m.pageSelective}
 	return t, nil
 }
 func (m *MigrationEpochs) matches(t MigrationToken) bool {
@@ -251,7 +257,7 @@ func (m *MigrationEpochs) Advance(t MigrationToken, stage string, now float64, b
 	if stage == "committed" || stage == "complete" || stage == "isolated" || stage == "early_copy_joined" {
 		return fmt.Errorf("use committed-mapping barrier")
 	}
-	if m.earlyRestart && (stage == "copy_started" || stage == "copy_complete") && !m.isolationHolds(t) {
+	if (m.earlyRestart || m.pageSelective) && (stage == "copy_started" || stage == "copy_complete") && !m.isolationHolds(t) {
 		return fmt.Errorf("source isolation invalidated")
 	}
 	if m.earlyRestart && stage == "copy_started" {
@@ -295,7 +301,7 @@ func (m *MigrationEpochs) CanReserve(t MigrationToken) bool {
 func (m *MigrationEpochs) Commit(t MigrationToken, now float64) (Page, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	stageOK := m.active != nil && (m.active.Stage == "rdma_restarted" && !m.earlyRestart || m.active.Stage == "early_copy_joined" && m.earlyRestart && m.isolationHolds(t))
+	stageOK := m.active != nil && (m.active.Stage == "rdma_restarted" && !m.earlyRestart && !m.pageSelective || m.active.Stage == "copy_complete" && m.pageSelective && m.isolationHolds(t) || m.active.Stage == "early_copy_joined" && m.earlyRestart && m.isolationHolds(t))
 	if !m.matches(t) || !stageOK || !m.currentSource(t) || m.active.Pending == nil || m.active.Bytes != t.PageBytes || t.Mapping == math.MaxUint64 || m.sourceIdle != nil && !m.active.SourceRetired {
 		return Page{}, fmt.Errorf("commit barrier not satisfied")
 	}

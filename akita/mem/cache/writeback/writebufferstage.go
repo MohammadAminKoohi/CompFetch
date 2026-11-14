@@ -375,6 +375,11 @@ func (wb *writeBufferStage) processWriteDoneRsp(
 	for i := len(wb.inflightEviction) - 1; i >= 0; i-- {
 		e := wb.inflightEviction[i]
 		if e.evictionWriteReq.ID == writeDone.RespondTo {
+			if writeDone.Src != e.evictionWriteReq.Dst {
+				// A matching ID from another endpoint cannot retire this child.
+				wb.cache.bottomPort.Retrieve(now)
+				return true
+			}
 			// log.Printf("%.10f, %s, wb write to bottom， %s, %04X, %04X, (%d, %d), %v\n",
 			// 	now, wb.cache.Name(),
 			// 	e.accessReq().Meta().ID,
@@ -389,6 +394,9 @@ func (wb *writeBufferStage) processWriteDoneRsp(
 			)
 			wb.cache.bottomPort.Retrieve(now)
 			tracing.TraceReqFinalize(e.evictionWriteReq, wb.cache)
+			if e.flush != nil && e.flush.PageScope != nil {
+				wb.cache.flusher.finishPageEviction(e)
+			}
 
 			return true
 		}

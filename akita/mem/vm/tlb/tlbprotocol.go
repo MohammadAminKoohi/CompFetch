@@ -8,6 +8,9 @@ import (
 // A FlushReq asks the TLB to invalidate certain entries. It will also not block all incoming and outgoing ports
 type FlushReq struct {
 	Correlate bool
+	// PageScope invalidates one native lifetime without resetting unrelated
+	// MSHRs, responding state, ports or admission. Nil retains global semantics.
+	PageScope *vm.MigrationToken
 	sim.MsgMeta
 	VAddr []uint64
 	PID   vm.PID
@@ -73,6 +76,8 @@ func (b FlushReqBuilder) Build() *FlushReq {
 // A FlushRsp is a response from AT indicating flush is complete
 type FlushRsp struct {
 	RespondTo string
+	PageScope *vm.MigrationToken
+	Failure   string
 	sim.MsgMeta
 }
 

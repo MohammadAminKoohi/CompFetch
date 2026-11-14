@@ -33,6 +33,8 @@ type transaction struct {
 
 	fetchAndWrite bool
 	done          bool
+	pageBirth     uint64
+	fault         string
 }
 
 func (t *transaction) Address() uint64 {

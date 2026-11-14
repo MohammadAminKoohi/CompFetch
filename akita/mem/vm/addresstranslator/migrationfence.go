@@ -56,6 +56,17 @@ func (t *AddressTranslator) MigrationSourceAbsent(m *vm.MigrationEpochs, k vm.Mi
 	return true
 }
 
+// Complete the translation attempt, never the logical memory operation. The
+// same native birth and incoming request survive until a real fresh lookup.
+func (t *AddressTranslator) holdTranslationAttempt(now sim.VTimeInSec, tr *transaction) {
+	tracing.TraceReqFinalize(tr.translationReq, t)
+	tr.translationReq = nil
+	tr.translationRsp = nil
+	tr.translationDone = false
+	tr.waitingForEpoch = true
+	t.translationPort.Retrieve(now)
+}
+
 // Retry only after native completion reopens A, or immediately for a stale
 // response to an already changed version. The existing transaction retains the
 // original logical request and allocation birth; no new demand/prediction is

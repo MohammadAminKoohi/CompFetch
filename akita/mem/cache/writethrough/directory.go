@@ -31,6 +31,7 @@ func (d *directory) Reset() {
 }
 
 func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
+	madeProgress = d.cache.releasePageHeld(now) || madeProgress
 	for i := 0; i < d.cache.numReqPerCycle; i++ {
 		if !d.pipeline.CanAccept() {
 			break
@@ -57,6 +58,11 @@ func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 		}
 
 		trans := item.(dirPipelineItem).trans
+		if d.cache.holdPageTransaction(trans) {
+			d.buf.Pop()
+			madeProgress = true
+			continue
+		}
 
 		if trans.read != nil {
 			madeProgress = d.processRead(now, trans) || madeProgress

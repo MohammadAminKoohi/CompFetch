@@ -17,7 +17,7 @@ import (
 // This is NOT a real-kernel counter/trigger/performance result. Real CU traffic,
 // the actual original MMP prediction and native four-GPU copy path are used.
 func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
-	for _, cfg := range []struct{ dirty, quiescence, lifecycle, early bool }{{false, false, false, false}, {true, false, false, false}, {false, true, false, false}, {true, true, false, false}, {false, true, true, false}, {true, true, true, false}, {false, true, true, true}, {true, true, true, true}} {
+	for _, cfg := range []struct{ dirty, quiescence, lifecycle, early, selective bool }{{false, false, false, false, false}, {true, false, false, false, false}, {false, true, false, false, false}, {true, true, false, false, false}, {false, true, true, false, false}, {true, true, true, false, false}, {false, true, true, true, false}, {true, true, true, true, false}, {false, true, true, false, true}, {true, true, true, false, true}} {
 		dirty, quiescence := cfg.dirty, cfg.quiescence
 		name := fmt.Sprintf("dirty=%v", dirty)
 		if quiescence {
@@ -29,12 +29,20 @@ func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
 		if cfg.early {
 			name = "early-cut/" + name
 		}
+		if cfg.selective {
+			name = "page-selective/" + name
+		}
 		t.Run(name, func(t *testing.T) {
 			mode := "epoch"
 			if cfg.lifecycle {
 				mode = "lifecycle"
 			}
 			x := p8NewPlatformGPUs(t, mode, 4, nil)
+			if cfg.selective {
+				if err := x.p.EnablePageSelective(); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if cfg.early {
 				if err := x.p.EnableEarlyRestart(); err != nil {
 					t.Fatal(err)
@@ -171,7 +179,11 @@ func TestP9GOriginalPPCNonRequesterDestination(t *testing.T) {
 					t.Fatal("wrong destination capacity", gpu, n, want)
 				}
 			}
-			validateCopyWithRelease(t, x.fixture, start, expected, func(e event) bool {
+			validate := validateCopyWithRelease
+			if cfg.selective {
+				validate = validateSelectiveCopyWithRelease
+			}
+			validate(t, x.fixture, start, expected, func(e event) bool {
 				return e.Type == "*vm.PageActionRsp" && e.Action == "send" && e.RspTo == native.Token.RequestID
 			})
 			// Fresh lines prove requester2 remains remote, selected GPU3 is local.

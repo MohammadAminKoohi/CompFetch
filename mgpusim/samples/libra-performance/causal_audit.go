@@ -13,11 +13,13 @@ import (
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/mgpusim/v3/protocol"
 	"github.com/sarchlab/mgpusim/v3/samples/runner"
+	"github.com/sarchlab/mgpusim/v3/timing/pagemigrationcontroller"
 )
 
 // Pilot-only observation, not a service, scheduler, counter or policy. Legacy
 // control messages often lack IDs/correlation; nil preserves that limitation.
 type causalRecord struct {
+	PageSelective                          bool    `json:"page_selective,omitempty"`
 	ProducerClosure                        bool    `json:"producer_closure,omitempty"`
 	BeforeCopy                             bool    `json:"before_copy,omitempty"`
 	RestartPart                            string  `json:"restart_part,omitempty"`
@@ -101,6 +103,7 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 			if v, ok := m.(interface {
 				MigrationControlInfo() *protocol.MigrationControl
 			}); ok {
+				r.PageSelective = v.MigrationControlInfo().PageSelective
 				r.ProducerClosure = v.MigrationControlInfo().ProducerClosure
 				r.BeforeCopy = v.MigrationControlInfo().BeforeCopy
 				r.RestartPart = v.MigrationControlInfo().RestartPart
@@ -139,6 +142,14 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 				r.VAddrs = v.VAddr
 				r.Epoch = v.Epoch
 				r.RespondTo = causalString(v.RespondTo)
+				if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() {
+					active := p.MigrationEpochs.Active()
+					if v.Epoch == nil || active == nil || active.Token != *v.Epoch || active.ProtocolRequestID != v.RespondTo || v.Fault == "" && (active.Stage != "committed" || !active.SourceRetired || !active.SourceReleased || active.Bytes != 4096) {
+						a.err = fmt.Errorf("invalid page-selective terminal audit identity/lifetime")
+					} else {
+						a.migrating = false
+					}
+				}
 				if v.Fault != "" || (p.MigrationEpochs != nil && p.MigrationEpochs.EarlyRestartEnabled()) {
 					a.migrating = false
 				}
@@ -149,6 +160,19 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 				r.ReadPA = &v.ToReadFromPhysicalAddress
 				r.WritePA = &v.ToWriteToPhysicalAddress
 				r.PageBytes = &v.PageSize
+			case *pagemigrationcontroller.PageMigrationReqToPMC:
+				r.Epoch = v.Migration
+				r.ReadPA = &v.ToReadFromPhysicalAddress
+				r.WritePA = &v.ToWriteToPhysicalAddress
+				r.PageBytes = &v.PageSize
+			case *pagemigrationcontroller.PageMigrationRspFromPMC:
+				r.Epoch = v.Migration
+				r.RespondTo = causalString(v.RespondTo)
+				r.PageBytes = &v.Bytes
+			case *cache.FlushReq:
+				r.Epoch = v.PageScope
+			case *tlb.FlushReq:
+				r.Epoch = v.PageScope
 			case *cache.FlushRsp:
 				r.RespondTo = causalString(v.RspTo)
 			case *cache.RestartRsp:
@@ -205,6 +229,7 @@ func attachCausalAudit(p *runner.Platform, enabled bool, out string) *causalAudi
 		attach(cp.ToAddressTranslators, "cp_at", i+1)
 		attach(cp.ToCaches, "cp_cache", i+1)
 		attach(cp.ToTLBs, "cp_tlb", i+1)
+		attach(cp.ToPMC, "cp_pmc", i+1)
 	}
 	return a
 }

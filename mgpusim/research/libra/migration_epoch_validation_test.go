@@ -19,6 +19,53 @@ func p7cValidateCopy(t *testing.T, x *p7Fixture, from int, expected []byte) {
 // endpoint. The P7C wrapper retains its original demand-response predicate.
 func validateCopyWithRelease(t *testing.T, x *fixture, from int, expected []byte, isRelease func(event) bool) {
 	t.Helper()
+	validateCopyPayload(t, x, from, expected)
+	for _, g := range x.p.GPUs {
+		lastFlush := -1.0
+		firstTLB := -1.0
+		for _, e := range x.r.Events[from:] {
+			if e.Type == "*cache.FlushRsp" && e.Action == "retrieve" && e.Port == g.CommandProcessor.ToCaches.Name() {
+				if e.NS > lastFlush {
+					lastFlush = e.NS
+				}
+			}
+			if e.Type == "*tlb.FlushReq" && e.Action == "send" && e.Port == g.CommandProcessor.ToTLBs.Name() {
+				if firstTLB < 0 || e.NS < firstTLB {
+					firstTLB = e.NS
+				}
+			}
+		}
+		if lastFlush < 0 || firstTLB <= lastFlush {
+			t.Fatalf("%s cache/TLB order: %.0f %.0f", g.Domain.Name(), lastFlush, firstTLB)
+		}
+	}
+	lastShoot := -1.0
+	firstCopy := -1.0
+	lastRestart := -1.0
+	firstMap := -1.0
+	for _, e := range x.r.Events[from:] {
+		if e.Type == "*protocol.ShootDownCompleteRsp" && e.Action == "retrieve" && e.NS > lastShoot {
+			lastShoot = e.NS
+		}
+		if e.Type == "*protocol.PageMigrationReqToCP" && e.Action == "send" && firstCopy < 0 {
+			firstCopy = e.NS
+		}
+		if e.Type == "*protocol.RDMARestartRspToDriver" && e.Action == "retrieve" && e.NS > lastRestart {
+			lastRestart = e.NS
+		}
+		if isRelease(e) && firstMap < 0 {
+			firstMap = e.NS
+		}
+	}
+	if lastShoot < 0 || firstCopy <= lastShoot || lastRestart < 0 || firstMap <= lastRestart {
+		t.Fatalf("global copy/release barriers: shoot%.0f copy%.0f restart%.0f map%.0f", lastShoot, firstCopy, lastRestart, firstMap)
+	}
+}
+func isPMCName(name string) bool { return len(name) > 0 && strings.Contains(name, "PMC") }
+
+// Physical copying assertions shared without changing the global protocol test.
+func validateCopyPayload(t *testing.T, x *fixture, from int, expected []byte) {
+	t.Helper()
 	page := x.snapshot().Page
 	pulls := x.events(from, isPull)
 	if len(pulls) != 64 {
@@ -78,45 +125,4 @@ func validateCopyWithRelease(t *testing.T, x *fixture, from int, expected []byte
 	if total != 4096 {
 		t.Fatal("actual writes bytes", total)
 	}
-	for _, g := range x.p.GPUs {
-		lastFlush := -1.0
-		firstTLB := -1.0
-		for _, e := range x.r.Events[from:] {
-			if e.Type == "*cache.FlushRsp" && e.Action == "retrieve" && e.Port == g.CommandProcessor.ToCaches.Name() {
-				if e.NS > lastFlush {
-					lastFlush = e.NS
-				}
-			}
-			if e.Type == "*tlb.FlushReq" && e.Action == "send" && e.Port == g.CommandProcessor.ToTLBs.Name() {
-				if firstTLB < 0 || e.NS < firstTLB {
-					firstTLB = e.NS
-				}
-			}
-		}
-		if lastFlush < 0 || firstTLB <= lastFlush {
-			t.Fatalf("%s cache/TLB order: %.0f %.0f", g.Domain.Name(), lastFlush, firstTLB)
-		}
-	}
-	lastShoot := -1.0
-	firstCopy := -1.0
-	lastRestart := -1.0
-	firstMap := -1.0
-	for _, e := range x.r.Events[from:] {
-		if e.Type == "*protocol.ShootDownCompleteRsp" && e.Action == "retrieve" && e.NS > lastShoot {
-			lastShoot = e.NS
-		}
-		if e.Type == "*protocol.PageMigrationReqToCP" && e.Action == "send" && firstCopy < 0 {
-			firstCopy = e.NS
-		}
-		if e.Type == "*protocol.RDMARestartRspToDriver" && e.Action == "retrieve" && e.NS > lastRestart {
-			lastRestart = e.NS
-		}
-		if isRelease(e) && firstMap < 0 {
-			firstMap = e.NS
-		}
-	}
-	if lastShoot < 0 || firstCopy <= lastShoot || lastRestart < 0 || firstMap <= lastRestart {
-		t.Fatalf("global copy/release barriers: shoot%.0f copy%.0f restart%.0f map%.0f", lastShoot, firstCopy, lastRestart, firstMap)
-	}
 }
-func isPMCName(name string) bool { return len(name) > 0 && strings.Contains(name, "PMC") }

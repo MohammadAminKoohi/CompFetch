@@ -1,0 +1,32 @@
+=== RUN   TestP10KSelectiveDirtyFlushPreservesUnrelatedWork
+    page_selective_test.go:182: A write=66 ACK=154ns, scoped ACK=155ns; B hit=70 completes 68ns; B MSHR=71 completes 174ns; exact bytes and dirty B retained
+--- PASS: TestP10KSelectiveDirtyFlushPreservesUnrelatedWork (0.00s)
+=== RUN   TestP10KSelectiveFlushJoinsBVictimAcknowledgment
+    page_selective_test.go:302: B demand=161, separate A victim=180, genuine ACK=135ns, selective ACK=137ns; wrong-source ACK earns no retirement
+--- PASS: TestP10KSelectiveFlushJoinsBVictimAcknowledgment (0.00s)
+=== RUN   TestP10KSelectiveDirtyFlushPreservesUnrelatedWork
+    page_selective_test.go:182: A write=282 ACK=154ns, scoped ACK=155ns; B hit=286 completes 68ns; B MSHR=287 completes 174ns; exact bytes and dirty B retained
+--- PASS: TestP10KSelectiveDirtyFlushPreservesUnrelatedWork (0.00s)
+=== RUN   TestP10KSelectiveFlushJoinsBVictimAcknowledgment
+    page_selective_test.go:302: B demand=377, separate A victim=396, genuine ACK=135ns, selective ACK=137ns; wrong-source ACK earns no retirement
+--- PASS: TestP10KSelectiveFlushJoinsBVictimAcknowledgment (0.00s)
+=== RUN   TestP10KSelectiveDirtyFlushPreservesUnrelatedWork
+    page_selective_test.go:182: A write=498 ACK=154ns, scoped ACK=155ns; B hit=502 completes 68ns; B MSHR=503 completes 174ns; exact bytes and dirty B retained
+--- PASS: TestP10KSelectiveDirtyFlushPreservesUnrelatedWork (0.00s)
+=== RUN   TestP10KSelectiveFlushJoinsBVictimAcknowledgment
+    page_selective_test.go:302: B demand=593, separate A victim=612, genuine ACK=135ns, selective ACK=137ns; wrong-source ACK earns no retirement
+--- PASS: TestP10KSelectiveFlushJoinsBVictimAcknowledgment (0.00s)
+=== RUN   TestP10KSelectiveDirtyFlushPreservesUnrelatedWork
+    page_selective_test.go:182: A write=714 ACK=154ns, scoped ACK=155ns; B hit=718 completes 68ns; B MSHR=719 completes 174ns; exact bytes and dirty B retained
+--- PASS: TestP10KSelectiveDirtyFlushPreservesUnrelatedWork (0.00s)
+=== RUN   TestP10KSelectiveFlushJoinsBVictimAcknowledgment
+    page_selective_test.go:302: B demand=809, separate A victim=828, genuine ACK=135ns, selective ACK=137ns; wrong-source ACK earns no retirement
+--- PASS: TestP10KSelectiveFlushJoinsBVictimAcknowledgment (0.00s)
+=== RUN   TestP10KSelectiveDirtyFlushPreservesUnrelatedWork
+    page_selective_test.go:182: A write=930 ACK=154ns, scoped ACK=155ns; B hit=934 completes 68ns; B MSHR=935 completes 174ns; exact bytes and dirty B retained
+--- PASS: TestP10KSelectiveDirtyFlushPreservesUnrelatedWork (0.00s)
+=== RUN   TestP10KSelectiveFlushJoinsBVictimAcknowledgment
+    page_selective_test.go:302: B demand=1025, separate A victim=1044, genuine ACK=135ns, selective ACK=137ns; wrong-source ACK earns no retirement
+--- PASS: TestP10KSelectiveFlushJoinsBVictimAcknowledgment (0.00s)
+PASS
+ok  	github.com/sarchlab/akita/v3/mem/cache/writeback	1.032s

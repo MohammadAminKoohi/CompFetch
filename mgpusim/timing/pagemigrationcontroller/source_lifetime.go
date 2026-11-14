@@ -54,7 +54,7 @@ func (e *PageMigrationController) admitSourcePull(r *DataPullReq) bool {
 // has been returned. Queued stale pulls cannot create a physical descendant.
 func (e *PageMigrationController) SourcePhysicalIdle() bool {
 	linkIdle := sim.DirectPortIdle(e.localMemPort)
-	if e.Epochs != nil && e.Epochs.EarlyRestartEnabled() {
+	if e.Epochs != nil && (e.Epochs.EarlyRestartEnabled() || e.Epochs.PageSelectiveEnabled()) {
 		linkIdle = sim.DirectPortTrafficIdle(e.localMemPort)
 	}
 	if e.LegacyUnvalidatedPulls || len(e.currentPullReqFromAnotherPMC) != 0 || len(e.toSendLocalMemPort) != 0 || len(e.dataReadyRspFromMemCtrl) != 0 || len(e.toRspToAnotherPMC) != 0 || len(e.writeReqLocalMemPort) != 0 || e.receivedWriteDoneFromMemCtrl != nil || !linkIdle {

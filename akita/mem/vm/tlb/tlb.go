@@ -38,6 +38,7 @@ type TLB struct {
 	Visibility          *vm.DemandVisibility
 	visibilityTokens    map[string]*vm.VisibilityToken
 	translationObserved bool
+	pageFlushToken      *vm.MigrationToken
 }
 
 // CanEnableVisibility forbids activation over pre-existing translations/MSHRs.
@@ -87,6 +88,12 @@ func (tlb *TLB) respondMSHREntry(now sim.VTimeInSec) bool {
 	mshrEntry := tlb.respondingMSHREntry
 	page := mshrEntry.page
 	req := mshrEntry.Requests[0]
+	if tlb.scopedPage(req.PID, req.VAddr) && mshrEntry.fault == "" && !tlb.Epochs.ValidateMapping(req, page, mshrEntry.mapping) {
+		// Complete only the translation attempt. The bound AT retains the
+		// original logical operation; no stale PTE/grant is returned.
+		mshrEntry.fault = "migration_pending"
+		mshrEntry.mapping, mshrEntry.visibility = nil, nil
+	}
 	rspToTop := vm.TranslationRspBuilder{}.
 		WithSendTime(now).
 		WithSrc(tlb.topPort).
@@ -321,6 +328,15 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 		return true
 	}
 	if tlb.Epochs != nil && (tlb.Visibility == nil || page.Unified) && rsp.Fault == "" && !tlb.Epochs.ValidateMapping(mshrEntry.reqToBottom, page, rsp.Mapping) {
+		if tlb.scopedPage(page.PID, page.VAddr) {
+			mshrEntry.page, mshrEntry.fault = page, "migration_pending"
+			mshrEntry.mapping, mshrEntry.visibility = nil, nil
+			tlb.respondingMSHREntry = mshrEntry
+			tlb.mshr.Remove(page.PID, page.VAddr)
+			tlb.bottomPort.Retrieve(now)
+			tracing.TraceReqFinalize(mshrEntry.reqToBottom, tlb)
+			return true
+		}
 		tlb.bottomPort.Retrieve(now)
 		return true
 	}
@@ -409,6 +425,9 @@ func (tlb *TLB) visit(setID, wayID int) {
 }
 
 func (tlb *TLB) handleTLBFlush(now sim.VTimeInSec, req *FlushReq) bool {
+	if req.PageScope != nil {
+		return tlb.handlePageFlush(now, req)
+	}
 	rsp := FlushRspBuilder{}.
 		WithSrc(tlb.controlPort).
 		WithDst(req.Src).

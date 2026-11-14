@@ -239,6 +239,16 @@ func (t *AddressTranslator) parseTranslation(now sim.VTimeInSec) bool {
 			transRsp = &copy
 		}
 	}
+	if t.migrationFence != nil && transRsp.Fault == "migration_pending" {
+		r := transaction.incomingReqs[0]
+		if transRsp.Src == t.translationProvider && transRsp.Page.PID == r.GetPID() && transRsp.Page.VAddr == t.addrToPageID(r.GetAddress()) && transaction.fenceBirth != 0 {
+			t.holdTranslationAttempt(now, transaction)
+			return true
+		}
+		copy := *transRsp
+		copy.Fault = "invalid_migration_retry"
+		transRsp = &copy
+	}
 	if transRsp.Fault != "" {
 		req := transaction.incomingReqs[0]
 		failure := mem.NewAccessFaultRsp(now, t.topPort, req.Meta().Src, req.Meta().ID, transRsp.Fault)
@@ -262,12 +272,7 @@ func (t *AddressTranslator) parseTranslation(now sim.VTimeInSec) bool {
 		if transaction.fenceBirth == 0 && transRsp.Mapping != nil {
 			transaction.fenceBirth = transRsp.Mapping.Allocation
 		}
-		tracing.TraceReqFinalize(transaction.translationReq, t)
-		transaction.translationReq = nil
-		transaction.translationRsp = nil
-		transaction.translationDone = false
-		transaction.waitingForEpoch = true
-		t.translationPort.Retrieve(now)
+		t.holdTranslationAttempt(now, transaction)
 		return true
 	}
 

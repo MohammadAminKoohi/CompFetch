@@ -146,7 +146,7 @@ func (v *Validator) processEpoch(r Record) error {
 		return nil
 	}
 	prior, ok := v.epochs[s.Token.Epoch]
-	if !ok || prior.Migration.Token != s.Token || prior.Migration.EarlyRestart != s.EarlyRestart || prior.RootID != r.RootID || prior.Migration.ProtocolRequestID != s.ProtocolRequestID || prior.Migration.Source != s.Source {
+	if !ok || prior.Migration.Token != s.Token || prior.Migration.EarlyRestart != s.EarlyRestart || prior.Migration.PageSelective != s.PageSelective || prior.RootID != r.RootID || prior.Migration.ProtocolRequestID != s.ProtocolRequestID || prior.Migration.Source != s.Source {
 		return fmt.Errorf("epoch transition without matching start")
 	}
 	if p := prior.Migration.Pending; p != nil && (s.Pending == nil || *p != *s.Pending) {

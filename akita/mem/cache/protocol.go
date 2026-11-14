@@ -2,6 +2,7 @@ package cache
 
 import (
 	"github.com/rs/xid"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
@@ -9,6 +10,10 @@ import (
 // the cache lines.
 type FlushReq struct {
 	sim.MsgMeta
+	// PageScope selects only the source physical page of a native epoch.
+	// It is incompatible with discard, whole-cache invalidation and pause.
+	// A local flush ACK alone is not a native retirement certificate.
+	PageScope               *vm.MigrationToken
 	InvalidateAllCachelines bool
 	DiscardInflight         bool
 	PauseAfterFlushing      bool
@@ -84,7 +89,9 @@ func (b FlushReqBuilder) Build() *FlushReq {
 // flush
 type FlushRsp struct {
 	sim.MsgMeta
-	RspTo string
+	RspTo     string
+	PageScope *vm.MigrationToken
+	Failure   string
 }
 
 // Meta returns the meta data associated with the message.

@@ -1,0 +1,11 @@
+=== RUN   TestP10KPageRetryDispositionRetainsOriginalLogicalRequest
+=== RUN   TestP10KPageRetryDispositionRetainsOriginalLogicalRequest/same_birth
+    page_retry_test.go:62: translation retry became a logical fault, lost A, or issued retired source
+=== RUN   TestP10KPageRetryDispositionRetainsOriginalLogicalRequest/retired_birth
+    page_retry_test.go:62: translation retry became a logical fault, lost A, or issued retired source
+--- FAIL: TestP10KPageRetryDispositionRetainsOriginalLogicalRequest (0.00s)
+    --- FAIL: TestP10KPageRetryDispositionRetainsOriginalLogicalRequest/same_birth (0.00s)
+    --- FAIL: TestP10KPageRetryDispositionRetainsOriginalLogicalRequest/retired_birth (0.00s)
+FAIL
+FAIL	github.com/sarchlab/akita/v3/mem/vm/addresstranslator	0.005s
+FAIL

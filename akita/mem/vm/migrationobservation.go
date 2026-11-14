@@ -90,7 +90,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 	last := float64(0)
 	retired, hasRetired := s.Times["source_retired"]
 	released, hasReleased := s.Times["source_released"]
-	if s.SourceRetired != hasRetired || s.SourceReleased != hasReleased || s.SourceReleased && !s.SourceRetired || hasRetired && (index < copyIndex || retired < s.Times["copy_complete"] || !s.EarlyRestart && index >= position("gpu_restarted") && retired > s.Times["gpu_restarted"]) || hasReleased && (index < commitIndex || released < s.Times["committed"] || index >= completeIndex && released > s.Times["complete"]) {
+	if s.SourceRetired != hasRetired || s.SourceReleased != hasReleased || s.SourceReleased && !s.SourceRetired || hasRetired && (index < copyIndex || retired < s.Times["copy_complete"] || !s.EarlyRestart && !s.PageSelective && index >= position("gpu_restarted") && retired > s.Times["gpu_restarted"]) || hasReleased && (index < commitIndex || released < s.Times["committed"] || index >= completeIndex && released > s.Times["complete"]) {
 		return fmt.Errorf("invalid source lifetime barriers")
 	}
 	for i, k := range order {

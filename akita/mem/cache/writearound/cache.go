@@ -3,6 +3,7 @@ package writearound
 import (
 	"github.com/sarchlab/akita/v3/mem/cache"
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
@@ -37,7 +38,8 @@ type Cache struct {
 	transactions             []*transaction
 	postCoalesceTransactions []*transaction
 
-	isPaused bool
+	isPaused   bool
+	pageEpochs *vm.MigrationEpochs
 }
 
 // SetLowModuleFinder sets the finder that tells which remote port can serve

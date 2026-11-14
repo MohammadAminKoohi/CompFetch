@@ -18,6 +18,9 @@ func restartBarrierFixture(t *testing.T, overlap ...bool) (*Driver, vm.Migration
 }
 
 func restartBarrierFixtureGPUs(t *testing.T, gpus int, overlap ...bool) (*Driver, vm.MigrationToken) {
+	return restartBarrierFixtureGPUsInspect(t, gpus, nil, overlap...)
+}
+func restartBarrierFixtureGPUsInspect(t *testing.T, gpus int, pageIdle func(vm.MigrationToken) bool, overlap ...bool) (*Driver, vm.MigrationToken) {
 	t.Helper()
 	e := sim.NewSerialEngine()
 	pt := vm.NewPageTable(12)
@@ -45,6 +48,14 @@ func restartBarrierFixtureGPUs(t *testing.T, gpus int, overlap ...bool) (*Driver
 	if len(overlap) > 1 && overlap[1] {
 		if err = m.EnablePhysicalQuiescence(func() bool { return true }); err != nil {
 			t.Fatal(err)
+		}
+	}
+	if len(overlap) > 3 && overlap[3] {
+		if pageIdle == nil {
+			pageIdle = func(vm.MigrationToken) bool { return true }
+		}
+		if m.EnableLifecycle(func(vm.MigrationToken) bool { return true }) != nil || m.EnablePageSelective(pageIdle, func(vm.MigrationToken) bool { return true }, func(vm.MigrationToken) bool { return true }) != nil {
+			t.Fatal("controlled page selection")
 		}
 	}
 	if len(overlap) > 2 && overlap[2] {
@@ -79,9 +90,9 @@ func restartACK(d *Driver, token vm.MigrationToken, stage, id string, now sim.VT
 	port := d.epochState.expected[stage][id]
 	var r epochControl
 	switch stage {
-	case "drain":
+	case "drain", "page_drain":
 		r = protocol.NewRDMADrainRspToDriver(now, port, d.gpuPort)
-	case "closure", "shootdown":
+	case "closure", "shootdown", "page_close", "page_flush":
 		r = protocol.NewShootdownCompleteRsp(now, port, d.gpuPort)
 	case "copy":
 		r = protocol.NewPageMigrationRspToDriver(now, port, d.gpuPort)
@@ -92,6 +103,7 @@ func restartACK(d *Driver, token vm.MigrationToken, stage, id string, now sim.VT
 	default:
 		panic(stage)
 	}
+	r.MigrationControlInfo().PageSelective = d.MigrationEpochs.PageSelectiveEnabled()
 	r.MigrationControlInfo().Migration = &token
 	r.MigrationControlInfo().RespondTo = id
 	r.MigrationControlInfo().BeforeCopy = stage == "early_gpu_restart" || stage == "early_rdma_restart" || stage == "early_receivers"
