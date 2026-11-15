@@ -45,7 +45,15 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool, earlyOption ...
 			return b.WithGPUAllocatableBytes(32 * 1024 * 1024)
 		})
 	}
-	f := newFixtureGPUs(t, true, 4, edits...)
+	var setup func(*runner.Platform)
+	if len(earlyOption) > 2 && earlyOption[2] {
+		setup = func(p *runner.Platform) {
+			if e := p.EnableRemoteUncacheable(); e != nil {
+				t.Fatal(e)
+			}
+		}
+	}
+	f := newFixtureConfigured(t, true, 4, setup, edits...)
 	var independentRead, independentWrite driver.Ptr
 	if concurrent {
 		independentRead = f.p.Driver.AllocateUnifiedMemoryOnGPU(f.ctx, 4096, 4)

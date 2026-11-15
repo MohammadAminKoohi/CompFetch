@@ -43,7 +43,7 @@ func (f *deferFixture) cause() mmp.Cause {
 	}
 	return mmp.Cause{ID: fmt.Sprintf("controlled-%d", f.seq), Sequence: f.seq, TimeS: float64(f.p.Engine.CurrentTime())}
 }
-func deferredFixture(t *testing.T, register bool) *deferFixture {
+func deferredFixture(t *testing.T, register bool, observationBudget ...int) *deferFixture {
 	f := &deferFixture{t: t, p: runner.MakeR9NanoBuilder().WithNumGPU(4).Build()}
 	d := f.p.Driver
 	f.ctx = d.Init()
@@ -73,7 +73,11 @@ func deferredFixture(t *testing.T, register bool) *deferFixture {
 	pc.Costs = ppc.Tier1DiagnosticCosts()
 	f.c, e = pipeline.New(pred, pipeline.DefaultConfig(), ec, pc, nil)
 	f.check(e)
-	f.x, e = Attach(f.p, f.c, Config{Enabled: true, PID: f.ctx.ProcessID(), MaxActions: 64, MaxObservations: 1000, Audit: &f.audit})
+	maxObservations := 1000
+	if len(observationBudget) > 0 {
+		maxObservations = observationBudget[0]
+	}
+	f.x, e = Attach(f.p, f.c, Config{Enabled: true, PID: f.ctx.ProcessID(), MaxActions: 64, MaxObservations: maxObservations, Audit: &f.audit})
 	f.check(e)
 	for g := 1; g <= 4; g++ {
 		n, ok := d.AvailablePages(g)

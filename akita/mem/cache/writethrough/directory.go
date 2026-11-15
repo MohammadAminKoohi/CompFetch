@@ -76,6 +76,9 @@ func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 }
 
 func (d *directory) processRead(now sim.VTimeInSec, trans *transaction) bool {
+	if d.cache.isUncacheable(trans) {
+		return d.processUncacheable(now, trans)
+	}
 	read := trans.read
 	addr := read.Address
 	pid := read.PID
@@ -171,6 +174,9 @@ func (d *directory) processWrite(
 	now sim.VTimeInSec,
 	trans *transaction,
 ) bool {
+	if d.cache.isUncacheable(trans) {
+		return d.processUncacheable(now, trans)
+	}
 	write := trans.write
 	addr := write.Address
 	pid := write.PID

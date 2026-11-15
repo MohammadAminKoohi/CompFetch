@@ -1,6 +1,19 @@
 # LIBRA status
 
-## Current P10L
+## Current P10M
+
+**PASS — opt-in requester remote-data no-retention profile and source-level counter/owner fidelity audit. No net LIBRA speedup.** P10L was reviewed and checkpointed as `1aece6a2c2babc8caa24da406345527e0a05b0a2`; its datasets and P10K evidence remain unchanged. R9 caching and global migration stay default; the new cache profile, early restart and page-selective migration are explicit options.
+
+- The paper explicitly prohibits caching fetched remote data, but does not specify individual cache levels, write allocation, merging or home-cache policy. The implemented `-libra-remote-uncacheable` is a documented requester-data interpretation: physical L1V/L1S do not retain remote data, native routing still bypasses requester L2, owner L2 remains authoritative and local caching works normally. Instruction policy/coherence is not redesigned. Time-zero preflight prevents hot selection.
+- Failing-first tests prove existing remote retention and the recording-bound limit. The complete path preserves original parents, real timed RDMA responses, coalescing, backpressure and every existing physical-retirement join. Six clean/dirty global/early/selective fixtures prove18 actual4KiB copies/releases,64 source reads and64 destination write ACKs per copy, real reused frames under new births, stale-PMC exclusion, repeated1→2→3→1 movement and exactly-once data completion. A bounded2M host-origin budget accommodates the extra physical attribution IDs without changing native queues, policy or hardware. The earlier incomplete1M pilot is preserved and excluded.
+- Four final correctness pilots and20 sequential fresh measurements use one executable. All original16-tap bank outputs, vector work,64 issuing CUs/GPU,12 kernels and cold placement match. Five-run median ns: R9 visibility85,633/selective102,997; no-retention visibility249,333/selective283,173. LIBRA is20.28%/13.57% slower than its matching hardware visibility baseline. Physical visibility RDMA rises8,696→161,672 with the same479,232 logical roots, not duplicate execution.
+- Fresh R9/no-retention cohorts have190/1,751 and190/1,772 unique correct candidates; data accuracy1/14 and1/19; new PTE accuracy17/720 and21/728; each has1/640 timely pages and1,264/808,360 timely accesses. Copies/releases are41/41 and46/46. Unused actions remain in denominators. Historical P10K0/18 is preserved, not overwritten. No real repeated policy move occurs with maintenance0.
+- The same sealed36 counter receipts expose a material population gap: owners correctly report12 under current CU-local semantics, while at least851–855 other-CU local units on the monitored GPU page complete within the same registration/report interval. This offline diagnostic is not an online report. It motivates a native GPU-page counter plus initial-owner/report contract; it does not authorize borrowing CU counts, setting unknowns to zero or changing MMP/PPC. “L2 learning” is specifically L2 **TLB** miss learning, not data-cache-miss learning.
+- Original one-tap global/selective/no-retention controls retain62 copies/releases,28/28 timely useful speculative copies and512 RDMA with identical verified work. Original two-GPU, stock no-retention bank, Transpose and Convolution references pass. Both full suites,23 validation commands, focused races and two exact seven-check live/offline replays pass. General recovery/full-aperture requirements keep their expected BLOCKED failures; Phase3 remains PARTIAL. No further phase begins.
+
+[Integrated report](10M-remote-cache-and-counter-fidelity.md) · [Compact reproducibility and evidence](../../results/libra/p10m/README.md)
+
+## Historical P10L
 
 **PASS — exhaustive prediction/PTE utility audit; no production defect demonstrated.** P10K was verified and checkpointed as `8efa3dfb3f6f75fd1b961fd0c41a6796fa21ac2d`. Its sealed measurements and unrelated user files are preserved. Global remains default; early and selective modes stay opt-in.
 

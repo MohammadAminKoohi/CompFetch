@@ -16,7 +16,8 @@ const (
 )
 
 type transaction struct {
-	id string
+	uncacheable bool
+	id          string
 
 	read         *mem.ReadReq
 	readToBottom *mem.ReadReq

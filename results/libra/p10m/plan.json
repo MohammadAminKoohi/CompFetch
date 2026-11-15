@@ -1,0 +1,14 @@
+{
+ "phase":"10M only", "question":"requester remote-data retention versus original R9, unchanged policy", 
+ "primary":"original FIR ISA four-channel 16-tap bank,branches2,length16384,12kernels,196608 CPU-verified outputs,64 CUs/GPU",
+ "modes":["r9-visibility","r9-selective","uncacheable-visibility","uncacheable-selective"],
+ "selection":"cold explicit -libra-remote-uncacheable, physical data only, requesting L1V/L1S no retention, home L2 authoritative, instruction policy unchanged",
+ "coalescing":"original same-wave line coalescing preserved; no cross-transaction requester MSHR or fill for remote data",
+ "pilots":1,"conditional_repetitions":5,
+ "hardware":"four R9 GPUs,64CUs/GPU,4GiB/GPU,4KiB pages,original default DRAM/network",
+ "policy":"original MMP/MMAT/estimator/PPC,370/4648ns,threshold4,maintenance0; DMA certificate off",
+ "placement":"unchanged P10K/J cold bank placement and input; never selected from future demand",
+ "execution":"sequential processes,one source/executable freeze; pilots must verify output,identity,capacity before evaluation",
+ "capture":"complete active pilot streams for exact replay and native actions; compact repetitions",
+ "claims":"opt-in explicit architectural interpretation, not complete paper-equivalent hierarchy; no calibration or prediction changes"
+}

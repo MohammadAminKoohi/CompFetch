@@ -9,6 +9,7 @@ import (
 
 // A Cache is a customized L1 cache the for R9nano GPUs.
 type Cache struct {
+	uncacheableModule sim.Port // cold opt-in: requesting data only; native route is locality
 	*sim.TickingComponent
 
 	topPort     sim.Port

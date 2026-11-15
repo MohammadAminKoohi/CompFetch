@@ -1,0 +1,8 @@
+=== RUN   TestP10MRemoteReadRetention
+    remote_cache_test.go:24: gpu=1 actual_remote_services=0 expected=0
+    remote_cache_test.go:24: gpu=2 actual_remote_services=2 expected=2
+    remote_cache_test.go:24: gpu=3 actual_remote_services=2 expected=2
+    remote_cache_test.go:24: gpu=4 actual_remote_services=2 expected=2
+--- PASS: TestP10MRemoteReadRetention (0.53s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	0.563s
