@@ -1,6 +1,19 @@
 # LIBRA status
 
-## Current P10K
+## Current P10L
+
+**PASS — exhaustive prediction/PTE utility audit; no production defect demonstrated.** P10K was verified and checkpointed as `8efa3dfb3f6f75fd1b961fd0c41a6796fa21ac2d`. Its sealed measurements and unrelated user files are preserved. Global remains default; early and selective modes stay opt-in.
+
+- All 1,747 unique candidates reconcile: 190 future requester uses, 535 requester demand only before predictions, 944 used only by other GPUs, 68 allocated never-data-demanded and 10 unallocated. All 2,046 instances retain original source, learning, monitor, birth/version and decisions. The correct-candidate population has no unknown requester/source or native eligibility failure; waiting/resumption ends at zero.
+- All 18 speculative copies are explained: 16 selected destinations never use the page, and two consume it before native admission. All select original-table 255 versus source 12, giving unchanged Equation2 benefit 89,910 ns. The 36 receipts match actual same-CU/generation units: selected 284/288 saturated to 255, source 12. No valid report was lost or borrowed. Four selected destinations differ legitimately from their requesters.
+- All 724 new speculative PTE services reconcile: 677 have no requester demand, 26 complete after all requester work, 21 are used within the grant lifetime and before first demand. Ready/join acknowledgments and 17 new initiating services remain outside the denominator. Data accuracy remains 0/18; native copying, source release and request identity are correct.
+- All 2,000 learning events use way 0 within the 316-page allocation span and unchanged 512-page distance. There are 846 skipped out-of-range jumps; 1,538 candidate paths retain frontend +16 history. Historical per-way estimates generalize poorly across the application's phases and consumers. Visibility's 161,672 logical remote reads cause 8,696 RDMA services; remote caching and parallelism differ materially from paper assumptions.
+- No production algorithm/hardware/workload change and no new performance cohort. P10K medians remain visibility 85,703/global 143,951/early 142,715/selective 102,997 ns; no net LIBRA speedup. Disjoint elapsed/native/queue evidence separates legitimate A waits and serialized unused work from computation overlap. Both full suites, fresh focused races, original references and three exact replays pass; recovery/full-aperture remain BLOCKED and P3 remains PARTIAL.
+- Next priority: specify counter/owner-estimate and remote-cacheability fidelity before more performance claims; then use an independently declared original application/default footprint. A large GMMU, threshold/cost tuning or another migration protocol is not established as an accuracy correction. Stop after P10L.
+
+[Integrated investigation](10L-prediction-utility-investigation.md) · [Exhaustive ledgers and reproducibility](../../results/libra/p10l/README.md)
+
+## Historical P10K
 
 **PASS — safe opt-in page-selective migration, real GPU progress during isolation and copying, and checked source reclamation/reuse. No net LIBRA speedup versus visibility-only.** P10J was reviewed and checkpointed as `e65df79d7837a6966d070ae4dedacc53e29ef39f`, preserving unrelated files and historical datasets. Global migration remains the default; early restart and page-selective execution are separate explicit options.
 

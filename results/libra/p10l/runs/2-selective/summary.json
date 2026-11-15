@@ -1,0 +1,97 @@
+{
+  "PPC_decision_categories": [
+    {
+      "action": "defer",
+      "count": 60,
+      "reason": "insufficient_source_estimate"
+    },
+    {
+      "action": "defer",
+      "count": 280,
+      "reason": "pending_action"
+    },
+    {
+      "action": "defer",
+      "count": 2,
+      "reason": "unknown_owner"
+    },
+    {
+      "action": "map_remote_pte_only",
+      "count": 241,
+      "reason": "owner_has_highest_demand"
+    },
+    {
+      "action": "map_remote_pte_only",
+      "count": 15,
+      "reason": "recent_migration"
+    },
+    {
+      "action": "migrate",
+      "count": 16,
+      "reason": "benefit_exceeds_cost"
+    },
+    {
+      "action": "noop",
+      "count": 111,
+      "reason": "already_local:owner_has_highest_demand"
+    },
+    {
+      "action": "noop",
+      "count": 4,
+      "reason": "already_local:recent_migration"
+    },
+    {
+      "action": "noop",
+      "count": 69,
+      "reason": "remote_mapping_already_confirmed"
+    }
+  ],
+  "PTE_categories": {
+    "all_requester_work_finished_before_service": 2,
+    "requester_never_data_demands_page": 133,
+    "used_in_valid_grant_lifetime": 9
+  },
+  "PTE_total": 144,
+  "PTE_used": 9,
+  "complete_ns": 108825,
+  "copy_union_ns": 14561.0,
+  "data_categories": {
+    "destination_work_already_finished": 1,
+    "no_destination_demand": 2
+  },
+  "estimated_control_CPU_time": "unmodeled",
+  "instance_TP": 46,
+  "instance_total": 399,
+  "learning_events": 400,
+  "learning_skipped": {
+    "stride_out_of_range": 180,
+    "tracked_or_allocated": 220
+  },
+  "local_completion_status": {
+    "admitted": 17864,
+    "ignored_unmonitored": 6924,
+    "no_monitor_at_lookup": 70300
+  },
+  "native_interval_union_ns": 42006.0,
+  "native_migrations": 10,
+  "native_role_union_ns": {
+    "initiating_demand": 29965.0,
+    "speculative": 12041.0
+  },
+  "new_simulator_runs": 0,
+  "proof_receipts": 73,
+  "run": "2-selective",
+  "speculative_data": 3,
+  "unique_TP": 38,
+  "unique_candidate_categories": {
+    "allocated_never_GPU_data_demanded": 12,
+    "future_same_requester": 38,
+    "only_other_GPU": 189,
+    "same_requester_only_before_predictions": 107,
+    "unallocated_never_GPU_data_demanded": 2
+  },
+  "unique_total": 348,
+  "ways_used": {
+    "0": 400
+  }
+}

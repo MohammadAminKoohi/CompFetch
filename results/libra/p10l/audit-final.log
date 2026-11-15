@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10l/audit.py", line 161, in <module>
+    old.check_seal();summary=[run_audit(i) for i in range(1,6)];write(OUT/'summary.json',summary);assert sum(x['unique_total'] for x in summary)==1747 and sum(x['unique_TP'] for x in summary)==190 and sum(x['PTE_total'] for x in summary)==724 and sum(x['PTE_used'] for x in summary)==21 and sum(x['speculative_data'] for x in summary)==18
+                              ^^^^^^^^^^^^
+  File "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10l/audit.py", line 102, in run_audit
+    evidence(source['Monitor'],d['Cause']);report=owner_reports[source['Cause']['id']]
+                                                  ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+KeyError: 'prediction:1:2:56:488408:6392991'

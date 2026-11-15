@@ -1,0 +1,48 @@
+[
+  {
+    "name": "page-cache-VM-race",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-timeout=15m",
+      "-run",
+      "^TestP10K",
+      "./sim",
+      "./mem/vm",
+      "./mem/vm/addresstranslator",
+      "./mem/vm/tlb",
+      "./mem/cache/writeback",
+      "./mem/cache/writearound",
+      "./mem/cache/writethrough"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 10.083
+  },
+  {
+    "name": "page-native-race",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-timeout=15m",
+      "-run",
+      "^TestP10K",
+      "./driver",
+      "./timing/cp",
+      "./timing/pagemigrationcontroller",
+      "./research/libra",
+      "./samples/runner"
+    ],
+    "exit_code": 0,
+    "wall_seconds": 89.445
+  }
+]

@@ -1,0 +1,484 @@
+[
+  {
+    "PPC_decision_categories": [
+      {
+        "action": "defer",
+        "count": 54,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 309,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 2,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 235,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 25,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 25,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 104,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 3,
+        "reason": "already_local:recent_migration"
+      },
+      {
+        "action": "noop",
+        "count": 87,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "PTE_categories": {
+      "all_requester_work_finished_before_service": 9,
+      "requester_never_data_demands_page": 133,
+      "used_in_valid_grant_lifetime": 3
+    },
+    "PTE_total": 145,
+    "PTE_used": 3,
+    "complete_ns": 118087,
+    "copy_union_ns": 19359.0,
+    "data_categories": {
+      "destination_work_already_finished": 1,
+      "no_destination_demand": 5
+    },
+    "estimated_control_CPU_time": "unmodeled",
+    "instance_TP": 46,
+    "instance_total": 411,
+    "learning_events": 400,
+    "learning_skipped": {
+      "stride_out_of_range": 165,
+      "tracked_or_allocated": 235
+    },
+    "local_completion_status": {
+      "admitted": 17469,
+      "ignored_unmonitored": 7064,
+      "no_monitor_at_lookup": 68771
+    },
+    "native_interval_union_ns": 51407.0,
+    "native_migrations": 12,
+    "native_role_union_ns": {
+      "initiating_demand": 23244.0,
+      "speculative": 28163.0
+    },
+    "new_simulator_runs": 0,
+    "proof_receipts": 71,
+    "run": "1-selective",
+    "speculative_data": 6,
+    "unique_TP": 38,
+    "unique_candidate_categories": {
+      "allocated_never_GPU_data_demanded": 14,
+      "future_same_requester": 38,
+      "only_other_GPU": 188,
+      "same_requester_only_before_predictions": 107,
+      "unallocated_never_GPU_data_demanded": 2
+    },
+    "unique_total": 349,
+    "ways_used": {
+      "0": 400
+    }
+  },
+  {
+    "PPC_decision_categories": [
+      {
+        "action": "defer",
+        "count": 60,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 280,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 2,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 241,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 15,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 16,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 111,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 4,
+        "reason": "already_local:recent_migration"
+      },
+      {
+        "action": "noop",
+        "count": 69,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "PTE_categories": {
+      "all_requester_work_finished_before_service": 2,
+      "requester_never_data_demands_page": 133,
+      "used_in_valid_grant_lifetime": 9
+    },
+    "PTE_total": 144,
+    "PTE_used": 9,
+    "complete_ns": 108825,
+    "copy_union_ns": 14561.0,
+    "data_categories": {
+      "destination_work_already_finished": 1,
+      "no_destination_demand": 2
+    },
+    "estimated_control_CPU_time": "unmodeled",
+    "instance_TP": 46,
+    "instance_total": 399,
+    "learning_events": 400,
+    "learning_skipped": {
+      "stride_out_of_range": 180,
+      "tracked_or_allocated": 220
+    },
+    "local_completion_status": {
+      "admitted": 17864,
+      "ignored_unmonitored": 6924,
+      "no_monitor_at_lookup": 70300
+    },
+    "native_interval_union_ns": 42006.0,
+    "native_migrations": 10,
+    "native_role_union_ns": {
+      "initiating_demand": 29965.0,
+      "speculative": 12041.0
+    },
+    "new_simulator_runs": 0,
+    "proof_receipts": 73,
+    "run": "2-selective",
+    "speculative_data": 3,
+    "unique_TP": 38,
+    "unique_candidate_categories": {
+      "allocated_never_GPU_data_demanded": 12,
+      "future_same_requester": 38,
+      "only_other_GPU": 189,
+      "same_requester_only_before_predictions": 107,
+      "unallocated_never_GPU_data_demanded": 2
+    },
+    "unique_total": 348,
+    "ways_used": {
+      "0": 400
+    }
+  },
+  {
+    "PPC_decision_categories": [
+      {
+        "action": "defer",
+        "count": 54,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 308,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 2,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 246,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 18,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 18,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 112,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 1,
+        "reason": "already_local:recent_migration"
+      },
+      {
+        "action": "noop",
+        "count": 85,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "PTE_categories": {
+      "all_requester_work_finished_before_service": 5,
+      "requester_never_data_demands_page": 137,
+      "used_in_valid_grant_lifetime": 3
+    },
+    "PTE_total": 145,
+    "PTE_used": 3,
+    "complete_ns": 102997,
+    "copy_union_ns": 10884.0,
+    "data_categories": {
+      "no_destination_demand": 3
+    },
+    "estimated_control_CPU_time": "unmodeled",
+    "instance_TP": 46,
+    "instance_total": 412,
+    "learning_events": 400,
+    "learning_skipped": {
+      "stride_out_of_range": 167,
+      "tracked_or_allocated": 233
+    },
+    "local_completion_status": {
+      "admitted": 17456,
+      "ignored_unmonitored": 7096,
+      "no_monitor_at_lookup": 68752
+    },
+    "native_interval_union_ns": 35841.0,
+    "native_migrations": 8,
+    "native_role_union_ns": {
+      "initiating_demand": 18644.0,
+      "speculative": 17197.0
+    },
+    "new_simulator_runs": 0,
+    "proof_receipts": 72,
+    "run": "3-selective",
+    "speculative_data": 3,
+    "unique_TP": 38,
+    "unique_candidate_categories": {
+      "allocated_never_GPU_data_demanded": 14,
+      "future_same_requester": 38,
+      "only_other_GPU": 189,
+      "same_requester_only_before_predictions": 107,
+      "unallocated_never_GPU_data_demanded": 2
+    },
+    "unique_total": 350,
+    "ways_used": {
+      "0": 400
+    }
+  },
+  {
+    "PPC_decision_categories": [
+      {
+        "action": "defer",
+        "count": 54,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 308,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 2,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 246,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 18,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 18,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 112,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 1,
+        "reason": "already_local:recent_migration"
+      },
+      {
+        "action": "noop",
+        "count": 85,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "PTE_categories": {
+      "all_requester_work_finished_before_service": 5,
+      "requester_never_data_demands_page": 137,
+      "used_in_valid_grant_lifetime": 3
+    },
+    "PTE_total": 145,
+    "PTE_used": 3,
+    "complete_ns": 102997,
+    "copy_union_ns": 10884.0,
+    "data_categories": {
+      "no_destination_demand": 3
+    },
+    "estimated_control_CPU_time": "unmodeled",
+    "instance_TP": 46,
+    "instance_total": 412,
+    "learning_events": 400,
+    "learning_skipped": {
+      "stride_out_of_range": 167,
+      "tracked_or_allocated": 233
+    },
+    "local_completion_status": {
+      "admitted": 17456,
+      "ignored_unmonitored": 7096,
+      "no_monitor_at_lookup": 68752
+    },
+    "native_interval_union_ns": 35841.0,
+    "native_migrations": 8,
+    "native_role_union_ns": {
+      "initiating_demand": 18644.0,
+      "speculative": 17197.0
+    },
+    "new_simulator_runs": 0,
+    "proof_receipts": 72,
+    "run": "4-selective",
+    "speculative_data": 3,
+    "unique_TP": 38,
+    "unique_candidate_categories": {
+      "allocated_never_GPU_data_demanded": 14,
+      "future_same_requester": 38,
+      "only_other_GPU": 189,
+      "same_requester_only_before_predictions": 107,
+      "unallocated_never_GPU_data_demanded": 2
+    },
+    "unique_total": 350,
+    "ways_used": {
+      "0": 400
+    }
+  },
+  {
+    "PPC_decision_categories": [
+      {
+        "action": "defer",
+        "count": 54,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 308,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 2,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 246,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 18,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 18,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 112,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 1,
+        "reason": "already_local:recent_migration"
+      },
+      {
+        "action": "noop",
+        "count": 85,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "PTE_categories": {
+      "all_requester_work_finished_before_service": 5,
+      "requester_never_data_demands_page": 137,
+      "used_in_valid_grant_lifetime": 3
+    },
+    "PTE_total": 145,
+    "PTE_used": 3,
+    "complete_ns": 102997,
+    "copy_union_ns": 10884.0,
+    "data_categories": {
+      "no_destination_demand": 3
+    },
+    "estimated_control_CPU_time": "unmodeled",
+    "instance_TP": 46,
+    "instance_total": 412,
+    "learning_events": 400,
+    "learning_skipped": {
+      "stride_out_of_range": 167,
+      "tracked_or_allocated": 233
+    },
+    "local_completion_status": {
+      "admitted": 17456,
+      "ignored_unmonitored": 7096,
+      "no_monitor_at_lookup": 68752
+    },
+    "native_interval_union_ns": 35841.0,
+    "native_migrations": 8,
+    "native_role_union_ns": {
+      "initiating_demand": 18644.0,
+      "speculative": 17197.0
+    },
+    "new_simulator_runs": 0,
+    "proof_receipts": 72,
+    "run": "5-selective",
+    "speculative_data": 3,
+    "unique_TP": 38,
+    "unique_candidate_categories": {
+      "allocated_never_GPU_data_demanded": 14,
+      "future_same_requester": 38,
+      "only_other_GPU": 189,
+      "same_requester_only_before_predictions": 107,
+      "unallocated_never_GPU_data_demanded": 2
+    },
+    "unique_total": 350,
+    "ways_used": {
+      "0": 400
+    }
+  }
+]
