@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "go",
+    "test",
+    "-overlay",
+    "/tmp/libra-p10n-owner-overlay-tk4jiyo_/overlay.json",
+    "-p=1",
+    "-mod=readonly",
+    "-count=1",
+    "-run",
+    "^TestP10NGPUOwnerReportWithUnknownObserverWay$",
+    "./research/libra/pipeline"
+  ],
+  "expected_exit": 1,
+  "exit_code": 1,
+  "production_overlay_sha256": "032c8a542b3dfe52ebcd26a18064e457a34804f8d3ec5a83f3a9e590b7ca6689",
+  "source": "sealed pre-fix adapter; current positive regression test; no production mutation"
+}

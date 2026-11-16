@@ -15,6 +15,7 @@ const Version = 1
 
 // Pointer fields deliberately encode unavailable observations as JSON null.
 type Record struct {
+	RetryOf         *string               `json:"retry_of,omitempty"` // actual immutable CU retry parent
 	Migration       *vm.MigrationSnapshot `json:"migration,omitempty"`
 	Mapping         *vm.MappingIdentity   `json:"mapping_identity,omitempty"`
 	Fault           *string               `json:"translation_failure,omitempty"`
@@ -46,6 +47,9 @@ type Record struct {
 var types = map[string]bool{"demand_complete": true, "migration_epoch": true, "translation_failure": true, "demand_access": true, "tlb_hit": true, "tlb_miss": true, "tlb_merge": true, "page_walk": true, "pte_map": true, "remote_access": true, "migration_trigger": true, "migration_start": true, "migration_complete": true}
 
 func (r Record) Validate() error {
+	if r.RetryOf != nil && (r.Type != "demand_access" || *r.RetryOf == "" || *r.RetryOf == r.RootID) {
+		return fmt.Errorf("invalid native retry ancestry")
+	}
 	visibility := r.Type == "visibility_fault" || r.Type == "visibility_grant" || r.Type == "visibility_failure"
 	if (r.SchemaVersion != Version && r.SchemaVersion != 2 && r.SchemaVersion != 3) || visibility != (r.SchemaVersion == 2) || visibility != (r.Visibility != nil) {
 		return fmt.Errorf("unsupported schema_version %d", r.SchemaVersion)

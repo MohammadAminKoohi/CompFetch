@@ -1,0 +1,50 @@
+{
+  "reviewed_files": 145,
+  "bytes": 4486003,
+  "source_seal_verified": true,
+  "acceptance": {
+    "Phase3": "PARTIAL",
+    "R9_default": true,
+    "binary_sha256": "b050aadafda24e1e4961655e9857de03ca89c953981d4c327f566d69c102117a",
+    "blocked": [
+      "general post-control recovery",
+      "full-aperture routing"
+    ],
+    "checkpoint_P10L": "1aece6a2c2babc8caa24da406345527e0a05b0a2",
+    "classification": "PASS \u2014 bounded opt-in remote data fidelity and counter/owner audit; no net LIBRA speedup",
+    "cohort_medians_ns": {
+      "r9-selective": 102997,
+      "r9-visibility": 85633,
+      "uncacheable-selective": 283173,
+      "uncacheable-visibility": 249333.00000000003
+    },
+    "cohort_source_releases": {
+      "r9-selective": 41,
+      "r9-visibility": 0,
+      "uncacheable-selective": 46,
+      "uncacheable-visibility": 0
+    },
+    "complete_native_test_moves": 18,
+    "counter_diagnostic_receipts": 36,
+    "exact_replays": 2,
+    "excluded_pre_origin_budget": true,
+    "full_suites": {
+      "akita": 29,
+      "mgpusim": 34
+    },
+    "global_migration_default": true,
+    "historical_P10L_content_hashes_preserved": 114,
+    "historical_counter_inputs_preserved": true,
+    "measurements": 20,
+    "native_test_reuse_cases": 6,
+    "original_algorithms_unchanged": true,
+    "original_controls": 7,
+    "phase": "10M only",
+    "pilots": 4,
+    "production_files": 13,
+    "source_changes": 20,
+    "stop": "Stop after Phase10M",
+    "test_files": 7,
+    "validation_commands": 23
+  }
+}

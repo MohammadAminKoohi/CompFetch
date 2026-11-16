@@ -446,6 +446,11 @@ func (c *Collector) emit(n node, kind, class string, level *string, before, afte
 		va = va / 4096 * 4096
 	}
 	r := Record{SchemaVersion: Version, EventID: c.stats.Recorded + 1, Time: float64(c.engine.CurrentTime()), GPU: n.origin.gpu, CU: n.origin.cu, CUName: n.origin.name, PID: n.origin.pid, RequestID: n.request, RootID: n.origin.id, RelatedID: related, VA: va, VPN: va / 4096, PageBytes: 4096, Type: kind, Level: level, OwnerBefore: before, OwnerAfter: after, Write: &n.origin.write, Class: class, PhysicalAddress: physical, Path: n.origin.path, Component: component}
+	if kind == "demand_access" {
+		if parent := mem.RetryOf(n.root); parent != "" {
+			r.RetryOf = &parent
+		}
+	}
 	if len(proof) > 0 {
 		switch p := proof[0].(type) {
 		case vm.VisibilityProof:

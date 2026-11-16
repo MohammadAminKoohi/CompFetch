@@ -1,0 +1,72 @@
+{
+  "r9-gpu-selective": {
+    "audit_sha256": "7b529a311a44418645c4337a35c58999d12946cee3e53a30e2e3ba05f24ec369",
+    "checks": {
+      "counter": true,
+      "entire_pipeline_audit": true,
+      "estimator": true,
+      "full_mmat_state": true,
+      "full_ppc_page_state": true,
+      "ppc": true,
+      "stream": true
+    },
+    "counter_stats": {
+      "Counted": 84312,
+      "DroppedUnits": 0,
+      "Reports": 21020,
+      "Unregistered": 70432
+    },
+    "full_report_sha256": "8ecd5957c46a2ecb7deeef4b15789ac88808168a7551d620c06dad97389569e0",
+    "pass_": true
+  },
+  "r9-tier1-selective": {
+    "audit_sha256": "c8525b6eba954ac1911edb586a8cef898511f59f3f97e895f6768a141f1cf4bd",
+    "checks": {
+      "counter": true,
+      "entire_pipeline_audit": true,
+      "estimator": true,
+      "full_mmat_state": true,
+      "full_ppc_page_state": true,
+      "ppc": true,
+      "stream": true
+    },
+    "counter_stats": null,
+    "full_report_sha256": "15addd5c05b00d2c567d1ab1486c10c7b0b0220d5122e678918b309f591bd546",
+    "pass_": true
+  },
+  "uncacheable-gpu-selective": {
+    "audit_sha256": "cada468afd7e87ed6372ff9a2947748d6d88b82b5e3feda2309701ea32363d38",
+    "checks": {
+      "counter": true,
+      "entire_pipeline_audit": true,
+      "estimator": true,
+      "full_mmat_state": true,
+      "full_ppc_page_state": true,
+      "ppc": true,
+      "stream": true
+    },
+    "counter_stats": {
+      "Counted": 86072,
+      "DroppedUnits": 0,
+      "Reports": 21484,
+      "Unregistered": 68672
+    },
+    "full_report_sha256": "90c316a31fbcb360ccb6f182782e52116b3f24c6683862317f5f502736a6f491",
+    "pass_": true
+  },
+  "uncacheable-tier1-selective": {
+    "audit_sha256": "77b004c60e38121932e05f3e7d746e3d13340ea088b9056ffe4e09fca9bb85be",
+    "checks": {
+      "counter": true,
+      "entire_pipeline_audit": true,
+      "estimator": true,
+      "full_mmat_state": true,
+      "full_ppc_page_state": true,
+      "ppc": true,
+      "stream": true
+    },
+    "counter_stats": null,
+    "full_report_sha256": "35abe3ba924eba7d9f3c536c07c4174f3105ab6aa6f547ebc9da2a103a50662b",
+    "pass_": true
+  }
+}

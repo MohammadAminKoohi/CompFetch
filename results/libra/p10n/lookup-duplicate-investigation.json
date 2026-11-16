@@ -1,0 +1,901 @@
+{
+  "duplicate_units": 48190,
+  "representatives": {
+    "17049": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "555526",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 48,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17049:555526:gpu_lookup",
+          "event_id": 17049,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17049,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 48,
+        "cu_name": "GPU[1].SA[12].CU[0]",
+        "process_id": 1,
+        "request_id": "629499",
+        "root_request_id": "555526",
+        "related_request_id": "629696",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_miss",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "miss",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "3523": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "555526",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 48,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3523:555526:gpu_lookup",
+          "event_id": 3523,
+          "sim_time_s": 1.4903e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3523,
+        "sim_time_s": 1.4903e-05,
+        "gpu_id": 1,
+        "sm_id": 48,
+        "cu_name": "GPU[1].SA[12].CU[0]",
+        "process_id": 1,
+        "request_id": "560475",
+        "root_request_id": "555526",
+        "related_request_id": "562831",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_miss",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "miss",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "17050": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "556889",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 48,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17050:556889:gpu_lookup",
+          "event_id": 17050,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17050,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 48,
+        "cu_name": "GPU[1].SA[12].CU[0]",
+        "process_id": 1,
+        "request_id": "629500",
+        "root_request_id": "556889",
+        "related_request_id": "629696",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "3861": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "556889",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 48,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3861:556889:gpu_lookup",
+          "event_id": 3861,
+          "sim_time_s": 1.4904e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3861,
+        "sim_time_s": 1.4904e-05,
+        "gpu_id": 1,
+        "sm_id": 48,
+        "cu_name": "GPU[1].SA[12].CU[0]",
+        "process_id": 1,
+        "request_id": "562653",
+        "root_request_id": "556889",
+        "related_request_id": "562831",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "17051": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "555952",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 49,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17051:555952:gpu_lookup",
+          "event_id": 17051,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17051,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 49,
+        "cu_name": "GPU[1].SA[12].CU[1]",
+        "process_id": 1,
+        "request_id": "629501",
+        "root_request_id": "555952",
+        "related_request_id": "629696",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "3862": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "555952",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 49,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3862:555952:gpu_lookup",
+          "event_id": 3862,
+          "sim_time_s": 1.4904e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3862,
+        "sim_time_s": 1.4904e-05,
+        "gpu_id": 1,
+        "sm_id": 49,
+        "cu_name": "GPU[1].SA[12].CU[1]",
+        "process_id": 1,
+        "request_id": "562654",
+        "root_request_id": "555952",
+        "related_request_id": "562831",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "17052": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "557331",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 49,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17052:557331:gpu_lookup",
+          "event_id": 17052,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17052,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 49,
+        "cu_name": "GPU[1].SA[12].CU[1]",
+        "process_id": 1,
+        "request_id": "629502",
+        "root_request_id": "557331",
+        "related_request_id": "629696",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "4201": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "557331",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 49,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:4201:557331:gpu_lookup",
+          "event_id": 4201,
+          "sim_time_s": 1.4905e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 4201,
+        "sim_time_s": 1.4905e-05,
+        "gpu_id": 1,
+        "sm_id": 49,
+        "cu_name": "GPU[1].SA[12].CU[1]",
+        "process_id": 1,
+        "request_id": "564988",
+        "root_request_id": "557331",
+        "related_request_id": "562831",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[12].L1STLB"
+      }
+    },
+    "17053": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "554771",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 28,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17053:554771:gpu_lookup",
+          "event_id": 17053,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17053,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 28,
+        "cu_name": "GPU[1].SA[7].CU[0]",
+        "process_id": 1,
+        "request_id": "629389",
+        "root_request_id": "554771",
+        "related_request_id": "629703",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_miss",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "miss",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "3190": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "554771",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 28,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3190:554771:gpu_lookup",
+          "event_id": 3190,
+          "sim_time_s": 1.4903e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3190,
+        "sim_time_s": 1.4903e-05,
+        "gpu_id": 1,
+        "sm_id": 28,
+        "cu_name": "GPU[1].SA[7].CU[0]",
+        "process_id": 1,
+        "request_id": "559640",
+        "root_request_id": "554771",
+        "related_request_id": "561204",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_miss",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "miss",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "17054": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "556144",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 28,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17054:556144:gpu_lookup",
+          "event_id": 17054,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17054,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 28,
+        "cu_name": "GPU[1].SA[7].CU[0]",
+        "process_id": 1,
+        "request_id": "629390",
+        "root_request_id": "556144",
+        "related_request_id": "629703",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "3559": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "556144",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 28,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3559:556144:gpu_lookup",
+          "event_id": 3559,
+          "sim_time_s": 1.4904e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3559,
+        "sim_time_s": 1.4904e-05,
+        "gpu_id": 1,
+        "sm_id": 28,
+        "cu_name": "GPU[1].SA[7].CU[0]",
+        "process_id": 1,
+        "request_id": "561824",
+        "root_request_id": "556144",
+        "related_request_id": "561204",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "17055": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "556555",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 29,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17055:556555:gpu_lookup",
+          "event_id": 17055,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17055,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 29,
+        "cu_name": "GPU[1].SA[7].CU[1]",
+        "process_id": 1,
+        "request_id": "629391",
+        "root_request_id": "556555",
+        "related_request_id": "629703",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "3560": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "556555",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 29,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3560:556555:gpu_lookup",
+          "event_id": 3560,
+          "sim_time_s": 1.4904e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3560,
+        "sim_time_s": 1.4904e-05,
+        "gpu_id": 1,
+        "sm_id": 29,
+        "cu_name": "GPU[1].SA[7].CU[1]",
+        "process_id": 1,
+        "request_id": "561825",
+        "root_request_id": "556555",
+        "related_request_id": "561204",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "17056": {
+      "role": "duplicate",
+      "input": {
+        "logical_request_id": "558266",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 29,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:17056:558266:gpu_lookup",
+          "event_id": 17056,
+          "sim_time_s": 1.56e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 17056,
+        "sim_time_s": 1.56e-05,
+        "gpu_id": 1,
+        "sm_id": 29,
+        "cu_name": "GPU[1].SA[7].CU[1]",
+        "process_id": 1,
+        "request_id": "629392",
+        "root_request_id": "558266",
+        "related_request_id": "629703",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    },
+    "3914": {
+      "role": "first",
+      "input": {
+        "logical_request_id": "558266",
+        "Page": {
+          "PID": 1,
+          "GPU": 1,
+          "VPN": 132
+        },
+        "Origin": {
+          "gpu_id": 1,
+          "sm_id": 29,
+          "process_id": 1
+        },
+        "Cause": {
+          "id": "local-tlb:3914:558266:gpu_lookup",
+          "event_id": 3914,
+          "sim_time_s": 1.4905e-05
+        },
+        "Delta": 1,
+        "Owner": 1,
+        "Label": "native_gpu_page_local_lookup_counter_v1",
+        "native_lifetime": {
+          "Allocation": 132,
+          "Mapping": 1
+        }
+      },
+      "native_record": {
+        "mapping_identity": {
+          "Allocation": 132,
+          "Version": 1
+        },
+        "schema_version": 3,
+        "event_id": 3914,
+        "sim_time_s": 1.4905e-05,
+        "gpu_id": 1,
+        "sm_id": 29,
+        "cu_name": "GPU[1].SA[7].CU[1]",
+        "process_id": 1,
+        "request_id": "564173",
+        "root_request_id": "558266",
+        "related_request_id": "561204",
+        "virtual_address": 540672,
+        "vpn": 132,
+        "page_bytes": 4096,
+        "event_type": "tlb_merge",
+        "source_tlb_level": "L1",
+        "page_owner_before": null,
+        "page_owner_after": null,
+        "is_write": false,
+        "classification": "mshr-hit",
+        "physical_address": null,
+        "access_path": "scalar",
+        "component": "GPU[1].SA[7].L1STLB"
+      }
+    }
+  }
+}

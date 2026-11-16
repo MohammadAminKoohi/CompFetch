@@ -111,6 +111,10 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool, earlyOption ...
 	link := sim.NewDirectConnection("LifecycleLink", f.p.Engine, sim.GHz)
 	link.PlugIn(client, 8)
 	link.PlugIn(m.GetPortByName("PageActions"), 8)
+	var counterStep func(int, []byte)
+	if len(earlyOption) > 3 && earlyOption[3] {
+		counterStep = p10nLifecycleCounter(t, f)
+	}
 	before, birth, ok := f.p.Driver.InspectBinding(f.pid, uint64(f.addr))
 	if !ok {
 		t.Fatal("binding")
@@ -321,6 +325,10 @@ func p9jMoves(t *testing.T, dirty, reuse, overlap, delayed bool, earlyOption ...
 			t.Fatal("native completion", rsp)
 		}
 		s := rsp.Epoch
+		if counterStep != nil {
+			counterStep(int(dst), expected)
+		}
+
 		if selective && (!s.PageSelective || s.EarlyRestart) {
 			t.Fatal("wrong selective protocol")
 		}

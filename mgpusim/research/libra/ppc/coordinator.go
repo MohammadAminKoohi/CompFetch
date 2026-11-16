@@ -148,8 +148,9 @@ func (c *Coordinator) SetCapacity(v Capacity) error {
 func fingerprint(v interface{}) string { return stringJSON(v) }
 
 // RecordLocalEstimate supplies causal owner-side MMAT evidence for an actually
-// completed local access. It never fills requester estimates or issues actions.
-// This default-unused Tier-1 report closes the GPU-resident initialization gap:
+// completed local access (Tier1) or accepted local lookup (GPU-page profile).
+// It never fills requester estimates or issues actions.
+// This opt-in native report closes the GPU-resident initialization gap:
 // an owner may never generate a visibility fault/prediction for its own page.
 func (c *Coordinator) RecordLocalEstimate(page PageKey, source mmp.Source, value uint64, proof *mmp.MonitorEvidence, cause mmp.Cause) error {
 	c.mu.Lock()

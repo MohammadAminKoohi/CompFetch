@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
@@ -192,5 +193,30 @@ func TestP8VStrictFailedCUCompletion(t *testing.T) {
 				t.Fatal("invalid failed terminal accepted", which)
 			}
 		})
+	}
+}
+
+func TestP10NNativeRetryParentRoundTrip(t *testing.T) {
+	r := valid()
+	r.SchemaVersion = 3
+	r.Mapping = &vm.MappingIdentity{Allocation: 1, Version: 1}
+	parent := "old-root"
+	r.RetryOf = &parent
+	var decoded Record
+	if err := Read(bytes.NewReader(encoded(r)), func(q Record) error { decoded = q; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.RetryOf == nil || *decoded.RetryOf != parent {
+		t.Fatal("native parent lost")
+	}
+	r.RetryOf = &r.RootID
+	if r.Validate() == nil {
+		t.Fatal("self retry accepted")
+	}
+	r.RetryOf = &parent
+	r.Type = "demand_complete"
+	r.Class = "cu_memory_response_retrieved"
+	if r.Validate() == nil {
+		t.Fatal("response invented retry parent")
 	}
 }

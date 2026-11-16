@@ -25,19 +25,23 @@ func (c Cause) Validate() error {
 type EvidenceLabel string
 
 const (
-	SyntheticThreshold EvidenceLabel = "synthetic_counter_threshold"
-	Tier1DemandProxy   EvidenceLabel = "tier1_observed_demand_proxy"
-	Tier1LocalTLB      EvidenceLabel = "tier1_modeled_local_tlb_counter"
-	Tier1LocalLookups  EvidenceLabel = "tier1_modeled_local_l1_lookup_counter_v1"
+	SyntheticThreshold   EvidenceLabel = "synthetic_counter_threshold"
+	Tier1DemandProxy     EvidenceLabel = "tier1_observed_demand_proxy"
+	Tier1LocalTLB        EvidenceLabel = "tier1_modeled_local_tlb_counter"
+	Tier1LocalLookups    EvidenceLabel = "tier1_modeled_local_l1_lookup_counter_v1"
+	NativeGPUPageLookups EvidenceLabel = "native_gpu_page_local_lookup_counter_v1"
 )
 
 func (l EvidenceLabel) Valid() bool {
 	return l == SyntheticThreshold || l == Tier1DemandProxy || l.NativeLocal()
 }
 
-// NativeLocal requires source-isolated, generation-bound local completion proof.
+// NativeLocal requires generation-bound native-local proof. GPU-page lookup
+// reports retain a distinct label; their token CU identifies the subscriber.
 // Hit-only and expanded lookup evidence retain distinct provenance labels.
-func (l EvidenceLabel) NativeLocal() bool { return l == Tier1LocalTLB || l == Tier1LocalLookups }
+func (l EvidenceLabel) NativeLocal() bool {
+	return l == Tier1LocalTLB || l == Tier1LocalLookups || l == NativeGPUPageLookups
+}
 
 // PageLifetime is native allocation/mapping identity, independent of VM types.
 // Zero denotes unavailable identity, never a current native counter lease.

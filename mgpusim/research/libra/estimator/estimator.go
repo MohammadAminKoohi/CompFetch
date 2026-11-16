@@ -1,5 +1,6 @@
 // Package estimator implements a labeled functional approximation of local
-// access-counter sampling. It creates no interrupts or simulator operations.
+// access-counter sampling and native GPU-page lookup registers. It creates no
+// interrupts or simulator operations.
 package estimator
 
 import (
@@ -18,6 +19,7 @@ type Config struct {
 	CUs                    int
 	MaxVPN                 uint64
 	Label                  mmp.EvidenceLabel
+	DeferGPUReports        bool // explicit runtime backpressure fixture; production drains at real event boundaries
 	Threshold              uint64
 	MaxMonitors, MaxEvents int
 	MaxDelta, MaxPending   uint64
@@ -53,23 +55,27 @@ type Page struct {
 	VPN uint64
 }
 
-// Observation counts admitted sends/explicit synthetic accesses, never misses or
-// predictions. Owner=nil or a different owner prevents local-count admission.
+// Observation counts native lookup/completion units or explicit synthetic
+// accesses, never predictions. Owner=nil or a different owner prevents local
+// admission; the evidence label fixes the population for this instance.
 type Observation struct {
-	Page     Page
-	Origin   mmp.Source
-	Cause    mmp.Cause
-	Delta    uint64
-	Owner    *int
-	Label    mmp.EvidenceLabel
-	Lifetime *mmp.PageLifetime `json:"native_lifetime,omitempty"`
+	LogicalID string `json:"logical_request_id,omitempty"` // canonical native root, GPU-page mode only
+	Page      Page
+	Origin    mmp.Source
+	Cause     mmp.Cause
+	Delta     uint64
+	Owner     *int
+	Label     mmp.EvidenceLabel
+	Lifetime  *mmp.PageLifetime `json:"native_lifetime,omitempty"`
 }
 
 // Result is an explicit admitted/ignored/rejected outcome with live MMP receipt.
 type Result struct {
-	Status string            `json:"status"`
-	Routed uint64            `json:"routed"`
-	Update *mmp.UpdateResult `json:"mmp_update,omitempty"`
+	Token     *mmp.MonitorToken `json:"subscriber,omitempty"`
+	GPUReport *GPUReport        `json:"gpu_page_report,omitempty"`
+	Status    string            `json:"status"`
+	Routed    uint64            `json:"routed"`
+	Update    *mmp.UpdateResult `json:"mmp_update,omitempty"`
 }
 
 // Stats separates physical observations from fanout observation units.
@@ -94,14 +100,17 @@ type seen struct {
 
 // Estimator stores residuals/subscriptions only. MMAT owns the live estimates.
 type Estimator struct {
-	mu       sync.Mutex
-	cfg      Config
-	p        *mmp.Predictor
-	bindings map[mmp.MonitorToken]*binding
-	ways     map[scopeWay]mmp.MonitorToken
-	seen     map[string]seen
-	last     *mmp.Cause
-	stats    Stats
+	gpuRegisters map[gpuKey]*gpuRegister
+	gpuSerial    uint64
+	gpuStats     GPUStats
+	mu           sync.Mutex
+	cfg          Config
+	p            *mmp.Predictor
+	bindings     map[mmp.MonitorToken]*binding
+	ways         map[scopeWay]mmp.MonitorToken
+	seen         map[string]seen
+	last         *mmp.Cause
+	stats        Stats
 }
 
 // New binds the estimator to the actual existing predictor instance.
@@ -139,6 +148,7 @@ func (e *Estimator) order(c mmp.Cause) error {
 }
 func (e *Estimator) drop(t mmp.MonitorToken) {
 	if b := e.bindings[t]; b != nil {
+		e.gpuUnbind(t)
 		e.stats.DroppedUnits += b.Pending
 		delete(e.bindings, t)
 		delete(e.ways, scopeWay{t.Source, t.Way})
@@ -169,6 +179,9 @@ func (e *Estimator) Bind(s mmp.Source, way int, vpn uint64, c mmp.Cause, lifetim
 	if !exists && len(e.bindings) >= e.cfg.MaxMonitors {
 		return mmp.MonitorToken{}, fmt.Errorf("monitor capacity exhausted")
 	}
+	if e.cfg.Label == mmp.NativeGPUPageLookups && len(lifetime) == 1 && e.gpuRegisters[gpuKey{Page{PID: s.PID, GPU: s.GPU, VPN: vpn}, lifetime[0]}] == nil && e.gpuSerial == math.MaxUint64 {
+		return mmp.MonitorToken{}, fmt.Errorf("native GPU generation exhausted")
+	}
 	t, err := e.p.RegisterMonitor(s, way, vpn, c, e.cfg.Label, lifetime...)
 	if err != nil {
 		return t, err
@@ -179,6 +192,9 @@ func (e *Estimator) Bind(s mmp.Source, way int, vpn uint64, c mmp.Cause, lifetim
 	if e.bindings[t] == nil {
 		e.bindings[t] = &binding{Token: t}
 		e.ways[k] = t
+	}
+	if e.cfg.Label == mmp.NativeGPUPageLookups && t.Allocation != 0 {
+		e.gpuBind(t)
 	}
 	e.last = &c
 	return t, nil
@@ -236,6 +252,9 @@ func (e *Estimator) Observe(o Observation) (Result, error) {
 	}
 	if o.Owner != nil && *o.Owner != 0 && !e.gpu(*o.Owner) {
 		return reject(fmt.Errorf("invalid owner evidence"))
+	}
+	if e.cfg.Label == mmp.NativeGPUPageLookups {
+		return e.observeGPU(o)
 	}
 	id := "obs:" + o.Cause.ID
 	fp := fingerprint(o)
@@ -317,6 +336,9 @@ func (e *Estimator) matches(t mmp.MonitorToken, o Observation) bool {
 func (e *Estimator) Sample(t mmp.MonitorToken, c mmp.Cause) (Result, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.cfg.Label == mmp.NativeGPUPageLookups {
+		return Result{}, fmt.Errorf("GPU page reports require shared drain")
+	}
 	e.stats.SampleInputs++
 	id := "sample:" + c.ID
 	fp := fingerprint(struct {
@@ -380,6 +402,10 @@ func (e *Estimator) Sample(t mmp.MonitorToken, c mmp.Cause) (Result, error) {
 // Drain emits explicit derived sample calls in generation order, not Go-map order.
 func (e *Estimator) Drain(c mmp.Cause) ([]Result, error) {
 	e.mu.Lock()
+	if e.cfg.Label == mmp.NativeGPUPageLookups {
+		defer e.mu.Unlock()
+		return e.drainGPU(c)
+	}
 	tokens := e.tokens()
 	e.mu.Unlock()
 	out := []Result{}
@@ -449,6 +475,16 @@ func (e *Estimator) Maintenance(c mmp.Cause, clearMonitors bool) error {
 				return err
 			}
 			e.drop(t)
+		}
+	}
+	if e.cfg.Label == mmp.NativeGPUPageLookups && e.cfg.ClearResidualOnAge {
+		for _, r := range e.gpuRegisters {
+			e.gpuStats.DroppedUnits += r.Total - r.Reported
+			r.Reported = r.Total
+			r.Ends = nil
+			for t := range r.Subs {
+				r.Subs[t] = r.Total
+			}
 		}
 	}
 	e.last = &c
@@ -543,5 +579,7 @@ func (e *Estimator) Reset(c mmp.Cause) error {
 	e.seen = map[string]seen{}
 	e.last = nil
 	e.stats = Stats{}
+	e.gpuStats = GPUStats{}
+	// Keep generation serial monotonic across workload boundaries.
 	return nil
 }

@@ -1,0 +1,542 @@
+[
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=3",
+      "-run",
+      "^TestP10N",
+      "./research/libra/estimator",
+      "./research/libra/pipeline",
+      "./research/libra/trace"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "GPU-page-register-race",
+    "wall_seconds": 4.298
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=3",
+      "-timeout=5m",
+      "-run",
+      "^TestP10M",
+      "./mem/cache/writearound",
+      "./mem/cache/writethrough"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "remote-cache-race-final",
+    "wall_seconds": 3.281
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "./timing/rdma",
+      "./timing/pagemigrationcontroller"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "memory-components-race",
+    "wall_seconds": 2.938
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "./mem/dram/..."
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "DRAM-race",
+    "wall_seconds": 6.94
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "./research/libra/mmp",
+      "./research/libra/estimator",
+      "./research/libra/ppc",
+      "./research/libra/pipeline",
+      "./research/libra/trace"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "algorithms-race",
+    "wall_seconds": 74.808
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-run",
+      "TestP10C",
+      "./driver",
+      "./driver/internal"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "cold-allocation-race",
+    "wall_seconds": 3.165
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-run",
+      "TestP10C|TestP10B|TestP9J|TestP9I|TestRepair",
+      "./mem/vm",
+      "./mem/vm/mmu",
+      "./mem/vm/tlb",
+      "./mem/cache/writethrough"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "vm-cache-repair-race",
+    "wall_seconds": 5.693
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-run",
+      "TestP10B",
+      "./timing/cu",
+      "./research/libra/trace"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "CU-retry-race",
+    "wall_seconds": 3.185
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "../results/libra/p08v/replay.go",
+      "../results/libra/p08v/replay_boundary_test.go"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "replay-boundary",
+    "wall_seconds": 0.51
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-tags=libra_page_scope_experimental",
+      "-count=1",
+      "-run",
+      "TestP9CRequire",
+      "./mem/vm/addresstranslator"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "AT-native-send-fence",
+    "wall_seconds": 0.583
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-run",
+      "^TestP10G|^TestP10F|^TestP9C",
+      "./mem/vm",
+      "./mem/vm/addresstranslator",
+      "./mem/vm/tlb",
+      "./mem/cache/writeback",
+      "./mem/cache/writearound",
+      "./mem/cache/writethrough",
+      "./sim"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "early-VM-cache-race",
+    "wall_seconds": 9.845
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-run",
+      "^TestP10J|^TestP10K",
+      "./mem/cache/writearound",
+      "./mem/cache/writeback",
+      "./mem/cache/writethrough",
+      "./mem/vm/addresstranslator",
+      "./mem/vm/tlb",
+      "./sim"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "selective-cache-parent-race",
+    "wall_seconds": 8.52
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-count=1",
+      "-timeout=15m",
+      "./..."
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "akita-all",
+    "wall_seconds": 13.485
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p10n/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/pilots/1-r9-tier1-selective",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/replay/r9-tier1-selective"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "replay-r9-tier1-selective",
+    "wall_seconds": 91.358
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p10n/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/pilots/1-r9-gpu-selective",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/replay/r9-gpu-selective"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "replay-r9-gpu-selective",
+    "wall_seconds": 99.173
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p10n/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/pilots/1-uncacheable-tier1-selective",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/replay/uncacheable-tier1-selective"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "replay-uncacheable-tier1-selective",
+    "wall_seconds": 98.795
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p10n/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/pilots/1-uncacheable-gpu-selective",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10n/replay/uncacheable-gpu-selective"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "replay-uncacheable-gpu-selective",
+    "wall_seconds": 106.999
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-count=1",
+      "-timeout=10m",
+      "-v",
+      "-run",
+      "^TestP10N",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "GPU-page-native",
+    "wall_seconds": 10.037
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-timeout=15m",
+      "-v",
+      "-run",
+      "^TestP10N",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "GPU-page-native-race",
+    "wall_seconds": 96.671
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-count=1",
+      "-timeout=10m",
+      "-v",
+      "-run",
+      "^TestP10M",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "remote-native-final",
+    "wall_seconds": 12.07
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-timeout=10m",
+      "-run",
+      "^TestP10M",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "remote-native-race-final",
+    "wall_seconds": 103.281
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-count=1",
+      "-timeout=15m",
+      "./..."
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "mgpusim-all",
+    "wall_seconds": 403.497
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-tags=libra_active_lifecycle_experimental",
+      "-count=1",
+      "-run",
+      "TestP8FRequireRetiredPhysicalReferences|TestP8FRequireRepeatedMigration",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "retire-repeat",
+    "wall_seconds": 2.167
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-tags=libra_active_lifecycle_experimental",
+      "-count=1",
+      "-run",
+      "TestP8FRequirePostControlRecovery",
+      "./research/libra"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 1,
+    "expected_exit": 1,
+    "name": "recovery-blocked",
+    "wall_seconds": 1.034
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-tags=libra_capacity_boundary_experimental",
+      "-count=1",
+      "-run",
+      "TestP8URequire",
+      "./samples/runner"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 1,
+    "expected_exit": 1,
+    "name": "routing-blocked",
+    "wall_seconds": 0.913
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "fir-2",
+    "wall_seconds": 0.91
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "fir-4",
+    "wall_seconds": 1.195
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8BNativeIdentityAndDuplicateGuards$|^TestP10D",
+      "./research/libra",
+      "./research/libra/active"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "P10D-active-race",
+    "wall_seconds": 44.092
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-run",
+      "^TestP10I|^TestP10HIndependentPairAdmission$",
+      "./samples/libra-performance",
+      "./driver"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "expected_exit": 0,
+    "name": "DMA-and-pair-race",
+    "wall_seconds": 58.669
+  }
+]

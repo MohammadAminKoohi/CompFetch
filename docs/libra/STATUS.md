@@ -1,6 +1,20 @@
 # LIBRA status
 
-## Current P10M
+## Current P10N
+
+**PASS — opt-in native GPU-page lookup/register/report and owner-evidence integration, with unchanged original algorithms. No net bank speedup.** P10M was verified and checkpointed as `3295ed48786ab1cb02bf50d8434bf293863cb1bc`; historical datasets and unrelated files remain preserved.
+
+- The new `-gpu-page-counters -counter-lookups` profile counts genuine registered-page local scalar/vector lookups across CUs, once per canonical logical root. Native birth/mapping/register/subscriber generations protect threshold4 fanout, residuals, replacement and ownership changes. It uses existing estimator/MMAT/PPC/VM authorities; remote, instruction, DMA/PMC and writeback traffic cannot create local observations. Tier1 remains available and default.
+- The GPU-resident initial-owner bridge remains explicit. Identical valid saturated values no longer exhaust its ledger. A failing-first cross-page test then exposed a missing owner publication when the observing CU had an unrelated unknown way. The corrected path publishes the real matching GPU-page subscriber report while leaving that observer way unknown. Real four-GPU lookup-before-completion, clean/dirty1→2→3→1 movement, checked releases, actual different-birth frame reuse and stale-PMC tests pass in global/early/selective modes.
+- Final executable `fbfa33517699563831ec9d11c4b179365f0e57ed2dc5699a4772a62534363944` has six correctness pilots and30 fresh matched measurements, all196,608 bank outputs and479,232 logical requests verified per run. Median ns, visibility/Tier1/GPU-page: R9 **85,703 /102,997 /85,807**; no-retention **249,321 /282,205 /249,479**. GPU-page overhead versus matching visibility is0.121%/0.063%, with no net prefetch speedup. The complete pre-owner-publication-correction cohort remains separate and is never mixed into these results.
+- Bank GPU-page profiles perform zero physical copies/releases: data accuracy N/A(0/0), timely data coverage0/640 pages and0/808,360 accesses. Unique candidate accuracy is190/1,540 (R9) and190/1,533 (no retention); new PTE accuracy150/772 and152/772. Both owner/requester histories commonly saturate255, so unchanged Equation2 declines movement. Poor one-way historical generalization remains; no predictor/cost tuning or future filtering occurs. Tier1 completes45/40 actual copies with45/40 releases in its separate five-run populations.
+- Original one-tap Tier1 controls retain62 copies/releases,28/28 useful timely speculative copies,43.75% coverage and512 RDMA. The new GPU-counter control legitimately selects64 copies/releases and30/30 useful timely speculative moves,46.875% coverage and0 RDMA. Two additional queued actions keep valid source evidence; original Tier1 correctly cancelled them after source-monitor invalidation. These are single correctness controls, kept separate from bank metrics and five-run performance claims.
+- Both complete suites pass (29 Akita/34 MGPUSim tested packages), as do29 final validation commands, focused races, eight original application controls and four complete audit/state replays. General post-control recovery and full-aperture routing retain expected BLOCKED failures. Untimed report/CPU processing, CPU-first-touch and the private-GMMU/L3/far-fault hierarchy remain P3 PARTIAL. Global/R9/Tier1/default DMA stay default; all new architecture/protocol options remain explicit.
+- Next scientific priority: one declared original-ISA working set that actually separates streams under the unchanged512 rule, after provenance/routing/action-bound preflight. Native initial-owner/fault/report service fidelity is a separate larger dependency. No input sweep, new migration redesign or next phase begins.
+
+[Integrated report](10N-fidelity-and-performance-corrections.md) · [Compact reproducibility and evidence](../../results/libra/p10n/README.md)
+
+## Historical P10M
 
 **PASS — opt-in requester remote-data no-retention profile and source-level counter/owner fidelity audit. No net LIBRA speedup.** P10L was reviewed and checkpointed as `1aece6a2c2babc8caa24da406345527e0a05b0a2`; its datasets and P10K evidence remain unchanged. R9 caching and global migration stay default; the new cache profile, early restart and page-selective migration are explicit options.
 

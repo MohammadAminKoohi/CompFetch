@@ -16,6 +16,7 @@ import (
 // Hit-only is retained by default; misses/merges require explicit selection.
 // The inspector is read-only on the serial simulator event thread.
 type LocalCounterConfig struct {
+	GPUPage bool // distinct GPU-page accepted-lookup architecture; Tier1 stays default
 	// IncludeMissesAndMerges opts into the separately labeled L1 lookup population.
 	// False preserves the original hit-only model.
 	IncludeMissesAndMerges bool
@@ -32,6 +33,7 @@ type LookupCounterStats struct {
 	NoMonitor, StaleMonitor, Failed, WrongSource uint64
 }
 type LocalCounterStats struct {
+	GPU                                                                                                                  *estimator.GPUState `json:"gpu_page_registers,omitempty"`
 	Lookup                                                                                                               *LookupCounterStats `json:",omitempty"`
 	Hits, Completed, Counted, Unmonitored, LocalReports, Remote, Unproven, Unmatched, Stale, Duplicate, Rebound, Retired uint64
 	Pending                                                                                                              int
@@ -50,6 +52,7 @@ type counterLease struct {
 // LocalCounter owns correlation/lease checks only. All counts and threshold
 // updates belong to the existing estimator and MMAT, never a parallel counter.
 type LocalCounter struct {
+	retries   map[string]string
 	c         *Connection
 	cfg       LocalCounterConfig
 	hits      map[string]counterHit
@@ -65,6 +68,12 @@ func NewLocalCounter(c *Connection, cfg LocalCounterConfig) (*LocalCounter, erro
 	label := mmp.Tier1LocalTLB
 	if cfg.IncludeMissesAndMerges {
 		label = mmp.Tier1LocalLookups
+	}
+	if cfg.GPUPage {
+		label = mmp.NativeGPUPageLookups
+		if !cfg.IncludeMissesAndMerges {
+			return nil, fmt.Errorf("GPU page requires native lookup events")
+		}
 	}
 	if c == nil || cfg.Inspect == nil || cfg.MaxRequests < 1 || cfg.MaxRequests > 1000000 || c.cfg.DemandProxy || !c.cfg.Enabled || !c.cfg.Monitoring || c.Estimator.EvidenceLabel() != label {
 		return nil, fmt.Errorf("invalid modeled local counter configuration")
@@ -92,6 +101,9 @@ func (x *LocalCounter) Process(r lt.Record) error {
 	}
 	if err := r.Validate(); err != nil {
 		return err
+	}
+	if x.cfg.GPUPage {
+		return x.processGPU(r)
 	}
 	all := r.Type == "visibility_fault" || r.Type == "migration_trigger"
 	sourceCheck := r.Path == "vector" && (r.Type == "demand_complete" || r.Type == "tlb_hit" || r.Type == "tlb_miss" || x.cfg.IncludeMissesAndMerges && r.Type == "tlb_merge")
@@ -293,6 +305,9 @@ func (x *LocalCounter) Snapshot() LocalCounterStats {
 		return LocalCounterStats{}
 	}
 	s := x.stats
+	if x.cfg.GPUPage {
+		s.GPU = x.c.Estimator.NativeGPUState()
+	}
 	if s.Lookup != nil {
 		v := *s.Lookup
 		s.Lookup = &v

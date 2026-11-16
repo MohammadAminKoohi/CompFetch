@@ -120,7 +120,7 @@ func (c *Connection) Observe(o estimator.Observation) (estimator.Result, error) 
 	if err != nil {
 		return r, err
 	}
-	if r.Status == "admitted" {
+	if r.Status == "admitted" && !c.Estimator.DeferredGPUReports() {
 		samples, e := c.Estimator.Drain(o.Cause)
 		if e != nil {
 			return r, e
