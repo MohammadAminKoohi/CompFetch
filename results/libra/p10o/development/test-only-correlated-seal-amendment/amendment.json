@@ -1,0 +1,16 @@
+{
+  "changed": [
+    "mgpusim/research/libra/repair_test.go"
+  ],
+  "binary_sha256": "d59d0ca068cb76c764835ff2bcc0833fa04e33ff499ce5a3a016bc2e00121e6e",
+  "rebuilt_binary_identical": true,
+  "reason": "TestP2RCorrelated wrongly assumed three1ns-separated raw Send calls must succeed. Fixture now retains exact original requests in native BufferedSender at the existing1GHz stimulus cadence; exact admission/response/data assertions retained and strengthened. Production executable unchanged.",
+  "pilots_reused_from_different_executable": false,
+  "test_source_hashes": {
+    "mgpusim/research/libra/repair_test.go": {
+      "before": "b634bd716ee6a14cbfd63facfaf5f656dec3481facf0799ebb65c7f4ed00039d",
+      "after": "2f48bff7cc4dd036844e6c55bf6dbf954be48d9c262e539f38a56005fa3d4e81"
+    }
+  },
+  "production_executable_sha256_unchanged": "d59d0ca068cb76c764835ff2bcc0833fa04e33ff499ce5a3a016bc2e00121e6e"
+}

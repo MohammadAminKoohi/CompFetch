@@ -1,0 +1,16 @@
+=== RUN   TestP10ONativePreparedKernelDuringMigration
+=== RUN   TestP10ONativePreparedKernelDuringMigration/global
+    selective_launch_test.go:200: original ISA mode=global admittedDuringEpoch=false stage=committed logical=2496 startedBeforeFinish=0 completionsStrictlyDuringCopy=0 copy4096 sourceReleased CPU1024correct
+=== RUN   TestP10ONativePreparedKernelDuringMigration/early
+    selective_launch_test.go:200: original ISA mode=early admittedDuringEpoch=false stage=committed logical=2496 startedBeforeFinish=0 completionsStrictlyDuringCopy=0 copy4096 sourceReleased CPU1024correct
+=== RUN   TestP10ONativePreparedKernelDuringMigration/selective
+    selective_launch_test.go:200: original ISA mode=selective admittedDuringEpoch=true stage=reserved logical=2496 startedBeforeFinish=443 completionsStrictlyDuringCopy=147 copy4096 sourceReleased CPU1024correct
+=== RUN   TestP10ONativePreparedKernelDuringMigration/selective-A
+    selective_launch_test.go:200: original ISA mode=selective-A admittedDuringEpoch=true stage=reserved logical=2496 startedBeforeFinish=256 completionsStrictlyDuringCopy=16 copy4096 sourceReleased CPU1024correct
+--- PASS: TestP10ONativePreparedKernelDuringMigration (2.95s)
+    --- PASS: TestP10ONativePreparedKernelDuringMigration/global (0.86s)
+    --- PASS: TestP10ONativePreparedKernelDuringMigration/early (0.75s)
+    --- PASS: TestP10ONativePreparedKernelDuringMigration/selective (0.67s)
+    --- PASS: TestP10ONativePreparedKernelDuringMigration/selective-A (0.67s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/samples/libra-performance	3.008s

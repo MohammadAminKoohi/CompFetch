@@ -1,0 +1,7 @@
+--- FAIL: TestP10OEndpointAdmissionWake (0.00s)
+    p10o_admission_test.go:44: admission free but blocked producer receives no wakeup until unrelated flits drain: pending=16
+--- FAIL: TestP10OEndpointNativeControlWithQueuedData (0.00s)
+    p10o_admission_test.go:134: control slept until unrelated physical queue drained: control=1.9e-08 last_data_flit=1.8e-08 chunks=17
+FAIL
+FAIL	github.com/sarchlab/akita/v3/noc/networking/switching	0.004s
+FAIL

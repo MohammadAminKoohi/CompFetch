@@ -268,17 +268,52 @@ func (d *Driver) processReturnReq(now sim.VTimeInSec) bool {
 
 func (d *Driver) processNewCommand(now sim.VTimeInSec) bool {
 	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq {
-		return false
+		// Selective migration already fences every ordinary physical producer
+		// for A. A prepared kernel introduces no allocation, DMA or cache reset;
+		// its accesses use those same AT/TLB fences as running kernels. Global
+		// and early-restart epochs retain their existing admission boundary.
+		if !d.MigrationEpochs.PageSelectiveEnabled() || d.epochState == nil {
+			return false
+		}
+		a := d.MigrationEpochs.Active()
+		if a == nil || a.Token != d.epochState.token || d.MigrationError != nil || a.Failure != "" || a.Stage == "failed" || a.Stage == "aborted" {
+			return false
+		}
 	}
 	madeProgress := false
 
 	d.contextMutex.Lock()
+	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq && d.runningMemoryCopyLocked() {
+		d.contextMutex.Unlock()
+		return false
+	}
 	for _, ctx := range d.contexts {
 		madeProgress = d.processNewCommandFromContext(now, ctx) || madeProgress
 	}
 	d.contextMutex.Unlock()
 
 	return madeProgress
+}
+
+// Caller holds contextMutex and no context queueMutex. An ordinary copy keeps
+// its queue running through all native data/flush ACKs, including backpressure.
+// This inspection reuses that authority; it creates no coherence certificate.
+func (d *Driver) runningMemoryCopyLocked() bool {
+	for _, ctx := range d.contexts {
+		ctx.queueMutex.Lock()
+		for _, q := range ctx.queues {
+			if !q.IsRunning {
+				continue
+			}
+			switch q.Peek().(type) {
+			case *MemCopyH2DCommand, *MemCopyD2HCommand:
+				ctx.queueMutex.Unlock()
+				return true
+			}
+		}
+		ctx.queueMutex.Unlock()
+	}
+	return false
 }
 
 func (d *Driver) processNewCommandFromContext(
@@ -308,6 +343,16 @@ func (d *Driver) processNewCommandFromCmdQueue(
 
 	if q.IsRunning {
 		return false
+	}
+	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq {
+		// Queue order proves preparation has completed. In particular, never
+		// admit a new ordinary DMA/global flush during selective isolation.
+		if !d.MigrationEpochs.PageSelectiveEnabled() {
+			return false
+		}
+		if _, prepared := q.Peek().(*LaunchKernelCommand); !prepared {
+			return false
+		}
 	}
 
 	return d.processOneCommand(now, q)

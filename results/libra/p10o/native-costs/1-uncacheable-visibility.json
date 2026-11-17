@@ -1,0 +1,56 @@
+{
+  "boundary_caveat": "Driver launch-send to kernel-response-retrieve intervals include dispatch, memory, control and waiting; not CU busy utilization.",
+  "case": "1-uncacheable-visibility",
+  "complete_ns": 935627,
+  "disjoint_driver_boundary_partition_ns": {
+    "after_last_kernel": 137795,
+    "gaps_between_kernel_commands": 3.0,
+    "initialization": 43339,
+    "kernel_command_union": 754490.0
+  },
+  "post_kernel_disjoint_partition": {
+    "after_kernel_before_output_control_ns": 3,
+    "caveat": "Disjoint elapsed boundaries. Output-control interval includes required flushes and DMA; native service intervals below are not added to elapsed time.",
+    "first_output_control": {
+      "AccessingGPUs": null,
+      "Direction": "send",
+      "Dst": "GPU[1].CommandProcessor.ToDriver",
+      "Epoch": null,
+      "GPU": 1,
+      "ID": "153958604",
+      "PID": null,
+      "PageBytes": null,
+      "Port": "Driver.ToGPUs",
+      "ReadPA": null,
+      "RespondTo": null,
+      "Scope": "driver_gpu",
+      "Src": "Driver.ToGPUs",
+      "Type": "*protocol.FlushReq",
+      "VAddrs": null,
+      "WritePA": null,
+      "record_id": 2193,
+      "schema_version": 1,
+      "sim_time_s": 0.000797835
+    },
+    "last_kernel_response_ns": 797832,
+    "output_control_to_end_ns": 137792
+  },
+  "timed_memory_service": {
+    "DRAM": {
+      "completed": 180464,
+      "largest_single_port_outstanding": 51,
+      "max_service_ns": 1124,
+      "mean_service_ns": 269.30418255164466,
+      "ports": 64,
+      "summed_mean_outstanding": 51.94346678751255
+    },
+    "RDMA": {
+      "completed": 647048,
+      "largest_single_port_outstanding": 1024,
+      "max_service_ns": 9377,
+      "mean_service_ns": 4196.409294210012,
+      "ports": 4,
+      "summed_mean_outstanding": 2902.0947888421347
+    }
+  }
+}

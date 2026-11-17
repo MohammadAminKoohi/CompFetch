@@ -46,6 +46,15 @@ type operation struct {
 	request        *vm.PageActionReq
 	requesterProof *mmp.MonitorEvidence
 }
+
+// observedOrigin retains exactly the original source fields used at admission.
+// The immutable full prediction/handoff and event records remain separately
+// recorded; no source identity is evicted to fit the host budget.
+type observedOrigin struct {
+	PID     uint32
+	GPU, CU int
+}
+
 type Executor struct {
 	*sim.TickingComponent
 	p             *runner.Platform
@@ -54,7 +63,7 @@ type Executor struct {
 	port, service sim.Port
 	queue         []*operation
 	current       *operation
-	seen          map[string]lt.Record
+	seen          map[string]observedOrigin
 	decisions     map[string]bool
 	waiting       map[waitingKey]deferredOrigin
 	last          lt.Record
@@ -72,7 +81,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || (len(p.GPUs) != 2 && len(p.GPUs) != 4) || p.MigrationEpochs == nil || p.MigrationEpochs.GPUCount() != len(p.GPUs) || cfg.MaxActions < 1 || cfg.MaxActions > vm.MaxPageActionHistory || cfg.MaxObservations < 1 || cfg.MaxObservations > 2000000 {
+	if p == nil || c == nil || cfg.Audit == nil || cfg.PID == 0 || (len(p.GPUs) != 2 && len(p.GPUs) != 4) || p.MigrationEpochs == nil || p.MigrationEpochs.GPUCount() != len(p.GPUs) || cfg.MaxActions < 1 || cfg.MaxActions > vm.MaxPageActionHistory || cfg.MaxObservations < 1 || cfg.MaxObservations > 8000000 {
 		return nil, fmt.Errorf("invalid bounded active configuration")
 	}
 	if _, ok := p.Engine.(*sim.SerialEngine); !ok {
@@ -87,7 +96,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	if e := m.EnablePageActions(cfg.PID, cfg.MaxActions); e != nil {
 		return nil, e
 	}
-	x := &Executor{p: p, c: c, cfg: cfg, service: m.GetPortByName("PageActions"), seen: map[string]lt.Record{}, decisions: map[string]bool{}, waiting: map[waitingKey]deferredOrigin{}, enc: json.NewEncoder(cfg.Audit)}
+	x := &Executor{p: p, c: c, cfg: cfg, service: m.GetPortByName("PageActions"), seen: map[string]observedOrigin{}, decisions: map[string]bool{}, waiting: map[waitingKey]deferredOrigin{}, enc: json.NewEncoder(cfg.Audit)}
 	x.TickingComponent = sim.NewTickingComponent("LIBRA.Active", p.Engine, sim.GHz, x)
 	x.port = sim.NewLimitNumMsgPort(x, 16, "LIBRA.Active.Control")
 	x.AddPort("Control", x.port)
@@ -158,7 +167,7 @@ func (x *Executor) Observe(r lt.Record) error {
 	if _, ok := x.seen[r.RequestID]; !ok && len(x.seen) >= x.cfg.MaxObservations {
 		return fmt.Errorf("active origin ledger full")
 	}
-	x.seen[r.RequestID] = r
+	x.seen[r.RequestID] = observedOrigin{PID: r.PID, GPU: r.GPU, CU: r.CU}
 	x.last = r
 	return nil
 }

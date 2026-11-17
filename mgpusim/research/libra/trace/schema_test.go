@@ -70,7 +70,7 @@ func TestCollectorBounds(t *testing.T) {
 	for _, limit := range []uint64{1, 2} {
 		var out bytes.Buffer
 		c := &Collector{cfg: Config{MaxRecords: limit, MaxLinks: 2}, enc: json.NewEncoder(&out), links: map[string]node{}, stats: Summary{Observed: map[string]uint64{}, RecordedCounts: map[string]uint64{}}, engine: sim.NewSerialEngine()}
-		n := node{origin: origin{gpu: 1, cu: 0, name: "GPU[1].SA[0].CU[0]", path: "vector", id: "r", pid: 1, va: 4096}, request: "r", va: 4096}
+		n := node{origin: &origin{gpu: 1, cu: 0, name: "GPU[1].SA[0].CU[0]", path: "vector", id: "r", pid: 1, va: 4096}, request: "r", va: 4096}
 		for i := 0; i < 3; i++ {
 			n.request = fmt.Sprintf("r%d", i)
 			n.origin.id = n.request
@@ -104,7 +104,7 @@ type brokenWriter struct{}
 func (brokenWriter) Write([]byte) (int, error) { return 0, fmt.Errorf("test disk failure") }
 func TestCollectorWriterFailure(t *testing.T) {
 	c := &Collector{cfg: Config{MaxRecords: 4, MaxLinks: 4}, enc: json.NewEncoder(brokenWriter{}), engine: sim.NewSerialEngine(), stats: Summary{Observed: map[string]uint64{}, RecordedCounts: map[string]uint64{}}}
-	n := node{origin: origin{gpu: 1, cu: 0, name: "GPU[1].SA[0].CU[0]", path: "vector", id: "r", pid: 1}, request: "r"}
+	n := node{origin: &origin{gpu: 1, cu: 0, name: "GPU[1].SA[0].CU[0]", path: "vector", id: "r", pid: 1}, request: "r"}
 	c.emit(n, "demand_access", "coalesced_cu_request", nil, nil, nil, nil, nil, "GPU[1].SA[0].CU[0].ToVectorMem")
 	summary, e := c.Finish()
 	if e == nil || !strings.Contains(e.Error(), "test disk failure") || summary.Complete || !summary.Truncated {

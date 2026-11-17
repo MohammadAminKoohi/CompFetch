@@ -1,6 +1,21 @@
 # LIBRA status
 
-## Current P10N
+## Current P10O
+
+**PASS — larger original-ISA bank, actual multiway learning, permanent native progress repairs and15 fresh matched measurements. No net LIBRA speedup.** P10N was verified and checkpointed as `ec3f1bfc06df747574e40efdcebb7e7a963540b9`; historical datasets and unrelated files remain preserved.
+
+- The single declared65,536-value16-tap bank executes12 useful kernels,256 workgroups/kernel,all64 CUs/GPU,786,432 independently checked outputs and1,916,928 exactly-once logical requests/run. Native footprint is1,084 pages (1,110,016 bytes/GPU), with correct PA/owner/birth/version. The524,288 hypothesis is not run because of retained-provenance RAM and the8,252-page cold-registration requirement.
+- Lossless observer packing/budgets preserve every ancestry edge and independent replay. Prepared-kernel admission now works during healthy page-selective epochs while DMA/global/early contracts remain. Native endpoints now notify at free message admission and trace each new flit once. Failing-first/native race tests prove both progress corrections; original MMP/MMAT/estimator/PPC, hardware constants and defaults are unchanged.
+- Final executable `d59d0ca068cb76c764835ff2bcc0833fa04e33ff499ce5a3a016bc2e00121e6e` has three full correctness pilots and15 fresh sequential measurements under matched no-retention hardware. Median ns: visibility **935,671**, Tier1 **1,056,785**, GPU-page **987,021**. Tier1 is12.94% slower than visibility; GPU-page is5.49% slower. No historical timing is mixed into this cohort.
+- The same-executable16,384 GPU-page control learns400 events in way0 and scores38/300 unique candidates. The larger pilot learns1,583 events in ways0/1 and scores315/784. Five-run unique accuracy is1,614/3,942 (Tier1) and1,628/3,968 (GPU-page); eventual data accuracy30/162 and40/129; new PTE accuracy9/824 and11/894. Timely coverage remains0/2,560 pages and0/3,235,240 accesses in both modes. Unused prefetches remain in denominators; conventional recall is undefined.
+- Tier1/GPU-page complete368/268 actual4KiB copies and matching source releases, totaling1,507,328/1,097,728 bytes. RDMA requests are3,177,723/3,176,788 versus visibility3,235,240. All400/412 unsupported-migration rejections are stationary allocations;41/33 other rejections are stale monitor evidence. All pending/waiting populations settle. No repeated move or actual migration-frame reuse is observed in this workload; native clean/dirty different-birth reuse and repeated movement tests pass separately.
+- The source-proven endpoint wake gap collapses in representative epochs, but most large-bank histories still mix streams and selected copies start after first demand. Disjoint pilot post-kernel native tails are119,959/62,807ns; their queued late data actions dominate the remaining incremental elapsed time. Real unaffected CU completions occur during physical copying, with zero global pause. No queued work is discarded to improve timing.
+- Both full suites (29 Akita/34 MGPUSim packages),29 final validation commands, focused races, two exact seven-check full-state replays and five original application controls pass. A legacy correlation fixture now retains backpressured requests while strengthening exact-admission/response assertions; test-only builds are byte-identical. One-tap Tier1 remains62 copies/releases and28/28 useful timely speculative moves; GPU-page remains64/64 and30/30. These controls are separate from bank results.
+- Global/R9/Tier1/default DMA stay default. General recovery/full-aperture routing retain their exact BLOCKED classifications; Phase3 remains PARTIAL. Next scientific priority is bounded exact provenance/cold-registration support for one paper-oriented working-set hypothesis, followed by actual learning/timeliness validation. No algorithm tuning, new hardware or next phase begins.
+
+[Integrated report](10O-large-working-set-evaluation.md) · [Reviewed evidence and reproduction](../../results/libra/p10o/README.md)
+
+## Historical P10N
 
 **PASS — opt-in native GPU-page lookup/register/report and owner-evidence integration, with unchanged original algorithms. No net bank speedup.** P10M was verified and checkpointed as `3295ed48786ab1cb02bf50d8434bf293863cb1bc`; historical datasets and unrelated files remain preserved.
 

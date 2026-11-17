@@ -248,19 +248,31 @@ func Read(reader io.Reader, visit func(Record) error) error {
 
 // Validator is the same bounded causal validator used by Read, exposed for live
 // serial observation. It is fail-stop: discard it after any error.
+// rootIdentity contains every field compared against later descendants. Full
+// original records remain in the capture; retaining their unused payload here
+// duplicates provenance without adding a validation invariant.
+type rootIdentity struct {
+	GPU, CU int
+	PID     uint32
+	VPN     uint64
+	Path    string
+	Write   bool
+}
+
 type Validator struct {
-	completed            map[string]bool
-	epochs               map[uint64]Record
-	lastEpoch            uint64
-	visibility           map[string]Record
-	previousID           uint64
-	previousTime         float64
-	active, roots, walks map[string]Record
-	downstream           map[string]bool
+	completed     map[string]bool
+	epochs        map[uint64]Record
+	lastEpoch     uint64
+	visibility    map[string]Record
+	previousID    uint64
+	previousTime  float64
+	active, walks map[string]Record
+	roots         map[string]rootIdentity
+	downstream    map[string]bool
 }
 
 func NewValidator() *Validator {
-	return &Validator{completed: map[string]bool{}, visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]Record{}, walks: map[string]Record{}, downstream: map[string]bool{}}
+	return &Validator{completed: map[string]bool{}, visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]rootIdentity{}, walks: map[string]Record{}, downstream: map[string]bool{}}
 }
 func (v *Validator) Finish() error {
 	if len(v.epochs) > 0 {
@@ -291,14 +303,14 @@ func (v *Validator) Process(r Record) error {
 		if _, exists := v.roots[r.RootID]; exists {
 			return fmt.Errorf("duplicate demand request")
 		}
-		if len(v.roots) >= 1000000 {
+		if len(v.roots) >= 4000000 {
 			return fmt.Errorf("parser root bound exceeded")
 		}
-		v.roots[r.RootID] = r
+		v.roots[r.RootID] = rootIdentity{GPU: r.GPU, CU: r.CU, PID: r.PID, VPN: r.VPN, Path: r.Path, Write: *r.Write}
 	} else {
 		root, ok := v.roots[r.RootID]
 		policyPage := r.Type == "migration_epoch" && r.Migration != nil && r.Migration.ActionID != "" && r.Class == "policy_single_migration_epoch"
-		if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN && !policyPage || *root.Write != *r.Write {
+		if !ok || root.GPU != r.GPU || root.CU != r.CU || root.PID != r.PID || root.Path != r.Path || root.VPN != r.VPN && !policyPage || root.Write != *r.Write {
 			return fmt.Errorf("missing or inconsistent originating request")
 		}
 	}
@@ -310,7 +322,7 @@ func (v *Validator) Process(r Record) error {
 		v.completed[r.RootID] = true
 	}
 	if r.Type == "tlb_miss" {
-		if len(v.downstream) >= 1000000 {
+		if len(v.downstream) >= 4000000 {
 			return fmt.Errorf("parser transaction bound exceeded")
 		}
 		v.downstream[*r.RelatedID] = true

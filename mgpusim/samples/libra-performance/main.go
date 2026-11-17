@@ -261,7 +261,7 @@ func wireBytes(n int) uint64 {
 	return uint64((n + 63) / 64 * 64)
 }
 func main() {
-	bankBranches := flag.Int("fir-bank", 0, "P10J four useful frontend FIR signals;1 peer cascade or2 distinct peer analysis filters; fixed16384")
+	bankBranches := flag.Int("fir-bank", 0, "P10J four useful frontend FIR signals;1 peer cascade or2 distinct peer analysis filters; 16384 or explicit P10O65536")
 	dmaOrdering := flag.Bool("dma-ordering", false, "P10I cold opt-in: producer retirement, real flush ACK join and generation-bound empty-cache certificate")
 	cascade := flag.Bool("fir-cascade", false, "P10I original16-tap FIR two-stage cascade on independent1->2 and3->4 GPU pairs")
 	numGPUs := flag.Int("num-gpus", 2, "2 original profile or4 verified application/shared profiles; no8-GPU activation")
@@ -309,7 +309,7 @@ func main() {
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && *quota == 0), "four-GPU profiles require full capacity and dependency-preserving admission")
 	require(*bankBranches >= 0 && *bankBranches <= 2, "invalid bank branch count")
-	require(*bankBranches == 0 || *numGPUs == 4 && !*dmaOrdering && !*cascade && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && *size == 16384 && *maintenanceNS == 0, "invalid fixed P10J bank profile")
+	require(*bankBranches == 0 || *numGPUs == 4 && !*dmaOrdering && !*cascade && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 65536 && *bankBranches == 2) && *maintenanceNS == 0, "invalid declared FIR bank profile")
 	require(!*cascade || *numGPUs == 4 && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 32768), "invalid fixed FIR cascade")
 	require(!*pairSubmit || *numGPUs == 4 && *shared && !*coordination && !*stageSubmit, "pair rounds require the four-GPU independent-pair profile")
 	require(!*distributedTranspose || *numGPUs == 4 && *transposeWidth != 0 && *unified && *epochVisibility, "distributed-unified requires four-GPU unified epoch-aware Transpose")
@@ -323,6 +323,10 @@ func main() {
 	counterLimit := 200000
 	if *numGPUs == 4 {
 		counterLimit = 800000
+	}
+	largeBank := *bankBranches == 2 && *size == 65536
+	if largeBank {
+		counterLimit *= 4 // host recording only; four times useful work
 	}
 	require(!*stageSubmit || *shared, "stage submission is only the separately labeled shared-kernel control")
 	if *convWidth != 0 {
@@ -569,6 +573,9 @@ func main() {
 			ec.Label = mmp.NativeGPUPageLookups
 		}
 		pc := ppc.DefaultConfig()
+		if largeBank {
+			pc = bankPPCRecordingConfig(*size)
+		}
 		pc.GPUs = gpuIDs
 		pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: *remote, Unit: "ns"}, Migration: ppc.Duration{Value: *migration, Unit: "ns"}, Evidence: "p08p_separate_calibration; sensitivity_parameters_not_paper"}
 		pol = output(*out, "pipeline")
@@ -597,6 +604,9 @@ func main() {
 			// policy capacity changes. Use the same bound in both bank profiles.
 			if *bankBranches > 0 && *numGPUs == 4 {
 				maxOrigins = 2000000
+				if largeBank {
+					maxOrigins *= 4
+				}
 			}
 			actionLimit := 128 * (*numGPUs / 2)
 			if *bankBranches > 0 || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
@@ -617,6 +627,9 @@ func main() {
 		cfg.MaxRecords = 100000
 		if countMode || *streaming {
 			cfg.MaxRecords = uint64(1000000 * (*numGPUs / 2))
+		}
+		if largeBank {
+			cfg.MaxRecords *= 4
 		}
 		if *mode == "prediction-disabled" {
 			cfg.TriggerMode = traceadapter.NoTriggers
@@ -679,11 +692,17 @@ func main() {
 		if countMode || *streaming || *numGPUs == 4 {
 			maxRecords = uint64(1000000 * (*numGPUs / 2))
 		}
+		if largeBank {
+			maxRecords *= 4
+		}
 		liveValidator := lt.NewValidator()
 		maxLinks := uint64(3000000)
 		if *numGPUs == 4 {
 			maxLinks = 6000000
 		} // finite ancestry budget for the declared64-page/two-pair input.
+		if largeBank {
+			maxLinks *= 4
+		}
 		collector, e = lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: countMode, PolicyEpochs: *epochVisibility, MaxRecords: maxRecords, MaxLinks: maxLinks, Writer: writer, OnRecord: func(r lt.Record) error {
 			if err := liveValidator.Process(r); err != nil {
 				return err
@@ -1109,6 +1128,11 @@ func main() {
 			require(false, fmt.Sprintf("incomplete P3 capture: %+v", summary))
 		}
 		require(summary.RecordedCounts["demand_access"] == uint64(completed), "CU/P3 demand count mismatch")
+		// Native output and every CU attempt have already been checked. No more
+		// GPU work is admitted below. Release read-only ancestry before building
+		// the independent strict offline parser's identity ledger.
+		require(len(unfinished) == 0, "cannot close recording with unfinished CU work")
+		must(collector.Close())
 		if *capture {
 			tr.close()
 			f, e := os.Open(filepath.Join(*out, "trace.jsonl.gz"))

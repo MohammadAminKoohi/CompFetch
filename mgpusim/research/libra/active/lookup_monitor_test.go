@@ -91,7 +91,7 @@ func TestP8VExecutorRechecksBothNativeCounterLabels(t *testing.T) {
 				page, binding, _ := d.InspectBinding(ctx.ProcessID(), uint64(candidate))
 				check(c.RecordNativePage(page, binding, cause()))
 				v := cause()
-				x.seen[v.ID] = lt.Record{PID: uint32(ctx.ProcessID()), GPU: 2, CU: 0}
+				x.seen[v.ID] = observedOrigin{PID: uint32(ctx.ProcessID()), GPU: 2, CU: 0}
 				x.last = lt.Record{EventID: v.Sequence}
 				h, err := c.Trigger(mmp.FaultTrigger{Kind: mmp.Synthetic, Event: mmp.Event{Source: requester, Sequence: v.Sequence, RequestID: v.ID, VPN: uint64(triggerPage) / 4096}}, "")
 				check(err)

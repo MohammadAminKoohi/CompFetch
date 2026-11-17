@@ -1,0 +1,154 @@
+{
+  "uncacheable-gpu-selective": {
+    "actual_frame_reuse": [],
+    "eligibility": {
+      "stationary_non_unified": 412
+    },
+    "per_GPU_physical_and_logical_traffic": {
+      "1": {
+        "copy_payload_bytes_sent": 249856,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 8192,
+        "pmc_wire_bytes": 774144,
+        "rdma_packets": 1595702,
+        "rdma_wire_bytes": 153909760,
+        "remote_payload_bytes": 50340096,
+        "remote_requests": 786564
+      },
+      "2": {
+        "copy_payload_bytes_sent": 249856,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 8192,
+        "pmc_wire_bytes": 774144,
+        "rdma_packets": 1570908,
+        "rdma_wire_bytes": 150084864,
+        "remote_payload_bytes": 50991360,
+        "remote_requests": 796740
+      },
+      "3": {
+        "copy_payload_bytes_sent": 299008,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 8960,
+        "pmc_wire_bytes": 872448,
+        "rdma_packets": 1616252,
+        "rdma_wire_bytes": 156030464,
+        "remote_payload_bytes": 50849792,
+        "remote_requests": 794528
+      },
+      "4": {
+        "copy_payload_bytes_sent": 299008,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 8960,
+        "pmc_wire_bytes": 872448,
+        "rdma_packets": 1570714,
+        "rdma_wire_bytes": 149918208,
+        "remote_payload_bytes": 51133184,
+        "remote_requests": 798956
+      }
+    },
+    "rejected_native_actions": {
+      "stale_local_counter_monitor": 33,
+      "unsupported_or_conflicting_migration": 412
+    }
+  },
+  "uncacheable-tier1-selective": {
+    "actual_frame_reuse": [],
+    "eligibility": {
+      "stationary_non_unified": 400
+    },
+    "per_GPU_physical_and_logical_traffic": {
+      "1": {
+        "copy_payload_bytes_sent": 446464,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 12288,
+        "pmc_wire_bytes": 1232896,
+        "rdma_packets": 1597298,
+        "rdma_wire_bytes": 154101888,
+        "remote_payload_bytes": 50352256,
+        "remote_requests": 786754
+      },
+      "2": {
+        "copy_payload_bytes_sent": 323584,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 12288,
+        "pmc_wire_bytes": 1110016,
+        "rdma_packets": 1566620,
+        "rdma_wire_bytes": 149634240,
+        "remote_payload_bytes": 50893120,
+        "remote_requests": 795205
+      },
+      "3": {
+        "copy_payload_bytes_sent": 360448,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 11264,
+        "pmc_wire_bytes": 1081344,
+        "rdma_packets": 1619399,
+        "rdma_wire_bytes": 156229888,
+        "remote_payload_bytes": 51053184,
+        "remote_requests": 797706
+      },
+      "4": {
+        "copy_payload_bytes_sent": 376832,
+        "logical_instruction_bytes": 52101120,
+        "logical_instruction_requests": 814080,
+        "logical_scalar_bytes": 1720320,
+        "logical_scalar_requests": 307200,
+        "logical_vector_bytes": 81592320,
+        "logical_vector_requests": 1274880,
+        "logical_write_requests": 61440,
+        "pmc_packets": 11264,
+        "pmc_wire_bytes": 1097728,
+        "rdma_packets": 1572129,
+        "rdma_wire_bytes": 150156800,
+        "remote_payload_bytes": 51075712,
+        "remote_requests": 798058
+      }
+    },
+    "rejected_native_actions": {
+      "stale_local_counter_monitor": 41,
+      "unsupported_or_conflicting_migration": 400
+    }
+  }
+}

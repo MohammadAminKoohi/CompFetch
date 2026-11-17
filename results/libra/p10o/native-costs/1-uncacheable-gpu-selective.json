@@ -1,0 +1,3445 @@
+{
+  "actual_migration_destination_frame_reuse": {
+    "count": 0,
+    "different_logical_births": 0,
+    "events": [],
+    "scope": "Actual migration reservations matching an earlier checked source release; controlled allocation-reuse tests remain separate."
+  },
+  "boundary_caveat": "Driver launch-send to kernel-response-retrieve intervals include dispatch, memory, control and waiting; not CU busy utilization.",
+  "case": "1-uncacheable-gpu-selective",
+  "complete_ns": 987997,
+  "disjoint_driver_boundary_partition_ns": {
+    "after_last_kernel": 190767,
+    "gaps_between_kernel_commands": 3.0,
+    "initialization": 43339,
+    "kernel_command_union": 753888.0
+  },
+  "first_epoch": {
+    "interpretation": "Gap is after actual cache/TLB child ACKs. Trace does not resolve CP sender/NIC/network/driver arbitration separately; no claim that it is dirty-cache work or pure application stall.",
+    "per_GPU_child_to_driver": [
+      {
+        "GPU": 1,
+        "after_last_child_to_driver_ns": 1714,
+        "aggregate_driver_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "Driver.ToGPUs",
+          "Epoch": {
+            "Allocation": 464,
+            "DestinationGPU": 3,
+            "Epoch": 1,
+            "Mapping": 1,
+            "PID": 1,
+            "PageBytes": 4096,
+            "RequestID": "26926843",
+            "SourceGPU": 4,
+            "SourcePA": 17180196864,
+            "VAddr": 1900544
+          },
+          "GPU": 1,
+          "ID": "28786495",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "Driver.ToGPUs",
+          "ReadPA": null,
+          "RespondTo": "28688367",
+          "Scope": "driver_gpu",
+          "Src": "GPU[1].CommandProcessor.ToDriver",
+          "Type": "*protocol.ShootDownCompleteRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "page_selective": true,
+          "record_id": 3876,
+          "schema_version": 1,
+          "sim_time_s": 7.2505e-05
+        },
+        "child_ACKs": 209,
+        "last_child_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "GPU[1].CommandProcessor.ToCaches",
+          "Epoch": null,
+          "GPU": 1,
+          "ID": "28759490",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "GPU[1].CommandProcessor.ToCaches",
+          "ReadPA": null,
+          "RespondTo": "28758169",
+          "Scope": "cp_cache",
+          "Src": "GPU[1].L2[15].ControlPort",
+          "Type": "*cache.FlushRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "record_id": 3851,
+          "schema_version": 1,
+          "sim_time_s": 7.0791e-05
+        }
+      },
+      {
+        "GPU": 2,
+        "after_last_child_to_driver_ns": 1616,
+        "aggregate_driver_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "Driver.ToGPUs",
+          "Epoch": {
+            "Allocation": 464,
+            "DestinationGPU": 3,
+            "Epoch": 1,
+            "Mapping": 1,
+            "PID": 1,
+            "PageBytes": 4096,
+            "RequestID": "26926843",
+            "SourceGPU": 4,
+            "SourcePA": 17180196864,
+            "VAddr": 1900544
+          },
+          "GPU": 2,
+          "ID": "28787016",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "Driver.ToGPUs",
+          "ReadPA": null,
+          "RespondTo": "28688368",
+          "Scope": "driver_gpu",
+          "Src": "GPU[2].CommandProcessor.ToDriver",
+          "Type": "*protocol.ShootDownCompleteRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "page_selective": true,
+          "record_id": 3875,
+          "schema_version": 1,
+          "sim_time_s": 7.2409e-05
+        },
+        "child_ACKs": 209,
+        "last_child_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "GPU[2].CommandProcessor.ToCaches",
+          "Epoch": null,
+          "GPU": 2,
+          "ID": "28760711",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "GPU[2].CommandProcessor.ToCaches",
+          "ReadPA": null,
+          "RespondTo": "28758669",
+          "Scope": "cp_cache",
+          "Src": "GPU[2].L2[15].ControlPort",
+          "Type": "*cache.FlushRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "record_id": 3857,
+          "schema_version": 1,
+          "sim_time_s": 7.0793e-05
+        }
+      },
+      {
+        "GPU": 3,
+        "after_last_child_to_driver_ns": 1561,
+        "aggregate_driver_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "Driver.ToGPUs",
+          "Epoch": {
+            "Allocation": 464,
+            "DestinationGPU": 3,
+            "Epoch": 1,
+            "Mapping": 1,
+            "PID": 1,
+            "PageBytes": 4096,
+            "RequestID": "26926843",
+            "SourceGPU": 4,
+            "SourcePA": 17180196864,
+            "VAddr": 1900544
+          },
+          "GPU": 3,
+          "ID": "28787151",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "Driver.ToGPUs",
+          "ReadPA": null,
+          "RespondTo": "28688369",
+          "Scope": "driver_gpu",
+          "Src": "GPU[3].CommandProcessor.ToDriver",
+          "Type": "*protocol.ShootDownCompleteRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "page_selective": true,
+          "record_id": 3874,
+          "schema_version": 1,
+          "sim_time_s": 7.2355e-05
+        },
+        "child_ACKs": 209,
+        "last_child_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "GPU[3].CommandProcessor.ToCaches",
+          "Epoch": null,
+          "GPU": 3,
+          "ID": "28761166",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "GPU[3].CommandProcessor.ToCaches",
+          "ReadPA": null,
+          "RespondTo": "28759203",
+          "Scope": "cp_cache",
+          "Src": "GPU[3].L2[15].ControlPort",
+          "Type": "*cache.FlushRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "record_id": 3859,
+          "schema_version": 1,
+          "sim_time_s": 7.0794e-05
+        }
+      },
+      {
+        "GPU": 4,
+        "after_last_child_to_driver_ns": 1797,
+        "aggregate_driver_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "Driver.ToGPUs",
+          "Epoch": {
+            "Allocation": 464,
+            "DestinationGPU": 3,
+            "Epoch": 1,
+            "Mapping": 1,
+            "PID": 1,
+            "PageBytes": 4096,
+            "RequestID": "26926843",
+            "SourceGPU": 4,
+            "SourcePA": 17180196864,
+            "VAddr": 1900544
+          },
+          "GPU": 4,
+          "ID": "28790535",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "Driver.ToGPUs",
+          "ReadPA": null,
+          "RespondTo": "28688370",
+          "Scope": "driver_gpu",
+          "Src": "GPU[4].CommandProcessor.ToDriver",
+          "Type": "*protocol.ShootDownCompleteRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "page_selective": true,
+          "record_id": 3877,
+          "schema_version": 1,
+          "sim_time_s": 7.2605e-05
+        },
+        "child_ACKs": 209,
+        "last_child_ACK": {
+          "AccessingGPUs": null,
+          "Direction": "retrieve",
+          "Dst": "GPU[4].CommandProcessor.ToCaches",
+          "Epoch": null,
+          "GPU": 4,
+          "ID": "28786613",
+          "PID": null,
+          "PageBytes": null,
+          "Port": "GPU[4].CommandProcessor.ToCaches",
+          "ReadPA": null,
+          "RespondTo": "28760394",
+          "Scope": "cp_cache",
+          "Src": "GPU[4].L2[15].ControlPort",
+          "Type": "*cache.FlushRsp",
+          "VAddrs": null,
+          "WritePA": null,
+          "record_id": 3873,
+          "schema_version": 1,
+          "sim_time_s": 7.0808e-05
+        }
+      }
+    ],
+    "representative_completions": [
+      {
+        "CU": "GPU[4].SA[3].CU[3]",
+        "EndNS": 72617,
+        "GPU": 4,
+        "ID": "26716095",
+        "Path": "vector",
+        "StartNS": 64014,
+        "VA": 1396160
+      },
+      {
+        "CU": "GPU[1].SA[3].CU[3]",
+        "EndNS": 72847,
+        "GPU": 1,
+        "ID": "26808690",
+        "Path": "vector",
+        "StartNS": 64150,
+        "VA": 871936
+      },
+      {
+        "CU": "GPU[1].SA[3].CU[3]",
+        "EndNS": 72867,
+        "GPU": 1,
+        "ID": "26808691",
+        "Path": "vector",
+        "StartNS": 64151,
+        "VA": 872000
+      },
+      {
+        "CU": "GPU[1].SA[3].CU[3]",
+        "EndNS": 73249,
+        "GPU": 1,
+        "ID": "26808692",
+        "Path": "vector",
+        "StartNS": 64152.00000000001,
+        "VA": 872064
+      },
+      {
+        "CU": "GPU[1].SA[3].CU[3]",
+        "EndNS": 73251,
+        "GPU": 1,
+        "ID": "26808693",
+        "Path": "vector",
+        "StartNS": 64152.99999999999,
+        "VA": 872128
+      },
+      {
+        "CU": "GPU[4].SA[3].CU[3]",
+        "EndNS": 72618,
+        "GPU": 4,
+        "ID": "26809114",
+        "Path": "vector",
+        "StartNS": 64151,
+        "VA": 1330688
+      },
+      {
+        "CU": "GPU[4].SA[3].CU[3]",
+        "EndNS": 72619,
+        "GPU": 4,
+        "ID": "26809115",
+        "Path": "vector",
+        "StartNS": 64152.00000000001,
+        "VA": 1330752
+      },
+      {
+        "CU": "GPU[4].SA[3].CU[3]",
+        "EndNS": 72620,
+        "GPU": 4,
+        "ID": "26809116",
+        "Path": "vector",
+        "StartNS": 64152.99999999999,
+        "VA": 1330816
+      }
+    ],
+    "times_ns": {
+      "admitted": 64753,
+      "committed": 77836,
+      "complete": 77987,
+      "copy_complete": 77836,
+      "copy_started": 72606,
+      "drained": 70381,
+      "invalidated": 72605,
+      "isolated": 72605,
+      "reserved": 64903,
+      "source_released": 77836,
+      "source_retired": 77836
+    },
+    "token": {
+      "Allocation": 464,
+      "DestinationGPU": 3,
+      "Epoch": 1,
+      "Mapping": 1,
+      "PID": 1,
+      "PageBytes": 4096,
+      "RequestID": "26926843",
+      "SourceGPU": 4,
+      "SourcePA": 17180196864,
+      "VAddr": 1900544
+    },
+    "unrelated_completions_inside_copy": [
+      {
+        "GPU": 1,
+        "count": 1242,
+        "path": "instruction"
+      },
+      {
+        "GPU": 1,
+        "count": 410,
+        "path": "scalar"
+      },
+      {
+        "GPU": 1,
+        "count": 1777,
+        "path": "vector"
+      },
+      {
+        "GPU": 2,
+        "count": 1241,
+        "path": "instruction"
+      },
+      {
+        "GPU": 2,
+        "count": 412,
+        "path": "scalar"
+      },
+      {
+        "GPU": 2,
+        "count": 1789,
+        "path": "vector"
+      },
+      {
+        "GPU": 3,
+        "count": 1239,
+        "path": "instruction"
+      },
+      {
+        "GPU": 3,
+        "count": 404,
+        "path": "scalar"
+      },
+      {
+        "GPU": 3,
+        "count": 1751,
+        "path": "vector"
+      },
+      {
+        "GPU": 4,
+        "count": 1238,
+        "path": "instruction"
+      },
+      {
+        "GPU": 4,
+        "count": 423,
+        "path": "scalar"
+      },
+      {
+        "GPU": 4,
+        "count": 1729,
+        "path": "vector"
+      }
+    ]
+  },
+  "migration_interval_union_ns": 786888,
+  "native_stage_durations_ns": {
+    "admission": {
+      "max": 150,
+      "median": 150,
+      "min": 150,
+      "sum_service_ns": 8550
+    },
+    "close_and_drain": {
+      "max": 22785,
+      "median": 5727,
+      "min": 1290,
+      "sum_service_ns": 356628
+    },
+    "commit_retire_release": {
+      "max": 155,
+      "median": 151,
+      "min": 150,
+      "sum_service_ns": 8610
+    },
+    "copy": {
+      "max": 19327,
+      "median": 3913,
+      "min": 1110,
+      "sum_service_ns": 255249
+    },
+    "isolation": {
+      "max": 0,
+      "median": 0,
+      "min": 0,
+      "sum_service_ns": 0
+    },
+    "selective_cache_TLB_and_aggregate_delivery": {
+      "max": 7983,
+      "median": 2357,
+      "min": 716,
+      "sum_service_ns": 157794
+    }
+  },
+  "post_kernel_disjoint_partition": {
+    "after_kernel_before_output_control_ns": 62807,
+    "all_native_spans": [
+      {
+        "begin_ns": 797230,
+        "decision_id": "ppc-251",
+        "end_ns": 798475,
+        "native_request_id": "27551235",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 798476,
+        "decision_id": "ppc-252",
+        "end_ns": 801933,
+        "native_request_id": "27551326",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 801935,
+        "decision_id": "ppc-254",
+        "end_ns": 801938,
+        "native_request_id": "27551328",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801939,
+        "decision_id": "ppc-255",
+        "end_ns": 801942,
+        "native_request_id": "27551329",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801943,
+        "decision_id": "ppc-256",
+        "end_ns": 801946,
+        "native_request_id": "27551417",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801947,
+        "decision_id": "ppc-257",
+        "end_ns": 801950,
+        "native_request_id": "27557518",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801952,
+        "decision_id": "ppc-259",
+        "end_ns": 801955,
+        "native_request_id": "27563656",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801957,
+        "decision_id": "ppc-261",
+        "end_ns": 801960,
+        "native_request_id": "27563658",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801961,
+        "decision_id": "ppc-262",
+        "end_ns": 801964,
+        "native_request_id": "27563659",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801965,
+        "decision_id": "ppc-263",
+        "end_ns": 801968,
+        "native_request_id": "27563748",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 801969,
+        "decision_id": "ppc-264",
+        "end_ns": 805427,
+        "native_request_id": "27563850",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 805428,
+        "decision_id": "ppc-265",
+        "end_ns": 805431,
+        "native_request_id": "27564023",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805438,
+        "decision_id": "ppc-272",
+        "end_ns": 805441,
+        "native_request_id": "27571551",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805442,
+        "decision_id": "ppc-273",
+        "end_ns": 805445,
+        "native_request_id": "27571552",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805446,
+        "decision_id": "ppc-274",
+        "end_ns": 805449,
+        "native_request_id": "27571553",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805450,
+        "decision_id": "ppc-275",
+        "end_ns": 805485,
+        "native_request_id": "27577486",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805486,
+        "decision_id": "ppc-276",
+        "end_ns": 805489,
+        "native_request_id": "27577909",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805490,
+        "decision_id": "ppc-277",
+        "end_ns": 805493,
+        "native_request_id": "27577910",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805494,
+        "decision_id": "ppc-278",
+        "end_ns": 805497,
+        "native_request_id": "27577994",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805498,
+        "decision_id": "ppc-279",
+        "end_ns": 805501,
+        "native_request_id": "27577995",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 805503,
+        "decision_id": "ppc-281",
+        "end_ns": 808961,
+        "native_request_id": "27578450",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 808962,
+        "decision_id": "ppc-282",
+        "end_ns": 812421,
+        "native_request_id": "27578451",
+        "role": "speculative_data"
+      },
+      {
+        "begin_ns": 812424,
+        "decision_id": "ppc-285",
+        "end_ns": 812459,
+        "native_request_id": "27578454",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812460,
+        "decision_id": "ppc-286",
+        "end_ns": 812463,
+        "native_request_id": "27578540",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812464,
+        "decision_id": "ppc-287",
+        "end_ns": 812467,
+        "native_request_id": "27578541",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812470,
+        "decision_id": "ppc-290",
+        "end_ns": 812473,
+        "native_request_id": "27583694",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812474,
+        "decision_id": "ppc-291",
+        "end_ns": 812477,
+        "native_request_id": "27583982",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812478,
+        "decision_id": "ppc-292",
+        "end_ns": 812481,
+        "native_request_id": "27583983",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812482,
+        "decision_id": "ppc-293",
+        "end_ns": 812485,
+        "native_request_id": "27584230",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 812486,
+        "decision_id": "ppc-294",
+        "end_ns": 815943,
+        "native_request_id": "27584231",
+        "role": "speculative_data"
+      },
+      {
+        "begin_ns": 815944,
+        "decision_id": "ppc-295",
+        "end_ns": 815947,
+        "native_request_id": "27590119",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 815948,
+        "decision_id": "ppc-296",
+        "end_ns": 815951,
+        "native_request_id": "27590120",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 815952,
+        "decision_id": "ppc-297",
+        "end_ns": 815955,
+        "native_request_id": "27590211",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 815956,
+        "decision_id": "ppc-298",
+        "end_ns": 815959,
+        "native_request_id": "27590212",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 815963,
+        "decision_id": "ppc-302",
+        "end_ns": 815998,
+        "native_request_id": "27590787",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 815999,
+        "decision_id": "ppc-303",
+        "end_ns": 816034,
+        "native_request_id": "27598009",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 816036,
+        "decision_id": "ppc-305",
+        "end_ns": 816071,
+        "native_request_id": "27605525",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 816072,
+        "decision_id": "ppc-306",
+        "end_ns": 816107,
+        "native_request_id": "27605901",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 816109,
+        "decision_id": "ppc-308",
+        "end_ns": 816144,
+        "native_request_id": "27612056",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 816145,
+        "decision_id": "ppc-309",
+        "end_ns": 816180,
+        "native_request_id": "27612377",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 816181,
+        "decision_id": "ppc-310",
+        "end_ns": 819639,
+        "native_request_id": "27617799",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 819640,
+        "decision_id": "ppc-311",
+        "end_ns": 819643,
+        "native_request_id": "27617800",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819646,
+        "decision_id": "ppc-314",
+        "end_ns": 819649,
+        "native_request_id": "27618919",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 819650,
+        "decision_id": "ppc-315",
+        "end_ns": 819685,
+        "native_request_id": "27622499",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819687,
+        "decision_id": "ppc-317",
+        "end_ns": 819722,
+        "native_request_id": "27622696",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819724,
+        "decision_id": "ppc-319",
+        "end_ns": 819759,
+        "native_request_id": "27627845",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819760,
+        "decision_id": "ppc-320",
+        "end_ns": 819763,
+        "native_request_id": "27627933",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 819764,
+        "decision_id": "ppc-321",
+        "end_ns": 819799,
+        "native_request_id": "27628247",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819801,
+        "decision_id": "ppc-323",
+        "end_ns": 819804,
+        "native_request_id": "27632377",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 819805,
+        "decision_id": "ppc-324",
+        "end_ns": 819840,
+        "native_request_id": "27637660",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819842,
+        "decision_id": "ppc-326",
+        "end_ns": 819877,
+        "native_request_id": "27638522",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819878,
+        "decision_id": "ppc-327",
+        "end_ns": 819913,
+        "native_request_id": "27638785",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819914,
+        "decision_id": "ppc-328",
+        "end_ns": 819949,
+        "native_request_id": "27658482",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 819950,
+        "decision_id": "ppc-329",
+        "end_ns": 819953,
+        "native_request_id": "30726565",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 819954,
+        "decision_id": "ppc-330",
+        "end_ns": 819957,
+        "native_request_id": "37910006",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 819958,
+        "decision_id": "ppc-331",
+        "end_ns": 819961,
+        "native_request_id": "74605358",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 819962,
+        "decision_id": "ppc-332",
+        "end_ns": 823421,
+        "native_request_id": "78743641",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 823422,
+        "decision_id": "ppc-333",
+        "end_ns": 823425,
+        "native_request_id": "89465844",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823426,
+        "decision_id": "ppc-334",
+        "end_ns": 823429,
+        "native_request_id": "89469313",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823430,
+        "decision_id": "ppc-335",
+        "end_ns": 823433,
+        "native_request_id": "89469314",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823434,
+        "decision_id": "ppc-336",
+        "end_ns": 823437,
+        "native_request_id": "89469315",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823438,
+        "decision_id": "ppc-337",
+        "end_ns": 823473,
+        "native_request_id": "89469316",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823474,
+        "decision_id": "ppc-338",
+        "end_ns": 823477,
+        "native_request_id": "89470579",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823478,
+        "decision_id": "ppc-339",
+        "end_ns": 823481,
+        "native_request_id": "89471809",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823482,
+        "decision_id": "ppc-340",
+        "end_ns": 823485,
+        "native_request_id": "89471810",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823486,
+        "decision_id": "ppc-341",
+        "end_ns": 823489,
+        "native_request_id": "89471811",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823490,
+        "decision_id": "ppc-342",
+        "end_ns": 823493,
+        "native_request_id": "89471812",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823494,
+        "decision_id": "ppc-343",
+        "end_ns": 823497,
+        "native_request_id": "89471813",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 823498,
+        "decision_id": "ppc-344",
+        "end_ns": 823501,
+        "native_request_id": "89472547",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823502,
+        "decision_id": "ppc-345",
+        "end_ns": 823505,
+        "native_request_id": "89472548",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823506,
+        "decision_id": "ppc-346",
+        "end_ns": 823509,
+        "native_request_id": "89472549",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823510,
+        "decision_id": "ppc-347",
+        "end_ns": 823545,
+        "native_request_id": "89472550",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823546,
+        "decision_id": "ppc-348",
+        "end_ns": 823581,
+        "native_request_id": "89472551",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823582,
+        "decision_id": "ppc-349",
+        "end_ns": 823617,
+        "native_request_id": "89472952",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823618,
+        "decision_id": "ppc-350",
+        "end_ns": 823653,
+        "native_request_id": "89474114",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823654,
+        "decision_id": "ppc-351",
+        "end_ns": 823657,
+        "native_request_id": "89481654",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823658,
+        "decision_id": "ppc-352",
+        "end_ns": 823661,
+        "native_request_id": "89481655",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823662,
+        "decision_id": "ppc-353",
+        "end_ns": 823665,
+        "native_request_id": "89481656",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823666,
+        "decision_id": "ppc-354",
+        "end_ns": 823669,
+        "native_request_id": "89481657",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823670,
+        "decision_id": "ppc-355",
+        "end_ns": 823705,
+        "native_request_id": "89481658",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823706,
+        "decision_id": "ppc-356",
+        "end_ns": 823709,
+        "native_request_id": "89511188",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 823710,
+        "decision_id": "ppc-357",
+        "end_ns": 823713,
+        "native_request_id": "89512578",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823714,
+        "decision_id": "ppc-358",
+        "end_ns": 823749,
+        "native_request_id": "89513372",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823750,
+        "decision_id": "ppc-359",
+        "end_ns": 823785,
+        "native_request_id": "89513634",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823786,
+        "decision_id": "ppc-360",
+        "end_ns": 823821,
+        "native_request_id": "89514806",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823822,
+        "decision_id": "ppc-361",
+        "end_ns": 823857,
+        "native_request_id": "89514807",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823858,
+        "decision_id": "ppc-362",
+        "end_ns": 823893,
+        "native_request_id": "89515084",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823894,
+        "decision_id": "ppc-363",
+        "end_ns": 823929,
+        "native_request_id": "89515085",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823930,
+        "decision_id": "ppc-364",
+        "end_ns": 823933,
+        "native_request_id": "89515365",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 823934,
+        "decision_id": "ppc-365",
+        "end_ns": 823937,
+        "native_request_id": "89515366",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 823938,
+        "decision_id": "ppc-366",
+        "end_ns": 823941,
+        "native_request_id": "89515534",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823942,
+        "decision_id": "ppc-367",
+        "end_ns": 823945,
+        "native_request_id": "89515535",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823946,
+        "decision_id": "ppc-368",
+        "end_ns": 823949,
+        "native_request_id": "89516384",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 823950,
+        "decision_id": "ppc-369",
+        "end_ns": 823953,
+        "native_request_id": "89516385",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 823954,
+        "decision_id": "ppc-370",
+        "end_ns": 823989,
+        "native_request_id": "89537655",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 823990,
+        "decision_id": "ppc-371",
+        "end_ns": 824025,
+        "native_request_id": "89537656",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824026,
+        "decision_id": "ppc-372",
+        "end_ns": 824061,
+        "native_request_id": "89986063",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824062,
+        "decision_id": "ppc-373",
+        "end_ns": 824097,
+        "native_request_id": "90001988",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824098,
+        "decision_id": "ppc-374",
+        "end_ns": 824133,
+        "native_request_id": "90005587",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824134,
+        "decision_id": "ppc-375",
+        "end_ns": 824137,
+        "native_request_id": "90006201",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 824138,
+        "decision_id": "ppc-376",
+        "end_ns": 824141,
+        "native_request_id": "90006202",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 824142,
+        "decision_id": "ppc-377",
+        "end_ns": 824145,
+        "native_request_id": "90006203",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 824146,
+        "decision_id": "ppc-378",
+        "end_ns": 824181,
+        "native_request_id": "90013583",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824182,
+        "decision_id": "ppc-379",
+        "end_ns": 824217,
+        "native_request_id": "90013584",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824218,
+        "decision_id": "ppc-380",
+        "end_ns": 824253,
+        "native_request_id": "90013585",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824254,
+        "decision_id": "ppc-381",
+        "end_ns": 824289,
+        "native_request_id": "90022555",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824290,
+        "decision_id": "ppc-382",
+        "end_ns": 824325,
+        "native_request_id": "90035235",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824326,
+        "decision_id": "ppc-383",
+        "end_ns": 824361,
+        "native_request_id": "90041575",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824362,
+        "decision_id": "ppc-384",
+        "end_ns": 824397,
+        "native_request_id": "90065660",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824398,
+        "decision_id": "ppc-385",
+        "end_ns": 824433,
+        "native_request_id": "90077239",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824434,
+        "decision_id": "ppc-386",
+        "end_ns": 824469,
+        "native_request_id": "90083230",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824470,
+        "decision_id": "ppc-387",
+        "end_ns": 824505,
+        "native_request_id": "90089319",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824506,
+        "decision_id": "ppc-388",
+        "end_ns": 824509,
+        "native_request_id": "90097347",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 824510,
+        "decision_id": "ppc-389",
+        "end_ns": 824513,
+        "native_request_id": "90097348",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 824514,
+        "decision_id": "ppc-390",
+        "end_ns": 824549,
+        "native_request_id": "90098312",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824550,
+        "decision_id": "ppc-391",
+        "end_ns": 824585,
+        "native_request_id": "90098743",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824586,
+        "decision_id": "ppc-392",
+        "end_ns": 824621,
+        "native_request_id": "90099708",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824622,
+        "decision_id": "ppc-393",
+        "end_ns": 824657,
+        "native_request_id": "90101598",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824658,
+        "decision_id": "ppc-394",
+        "end_ns": 824693,
+        "native_request_id": "90135492",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824694,
+        "decision_id": "ppc-395",
+        "end_ns": 824697,
+        "native_request_id": "90531606",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824698,
+        "decision_id": "ppc-396",
+        "end_ns": 824701,
+        "native_request_id": "90531607",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824702,
+        "decision_id": "ppc-397",
+        "end_ns": 824705,
+        "native_request_id": "90531608",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824706,
+        "decision_id": "ppc-398",
+        "end_ns": 824709,
+        "native_request_id": "90531609",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824710,
+        "decision_id": "ppc-399",
+        "end_ns": 824745,
+        "native_request_id": "90531610",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824746,
+        "decision_id": "ppc-400",
+        "end_ns": 824749,
+        "native_request_id": "90534705",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824750,
+        "decision_id": "ppc-401",
+        "end_ns": 824753,
+        "native_request_id": "90534706",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824756,
+        "decision_id": "ppc-404",
+        "end_ns": 824759,
+        "native_request_id": "90535235",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824760,
+        "decision_id": "ppc-405",
+        "end_ns": 824795,
+        "native_request_id": "90535236",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824796,
+        "decision_id": "ppc-406",
+        "end_ns": 824831,
+        "native_request_id": "90536242",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824834,
+        "decision_id": "ppc-409",
+        "end_ns": 824837,
+        "native_request_id": "90537249",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824838,
+        "decision_id": "ppc-410",
+        "end_ns": 824841,
+        "native_request_id": "90537250",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824842,
+        "decision_id": "ppc-411",
+        "end_ns": 824845,
+        "native_request_id": "90537251",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824846,
+        "decision_id": "ppc-412",
+        "end_ns": 824849,
+        "native_request_id": "90537252",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824850,
+        "decision_id": "ppc-413",
+        "end_ns": 824885,
+        "native_request_id": "90537253",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824886,
+        "decision_id": "ppc-414",
+        "end_ns": 824889,
+        "native_request_id": "90537811",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824890,
+        "decision_id": "ppc-415",
+        "end_ns": 824893,
+        "native_request_id": "90537812",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824894,
+        "decision_id": "ppc-416",
+        "end_ns": 824897,
+        "native_request_id": "90537813",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824898,
+        "decision_id": "ppc-417",
+        "end_ns": 824901,
+        "native_request_id": "90537814",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824902,
+        "decision_id": "ppc-418",
+        "end_ns": 824937,
+        "native_request_id": "90537815",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824938,
+        "decision_id": "ppc-419",
+        "end_ns": 824973,
+        "native_request_id": "90538429",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 824974,
+        "decision_id": "ppc-420",
+        "end_ns": 825009,
+        "native_request_id": "90539553",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825011,
+        "decision_id": "ppc-422",
+        "end_ns": 825046,
+        "native_request_id": "90540517",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825047,
+        "decision_id": "ppc-423",
+        "end_ns": 825082,
+        "native_request_id": "90541590",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825083,
+        "decision_id": "ppc-424",
+        "end_ns": 825118,
+        "native_request_id": "90542731",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825119,
+        "decision_id": "ppc-425",
+        "end_ns": 825154,
+        "native_request_id": "90591004",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825155,
+        "decision_id": "ppc-426",
+        "end_ns": 825190,
+        "native_request_id": "90593005",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825191,
+        "decision_id": "ppc-427",
+        "end_ns": 825194,
+        "native_request_id": "90593648",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825195,
+        "decision_id": "ppc-428",
+        "end_ns": 825230,
+        "native_request_id": "90593649",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825231,
+        "decision_id": "ppc-429",
+        "end_ns": 825266,
+        "native_request_id": "90594889",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825267,
+        "decision_id": "ppc-430",
+        "end_ns": 825302,
+        "native_request_id": "90596158",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825303,
+        "decision_id": "ppc-431",
+        "end_ns": 825306,
+        "native_request_id": "90596830",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825307,
+        "decision_id": "ppc-432",
+        "end_ns": 825342,
+        "native_request_id": "90596831",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825343,
+        "decision_id": "ppc-433",
+        "end_ns": 825378,
+        "native_request_id": "90605607",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825379,
+        "decision_id": "ppc-434",
+        "end_ns": 825414,
+        "native_request_id": "90609091",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825415,
+        "decision_id": "ppc-435",
+        "end_ns": 825450,
+        "native_request_id": "90609092",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825451,
+        "decision_id": "ppc-436",
+        "end_ns": 825486,
+        "native_request_id": "90612556",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825487,
+        "decision_id": "ppc-437",
+        "end_ns": 825490,
+        "native_request_id": "90684662",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825491,
+        "decision_id": "ppc-438",
+        "end_ns": 825494,
+        "native_request_id": "90684663",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825495,
+        "decision_id": "ppc-439",
+        "end_ns": 825498,
+        "native_request_id": "90684664",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825499,
+        "decision_id": "ppc-440",
+        "end_ns": 825502,
+        "native_request_id": "90684665",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825503,
+        "decision_id": "ppc-441",
+        "end_ns": 825506,
+        "native_request_id": "90687073",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825507,
+        "decision_id": "ppc-442",
+        "end_ns": 825510,
+        "native_request_id": "90687074",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825511,
+        "decision_id": "ppc-443",
+        "end_ns": 825514,
+        "native_request_id": "90687075",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825515,
+        "decision_id": "ppc-444",
+        "end_ns": 825518,
+        "native_request_id": "90687076",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825519,
+        "decision_id": "ppc-445",
+        "end_ns": 825522,
+        "native_request_id": "90689260",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825523,
+        "decision_id": "ppc-446",
+        "end_ns": 825526,
+        "native_request_id": "90689261",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 825527,
+        "decision_id": "ppc-447",
+        "end_ns": 825562,
+        "native_request_id": "90723103",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825563,
+        "decision_id": "ppc-448",
+        "end_ns": 825566,
+        "native_request_id": "90738696",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825567,
+        "decision_id": "ppc-449",
+        "end_ns": 825570,
+        "native_request_id": "90738697",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825571,
+        "decision_id": "ppc-450",
+        "end_ns": 825574,
+        "native_request_id": "90738698",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825575,
+        "decision_id": "ppc-451",
+        "end_ns": 825578,
+        "native_request_id": "90738699",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825579,
+        "decision_id": "ppc-452",
+        "end_ns": 825582,
+        "native_request_id": "90788225",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825583,
+        "decision_id": "ppc-453",
+        "end_ns": 825618,
+        "native_request_id": "90792833",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825619,
+        "decision_id": "ppc-454",
+        "end_ns": 825622,
+        "native_request_id": "90801808",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825623,
+        "decision_id": "ppc-455",
+        "end_ns": 825626,
+        "native_request_id": "90801809",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825627,
+        "decision_id": "ppc-456",
+        "end_ns": 825630,
+        "native_request_id": "90801810",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825631,
+        "decision_id": "ppc-457",
+        "end_ns": 825634,
+        "native_request_id": "90807673",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825635,
+        "decision_id": "ppc-458",
+        "end_ns": 825638,
+        "native_request_id": "90813677",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825639,
+        "decision_id": "ppc-459",
+        "end_ns": 825642,
+        "native_request_id": "90818429",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825643,
+        "decision_id": "ppc-460",
+        "end_ns": 825646,
+        "native_request_id": "90818430",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825647,
+        "decision_id": "ppc-461",
+        "end_ns": 825650,
+        "native_request_id": "90818431",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825651,
+        "decision_id": "ppc-462",
+        "end_ns": 825654,
+        "native_request_id": "90818432",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825655,
+        "decision_id": "ppc-463",
+        "end_ns": 825690,
+        "native_request_id": "90818433",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825691,
+        "decision_id": "ppc-464",
+        "end_ns": 825694,
+        "native_request_id": "90824343",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825695,
+        "decision_id": "ppc-465",
+        "end_ns": 825698,
+        "native_request_id": "90824344",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825699,
+        "decision_id": "ppc-466",
+        "end_ns": 825702,
+        "native_request_id": "90824345",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825703,
+        "decision_id": "ppc-467",
+        "end_ns": 825706,
+        "native_request_id": "90824346",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825707,
+        "decision_id": "ppc-468",
+        "end_ns": 825742,
+        "native_request_id": "90826996",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825745,
+        "decision_id": "ppc-471",
+        "end_ns": 825748,
+        "native_request_id": "90829618",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825749,
+        "decision_id": "ppc-472",
+        "end_ns": 825784,
+        "native_request_id": "90832089",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825785,
+        "decision_id": "ppc-473",
+        "end_ns": 825820,
+        "native_request_id": "90847374",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825821,
+        "decision_id": "ppc-474",
+        "end_ns": 825856,
+        "native_request_id": "90854749",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825857,
+        "decision_id": "ppc-475",
+        "end_ns": 825892,
+        "native_request_id": "90898304",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825893,
+        "decision_id": "ppc-476",
+        "end_ns": 825928,
+        "native_request_id": "90905695",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825929,
+        "decision_id": "ppc-477",
+        "end_ns": 825932,
+        "native_request_id": "90909074",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 825933,
+        "decision_id": "ppc-478",
+        "end_ns": 825968,
+        "native_request_id": "90911183",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 825969,
+        "decision_id": "ppc-479",
+        "end_ns": 826004,
+        "native_request_id": "90916343",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826005,
+        "decision_id": "ppc-480",
+        "end_ns": 826040,
+        "native_request_id": "90916344",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826041,
+        "decision_id": "ppc-481",
+        "end_ns": 826044,
+        "native_request_id": "90945896",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826045,
+        "decision_id": "ppc-482",
+        "end_ns": 826048,
+        "native_request_id": "90945897",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826049,
+        "decision_id": "ppc-483",
+        "end_ns": 826052,
+        "native_request_id": "90945898",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826053,
+        "decision_id": "ppc-484",
+        "end_ns": 826056,
+        "native_request_id": "90945899",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826057,
+        "decision_id": "ppc-485",
+        "end_ns": 826092,
+        "native_request_id": "90945900",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826098,
+        "decision_id": "ppc-491",
+        "end_ns": 826133,
+        "native_request_id": "90950576",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826134,
+        "decision_id": "ppc-492",
+        "end_ns": 826137,
+        "native_request_id": "90952713",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826138,
+        "decision_id": "ppc-493",
+        "end_ns": 826141,
+        "native_request_id": "90954016",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826142,
+        "decision_id": "ppc-494",
+        "end_ns": 826145,
+        "native_request_id": "90956038",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826146,
+        "decision_id": "ppc-495",
+        "end_ns": 826149,
+        "native_request_id": "90956039",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826150,
+        "decision_id": "ppc-496",
+        "end_ns": 826153,
+        "native_request_id": "90956040",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826154,
+        "decision_id": "ppc-497",
+        "end_ns": 826157,
+        "native_request_id": "90956041",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826158,
+        "decision_id": "ppc-498",
+        "end_ns": 826193,
+        "native_request_id": "90956042",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 826195,
+        "decision_id": "ppc-500",
+        "end_ns": 830229,
+        "native_request_id": "90957963",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 830231,
+        "decision_id": "ppc-502",
+        "end_ns": 830234,
+        "native_request_id": "90974153",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830235,
+        "decision_id": "ppc-503",
+        "end_ns": 830270,
+        "native_request_id": "90978217",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830272,
+        "decision_id": "ppc-505",
+        "end_ns": 830307,
+        "native_request_id": "90981033",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830308,
+        "decision_id": "ppc-506",
+        "end_ns": 830343,
+        "native_request_id": "90981034",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830344,
+        "decision_id": "ppc-507",
+        "end_ns": 830347,
+        "native_request_id": "90981035",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830348,
+        "decision_id": "ppc-508",
+        "end_ns": 830351,
+        "native_request_id": "90981777",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830352,
+        "decision_id": "ppc-509",
+        "end_ns": 830355,
+        "native_request_id": "90981778",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830356,
+        "decision_id": "ppc-510",
+        "end_ns": 830359,
+        "native_request_id": "90981779",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830360,
+        "decision_id": "ppc-511",
+        "end_ns": 830395,
+        "native_request_id": "90981780",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830396,
+        "decision_id": "ppc-512",
+        "end_ns": 830431,
+        "native_request_id": "90981781",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830432,
+        "decision_id": "ppc-513",
+        "end_ns": 830435,
+        "native_request_id": "90984117",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830436,
+        "decision_id": "ppc-514",
+        "end_ns": 830439,
+        "native_request_id": "90984889",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830441,
+        "decision_id": "ppc-516",
+        "end_ns": 830444,
+        "native_request_id": "91120714",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830445,
+        "decision_id": "ppc-517",
+        "end_ns": 830480,
+        "native_request_id": "91121065",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830481,
+        "decision_id": "ppc-518",
+        "end_ns": 830516,
+        "native_request_id": "91121425",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830518,
+        "decision_id": "ppc-520",
+        "end_ns": 830553,
+        "native_request_id": "91121842",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830555,
+        "decision_id": "ppc-522",
+        "end_ns": 830590,
+        "native_request_id": "91121844",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830591,
+        "decision_id": "ppc-523",
+        "end_ns": 830626,
+        "native_request_id": "91123316",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830627,
+        "decision_id": "ppc-524",
+        "end_ns": 830662,
+        "native_request_id": "91124520",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830663,
+        "decision_id": "ppc-525",
+        "end_ns": 830698,
+        "native_request_id": "91124913",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830699,
+        "decision_id": "ppc-526",
+        "end_ns": 830702,
+        "native_request_id": "91126169",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830703,
+        "decision_id": "ppc-527",
+        "end_ns": 830738,
+        "native_request_id": "91126170",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830739,
+        "decision_id": "ppc-528",
+        "end_ns": 830774,
+        "native_request_id": "91126558",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830775,
+        "decision_id": "ppc-529",
+        "end_ns": 830810,
+        "native_request_id": "91127169",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830811,
+        "decision_id": "ppc-530",
+        "end_ns": 830814,
+        "native_request_id": "91128106",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830815,
+        "decision_id": "ppc-531",
+        "end_ns": 830818,
+        "native_request_id": "91128107",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830819,
+        "decision_id": "ppc-532",
+        "end_ns": 830822,
+        "native_request_id": "91133074",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830823,
+        "decision_id": "ppc-533",
+        "end_ns": 830858,
+        "native_request_id": "91133323",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830859,
+        "decision_id": "ppc-534",
+        "end_ns": 830862,
+        "native_request_id": "91133525",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 830863,
+        "decision_id": "ppc-535",
+        "end_ns": 830898,
+        "native_request_id": "91134229",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830899,
+        "decision_id": "ppc-536",
+        "end_ns": 830934,
+        "native_request_id": "91134374",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830935,
+        "decision_id": "ppc-537",
+        "end_ns": 830970,
+        "native_request_id": "91135206",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 830971,
+        "decision_id": "ppc-538",
+        "end_ns": 831006,
+        "native_request_id": "91135632",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831007,
+        "decision_id": "ppc-539",
+        "end_ns": 831042,
+        "native_request_id": "91135857",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831043,
+        "decision_id": "ppc-540",
+        "end_ns": 831046,
+        "native_request_id": "91136009",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 831047,
+        "decision_id": "ppc-541",
+        "end_ns": 831082,
+        "native_request_id": "91136010",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831083,
+        "decision_id": "ppc-542",
+        "end_ns": 831118,
+        "native_request_id": "91136232",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831119,
+        "decision_id": "ppc-543",
+        "end_ns": 831122,
+        "native_request_id": "91146121",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831123,
+        "decision_id": "ppc-544",
+        "end_ns": 831126,
+        "native_request_id": "91146122",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831127,
+        "decision_id": "ppc-545",
+        "end_ns": 831162,
+        "native_request_id": "91146123",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831163,
+        "decision_id": "ppc-546",
+        "end_ns": 831166,
+        "native_request_id": "91154316",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831167,
+        "decision_id": "ppc-547",
+        "end_ns": 831170,
+        "native_request_id": "91164817",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831171,
+        "decision_id": "ppc-548",
+        "end_ns": 831206,
+        "native_request_id": "91164818",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831207,
+        "decision_id": "ppc-549",
+        "end_ns": 831242,
+        "native_request_id": "91177601",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831243,
+        "decision_id": "ppc-550",
+        "end_ns": 831246,
+        "native_request_id": "91189843",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 831247,
+        "decision_id": "ppc-551",
+        "end_ns": 831282,
+        "native_request_id": "91190573",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831283,
+        "decision_id": "ppc-552",
+        "end_ns": 831318,
+        "native_request_id": "91190574",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831319,
+        "decision_id": "ppc-553",
+        "end_ns": 831354,
+        "native_request_id": "91190575",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831355,
+        "decision_id": "ppc-554",
+        "end_ns": 831390,
+        "native_request_id": "91191547",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831393,
+        "decision_id": "ppc-557",
+        "end_ns": 831428,
+        "native_request_id": "91193597",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831429,
+        "decision_id": "ppc-558",
+        "end_ns": 831464,
+        "native_request_id": "91193598",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831465,
+        "decision_id": "ppc-559",
+        "end_ns": 831468,
+        "native_request_id": "91194256",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 831469,
+        "decision_id": "ppc-560",
+        "end_ns": 831504,
+        "native_request_id": "91194476",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831505,
+        "decision_id": "ppc-561",
+        "end_ns": 831540,
+        "native_request_id": "91194835",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831541,
+        "decision_id": "ppc-562",
+        "end_ns": 831576,
+        "native_request_id": "91194904",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831577,
+        "decision_id": "ppc-563",
+        "end_ns": 831612,
+        "native_request_id": "91194905",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831613,
+        "decision_id": "ppc-564",
+        "end_ns": 831648,
+        "native_request_id": "91194906",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831649,
+        "decision_id": "ppc-565",
+        "end_ns": 831684,
+        "native_request_id": "91195086",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831685,
+        "decision_id": "ppc-566",
+        "end_ns": 831720,
+        "native_request_id": "91195087",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831721,
+        "decision_id": "ppc-567",
+        "end_ns": 831756,
+        "native_request_id": "91195211",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831757,
+        "decision_id": "ppc-568",
+        "end_ns": 831792,
+        "native_request_id": "91195342",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831793,
+        "decision_id": "ppc-569",
+        "end_ns": 831828,
+        "native_request_id": "91195569",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831829,
+        "decision_id": "ppc-570",
+        "end_ns": 831864,
+        "native_request_id": "91195754",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831865,
+        "decision_id": "ppc-571",
+        "end_ns": 831900,
+        "native_request_id": "91195755",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831901,
+        "decision_id": "ppc-572",
+        "end_ns": 831936,
+        "native_request_id": "91198218",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831938,
+        "decision_id": "ppc-574",
+        "end_ns": 831973,
+        "native_request_id": "91199261",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 831974,
+        "decision_id": "ppc-575",
+        "end_ns": 831977,
+        "native_request_id": "91199441",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 831978,
+        "decision_id": "ppc-576",
+        "end_ns": 832013,
+        "native_request_id": "91200887",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832014,
+        "decision_id": "ppc-577",
+        "end_ns": 832049,
+        "native_request_id": "91201498",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832050,
+        "decision_id": "ppc-578",
+        "end_ns": 832085,
+        "native_request_id": "91201677",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832086,
+        "decision_id": "ppc-579",
+        "end_ns": 832121,
+        "native_request_id": "91201960",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832122,
+        "decision_id": "ppc-580",
+        "end_ns": 832157,
+        "native_request_id": "91202197",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832158,
+        "decision_id": "ppc-581",
+        "end_ns": 832193,
+        "native_request_id": "91202503",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832194,
+        "decision_id": "ppc-582",
+        "end_ns": 832229,
+        "native_request_id": "91202756",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832230,
+        "decision_id": "ppc-583",
+        "end_ns": 832265,
+        "native_request_id": "91202931",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832266,
+        "decision_id": "ppc-584",
+        "end_ns": 832301,
+        "native_request_id": "91202988",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832305,
+        "decision_id": "ppc-588",
+        "end_ns": 832308,
+        "native_request_id": "97767006",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832309,
+        "decision_id": "ppc-589",
+        "end_ns": 832312,
+        "native_request_id": "97767806",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832314,
+        "decision_id": "ppc-591",
+        "end_ns": 832317,
+        "native_request_id": "101270641",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832318,
+        "decision_id": "ppc-592",
+        "end_ns": 832321,
+        "native_request_id": "101271388",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832322,
+        "decision_id": "ppc-593",
+        "end_ns": 832325,
+        "native_request_id": "105106817",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832326,
+        "decision_id": "ppc-594",
+        "end_ns": 832329,
+        "native_request_id": "105108218",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832330,
+        "decision_id": "ppc-595",
+        "end_ns": 832333,
+        "native_request_id": "105108739",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832334,
+        "decision_id": "ppc-596",
+        "end_ns": 832337,
+        "native_request_id": "105109243",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 832338,
+        "decision_id": "ppc-597",
+        "end_ns": 832341,
+        "native_request_id": "105113701",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 832342,
+        "decision_id": "ppc-598",
+        "end_ns": 836377,
+        "native_request_id": "109900270",
+        "role": "speculative_data"
+      },
+      {
+        "begin_ns": 836378,
+        "decision_id": "ppc-599",
+        "end_ns": 836413,
+        "native_request_id": "109900271",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836414,
+        "decision_id": "ppc-600",
+        "end_ns": 836449,
+        "native_request_id": "109900272",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836450,
+        "decision_id": "ppc-601",
+        "end_ns": 836485,
+        "native_request_id": "109900273",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836486,
+        "decision_id": "ppc-602",
+        "end_ns": 836489,
+        "native_request_id": "114620038",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836490,
+        "decision_id": "ppc-603",
+        "end_ns": 836493,
+        "native_request_id": "118843056",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836494,
+        "decision_id": "ppc-604",
+        "end_ns": 836497,
+        "native_request_id": "118843805",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836498,
+        "decision_id": "ppc-605",
+        "end_ns": 836501,
+        "native_request_id": "122417450",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836502,
+        "decision_id": "ppc-606",
+        "end_ns": 836505,
+        "native_request_id": "122417955",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836506,
+        "decision_id": "ppc-607",
+        "end_ns": 836509,
+        "native_request_id": "122423647",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836510,
+        "decision_id": "ppc-608",
+        "end_ns": 836513,
+        "native_request_id": "122424331",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 836514,
+        "decision_id": "ppc-609",
+        "end_ns": 839973,
+        "native_request_id": "122424982",
+        "role": "speculative_data"
+      },
+      {
+        "begin_ns": 839974,
+        "decision_id": "ppc-610",
+        "end_ns": 839977,
+        "native_request_id": "122427217",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 839978,
+        "decision_id": "ppc-611",
+        "end_ns": 839981,
+        "native_request_id": "122428309",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 839982,
+        "decision_id": "ppc-612",
+        "end_ns": 839985,
+        "native_request_id": "122428909",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 839986,
+        "decision_id": "ppc-613",
+        "end_ns": 839989,
+        "native_request_id": "122429561",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 839990,
+        "decision_id": "ppc-614",
+        "end_ns": 839993,
+        "native_request_id": "126253902",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 839994,
+        "decision_id": "ppc-615",
+        "end_ns": 839997,
+        "native_request_id": "126255329",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 839998,
+        "decision_id": "ppc-616",
+        "end_ns": 840001,
+        "native_request_id": "126256552",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 840004,
+        "decision_id": "ppc-619",
+        "end_ns": 843431,
+        "native_request_id": "126257620",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 843432,
+        "decision_id": "ppc-620",
+        "end_ns": 843435,
+        "native_request_id": "130887687",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 843437,
+        "decision_id": "ppc-622",
+        "end_ns": 843440,
+        "native_request_id": "140019889",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 843441,
+        "decision_id": "ppc-623",
+        "end_ns": 847475,
+        "native_request_id": "140019890",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 847476,
+        "decision_id": "ppc-624",
+        "end_ns": 847479,
+        "native_request_id": "140020595",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847480,
+        "decision_id": "ppc-625",
+        "end_ns": 847483,
+        "native_request_id": "140021076",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847484,
+        "decision_id": "ppc-626",
+        "end_ns": 847487,
+        "native_request_id": "140021798",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847488,
+        "decision_id": "ppc-627",
+        "end_ns": 847491,
+        "native_request_id": "140022388",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847492,
+        "decision_id": "ppc-628",
+        "end_ns": 847495,
+        "native_request_id": "141528342",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847496,
+        "decision_id": "ppc-629",
+        "end_ns": 847499,
+        "native_request_id": "141529433",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847500,
+        "decision_id": "ppc-630",
+        "end_ns": 847535,
+        "native_request_id": "143383867",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847536,
+        "decision_id": "ppc-631",
+        "end_ns": 847539,
+        "native_request_id": "143384552",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847540,
+        "decision_id": "ppc-632",
+        "end_ns": 847543,
+        "native_request_id": "143385045",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847544,
+        "decision_id": "ppc-633",
+        "end_ns": 847547,
+        "native_request_id": "143385371",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847548,
+        "decision_id": "ppc-634",
+        "end_ns": 847551,
+        "native_request_id": "144697791",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847552,
+        "decision_id": "ppc-635",
+        "end_ns": 847555,
+        "native_request_id": "144698113",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847556,
+        "decision_id": "ppc-636",
+        "end_ns": 847559,
+        "native_request_id": "144698430",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 847560,
+        "decision_id": "ppc-637",
+        "end_ns": 851017,
+        "native_request_id": "146459884",
+        "role": "initiating_data"
+      },
+      {
+        "begin_ns": 851019,
+        "decision_id": "ppc-639",
+        "end_ns": 851022,
+        "native_request_id": "146460901",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851023,
+        "decision_id": "ppc-640",
+        "end_ns": 851058,
+        "native_request_id": "147771949",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851059,
+        "decision_id": "ppc-641",
+        "end_ns": 851062,
+        "native_request_id": "147774091",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851063,
+        "decision_id": "ppc-642",
+        "end_ns": 851066,
+        "native_request_id": "147774602",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851067,
+        "decision_id": "ppc-643",
+        "end_ns": 851102,
+        "native_request_id": "147779409",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851103,
+        "decision_id": "ppc-644",
+        "end_ns": 851138,
+        "native_request_id": "147784402",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851139,
+        "decision_id": "ppc-645",
+        "end_ns": 851142,
+        "native_request_id": "149476980",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851143,
+        "decision_id": "ppc-646",
+        "end_ns": 851146,
+        "native_request_id": "149476981",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851147,
+        "decision_id": "ppc-647",
+        "end_ns": 851150,
+        "native_request_id": "150671371",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851151,
+        "decision_id": "ppc-648",
+        "end_ns": 851154,
+        "native_request_id": "150671783",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851155,
+        "decision_id": "ppc-649",
+        "end_ns": 851158,
+        "native_request_id": "150672558",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851159,
+        "decision_id": "ppc-650",
+        "end_ns": 851162,
+        "native_request_id": "151828543",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851165,
+        "decision_id": "ppc-653",
+        "end_ns": 851168,
+        "native_request_id": "154495586",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851169,
+        "decision_id": "ppc-654",
+        "end_ns": 851172,
+        "native_request_id": "155189804",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851173,
+        "decision_id": "ppc-655",
+        "end_ns": 851208,
+        "native_request_id": "155218060",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851209,
+        "decision_id": "ppc-656",
+        "end_ns": 851244,
+        "native_request_id": "155235677",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851245,
+        "decision_id": "ppc-657",
+        "end_ns": 851248,
+        "native_request_id": "155235691",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851249,
+        "decision_id": "ppc-658",
+        "end_ns": 851252,
+        "native_request_id": "155235704",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851253,
+        "decision_id": "ppc-659",
+        "end_ns": 851256,
+        "native_request_id": "155235717",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851257,
+        "decision_id": "ppc-660",
+        "end_ns": 851260,
+        "native_request_id": "155235730",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851261,
+        "decision_id": "ppc-661",
+        "end_ns": 851264,
+        "native_request_id": "155235744",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851265,
+        "decision_id": "ppc-662",
+        "end_ns": 851268,
+        "native_request_id": "155235758",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851269,
+        "decision_id": "ppc-663",
+        "end_ns": 851272,
+        "native_request_id": "155235771",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851273,
+        "decision_id": "ppc-664",
+        "end_ns": 851276,
+        "native_request_id": "155235784",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851277,
+        "decision_id": "ppc-665",
+        "end_ns": 851312,
+        "native_request_id": "155253402",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 851313,
+        "decision_id": "ppc-666",
+        "end_ns": 855317,
+        "native_request_id": "155253403",
+        "role": "speculative_data"
+      },
+      {
+        "begin_ns": 855318,
+        "decision_id": "ppc-667",
+        "end_ns": 855321,
+        "native_request_id": "155253416",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855322,
+        "decision_id": "ppc-668",
+        "end_ns": 855325,
+        "native_request_id": "155253435",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855326,
+        "decision_id": "ppc-669",
+        "end_ns": 855329,
+        "native_request_id": "155253448",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855330,
+        "decision_id": "ppc-670",
+        "end_ns": 855333,
+        "native_request_id": "155253461",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855334,
+        "decision_id": "ppc-671",
+        "end_ns": 855369,
+        "native_request_id": "155253506",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855370,
+        "decision_id": "ppc-672",
+        "end_ns": 855373,
+        "native_request_id": "155253519",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855374,
+        "decision_id": "ppc-673",
+        "end_ns": 855377,
+        "native_request_id": "155253532",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855378,
+        "decision_id": "ppc-674",
+        "end_ns": 855381,
+        "native_request_id": "155253545",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855383,
+        "decision_id": "ppc-676",
+        "end_ns": 855418,
+        "native_request_id": "155271186",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855419,
+        "decision_id": "ppc-677",
+        "end_ns": 855454,
+        "native_request_id": "155288814",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855455,
+        "decision_id": "ppc-678",
+        "end_ns": 855490,
+        "native_request_id": "155288861",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855491,
+        "decision_id": "ppc-679",
+        "end_ns": 855494,
+        "native_request_id": "155288874",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855495,
+        "decision_id": "ppc-680",
+        "end_ns": 855498,
+        "native_request_id": "155288887",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855499,
+        "decision_id": "ppc-681",
+        "end_ns": 855502,
+        "native_request_id": "155288902",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855503,
+        "decision_id": "ppc-682",
+        "end_ns": 855506,
+        "native_request_id": "155288915",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855507,
+        "decision_id": "ppc-683",
+        "end_ns": 855510,
+        "native_request_id": "155288928",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855511,
+        "decision_id": "ppc-684",
+        "end_ns": 855514,
+        "native_request_id": "155306569",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855515,
+        "decision_id": "ppc-685",
+        "end_ns": 855518,
+        "native_request_id": "155306582",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 855519,
+        "decision_id": "ppc-686",
+        "end_ns": 859553,
+        "native_request_id": "155306595",
+        "role": "speculative_data"
+      },
+      {
+        "begin_ns": 859555,
+        "decision_id": "ppc-688",
+        "end_ns": 859590,
+        "native_request_id": "155306745",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859591,
+        "decision_id": "ppc-689",
+        "end_ns": 859626,
+        "native_request_id": "155306790",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859627,
+        "decision_id": "ppc-690",
+        "end_ns": 859662,
+        "native_request_id": "155306880",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859663,
+        "decision_id": "ppc-691",
+        "end_ns": 859698,
+        "native_request_id": "155324500",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859699,
+        "decision_id": "ppc-692",
+        "end_ns": 859702,
+        "native_request_id": "155324513",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859703,
+        "decision_id": "ppc-693",
+        "end_ns": 859706,
+        "native_request_id": "155324528",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859707,
+        "decision_id": "ppc-694",
+        "end_ns": 859710,
+        "native_request_id": "155324675",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859711,
+        "decision_id": "ppc-695",
+        "end_ns": 859714,
+        "native_request_id": "155324733",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859715,
+        "decision_id": "ppc-696",
+        "end_ns": 859750,
+        "native_request_id": "155324823",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859751,
+        "decision_id": "ppc-697",
+        "end_ns": 859754,
+        "native_request_id": "155324924",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859755,
+        "decision_id": "ppc-698",
+        "end_ns": 859758,
+        "native_request_id": "155324937",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859759,
+        "decision_id": "ppc-699",
+        "end_ns": 859762,
+        "native_request_id": "155324950",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859763,
+        "decision_id": "ppc-700",
+        "end_ns": 859766,
+        "native_request_id": "155342580",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859767,
+        "decision_id": "ppc-701",
+        "end_ns": 859802,
+        "native_request_id": "155342745",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859803,
+        "decision_id": "ppc-702",
+        "end_ns": 859838,
+        "native_request_id": "155343062",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859839,
+        "decision_id": "ppc-703",
+        "end_ns": 859874,
+        "native_request_id": "155343363",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859875,
+        "decision_id": "ppc-704",
+        "end_ns": 859878,
+        "native_request_id": "155343400",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859879,
+        "decision_id": "ppc-705",
+        "end_ns": 859882,
+        "native_request_id": "155343413",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859883,
+        "decision_id": "ppc-706",
+        "end_ns": 859886,
+        "native_request_id": "155344574",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859887,
+        "decision_id": "ppc-707",
+        "end_ns": 859890,
+        "native_request_id": "155344848",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859891,
+        "decision_id": "ppc-708",
+        "end_ns": 859894,
+        "native_request_id": "155366206",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859895,
+        "decision_id": "ppc-709",
+        "end_ns": 859898,
+        "native_request_id": "155366232",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859899,
+        "decision_id": "ppc-710",
+        "end_ns": 859902,
+        "native_request_id": "155366555",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859903,
+        "decision_id": "ppc-711",
+        "end_ns": 859906,
+        "native_request_id": "155366780",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859907,
+        "decision_id": "ppc-712",
+        "end_ns": 859910,
+        "native_request_id": "155367293",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859911,
+        "decision_id": "ppc-713",
+        "end_ns": 859914,
+        "native_request_id": "155367572",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859915,
+        "decision_id": "ppc-714",
+        "end_ns": 859918,
+        "native_request_id": "155368710",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 859919,
+        "decision_id": "ppc-715",
+        "end_ns": 859954,
+        "native_request_id": "155405869",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859955,
+        "decision_id": "ppc-716",
+        "end_ns": 859958,
+        "native_request_id": "155405942",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859959,
+        "decision_id": "ppc-717",
+        "end_ns": 859962,
+        "native_request_id": "155405955",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859963,
+        "decision_id": "ppc-718",
+        "end_ns": 859998,
+        "native_request_id": "155422876",
+        "role": "mapping"
+      },
+      {
+        "begin_ns": 859999,
+        "decision_id": "ppc-719",
+        "end_ns": 860002,
+        "native_request_id": "155498751",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860003,
+        "decision_id": "ppc-720",
+        "end_ns": 860006,
+        "native_request_id": "155498956",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860007,
+        "decision_id": "ppc-721",
+        "end_ns": 860010,
+        "native_request_id": "155498969",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860011,
+        "decision_id": "ppc-722",
+        "end_ns": 860014,
+        "native_request_id": "155498982",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860015,
+        "decision_id": "ppc-723",
+        "end_ns": 860018,
+        "native_request_id": "155499055",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860019,
+        "decision_id": "ppc-724",
+        "end_ns": 860022,
+        "native_request_id": "155499180",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860023,
+        "decision_id": "ppc-725",
+        "end_ns": 860026,
+        "native_request_id": "155499193",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860027,
+        "decision_id": "ppc-726",
+        "end_ns": 860030,
+        "native_request_id": "155499230",
+        "role": "native_rejected_attempt"
+      },
+      {
+        "begin_ns": 860031,
+        "decision_id": "ppc-727",
+        "end_ns": 860034,
+        "native_request_id": "155499243",
+        "role": "native_rejected_attempt"
+      }
+    ],
+    "caveat": "Disjoint elapsed boundaries. Output-control interval includes required flushes and DMA; native service intervals below are not added to elapsed time.",
+    "first_output_control": {
+      "AccessingGPUs": null,
+      "Direction": "send",
+      "Dst": "GPU[1].CommandProcessor.ToDriver",
+      "Epoch": null,
+      "GPU": 1,
+      "ID": "155499282",
+      "PID": null,
+      "PageBytes": null,
+      "Port": "Driver.ToGPUs",
+      "ReadPA": null,
+      "RespondTo": null,
+      "Scope": "driver_gpu",
+      "Src": "Driver.ToGPUs",
+      "Type": "*protocol.FlushReq",
+      "VAddrs": null,
+      "WritePA": null,
+      "record_id": 102224,
+      "schema_version": 1,
+      "sim_time_s": 0.000860037
+    },
+    "last_kernel_response_ns": 797230,
+    "output_control_to_end_ns": 127960,
+    "queue_tick_and_other_gap_ns": 479,
+    "serialized_executor_service_by_role_ns": {
+      "initiating_data": 33487,
+      "mapping": 6222,
+      "native_rejected_attempt": 171,
+      "speculative_data": 22448
+    }
+  },
+  "timed_memory_service": {
+    "DRAM": {
+      "completed": 190102,
+      "largest_single_port_outstanding": 52,
+      "max_service_ns": 1124,
+      "mean_service_ns": 235.14960389685538,
+      "ports": 64,
+      "summed_mean_outstanding": 45.245491636108206
+    },
+    "RDMA": {
+      "completed": 636001,
+      "largest_single_port_outstanding": 1024,
+      "max_service_ns": 10523.000000000058,
+      "mean_service_ns": 4135.732412370421,
+      "ports": 4,
+      "summed_mean_outstanding": 2662.285361190368
+    }
+  }
+}

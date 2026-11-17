@@ -109,7 +109,7 @@ func deferredFixture(t *testing.T, register bool, observationBudget ...int) *def
 }
 func (f *deferFixture) trigger(g int, a driver.Ptr) pipeline.Handoff {
 	v := f.cause()
-	f.x.seen[v.ID] = lt.Record{PID: uint32(f.ctx.ProcessID()), GPU: g, CU: 0}
+	f.x.seen[v.ID] = observedOrigin{PID: uint32(f.ctx.ProcessID()), GPU: g, CU: 0}
 	f.x.last = lt.Record{EventID: v.Sequence}
 	h, e := f.c.Trigger(mmp.FaultTrigger{Kind: mmp.Synthetic, Event: mmp.Event{Source: mmp.Source{GPU: g, CU: 0, PID: uint64(f.ctx.ProcessID())}, Sequence: v.Sequence, TimeS: v.TimeS, RequestID: v.ID, VPN: uint64(a) / 4096}}, "")
 	f.check(e)

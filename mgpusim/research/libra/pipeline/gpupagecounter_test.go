@@ -26,6 +26,21 @@ func newGPUCounterFixture(t *testing.T) *counterFixture {
 	return f
 }
 
+func TestP10OLargeCounterRecordingCapacity(t *testing.T) {
+	f := newGPUCounterFixture(t)
+	cfg := f.x.cfg
+	cfg.MaxRequests = 3200000
+	x, err := NewLocalCounter(f.c, cfg)
+	check(t, err)
+	if len(x.completed) != 0 || len(x.hits) != 0 || x.Snapshot().Counted != 0 {
+		t.Fatal("recording capacity created observations")
+	}
+	cfg.MaxRequests = 4000001
+	if _, err := NewLocalCounter(f.c, cfg); err == nil {
+		t.Fatal("unbounded counter recording accepted")
+	}
+}
+
 func TestP10NOwnerBridgeDoesNotRepublishUnchangedEvidence(t *testing.T) {
 	f := newGPUCounterFixture(t)
 	a := mmp.Source{GPU: 1, CU: 0, PID: 1}

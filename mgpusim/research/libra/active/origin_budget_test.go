@@ -3,7 +3,15 @@ package active
 import (
 	lt "github.com/sarchlab/mgpusim/v3/research/libra/trace"
 	"testing"
+	"unsafe"
 )
+
+func TestP10OOriginIdentityBudget(t *testing.T) {
+	x := Executor{}
+	if n := unsafe.Sizeof(x.seen["native-request"]); n > 32 {
+		t.Fatalf("executor retains %d bytes per source identity; budget32", n)
+	}
+}
 
 // Host recording capacity only. The action/port/native capacities are unchanged.
 func TestP10MOriginRecordingCapacity(t *testing.T) {
@@ -28,5 +36,14 @@ func TestP10MOriginRecordingCapacity(t *testing.T) {
 	r.RequestID = "budget-overflow"
 	if e := f.x.Observe(r); e == nil || len(f.x.seen) != n || len(f.x.queue) != 0 || f.x.current != nil {
 		t.Fatal("overflow changed recording or native work", e)
+	}
+}
+
+// Raising only the host attribution ceiling must preserve native admission and
+// the existing strict overflow rule. No large native queues are allocated.
+func TestP10OLargeOriginRecordingCapacity(t *testing.T) {
+	f := deferredFixture(t, true, 8000000)
+	if f.x.cfg.MaxObservations != 8000000 || f.x.cfg.MaxActions != 64 || len(f.x.queue) != 0 || f.x.current != nil {
+		t.Fatal("recording budget changed native state")
 	}
 }

@@ -78,11 +78,15 @@ func TestP8URealLinkSerialization(t *testing.T) {
 	for _, n := range []int{1, 64, 1024} {
 		base, span := transfer(t, 0, n, 0)
 		nominal, nomspan := transfer(t, 0, n, 1<<30)
-		limited, limitedSpan := transfer(t, 4, n, 0)
+		// A service cycle is a real channel clock, not a multiplier of
+		// endpoint admission stalls. Once endpoints wake at free admission,
+		// two cycles gives half throughput and four gives quarter throughput.
+		limited, limitedSpan := transfer(t, 2, n, 0)
+		quarter, quarterSpan := transfer(t, 4, n, 0)
 		if base != nominal || span != nomspan {
 			t.Fatal("nominal unused bandwidth unexpectedly changed timing")
 		}
-		if limited <= base {
+		if limited <= base || quarter <= limited {
 			t.Fatal("rate-limited link did not change transfer timing")
 		}
 		t.Logf("calibration: n=%d baseline_span_ns=%.0f reduced_span_ns=%.0f", n, span, limitedSpan)
@@ -90,6 +94,10 @@ func TestP8URealLinkSerialization(t *testing.T) {
 			ratio := span / limitedSpan
 			if ratio < 0.4 || ratio > 0.6 {
 				t.Fatal("predeclared half-throughput wire target not achieved", ratio)
+			}
+			quarterRatio := span / quarterSpan
+			if quarterRatio < 0.2 || quarterRatio > 0.3 {
+				t.Fatal("quarter-throughput wire target not achieved", quarterRatio)
 			}
 		}
 		t.Logf("payload_bytes=%d default_end_ns=%.0f reduced_end_ns=%.0f default_burst_ns=%.0f reduced_burst_ns=%.0f", n*64, base, limited, span, limitedSpan)

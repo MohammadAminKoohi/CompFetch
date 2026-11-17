@@ -75,7 +75,7 @@ func NewLocalCounter(c *Connection, cfg LocalCounterConfig) (*LocalCounter, erro
 			return nil, fmt.Errorf("GPU page requires native lookup events")
 		}
 	}
-	if c == nil || cfg.Inspect == nil || cfg.MaxRequests < 1 || cfg.MaxRequests > 1000000 || c.cfg.DemandProxy || !c.cfg.Enabled || !c.cfg.Monitoring || c.Estimator.EvidenceLabel() != label {
+	if c == nil || cfg.Inspect == nil || cfg.MaxRequests < 1 || cfg.MaxRequests > 4000000 || c.cfg.DemandProxy || !c.cfg.Enabled || !c.cfg.Monitoring || c.Estimator.EvidenceLabel() != label {
 		return nil, fmt.Errorf("invalid modeled local counter configuration")
 	}
 	x := &LocalCounter{c: c, cfg: cfg, hits: map[string]counterHit{}, completed: map[string]bool{}, leases: map[mmp.MonitorToken]counterLease{}}

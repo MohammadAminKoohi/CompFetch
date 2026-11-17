@@ -42,7 +42,10 @@ type Summary struct {
 	Complete           bool              `json:"complete"`
 	FarFaultsAvailable bool              `json:"far_faults_available"`
 }
+
+// origin is immutable after the native CU send; all descendants share it.
 type origin struct {
+	root           mem.AccessReq
 	gpu, cu        int
 	name, path, id string
 	pid            uint32
@@ -50,9 +53,8 @@ type origin struct {
 	write          bool
 }
 type node struct {
-	replayedAs string        // immediate retry, stored in this existing causal root link
-	root       mem.AccessReq // native attempt; legacy mutable-ID diagnostics remain distinguishable.
-	origin     origin
+	replayedAs string // immediate retry, stored in this existing causal root link
+	origin     *origin
 	request    string
 	va         uint64
 }
@@ -73,6 +75,7 @@ type Collector struct {
 	stats    Summary
 	err      error
 	stopped  bool
+	closed   bool
 }
 type hook struct{ fn func(sim.HookCtx) }
 type boundTracer struct {
@@ -122,7 +125,7 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 								return
 							}
 							root := c.links[n.origin.id+"_req_out"]
-							if !CUAcceptsResponse(unit, source.path, rsp) || root.replayedAs != "" || n.root != nil && n.root.Meta().ID != rsp.GetRspTo() {
+							if !CUAcceptsResponse(unit, source.path, rsp) || root.replayedAs != "" || n.origin.root != nil && n.origin.root.Meta().ID != rsp.GetRspTo() {
 								// Native CU shadow replay supersedes this attempt. Its
 								// handler cannot accept the old response as a completed demand.
 								c.stats.SupersededReceipts++
@@ -159,7 +162,8 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 					o.pid = uint32(req.GetPID())
 					o.va = req.GetAddress()
 					_, o.write = req.(*mem.WriteReq)
-					n := node{root: req, origin: o, request: o.id, va: o.va}
+					o.root = req
+					n := node{origin: &o, request: o.id, va: o.va}
 					if oldID := mem.RetryOf(req); oldID != "" {
 						key := oldID + "_req_out"
 						if old, ok := c.links[key]; ok {
@@ -423,6 +427,9 @@ func (c *Collector) link(id string, n node) {
 	c.links[id] = n
 }
 func (c *Collector) missing() {
+	if c.closed {
+		return
+	}
 	c.stats.Unattributed++
 	c.stats.Truncated = true
 	if c.stats.Reason == "" {
@@ -447,7 +454,7 @@ func (c *Collector) emit(n node, kind, class string, level *string, before, afte
 	}
 	r := Record{SchemaVersion: Version, EventID: c.stats.Recorded + 1, Time: float64(c.engine.CurrentTime()), GPU: n.origin.gpu, CU: n.origin.cu, CUName: n.origin.name, PID: n.origin.pid, RequestID: n.request, RootID: n.origin.id, RelatedID: related, VA: va, VPN: va / 4096, PageBytes: 4096, Type: kind, Level: level, OwnerBefore: before, OwnerAfter: after, Write: &n.origin.write, Class: class, PhysicalAddress: physical, Path: n.origin.path, Component: component}
 	if kind == "demand_access" {
-		if parent := mem.RetryOf(n.root); parent != "" {
+		if parent := mem.RetryOf(n.origin.root); parent != "" {
 			r.RetryOf = &parent
 		}
 	}
@@ -584,12 +591,36 @@ func (c *Collector) Finish() (Summary, error) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.stats.Links = uint64(len(c.links) + len(c.edges))
+	if !c.closed {
+		c.stats.Links = uint64(len(c.links) + len(c.edges))
+	}
 	c.stats.Complete = !c.stats.Truncated && c.err == nil
 	b, _ := json.Marshal(c.stats)
 	var copy Summary
 	_ = json.Unmarshal(b, &copy)
 	return copy, c.err
+}
+
+// Close releases only the read-only ancestry ledger after Finish has verified
+// a complete recording. Callers must have finished all native work and must not
+// run the engine again. Finish remains nonterminal for existing callers. The
+// captured events and sealed summary remain available for independent replay.
+// No physical request, native queue or allocation lifetime is modified here.
+func (c *Collector) Close() error {
+	if c == nil {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return nil
+	}
+	if !c.stats.Complete || c.stats.Truncated || c.err != nil {
+		return fmt.Errorf("cannot close unverified trace recording")
+	}
+	c.closed, c.stopped = true, true
+	c.links, c.edges = nil, nil
+	return nil
 }
 
 // Native TLB fetch announces a child before its incoming parent task. Resolve

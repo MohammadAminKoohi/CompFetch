@@ -1,0 +1,16 @@
+{
+  "changed": [
+    "akita/noc/networking/pcie/rate_test.go"
+  ],
+  "binary_sha256": "ddcbdec59ed78ce1e4592e6af873200eda7ee8ffb864b6e7cc09f6d6520785b5",
+  "rebuilt_binary_identical": true,
+  "reason": "test-only calibration: two service cycles is half throughput after lossless endpoint admission wake; quarter-throughput assertion added, original half assertion preserved; production source unchanged",
+  "native_runs_reused_from_other_executable": false,
+  "test_source_hashes": {
+    "akita/noc/networking/pcie/rate_test.go": {
+      "before": "2cce7423b008af5bce076754301b048a9e95ddcd25688e0221f07c2d06bec988",
+      "after": "a71e21cae54e213ff775a9ad2d296b0fb3f2de825a810792b18b63ad2a4b3eb6"
+    }
+  },
+  "production_executable_sha256_unchanged": "ddcbdec59ed78ce1e4592e6af873200eda7ee8ffb864b6e7cc09f6d6520785b5"
+}

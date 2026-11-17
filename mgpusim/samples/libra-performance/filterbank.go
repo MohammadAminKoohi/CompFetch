@@ -4,14 +4,25 @@ import (
 	"github.com/sarchlab/mgpusim/v3/benchmarks/heteromark/fir"
 	"github.com/sarchlab/mgpusim/v3/driver"
 	"github.com/sarchlab/mgpusim/v3/kernels"
+	"github.com/sarchlab/mgpusim/v3/research/libra/ppc"
 )
+
+// Pure host history budget. Policy state, equations, requests, native actions
+// and hardware queues retain their original semantics and admission bounds.
+func bankPPCRecordingConfig(length int) ppc.Config {
+	c := ppc.DefaultConfig()
+	if length == 65536 {
+		c.MaxRequests = 1000000
+	}
+	return c
+}
 
 // Four independent channels: useful frontend filtering on each GPU, followed
 // by peer-side filtering. With two branches the peer computes two DISTINCT
 // analysis responses from the same frontend signal; neither is training work.
 // This composes the existing original FIR ISA, not a new memory generator.
 func prepareFilterBank(d *driver.Driver, c *driver.Context, input []float32, branches int) sharedCommands {
-	require(len(input) == 16384 && (branches == 1 || branches == 2), "fixed P10J filter bank")
+	require((len(input) == 16384 || len(input) == 65536 && branches == 2) && (branches == 1 || branches == 2), "declared FIR bank size/branch contract")
 	var p sharedCommands
 	var seeds, shared [4]driver.Ptr
 	for i := 0; i < 4; i++ {
