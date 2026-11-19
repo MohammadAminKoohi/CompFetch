@@ -1,6 +1,30 @@
 # LIBRA status
 
-## Current P10O
+## Current P10P — validation complete, final synthesis in progress
+
+The validated source repairs two demonstrated contracts: existing native-resource
+admission in the active executor, and per-policy-waiter PTE lifetime attribution.
+Independent mapping services may proceed while one physical migration remains
+serialized; immutable original decisions protect queue accounting even under the
+existing native mutation guards. No original algorithm or hardware constant changes.
+
+All three final correctness pilots,15 sequential matched measurements,34 regression
+commands including both complete Go suites, two exact seven-check replays and four
+original application controls pass on executable
+`c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8`.
+The one-tap controls preserve62/64 actual copies/releases and28/28 or30/30 useful
+timely speculative moves. Final aggregation, figures and acceptance narrative remain
+in progress; no new application-speedup conclusion is claimed by this checkpoint.
+
+P10O was reviewed and checkpointed as `4e616f8fbbba058b1746f42cda27abf9b1b319d1`.
+All historical data and excluded development/interruption captures remain preserved.
+Global/R9/Tier1/default DMA remain default; Phase3 remains PARTIAL, and general
+post-control recovery/full-aperture routing remain BLOCKED.
+
+[Working integrated report](10P-critical-path-and-cost-optimization.md) ·
+[Reproducible evidence](../../results/libra/p10p/README.md)
+
+## Historical P10O
 
 **PASS — larger original-ISA bank, actual multiway learning, permanent native progress repairs and15 fresh matched measurements. No net LIBRA speedup.** P10N was verified and checkpointed as `ec3f1bfc06df747574e40efdcebb7e7a963540b9`; historical datasets and unrelated files remain preserved.
 

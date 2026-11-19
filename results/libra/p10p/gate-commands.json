@@ -1,0 +1,186 @@
+[
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/score.py",
+      "pilots"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "score-pilots",
+    "wall_s": 270.8685282280203
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/critical_path.py",
+      "pilots"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "critical-pilots",
+    "wall_s": 1.483609024900943
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/timelines.py",
+      "pilots"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "timelines-pilots",
+    "wall_s": 12.764103760942817
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/action_ledger.py",
+      "pilots"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "action-ledger-pilots",
+    "wall_s": 0.6907476910855621
+  },
+  {
+    "argv": [
+      "env",
+      "LIBRA_P2_OUT=/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/native-cost-final",
+      "go",
+      "test",
+      "-p=1",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP10PIndependentNativeServiceCosts$|^TestP10KNativePageSelectiveMovement$",
+      "./research/libra"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "independent-native-costs-final",
+    "wall_s": 8.569487440166995
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/pilots/1-uncacheable-gpu-serial",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/replay/serial"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "replay-serial",
+    "wall_s": 466.5339667268563
+  },
+  {
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/replay.go",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/pilots/1-uncacheable-gpu-pipelined",
+      "0",
+      "ppc",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/replay/pipelined"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "replay-pipelined",
+    "wall_s": 459.12449924182147
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/validate.py"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "full-validation",
+    "wall_s": 1334.2231267341413
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/controls.py"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "original-controls",
+    "wall_s": 123.37905598198995
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/run.py",
+      "evaluation"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "evaluation",
+    "wall_s": 13346.574732460082
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/score.py",
+      "evaluation"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "score-evaluation",
+    "wall_s": 862.6190664400347
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/critical_path.py",
+      "evaluation"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "critical-evaluation",
+    "wall_s": 7.467087324010208
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/timelines.py",
+      "evaluation"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "timelines-evaluation",
+    "wall_s": 63.767081348923966
+  },
+  {
+    "argv": [
+      "python3",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10p/action_ledger.py",
+      "evaluation"
+    ],
+    "binary_sha256": "c6393877c48a6aae8c4e5414ef8acdfd89bf32e7f37d8cf7d5614b00c2b0a8f8",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch",
+    "exit_code": 0,
+    "name": "action-ledger-evaluation",
+    "wall_s": 3.456302036996931
+  }
+]

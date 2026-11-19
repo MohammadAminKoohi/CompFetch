@@ -1,0 +1,52 @@
+=== RUN   TestP10PIndependentNativeServiceCosts
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-1
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=false samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-2
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=false samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-3
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=false samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-4
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=false samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-1
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=true samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-2
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=true samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-3
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=true samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-4
+    native_cost_p10p_test.go:92: memory_profile_uncacheable=true samples=136 loaded_remote=96: exact byte/ACK checks pass
+--- PASS: TestP10PIndependentNativeServiceCosts (3.72s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-1 (0.60s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-2 (0.51s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-3 (0.44s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-false-owner-4 (0.44s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-1 (0.42s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-2 (0.44s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-3 (0.44s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/uncacheable-true-owner-4 (0.44s)
+=== RUN   TestP10KNativePageSelectiveMovement
+=== RUN   TestP10KNativePageSelectiveMovement/clean
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 23320..24444 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch1 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch2: actual copy 38686..40396 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch2 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 54627..56326 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch3 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10KNativePageSelectiveMovement/dirty
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 25096..26220 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch1 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch2: actual copy 45016..46728 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch2 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 65514..67226 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch3 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+--- PASS: TestP10KNativePageSelectiveMovement (4.12s)
+    --- PASS: TestP10KNativePageSelectiveMovement/clean (2.02s)
+    --- PASS: TestP10KNativePageSelectiveMovement/dirty (2.10s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	7.921s

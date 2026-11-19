@@ -19,6 +19,7 @@ import (
 )
 
 type Config struct {
+	SerialActions               bool // compatibility: wait for every native ACK before next FIFO issue
 	LegacyProtocol              bool // explicit pre-P9J retained/pinned compatibility diagnostics
 	Enabled, AllowMigration     bool
 	MigrationOnly               bool // diagnostic action mask: mapping proposals stay unexecuted.
@@ -62,7 +63,10 @@ type Executor struct {
 	cfg           Config
 	port, service sim.Port
 	queue         []*operation
+	queuedMaps    int        // readiness count for this same queue, not another scheduler
+	physical      *operation // at most one native migration awaiting its real outcome
 	current       *operation
+	other         []*operation // bounded native in-flight correlation, not a policy queue
 	seen          map[string]observedOrigin
 	decisions     map[string]bool
 	waiting       map[waitingKey]deferredOrigin
@@ -109,7 +113,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	// Observation callbacks only enqueue. Scheduling occurs outside component
 	// and collector locks, after the enclosing real simulator event returns.
 	p.Engine.AcceptHook(&hook{func(h sim.HookCtx) {
-		if h.Pos == sim.HookPosAfterEvent && x.current == nil && (len(x.queue) > 0 || x.resumeReady()) && x.err == nil {
+		if h.Pos == sim.HookPosAfterEvent && x.ready() && x.err == nil {
 			x.TickLater(p.Engine.CurrentTime())
 		}
 	}})
@@ -122,7 +126,7 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 			x.stats.Admitted++
 			if o.Request.Kind == "map" {
 				q := o.Request
-				if x.current == nil || x.current.request.ID != q.ID {
+				if x.findOperation(q.ID) == nil {
 					x.err = fmt.Errorf("native map admission lacks original operation")
 					return
 				}
@@ -172,7 +176,16 @@ func (x *Executor) Observe(r lt.Record) error {
 	return nil
 }
 func (x *Executor) HoldObservedPage(r lt.Record) bool {
-	return x.current != nil && x.current.decision.Request.Page == (ppc.PageKey{PID: uint64(r.PID), VPN: r.VPN})
+	key := ppc.PageKey{PID: uint64(r.PID), VPN: r.VPN}
+	if x.current != nil && x.current.decision.Request.Page == key {
+		return true
+	}
+	for _, op := range x.other {
+		if op.decision.Request.Page == key {
+			return true
+		}
+	}
+	return false
 }
 
 func (x *Executor) enqueue(h pipeline.Handoff) error {
@@ -277,6 +290,9 @@ func (x *Executor) accept(frozen pipeline.Handoff, d ppc.Decision, original *vm.
 		return x.err
 	}
 	x.queue = append(x.queue, op)
+	if q.Kind == "map" {
+		x.queuedMaps++
+	}
 	x.log(Audit{Stage: "queued", RequesterEvidence: op.requesterProof, Handoff: &op.handoff, Decision: &op.decision, Request: q})
 	return x.err
 }
@@ -300,7 +316,10 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 	}
 	if msg := x.port.Peek(); msg != nil {
 		r, ok := msg.(*vm.PageActionRsp)
-		op := x.current
+		var op *operation
+		if ok {
+			op = x.findOperation(r.RespondTo)
+		}
 		if !ok || op == nil || r.Src != x.service || r.RespondTo != op.request.ID || r.DecisionID != op.decision.ID {
 			x.stats.RejectedResponses++
 			x.port.Retrieve(now)
@@ -312,10 +331,10 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 			x.err = x.complete(op, r)
 		}
 		x.port.Retrieve(now)
-		x.current = nil
+		x.removeOperation(op)
 		return true
 	}
-	if x.current != nil {
+	if x.cfg.SerialActions && x.current != nil {
 		return false
 	}
 	progressed, err := x.resumeWaiting()
@@ -323,15 +342,26 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 		x.err = err
 		return false
 	}
-	if len(x.queue) == 0 {
+	if !x.canIssue() {
 		return progressed
 	}
-	op := x.queue[0]
+	index := x.issueIndex()
+	op := x.queue[index]
+	if x.current != nil && x.current.decision.Request.Page == op.decision.Request.Page {
+		x.err = fmt.Errorf("conflicting native operations for one logical page")
+		return false
+	}
+	for _, in := range x.other {
+		if in.decision.Request.Page == op.decision.Request.Page {
+			x.err = fmt.Errorf("conflicting native operations for one logical page")
+			return false
+		}
+	}
 	logical, known := x.c.PPC.Snapshot(op.decision.Request.Page)
 	if !known || logical.Pending == nil || !reflect.DeepEqual(*logical.Pending, op.decision) {
 		x.stats.Failed++
 		x.log(Audit{Stage: "cancelled_before_issue", Handoff: &op.handoff, Decision: &op.decision, Request: op.request})
-		x.queue = x.queue[1:]
+		x.removeQueued(index)
 		return true
 	}
 	// A new modeled local count carries its own native monitor lifetime. A
@@ -346,7 +376,7 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 			page, identity, ok := x.p.Driver.InspectBinding(vm.PID(t.PID), t.VPN*4096)
 			if !x.c.MMP.MonitorValid(t) || !ok || !page.Valid || page.IsMigrating || page.DeviceID != uint64(t.GPU) || identity.Allocation != t.Allocation || identity.Version != t.Mapping {
 				x.err = x.fail(op, "stale_local_counter_monitor")
-				x.queue = x.queue[1:]
+				x.removeQueued(index)
 				return true
 			}
 		}
@@ -354,15 +384,22 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 	p, b, found := x.p.Driver.InspectBinding(x.cfg.PID, op.request.VAddr)
 	if !found || b != op.request.Expected || p.DeviceID != op.request.Owner || p.IsMigrating {
 		x.err = x.fail(op, "stale_before_issue")
-		x.queue = x.queue[1:]
+		x.removeQueued(index)
 		return true
 	}
 	op.request.SendTime = now
 	if x.port.Send(op.request) != nil {
 		return false
 	}
-	x.queue = x.queue[1:]
-	x.current = op
+	x.removeQueued(index)
+	if x.current == nil {
+		x.current = op
+	} else {
+		x.other = append(x.other, op)
+	}
+	if op.request.Kind == "migrate" {
+		x.physical = op
+	}
 	x.stats.Issued++
 	// Send has accepted an irrevocable control message into the native link.
 	// A monitor may retire before the MMU next ticks; keep this exact proposal
@@ -419,7 +456,7 @@ func (x *Executor) Check() error {
 	if x.err != nil {
 		return x.err
 	}
-	if x.current != nil || len(x.queue) > 0 {
+	if x.current != nil || len(x.other) != 0 || x.physical != nil || len(x.queue) > 0 || x.queuedMaps != 0 {
 		return fmt.Errorf("fatal/incomplete active operation; no retry or reclamation")
 	}
 	if x.resumeReady() {
@@ -430,11 +467,87 @@ func (x *Executor) Check() error {
 func (x *Executor) RunChecked() error {
 	// Host-side controlled admission/cancellation can occur between engine runs.
 	// Wake existing work once; never poll an unchanged deferred condition.
-	if x.current == nil && (len(x.queue) > 0 || x.resumeReady()) && x.err == nil {
+	if x.ready() && x.err == nil {
 		x.TickLater(x.p.Engine.CurrentTime())
 	}
 	if e := x.p.Engine.Run(); e != nil {
 		return e
 	}
 	return x.Check()
+}
+
+// The native MMU supports independent mapping services while its one migration
+// resource is occupied. Select only by that existing native readiness: preserve
+// FIFO within mappings and within migrations, and PPC's per-page pending order.
+// No future use, benefit ranking, second queue or concurrent migration is added.
+func (x *Executor) canIssue() bool {
+	if len(x.queue) == 0 {
+		return false
+	}
+	if x.cfg.SerialActions {
+		return x.current == nil
+	}
+	if x.current != nil && len(x.other)+1 >= 16 {
+		return false
+	}
+	return x.physical == nil || x.queuedMaps > 0
+}
+func (x *Executor) issueIndex() int {
+	if x.cfg.SerialActions || x.physical == nil {
+		return 0
+	}
+	for i, op := range x.queue {
+		if op.request.Kind == "map" {
+			return i
+		}
+	}
+	panic("native readiness and existing queue disagree")
+}
+func (x *Executor) removeQueued(i int) {
+	// A native guard may reject a changed wire request at Send. Queue
+	// accounting belongs to the immutable admitted PPC decision, not that
+	// mutable message. A real rejection must release exactly its own slot.
+	if x.queue[i].decision.Action == ppc.MapRemotePTEOnly {
+		x.queuedMaps--
+	}
+	copy(x.queue[i:], x.queue[i+1:])
+	x.queue[len(x.queue)-1] = nil
+	x.queue = x.queue[:len(x.queue)-1]
+}
+func (x *Executor) ready() bool {
+	// Real response delivery wakes Tick, which resumes page-local waiters even
+	// while other operations remain in flight. Do not scan all waiting pages
+	// after every unrelated engine event under known native backpressure.
+	return x.canIssue() || (x.current == nil && x.resumeReady())
+}
+func (x *Executor) findOperation(id string) *operation {
+	if x.current != nil && x.current.request.ID == id {
+		return x.current
+	}
+	for _, op := range x.other {
+		if op.request.ID == id {
+			return op
+		}
+	}
+	return nil
+}
+func (x *Executor) removeOperation(op *operation) {
+	if x.physical == op {
+		x.physical = nil
+	}
+	if x.current == op {
+		x.current = nil
+		if len(x.other) > 0 {
+			x.current = x.other[0]
+			x.other = x.other[1:]
+		}
+		return
+	}
+	for i, p := range x.other {
+		if p == op {
+			x.other = append(x.other[:i], x.other[i+1:]...)
+			return
+		}
+	}
+	panic("completed operation missing native correlation")
 }

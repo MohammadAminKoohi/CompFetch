@@ -1,0 +1,181 @@
+[
+  {
+    "case": "1-uncacheable-gpu-serial",
+    "issued": 661,
+    "exact_terminal_native_responses": 661,
+    "peak_inflight": 1,
+    "all_original_prediction_identities_and_native_class_FIFO": true,
+    "all_counter_evidence_before_decision": true,
+    "only_one_physical_action_and_no_same_page_overlap": true,
+    "maps_issued_before_earlier_response": 0,
+    "maps_issued_during_pending_migration": 0,
+    "representatives": [],
+    "new_mapping_services": 192,
+    "rejection_reasons": {
+      "unsupported_or_conflicting_migration": 73,
+      "stale_local_counter_monitor": 10
+    },
+    "all_stages": {
+      "queued": 779,
+      "issued": 661,
+      "no_physical_action": 2358,
+      "native_admitted": 588,
+      "native_completed": 661,
+      "confirmed": 588,
+      "epoch_reserved": 50,
+      "epoch_drained": 50,
+      "epoch_invalidated": 50,
+      "epoch_isolated": 50,
+      "epoch_copy_started": 50,
+      "epoch_copy_complete": 50,
+      "epoch_committed": 50,
+      "resumed": 1043,
+      "cancelled_before_issue": 108,
+      "rejected": 83
+    }
+  },
+  {
+    "case": "1-uncacheable-gpu-pipelined",
+    "issued": 619,
+    "exact_terminal_native_responses": 619,
+    "peak_inflight": 16,
+    "all_original_prediction_identities_and_native_class_FIFO": true,
+    "all_counter_evidence_before_decision": true,
+    "only_one_physical_action_and_no_same_page_overlap": true,
+    "maps_issued_before_earlier_response": 544,
+    "maps_issued_during_pending_migration": 544,
+    "representatives": [
+      {
+        "time_ns": 64473.00000000001,
+        "map_id": "ppc-3",
+        "request": "26917923",
+        "original_event": 1883456,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64474.00000000001,
+        "map_id": "ppc-4",
+        "request": "26917924",
+        "original_event": 1883456,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64474.99999999999,
+        "map_id": "ppc-5",
+        "request": "26917925",
+        "original_event": 1883456,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64476.0,
+        "map_id": "ppc-6",
+        "request": "26917926",
+        "original_event": 1883456,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64477.0,
+        "map_id": "ppc-7",
+        "request": "26918869",
+        "original_event": 1883502,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64478.0,
+        "map_id": "ppc-8",
+        "request": "26918870",
+        "original_event": 1883502,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64479.00000000001,
+        "map_id": "ppc-9",
+        "request": "26918871",
+        "original_event": 1883502,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64480.00000000001,
+        "map_id": "ppc-10",
+        "request": "26918872",
+        "original_event": 1883502,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64480.99999999999,
+        "map_id": "ppc-11",
+        "request": "26921379",
+        "original_event": 1883659,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64482.0,
+        "map_id": "ppc-12",
+        "request": "26922362",
+        "original_event": 1883720,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64483.0,
+        "map_id": "ppc-13",
+        "request": "26924349",
+        "original_event": 1883846,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      },
+      {
+        "time_ns": 64484.0,
+        "map_id": "ppc-14",
+        "request": "26926311",
+        "original_event": 1883990,
+        "pending_physical": [
+          "ppc-2"
+        ]
+      }
+    ],
+    "new_mapping_services": 334,
+    "rejection_reasons": {
+      "mapping_service_capacity": 49,
+      "unsupported_or_conflicting_migration": 21
+    },
+    "all_stages": {
+      "queued": 665,
+      "issued": 619,
+      "native_admitted": 549,
+      "no_physical_action": 746,
+      "native_completed": 619,
+      "rejected": 70,
+      "confirmed": 549,
+      "epoch_reserved": 53,
+      "epoch_drained": 53,
+      "epoch_invalidated": 53,
+      "epoch_isolated": 53,
+      "epoch_copy_started": 53,
+      "epoch_copy_complete": 53,
+      "epoch_committed": 53,
+      "resumed": 153,
+      "cancelled_before_issue": 46
+    }
+  }
+]

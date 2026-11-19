@@ -211,3 +211,108 @@ func TestP8SPIDAndColdAllocationReuse(t *testing.T) {
 		t.Fatal("stale old completion accepted")
 	}
 }
+
+// A policy request admitted AFTER ownership commit carries the current lifetime,
+// even if it joins an older demand's retained/restarted native PTE service.
+func TestP10PPostCommitProactiveJoinKeepsOwnLifetime(t *testing.T) {
+	_, v, m := unifiedVisibility(t)
+	token, err := m.Begin(1, 4096, 2, "move-before-join", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	demand := &TranslationReq{PID: 1, VAddr: 4096, DeviceID: 1}
+	demand.ID = "old-owner-demand-during-copy"
+	if state, _ := v.Admit(demand); state != "pending" {
+		t.Fatal(state)
+	}
+	finishUnifiedUnit(t, m, token)
+	post := &TranslationReq{PID: 1, VAddr: 4096, DeviceID: 1, PolicyAction: "post-commit-policy"}
+	post.ID = post.PolicyAction
+	before := v.ProactiveServices
+	if state, _ := v.Admit(post); state != "pending" {
+		t.Fatal("post-commit join", state)
+	}
+	if v.ProactiveServices != before {
+		t.Fatal("demand join fabricated new PTE service")
+	}
+	for i := 0; i < 32; i++ {
+		v.Tick()
+	}
+	q, p, _ := v.Next()
+	if q != demand || !v.Validate(demand, p.Token) {
+		t.Fatal("real pending demand lost current mapping", q, p)
+	}
+	q, p, _ = v.Next()
+	if q != post || p.Status != "ready_grant" || p.Token == nil || p.Token.Mapping != 2 || p.Token.Owner != 2 || !v.Validate(post, p.Token) || p.ValidateEpochEvidence(10) != nil {
+		t.Fatal("valid new-generation PTE inherited old demand lifetime", q, p)
+	}
+	if q, _, _ := v.Next(); q != nil || v.Snapshot().Waiters != 0 {
+		t.Fatal("join duplicate or missing completion")
+	}
+}
+
+func TestP10PMixedPTEGenerationsShareOnlyTimedService(t *testing.T) {
+	pt := NewPageTable(12)
+	pt.Insert(Page{PID: 1, VAddr: 4096, PAddr: 1<<32 + 4096, PageSize: 4096, DeviceID: 1, Valid: true, Unified: true})
+	cfg := DefaultDemandVisibilityConfig(4)
+	cfg.UnifiedEpochs = true
+	v, err := NewDemandVisibility(pt, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewMigrationEpochs(pt, DefaultMigrationConfig(4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = v.RegisterPage(1, 4096, true); err != nil {
+		t.Fatal(err)
+	}
+	demand := &TranslationReq{PID: 1, VAddr: 4096, DeviceID: 3}
+	demand.ID = "original-demand"
+	old := *demand
+	old.ID = "old-lifetime-PTE"
+	old.PolicyAction = old.ID
+	if state, _ := v.Admit(demand); state != "pending" {
+		t.Fatal(state)
+	}
+	if state, _ := v.Admit(&old); state != "pending" {
+		t.Fatal(state)
+	}
+	token, err := m.Begin(1, 4096, 2, "real-unit-epoch", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finishUnifiedUnit(t, m, token)
+	next := old
+	next.ID = "new-lifetime-PTE"
+	next.PolicyAction = next.ID
+	if state, _ := v.Admit(&next); state != "pending" {
+		t.Fatal(state)
+	}
+	if state, _ := v.Admit(&next); state != "pending" {
+		t.Fatal("duplicate changed state", state)
+	}
+	// Inherit actual shared-service progress; joining does not reset or erase it.
+	for i := 0; i < 31; i++ {
+		v.Tick()
+	}
+	if q, _, _ := v.Next(); q != nil {
+		t.Fatal("joined service completed prematurely")
+	}
+	v.Tick()
+	q, p, _ := v.Next()
+	if q != demand || !v.Validate(demand, p.Token) {
+		t.Fatal("demand not preserved", q, p)
+	}
+	q, p, _ = v.Next()
+	if q != &old || p.Status != "stale_pending_proactive_mapping" || p.Token != nil {
+		t.Fatal("old-generation PTE incorrectly revived", q, p)
+	}
+	q, p, _ = v.Next()
+	if q != &next || p.Status != "ready_grant" || p.Token == nil || p.Token.Mapping != 2 || !v.Validate(&next, p.Token) || p.ValidateEpochEvidence(10) != nil {
+		t.Fatal("new-generation join rejected", q, p)
+	}
+	if q, _, _ := v.Next(); q != nil || v.Snapshot().Waiters != 0 || v.Completed != 3 || v.Failures != 1 || v.ProactiveServices != 0 {
+		t.Fatal("logical completion/service accounting", q, v.Snapshot())
+	}
+}

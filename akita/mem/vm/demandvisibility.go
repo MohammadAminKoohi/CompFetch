@@ -138,10 +138,19 @@ type visibilityPage struct {
 	completed        *MigrationSnapshot
 	coldRegistration *ColdRegistrationProof
 }
+
+// A shared timed service may retain an old demand through a native epoch.
+// Policy waiters keep their own immutable admission proof: an old PTE cannot
+// cross that epoch, and a new PTE must not inherit an older demand's lifetime.
+type visibilityWaiter struct {
+	request   *TranslationReq
+	proactive *VisibilityProof
+}
+
 type visibilityPending struct {
 	key           visibilityKey
 	proof         VisibilityProof
-	req           []*TranslationReq
+	req           []visibilityWaiter
 	remaining     int
 	faultObserved bool
 }
@@ -350,7 +359,7 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 			continue
 		}
 		for _, q := range s.req {
-			if q.ID == req.ID {
+			if q.request.ID == req.ID {
 				return "pending", nil
 			}
 		}
@@ -358,7 +367,8 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 			v.Retries++
 			return "retry", nil
 		}
-		s.req = append(s.req, req)
+		proof := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: s.proof.ServiceID, Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
+		s.addWaiter(req, proof)
 		v.waiters++
 		return "pending", nil
 	}
@@ -371,7 +381,9 @@ func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof)
 	}
 	v.serial++
 	p := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: fmt.Sprintf("visibility-%d", v.serial), Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
-	v.queue = append(v.queue, &visibilityPending{key: k, proof: p, req: []*TranslationReq{req}, remaining: v.cfg.LatencyCycles, faultObserved: why == "" && req.PolicyAction == ""})
+	pending := &visibilityPending{key: k, proof: p, remaining: v.cfg.LatencyCycles, faultObserved: why == "" && req.PolicyAction == ""}
+	pending.addWaiter(req, p)
+	v.queue = append(v.queue, pending)
 	v.waiters++
 	if why == "migration_pending" {
 		return "pending", nil
@@ -410,12 +422,16 @@ func (v *DemandVisibility) Next() (*TranslationReq, VisibilityProof, bool) {
 		if s.remaining != 0 {
 			continue
 		}
-		q := s.req[0]
+		waiter := s.req[0]
+		q := waiter.request
 		r, why := v.current(q)
 		if why == "migration_pending" {
 			continue
 		}
 		p := s.proof
+		if waiter.proactive != nil {
+			p = *waiter.proactive
+		}
 		p.RequestID = q.ID
 		p.Status = "ready_grant"
 		first := false
@@ -504,4 +520,15 @@ func (v *DemandVisibility) Snapshot() VisibilitySnapshot {
 	})
 	sort.Strings(s.Holders)
 	return s
+}
+
+func (s *visibilityPending) addWaiter(req *TranslationReq, proof VisibilityProof) {
+	w := visibilityWaiter{request: req}
+	if req.PolicyAction != "" {
+		// Never alias the page's mutable authoritative token or another waiter.
+		token := *proof.Token
+		proof.Token = &token
+		w.proactive = &proof
+	}
+	s.req = append(s.req, w)
 }

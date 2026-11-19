@@ -1,0 +1,155 @@
+{
+  "serial": {
+    "count": 122,
+    "classes": {
+      "A_prediction_after_first_demand": 70,
+      "B_demand_during_executor_queue": 43,
+      "B_demand_before_queue_admission": 8,
+      "C_native_service_exhausts_lead": 1
+    },
+    "eventually_used": 35,
+    "secondary_overlapping": {
+      "no_destination_root_after_prediction": 0,
+      "predicted_at_first_demand": 0,
+      "eventual_use_by_primary_class": {
+        "A_prediction_after_first_demand": 9,
+        "B_demand_during_executor_queue": 25,
+        "C_native_service_exhausts_lead": 1
+      }
+    },
+    "distributions": {
+      "prediction_lead_ns": {
+        "n": 122,
+        "min": -5587,
+        "p50": -66.5,
+        "p90": 312,
+        "max": 237378,
+        "sum": 446437
+      },
+      "queue_wait_ns": {
+        "n": 122,
+        "min": 260,
+        "p50": 453854.5,
+        "p90": 749290,
+        "max": 777651,
+        "sum": 49253564
+      },
+      "queue_map_service_ns": {
+        "n": 122,
+        "min": 27,
+        "p50": 926.0,
+        "p90": 3957,
+        "max": 5860,
+        "sum": 159431
+      },
+      "queue_migration_service_ns": {
+        "n": 122,
+        "min": 0,
+        "p50": 453063.0,
+        "p90": 747901,
+        "max": 775710,
+        "sum": 49071733
+      },
+      "precopy_service_ns": {
+        "n": 122,
+        "min": 2157,
+        "p50": 7872.5,
+        "p90": 22979,
+        "max": 33214,
+        "sum": 1104514
+      },
+      "copy_service_ns": {
+        "n": 122,
+        "min": 1122,
+        "p50": 3522.0,
+        "p90": 12680,
+        "max": 17378,
+        "sum": 553362
+      },
+      "commit_release_service_ns": {
+        "n": 122,
+        "min": 150,
+        "p50": 151.0,
+        "p90": 151,
+        "max": 151,
+        "sum": 18421
+      }
+    }
+  },
+  "pipelined": {
+    "count": 113,
+    "classes": {
+      "B_demand_during_executor_queue": 35,
+      "A_prediction_after_first_demand": 76,
+      "C_native_service_exhausts_lead": 2
+    },
+    "eventually_used": 36,
+    "secondary_overlapping": {
+      "no_destination_root_after_prediction": 0,
+      "predicted_at_first_demand": 1,
+      "eventual_use_by_primary_class": {
+        "B_demand_during_executor_queue": 30,
+        "A_prediction_after_first_demand": 4,
+        "C_native_service_exhausts_lead": 2
+      }
+    },
+    "distributions": {
+      "prediction_lead_ns": {
+        "n": 113,
+        "min": -6413,
+        "p50": -195,
+        "p90": 312,
+        "max": 380,
+        "sum": -46561
+      },
+      "queue_wait_ns": {
+        "n": 113,
+        "min": 3,
+        "p50": 464178,
+        "p90": 749979,
+        "max": 778200,
+        "sum": 46434741
+      },
+      "queue_map_service_ns": {
+        "n": 113,
+        "min": 3,
+        "p50": 10488,
+        "p90": 12715,
+        "max": 14317,
+        "sum": 993388
+      },
+      "queue_migration_service_ns": {
+        "n": 113,
+        "min": 0,
+        "p50": 464143,
+        "p90": 749902,
+        "max": 778111,
+        "sum": 46429628
+      },
+      "precopy_service_ns": {
+        "n": 113,
+        "min": 2157,
+        "p50": 8501,
+        "p90": 21759,
+        "max": 28574,
+        "sum": 1026350
+      },
+      "copy_service_ns": {
+        "n": 113,
+        "min": 1120,
+        "p50": 4866,
+        "p90": 7822,
+        "max": 18947,
+        "sum": 519722
+      },
+      "commit_release_service_ns": {
+        "n": 113,
+        "min": 150,
+        "p50": 151,
+        "p90": 151,
+        "max": 151,
+        "sum": 17058
+      }
+    }
+  }
+}
