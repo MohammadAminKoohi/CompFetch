@@ -1,0 +1,53 @@
+{
+  "purpose": "Exact legacy regression inputs required by existing pipeline/replay Go tests. Restore raw ignored paths using scripts/libra-test-fixtures.py. No synthetic replacement, filtering or changed native events.",
+  "files": [
+    {
+      "path": "results/libra/p03/validated-metadata/fir-1-on/trace.jsonl",
+      "packed": "testdata/libra/legacy-fixtures/01-fir-1-on-trace.jsonl.gz",
+      "sha256": "a6e467a1378432bb61da2f2a438ac066603a69ae1ebf5cea55fc8b160cf41f66",
+      "bytes": 2091874,
+      "packed_sha256": "16eea8dea7373afe0789da7592c4837e02eb7fc8e1f79db1d21549e176b81375",
+      "packed_bytes": 71626
+    },
+    {
+      "path": "results/libra/p03/validated-metadata/transpose-on/trace.jsonl",
+      "packed": "testdata/libra/legacy-fixtures/02-transpose-on-trace.jsonl.gz",
+      "sha256": "e2d6728c725936415cc34b77b434e1a095b58757548d2bc8ec5c363823cd53ca",
+      "bytes": 2538604,
+      "packed_sha256": "e3d56d120d09efa314aced016d204c20c3c9b8576e6e28eb2ce6440318c4cc75",
+      "packed_bytes": 92881
+    },
+    {
+      "path": "results/libra/p03/validated-metadata/bfs-on/trace.jsonl",
+      "packed": "testdata/libra/legacy-fixtures/03-bfs-on-trace.jsonl.gz",
+      "sha256": "036eb755bb6e8adf4f28df81ff11abeadbda26420e82cb101ac35b0554244ca9",
+      "bytes": 43437788,
+      "packed_sha256": "7b9f5309aa61dde46d3910c984c013d89ff4b8c20e0b1e219f49e18a6ca06c29",
+      "packed_bytes": 1360254
+    },
+    {
+      "path": "results/libra/p03/validated-metadata/controlled-1/TestP3Controlled_remote-on.jsonl",
+      "packed": "testdata/libra/legacy-fixtures/04-controlled-1-TestP3Controlled_remote-on.jsonl.gz",
+      "sha256": "0a17a5ead3f65a92fe50a58370c4af28d6ecef595285c2875c9ca01044dffd12",
+      "bytes": 4394,
+      "packed_sha256": "912c13cce09a232fc709598110f24ea13bd427419c709092ad2a18733caecb91",
+      "packed_bytes": 616
+    },
+    {
+      "path": "results/libra/p03/validated-metadata/controlled-1/TestP3Controlled_remote-on.json",
+      "packed": "testdata/libra/legacy-fixtures/05-controlled-1-TestP3Controlled_remote-on.json.gz",
+      "sha256": "5753c0f1e145873b4ebbccaef4e2909f1bdcebf22df614553557e12bf1126d76",
+      "bytes": 7401,
+      "packed_sha256": "a33fd008ea576ba99111403070e8041393f7a1ca7ebf007c608328b4a4e587eb",
+      "packed_bytes": 1074
+    },
+    {
+      "path": "results/libra/p04/validated-final/trace-fir-1-on-synthetic_first_miss/decisions.jsonl",
+      "packed": "testdata/libra/legacy-fixtures/06-trace-fir-1-on-synthetic_first_miss-decisions.jsonl.gz",
+      "sha256": "ce982e1fef0b915a3993ecad48aba794e1c0bea8c5364b0eacf08ad4f2a91acc",
+      "bytes": 7424,
+      "packed_sha256": "8fbb5bcda4f8a42f1cd3d0584fbceaa6a877e53d19d33c973e8f44d75e25bc95",
+      "packed_bytes": 825
+    }
+  ]
+}

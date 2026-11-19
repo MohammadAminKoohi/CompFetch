@@ -24,3 +24,18 @@ metrics.csv
 # Python cache from documentation helpers.
 __pycache__/
 *.pyc
+
+# Bulk simulator captures and native fixture dumps remain local.
+# Curated scripts, summaries, metrics, figures, hashes and compressed test inputs
+# are reviewed separately. Never force-add complete benchmark output folders.
+/results/**/*.jsonl
+/results/**/*.jsonl.gz
+/results/**/Test*.json
+/results/**/run.json
+/results/**/config.json
+/results/**/memory-profile.json
+/results/**/replay/**/report.json
+/results/**/replay/PASS.json
+/results/**/development/
+/results/**/bin/
+/akita/noc/acceptance/pcie_p2p_domained/pcie_p2p_domained
