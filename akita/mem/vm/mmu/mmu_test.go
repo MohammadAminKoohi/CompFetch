@@ -263,6 +263,30 @@ var _ = Describe("MMU", func() {
 			Expect(mmu.isDoingMigration).To(BeTrue())
 		})
 
+		It("should record requesting device ID in PageAccessedByDeviceID and CurrAccessingGPUs", func() {
+			mmu.migrationQueue = append(mmu.migrationQueue, walking)
+
+			var capturedReq *vm.PageMigrationReqToDriver
+			migrationPort.EXPECT().
+				Send(gomock.Any()).
+				Do(func(req *vm.PageMigrationReqToDriver) {
+					capturedReq = req
+				}).
+				Return(nil)
+
+			updatedPage := page
+			updatedPage.IsMigrating = true
+			pageTable.EXPECT().Update(updatedPage)
+
+			madeProgress := mmu.sendMigrationToDriver(11)
+
+			Expect(madeProgress).To(BeTrue())
+			Expect(capturedReq).NotTo(BeNil())
+			Expect(capturedReq.CurrPageHostGPU).To(Equal(uint64(2)))
+			Expect(capturedReq.CurrAccessingGPUs).To(ConsistOf(uint64(0)))
+			Expect(mmu.PageAccessedByDeviceID[page.VAddr]).To(ConsistOf(uint64(0)))
+		})
+
 		It("should reply to the GPU if the page is already on the destination GPU", func() {
 			walking.req.DeviceID = 2
 			mmu.migrationQueue = append(mmu.migrationQueue, walking)

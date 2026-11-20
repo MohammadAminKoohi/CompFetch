@@ -349,6 +349,9 @@ func (cu *ComputeUnit) logInst(wf *Wavefront, inst *insts.Inst) {
 
 func (cu *ComputeUnit) executeInst(wf *Wavefront) {
 	cu.scratchpadPreparer.Prepare(wf, wf)
+	if wf.Inst().FormatType == insts.SMEM && wf.Inst().Opcode == 36 {
+		wf.Scratchpad().AsSMEM().Clock = cu.Freq.Cycle(cu.Engine.CurrentTime())
+	}
 	cu.alu.Run(wf)
 	cu.scratchpadPreparer.Commit(wf, wf)
 }

@@ -54,6 +54,7 @@ func (d *WfDispatcherImpl) setWfInfo(
 	wf.LDSOffset = location.LDSOffset
 	wf.PC = wf.Packet.KernelObject + wf.CodeObject.KernelCodeEntryByteOffset
 	wf.EXEC = wf.InitExecMask
+	wf.Priority = uint8(wf.CodeObject.Priority())
 }
 
 //nolint:gocyclo,funlen

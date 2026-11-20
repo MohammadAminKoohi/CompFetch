@@ -65,9 +65,15 @@ func (p *CUResourcePoolImpl) RegisterCU(cu DispatchableCU) {
 	}
 
 	r := &CUResourceImpl{
+		cuIndex:     len(p.cus),
 		reservedWGs: make(map[*kernels.WorkGroup][]WfLocation),
 	}
 
+	if policy, ok := cu.(interface {
+		ForegroundDispatchAllowed() bool
+	}); ok {
+		r.allowForeground = policy.ForegroundDispatchAllowed
+	}
 	r.port = cu.DispatchingPort()
 	r.wfPoolFreeCount = cu.WfPoolSizes()
 	p.createSRegMask(r, cu)

@@ -3,6 +3,7 @@ package cu
 import (
 	"log"
 	"reflect"
+	"sync/atomic"
 
 	"github.com/rs/xid"
 	"github.com/sarchlab/akita/v3/mem/mem"
@@ -19,6 +20,8 @@ import (
 // simulation of a GCN3 ComputeUnit
 type ComputeUnit struct {
 	*sim.TickingComponent
+
+	helperReserved atomic.Bool
 
 	WfDispatcher WfDispatcher
 	Decoder      emu.Decoder
@@ -329,7 +332,7 @@ func (cu *ComputeUnit) handleMapWGReq(
 			"wavefront",
 			"wavefront",
 			cu.Name()+".WFPool",
-			nil,
+			wf,
 		)
 	}
 
@@ -812,3 +815,7 @@ func NewComputeUnit(
 
 	return cu
 }
+
+// SetHelperReserved gates foreground admission in the CP's shared resource pool.
+func (cu *ComputeUnit) SetHelperReserved(reserved bool) { cu.helperReserved.Store(reserved) }
+func (cu *ComputeUnit) ForegroundDispatchAllowed() bool { return !cu.helperReserved.Load() }

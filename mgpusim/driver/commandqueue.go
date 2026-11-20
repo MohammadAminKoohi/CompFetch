@@ -9,6 +9,9 @@ import (
 // A CommandQueue maintains a queue of command where the commands from the
 // queue will executes in order.
 type CommandQueue struct {
+	// CU mask and helper role are CP queue-context registers, not ISA flags.
+	CUMask    uint64
+	Helper    bool
 	IsRunning bool
 	GPUID     int
 	PID       vm.PID

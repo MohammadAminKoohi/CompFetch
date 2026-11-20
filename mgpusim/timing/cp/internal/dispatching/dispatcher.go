@@ -65,6 +65,8 @@ func (d *DispatcherImpl) StartDispatching(req *protocol.LaunchKernelReq) {
 	d.mustNotBeDispatchingAnotherKernel()
 
 	d.alg.StartNewKernel(kernels.KernelLaunchInfo{
+		CUMask:     req.CUMask,
+		Helper:     req.Helper,
 		CodeObject: req.HsaCo,
 		Packet:     req.Packet,
 		PacketAddr: req.PacketAddress,

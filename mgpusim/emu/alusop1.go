@@ -1,11 +1,50 @@
 package emu
 
-import "log"
+import (
+	"log"
+	"math/bits"
+)
 
 //nolint:gocyclo
 func (u *ALUImpl) runSOP1(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 5: // s_not_b64
+		sp := state.Scratchpad().AsSOP1()
+		sp.DST = ^sp.SRC0
+		sp.SCC = 0
+		if sp.DST != 0 {
+			sp.SCC = 1
+		}
+	case 10, 11, 12, 13:
+		sp := state.Scratchpad().AsSOP1()
+		x := sp.SRC0
+		if inst.Opcode&1 == 0 {
+			x = uint64(uint32(x))
+		}
+		count := bits.OnesCount64(x)
+		if inst.Opcode < 12 {
+			width := 64
+			if inst.Opcode == 10 {
+				width = 32
+			}
+			count = width - count
+		}
+		sp.DST = uint64(count)
+		sp.SCC = 0
+		if count != 0 {
+			sp.SCC = 1
+		}
+	case 16, 17:
+		sp := state.Scratchpad().AsSOP1()
+		x := sp.SRC0
+		if inst.Opcode == 16 {
+			x = uint64(uint32(x))
+		}
+		sp.DST = 0xffffffff
+		if x != 0 {
+			sp.DST = uint64(bits.TrailingZeros64(x))
+		}
 	case 0:
 		u.runSMOVB32(state)
 	case 1:

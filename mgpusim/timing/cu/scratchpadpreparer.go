@@ -234,6 +234,10 @@ func (p *ScratchpadPreparerImpl) prepareSMEM(
 	inst := instEmuState.Inst()
 	scratchpad := instEmuState.Scratchpad()
 
+	if inst.Opcode == 36 {
+		return
+	}
+
 	if inst.Opcode >= 16 && inst.Opcode <= 26 { // Store instructions
 		p.readOperand(inst.Data, wf, 0, scratchpad[0:16])
 	}
@@ -358,9 +362,10 @@ func (p *ScratchpadPreparerImpl) commitSOP1(
 	scratchpad := instEmuState.Scratchpad()
 	layout := scratchpad.AsSOP1()
 
-	p.writeOperand(inst.Dst, wf, 0, scratchpad[8:16])
 	wf.EXEC = layout.EXEC
 	wf.SCC = layout.SCC
+	// An explicit EXEC destination takes precedence over the saved input mask.
+	p.writeOperand(inst.Dst, wf, 0, scratchpad[8:16])
 }
 
 func (p *ScratchpadPreparerImpl) commitSOP2(
@@ -512,7 +517,7 @@ func (p *ScratchpadPreparerImpl) commitSMEM(
 	inst := instEmuState.Inst()
 	scratchpad := instEmuState.Scratchpad()
 
-	if inst.Opcode <= 12 { // Load instructions
+	if inst.Opcode <= 12 || inst.Opcode == 36 { // Loads and clock read
 		p.writeOperand(inst.Data, wf, 0, scratchpad[32:96])
 	}
 }
@@ -622,9 +627,9 @@ func (p *ScratchpadPreparerImpl) readReg(
 		buf[0] = wf.SCC
 	} else if reg.RegType == insts.VCC {
 		copy(buf, insts.Uint64ToBytes(wf.VCC))
-	} else if reg.RegType == insts.VCCLO && regCount == 1 {
+	} else if reg.RegType == insts.VCCLO && regCount <= 1 {
 		copy(buf, insts.Uint32ToBytes(uint32(wf.VCC)))
-	} else if reg.RegType == insts.VCCHI && regCount == 1 {
+	} else if reg.RegType == insts.VCCHI && regCount <= 1 {
 		copy(buf, insts.Uint32ToBytes(uint32(wf.VCC>>32)))
 	} else if reg.RegType == insts.VCCLO && regCount == 2 {
 		copy(buf, insts.Uint64ToBytes(wf.VCC))
@@ -684,11 +689,11 @@ func (p *ScratchpadPreparerImpl) writeReg(
 		wf.VCC = insts.BytesToUint64(buf)
 	} else if reg.RegType == insts.VCCLO && regCount == 2 {
 		wf.VCC = insts.BytesToUint64(buf)
-	} else if reg.RegType == insts.VCCLO && regCount == 1 {
-		wf.VCC &= uint64(0x00000000ffffffff)
-		wf.VCC |= uint64(insts.BytesToUint32(buf))
-	} else if reg.RegType == insts.VCCHI && regCount == 1 {
+	} else if reg.RegType == insts.VCCLO && regCount <= 1 {
 		wf.VCC &= uint64(0xffffffff00000000)
+		wf.VCC |= uint64(insts.BytesToUint32(buf))
+	} else if reg.RegType == insts.VCCHI && regCount <= 1 {
+		wf.VCC &= uint64(0x00000000ffffffff)
 		wf.VCC |= uint64(insts.BytesToUint32(buf)) << 32
 	} else if reg.RegType == insts.EXEC {
 		wf.EXEC = insts.BytesToUint64(buf)

@@ -17,9 +17,17 @@ func (c defaultCoalescer) generateMemTransactions(
 	var transactions []VectorMemAccessInfo
 	if c.isLoadInst(wf.Inst()) {
 		reqs := c.generateReadReqs(wf)
+		for _, req := range reqs {
+			req.Info = FlatAccessFlags{wf.Inst().GlobalLevelCoherent, wf.Inst().SystemLevelCoherent}
+			req.GLC, req.SLC = wf.Inst().GlobalLevelCoherent, wf.Inst().SystemLevelCoherent
+		}
 		transactions = c.generateReadTransactions(wf, reqs)
 	} else {
 		reqs := c.generateWriteReqs(wf)
+		for _, req := range reqs {
+			req.Info = FlatAccessFlags{wf.Inst().GlobalLevelCoherent, wf.Inst().SystemLevelCoherent}
+			req.GLC, req.SLC = wf.Inst().GlobalLevelCoherent, wf.Inst().SystemLevelCoherent
+		}
 		transactions = c.generateWriteTransactions(wf, reqs)
 	}
 	return transactions

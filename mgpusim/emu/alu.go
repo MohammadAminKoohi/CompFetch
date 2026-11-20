@@ -83,6 +83,9 @@ func (u *ALUImpl) Run(state InstEmuState) {
 func (u *ALUImpl) runSMEM(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 36:
+		sp := state.Scratchpad().AsSMEM()
+		sp.DST[0], sp.DST[1] = uint32(sp.Clock), uint32(sp.Clock>>32)
 	case 0:
 		u.runSLOADDWORD(state)
 	case 1:
@@ -154,6 +157,12 @@ func (u *ALUImpl) runSOPP(state InstEmuState) {
 		u.runSCBRANCHEXECNZ(state)
 	case 12: // S_WAITCNT
 	// Do nothing
+	case 14:
+		sp := state.Scratchpad().AsSOPP()
+		sp.SleepCycles = 64 * (sp.IMM & 7)
+	case 15:
+		sp := state.Scratchpad().AsSOPP()
+		sp.Priority = uint8(sp.IMM & 3)
 	default:
 		log.Panicf("Opcode %d for SOPP format is not implemented", inst.Opcode)
 	}

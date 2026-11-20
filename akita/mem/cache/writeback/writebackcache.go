@@ -51,6 +51,7 @@ type Cache struct {
 	state                cacheState
 	inFlightTransactions []*transaction
 	evictingList         map[uint64]bool
+	streaming            map[string]*transaction
 }
 
 // SetLowModuleFinder sets the LowModuleFinder used by the cache.

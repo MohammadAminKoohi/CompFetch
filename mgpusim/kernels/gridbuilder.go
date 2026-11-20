@@ -10,6 +10,8 @@ type WGFilterFunc func(
 
 // KernelLaunchInfo includes the necessary information to launch a kernel.
 type KernelLaunchInfo struct {
+	CUMask     uint64
+	Helper     bool
 	CodeObject *insts.HsaCo
 	Packet     *HsaKernelDispatchPacket
 	PacketAddr uint64
@@ -31,6 +33,8 @@ func NewGridBuilder() GridBuilder {
 }
 
 type gridBuilderImpl struct {
+	cuMask     uint64
+	helper     bool
 	hsaco      *insts.HsaCo
 	packet     *HsaKernelDispatchPacket
 	filter     WGFilterFunc
@@ -44,6 +48,7 @@ func (b *gridBuilderImpl) SetKernel(
 	info KernelLaunchInfo,
 ) {
 	b.hsaco = info.CodeObject
+	b.cuMask, b.helper = info.CUMask, info.Helper
 	b.packet = info.Packet
 	b.packetAddr = info.PacketAddr
 	b.filter = info.WGFilter
@@ -109,6 +114,7 @@ func (b *gridBuilderImpl) NextWG() *WorkGroup {
 		zToAllocate := min(zLeft, int(b.packet.WorkgroupSizeZ))
 
 		wg.Packet = b.packet
+		wg.CUMask, wg.Helper = b.cuMask, b.helper
 		wg.CodeObject = b.hsaco
 		wg.SizeX = int(b.packet.WorkgroupSizeX)
 		wg.SizeY = int(b.packet.WorkgroupSizeY)

@@ -270,6 +270,9 @@ func (wb *writeBufferStage) processReturnRsp(now sim.VTimeInSec) bool {
 		return false
 	}
 
+	if trans := wb.cache.streaming[msg.(mem.AccessRsp).GetRspTo()]; trans != nil {
+		return wb.cache.finishStream(now, msg.(mem.AccessRsp), trans)
+	}
 	switch msg := msg.(type) {
 	case *mem.DataReadyRsp:
 		return wb.processDataReadyRsp(now, msg)

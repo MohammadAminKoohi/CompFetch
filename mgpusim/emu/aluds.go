@@ -1,12 +1,69 @@
 package emu
 
 import (
+	"encoding/binary"
 	"log"
 )
 
 func (u *ALUImpl) runDS(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 31, 60:
+		sp := state.Scratchpad().AsDS()
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				addr := sp.ADDR[lane] + inst.Offset0
+				if inst.Opcode == 31 {
+					binary.LittleEndian.PutUint16(u.lds[addr:addr+2], uint16(sp.DATA[lane*4]))
+				} else {
+					sp.DST[lane*4] = uint32(binary.LittleEndian.Uint16(u.lds[addr : addr+2]))
+				}
+			}
+		}
+	case 62:
+		sp := state.Scratchpad().AsDS()
+		var temporary [64]uint32
+		// Increasing lane order implements the documented highest-lane winner.
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				index := ((sp.ADDR[lane] + inst.Offset0) >> 2) & 63
+				temporary[index] = sp.DATA[lane*4]
+			}
+		}
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				sp.DST[lane*4] = temporary[lane]
+			}
+		}
+	case 61, 63:
+		sp := state.Scratchpad().AsDS()
+		var source [64]uint32
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				if inst.Opcode == 61 {
+					source[lane] = sp.ADDR[lane]
+				} else {
+					source[lane] = sp.DATA[lane*4]
+				}
+			}
+		}
+		for lane := uint(0); lane < 64; lane++ {
+			if !laneMasked(sp.EXEC, lane) {
+				continue
+			}
+			var index uint32
+			if inst.Opcode == 63 {
+				index = ((sp.ADDR[lane] + inst.Offset0) >> 2) & 63
+			} else {
+				pattern := inst.Offset0
+				if pattern&0x8000 != 0 {
+					index = uint32(lane)&^3 | ((pattern >> (2 * (lane & 3))) & 3)
+				} else {
+					index = uint32(lane)&32 | (((uint32(lane) & (pattern & 31)) | ((pattern >> 5) & 31)) ^ ((pattern >> 10) & 31))
+				}
+			}
+			sp.DST[lane*4] = source[index]
+		}
 	case 13:
 		u.runDSWRITEB32(state)
 	case 14:

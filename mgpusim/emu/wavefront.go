@@ -19,14 +19,16 @@ type Wavefront struct {
 	inst       *insts.Inst
 	scratchpad Scratchpad
 
-	PC       uint64
-	Exec     uint64
-	SCC      byte
-	VCC      uint64
-	M0       uint32
-	SRegFile []byte
-	VRegFile []byte
-	LDS      []byte
+	PC          uint64
+	Exec        uint64
+	SCC         byte
+	VCC         uint64
+	M0          uint32
+	Priority    uint8
+	SleepCycles uint64
+	SRegFile    []byte
+	VRegFile    []byte
+	LDS         []byte
 }
 
 // NewWavefront returns the Wavefront that wraps the nativeWf
@@ -88,9 +90,9 @@ func (wf *Wavefront) ReadReg(reg *insts.Reg, regCount int, laneID int) []byte {
 		value[0] = wf.SCC
 	} else if reg.RegType == insts.VCC {
 		copy(value, insts.Uint64ToBytes(wf.VCC))
-	} else if reg.RegType == insts.VCCLO && regCount == 1 {
+	} else if reg.RegType == insts.VCCLO && regCount <= 1 {
 		copy(value, insts.Uint32ToBytes(uint32(wf.VCC)))
-	} else if reg.RegType == insts.VCCHI && regCount == 1 {
+	} else if reg.RegType == insts.VCCHI && regCount <= 1 {
 		copy(value, insts.Uint32ToBytes(uint32(wf.VCC>>32)))
 	} else if reg.RegType == insts.VCCLO && regCount == 2 {
 		copy(value, insts.Uint64ToBytes(wf.VCC))
@@ -133,11 +135,11 @@ func (wf *Wavefront) WriteReg(
 		wf.VCC = insts.BytesToUint64(data)
 	} else if reg.RegType == insts.VCCLO && regCount == 2 {
 		wf.VCC = insts.BytesToUint64(data)
-	} else if reg.RegType == insts.VCCLO && regCount == 1 {
-		wf.VCC &= uint64(0x00000000ffffffff)
-		wf.VCC |= uint64(insts.BytesToUint32(data))
-	} else if reg.RegType == insts.VCCHI && regCount == 1 {
+	} else if reg.RegType == insts.VCCLO && regCount <= 1 {
 		wf.VCC &= uint64(0xffffffff00000000)
+		wf.VCC |= uint64(insts.BytesToUint32(data))
+	} else if reg.RegType == insts.VCCHI && regCount <= 1 {
+		wf.VCC &= uint64(0x00000000ffffffff)
 		wf.VCC |= uint64(insts.BytesToUint32(data)) << 32
 	} else if reg.RegType == insts.EXEC {
 		wf.Exec = insts.BytesToUint64(data)

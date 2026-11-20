@@ -141,29 +141,21 @@ func (ep *EndPoint) sendFlitOut(now sim.VTimeInSec) bool {
 func (ep *EndPoint) prepareFlits(_ sim.VTimeInSec) bool {
 	madeProgress := false
 
-	for {
-		if len(ep.msgOutBuf) == 0 {
-			return madeProgress
-		}
-
-		if len(ep.msgOutBuf) > ep.numOutputChannels {
-			return madeProgress
-		}
-
+	for len(ep.msgOutBuf) > 0 {
 		msg := ep.msgOutBuf[0]
 		ep.msgOutBuf = ep.msgOutBuf[1:]
-		ep.flitsToSend = append(ep.flitsToSend, ep.msgToFlits(msg)...)
 
-		// fmt.Printf("%.10f, %s, ep send, msg-%s, %d\n",
-		// 	ep.Engine.CurrentTime(), ep.Name(), msg.Meta().ID,
-		// 	len(ep.flitsToSend))
-
-		for _, flit := range ep.flitsToSend {
+		flits := ep.msgToFlits(msg)
+		for _, flit := range flits {
 			ep.logFlitE2ETask(flit, false)
 		}
 
+		ep.flitsToSend = append(ep.flitsToSend, flits...)
+
 		madeProgress = true
 	}
+
+	return madeProgress
 }
 
 func (ep *EndPoint) recv(now sim.VTimeInSec) bool {

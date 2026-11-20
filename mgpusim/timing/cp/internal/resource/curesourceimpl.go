@@ -11,7 +11,9 @@ import (
 type CUResourceImpl struct {
 	sync.Mutex
 
-	port sim.Port
+	port            sim.Port
+	cuIndex         int
+	allowForeground func() bool
 
 	wfPoolFreeCount []int
 
@@ -43,6 +45,12 @@ func (r *CUResourceImpl) ReserveResourceForWG(wg *kernels.WorkGroup) (
 	locations []WfLocation,
 	ok bool,
 ) {
+	if wg.CUMask != 0 && (r.cuIndex >= 64 || wg.CUMask&(uint64(1)<<uint(r.cuIndex)) == 0) {
+		return nil, false
+	}
+	if !wg.Helper && r.allowForeground != nil && !r.allowForeground() {
+		return nil, false
+	}
 	ok = true
 	locations = make([]WfLocation, len(wg.Wavefronts))
 

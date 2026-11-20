@@ -3,6 +3,7 @@ package cu
 import (
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/mgpusim/v3/emu"
+	"github.com/sarchlab/mgpusim/v3/insts"
 	"github.com/sarchlab/mgpusim/v3/timing/wavefront"
 )
 
@@ -17,7 +18,8 @@ type LDSUnit struct {
 	toExec  *wavefront.Wavefront
 	toWrite *wavefront.Wavefront
 
-	isIdle bool
+	isIdle         bool
+	execCyclesLeft int
 }
 
 // NewLDSUnit creates a new Scalar unit, injecting the dependency of
@@ -68,6 +70,10 @@ func (u *LDSUnit) runReadStage(now sim.VTimeInSec) bool {
 		u.scratchpadPreparer.Prepare(u.toRead, u.toRead)
 
 		u.toExec = u.toRead
+		u.execCyclesLeft = 1
+		if i := u.toExec.Inst(); i != nil && i.FormatType == insts.DS && (i.Opcode == 61 || i.Opcode == 62 || i.Opcode == 63) {
+			u.execCyclesLeft = 4
+		}
 		u.toRead = nil
 		return true
 	}
@@ -80,6 +86,10 @@ func (u *LDSUnit) runExecStage(now sim.VTimeInSec) bool {
 	}
 
 	if u.toWrite == nil {
+		if u.execCyclesLeft > 1 {
+			u.execCyclesLeft--
+			return true
+		}
 		u.alu.SetLDS(u.toExec.WG.LDS)
 		u.alu.Run(u.toExec)
 
@@ -110,4 +120,5 @@ func (u *LDSUnit) Flush() {
 	u.toRead = nil
 	u.toExec = nil
 	u.toWrite = nil
+	u.execCyclesLeft = 0
 }

@@ -31,6 +31,8 @@ func NewFlushReq(time sim.VTimeInSec, src, dst sim.Port) *FlushReq {
 // A LaunchKernelReq is a request that asks a GPU to launch a kernel
 type LaunchKernelReq struct {
 	sim.MsgMeta
+	CUMask uint64
+	Helper bool
 
 	PID vm.PID
 

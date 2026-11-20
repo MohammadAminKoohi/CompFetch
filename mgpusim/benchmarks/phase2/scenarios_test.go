@@ -1,0 +1,166 @@
+package phase2
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/sarchlab/akita/v3/mem/mem"
+	codec "github.com/sarchlab/mgpusim/v3/compression"
+	"github.com/sarchlab/mgpusim/v3/samples/runner"
+)
+
+func TestScenarioKernelsAndFIFOOracle(t *testing.T) {
+	for _, name := range []string{"paged_consumer", "pressure_stream", "pressure_compute"} {
+		k, err := ScenarioKernel(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s registers %d/%d LDS%d private%d", name, k.WIVgprCount, k.WFSgprCount, k.WGGroupSegmentByteSize, k.WIPrivateSegmentByteSize)
+	}
+	m, h, e := referencePaging([]uint32{0, 0, 1, 0}, 1)
+	if m != 3 || h != 1 || e != 2 {
+		t.Fatal("bad FIFO reference")
+	}
+}
+
+func TestScenarioRawDemandFrameReuse(t *testing.T) {
+	p := codec.DataProfile{Name: "sparse-reuse", Page: make([]byte, 65536)}
+	o := ScenarioOptions{Name: "test-reuse", Mode: "raw", Pressure: "none", WorkingPages: 2, Frames: 1, Trace: []uint32{0, 0, 1, 0}, LinkGBps: 16, HBMBanks: 16}
+	r, err := RunScenario(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Verified || r.Misses != 3 || r.Hits != 1 || r.Evictions != 2 || r.HelperInstructions != 0 {
+		t.Fatalf("invalid raw paging result: %+v", r)
+	}
+	if len(r.PageTimings) != len(o.Trace) || r.AcquireCycles == 0 || r.ConsumeCycles == 0 {
+		t.Fatal("missing charged GPU clock records")
+	}
+	t.Logf("raw demand app%.3fus faults%d evictions%d PCIe%d", r.ApplicationUS, r.Misses, r.Evictions, r.PCIeDeclaredBytes)
+}
+
+func TestScenarioZeroDemandFrameReuse(t *testing.T) {
+	p := codec.DataProfile{Name: "sparse-reuse", Page: make([]byte, 65536)}
+	o := ScenarioOptions{Name: "test-reuse", Mode: "zero", Pressure: "none", WorkingPages: 2, Frames: 1, Trace: []uint32{0, 0, 1, 0}, LinkGBps: 16, HBMBanks: 16}
+	r, err := RunScenario(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Verified || r.Misses != 3 || r.Hits != 1 || r.Evictions != 2 || r.HelperInstructions == 0 {
+		t.Fatal("persistent helper paging did not execute")
+	}
+	if len(r.SourceHelperTimings) != int(r.SourcePages)*4 || len(r.DestinationHelperTimings) != int(r.SourcePages)*4 {
+		t.Fatal("missing helper clock records")
+	}
+	t.Logf("zero demand app%.3fus faults%d evictions%d helper instructions%d", r.ApplicationUS, r.Misses, r.Evictions, r.HelperInstructions)
+}
+
+func TestActualAllocatorRejectsOversizedResidentWorkingSet(t *testing.T) {
+	p := runner.MakeR9NanoBuilder().WithNumGPU(1).WithComputeUnitsPerGPU(1, 4).WithPhysicalCompression().Build()
+	defer p.Engine.Finished()
+	ctx := p.Driver.Init()
+	p.Driver.SelectGPU(ctx, 1)
+	p.Driver.AllocateMemory(ctx, 4*mem.GB-mem.MB)
+	defer func() {
+		v := recover()
+		if v == nil || !strings.Contains(fmt.Sprint(v), "out of memory") {
+			t.Fatalf("working set exceeded real available VRAM without OOM: %v", v)
+		}
+	}()
+	p.Driver.AllocateMemory(ctx, 20*65536)
+}
+
+func TestScenarioRejectsInsufficientPhysicalBudget(t *testing.T) {
+	p := codec.DataProfile{Name: "budget", Page: make([]byte, 65536)}
+	o := ScenarioOptions{Mode: "zero", Pressure: "none", WorkingPages: 20, Frames: 2, Trace: []uint32{0}, LinkGBps: 16, HBMBanks: 16, AvailableVRAM: 512 * 1024}
+	_, err := RunScenario(o, p)
+	if err == nil || !strings.Contains(err.Error(), "scenario needs") {
+		t.Fatalf("invalid budget admitted: %v", err)
+	}
+	o.Mode = "raw"
+	o.Trace = []uint32{20}
+	if err = validateScenario(o, p); err == nil {
+		t.Fatal("out-of-range trace admitted")
+	}
+}
+
+func TestStridePrefetchOracle(t *testing.T) {
+	cases := []struct {
+		name  string
+		trace []uint32
+		pages int
+		want  pagingCounts
+	}{
+		{"forward", []uint32{0, 1, 2, 3, 4, 5, 6, 7}, 8, pagingCounts{3, 5, 6, 8, 5, 5, 0}},
+		{"reverse", []uint32{6, 5, 4, 3, 2, 1, 0}, 7, pagingCounts{3, 4, 5, 7, 4, 4, 0}},
+		{"wrong", []uint32{0, 1, 2, 0}, 4, pagingCounts{4, 0, 3, 5, 1, 0, 1}},
+		{"zero-stride", []uint32{0, 0, 0}, 1, pagingCounts{1, 2, 0, 1, 0, 0, 0}},
+		{"upper-bound", []uint32{0, 1, 2, 2}, 3, pagingCounts{3, 1, 1, 3, 0, 0, 0}},
+		{"lower-bound", []uint32{2, 1, 0, 0}, 3, pagingCounts{3, 1, 1, 3, 0, 0, 0}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := referenceStridePaging(c.trace, 2, c.pages, true); got != c.want {
+				t.Fatalf("got%+v want%+v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestStridePrefetchRawGPU(t *testing.T) {
+	forward := make([]uint32, 20)
+	for i := range forward {
+		forward[i] = uint32(i)
+	}
+	for _, c := range []struct {
+		name  string
+		pages int
+		trace []uint32
+	}{
+		{"ring-wrap", 20, forward}, {"wrong", 4, []uint32{0, 1, 2, 0}},
+		{"reverse", 7, []uint32{6, 5, 4, 3, 2, 1, 0}},
+		{"bounds", 3, []uint32{0, 1, 2, 2, 1, 0, 0}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			o := ScenarioOptions{Name: c.name, Mode: "raw", Pressure: "none", WorkingPages: c.pages, Frames: 2, Trace: c.trace, LinkGBps: 16, HBMBanks: 16, StridePrefetch: true}
+			r, err := RunScenario(o, codec.DataProfile{Name: "stride-test", Page: make([]byte, 65536)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("GPU stride app%.3fus transfers%d demand%d useful%d late%d unused%d", r.ApplicationUS, r.SourcePages, r.Misses, r.PrefetchUseful, r.PrefetchLate, r.PrefetchUnused)
+		})
+	}
+}
+
+func TestStridePrefetchZeroGPU(t *testing.T) {
+	o := ScenarioOptions{Name: "zero-stride", Mode: "zero", Pressure: "none", WorkingPages: 6, Frames: 2, Trace: []uint32{0, 1, 2, 3, 4, 5}, LinkGBps: 16, HBMBanks: 16, StridePrefetch: true, ConsumerRounds: 8192}
+	r, err := RunScenario(o, codec.DataProfile{Name: "stride-zero", Page: make([]byte, 65536)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.PrefetchIssued != 3 || r.PrefetchUseful != 3 || r.HelperInstructions == 0 {
+		t.Fatalf("GPU prefetch did not execute: %+v", r)
+	}
+	t.Logf("GPU zero stride app%.3fus useful%d late%d", r.ApplicationUS, r.PrefetchUseful, r.PrefetchLate)
+	o.Frames = 1
+	if err = validateScenario(o, codec.DataProfile{Page: make([]byte, 65536)}); err == nil {
+		t.Fatal("single-frame prefetch accepted")
+	}
+}
+
+func TestScenarioLargeAddressTableBounds(t *testing.T) {
+	o := ScenarioOptions{Mode: "raw", Pressure: "none", WorkingPages: 256, Frames: 2, Trace: []uint32{255}, LinkGBps: 16, HBMBanks: 16}
+	p := codec.DataProfile{Page: make([]byte, 65536)}
+	if err := validateScenario(o, p); err != nil {
+		t.Fatal(err)
+	}
+	// 256 physical addresses end at 0xc800, before the trace at 0xd000.
+	if 0xc000+o.WorkingPages*8 > 0xd000 {
+		t.Fatal("page table overlaps trace")
+	}
+	o.WorkingPages = 257
+	if err := validateScenario(o, p); err == nil {
+		t.Fatal("oversized page table admitted")
+	}
+}

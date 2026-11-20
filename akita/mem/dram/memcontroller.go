@@ -52,6 +52,8 @@ type MemController struct {
 	channel             org.Channel
 
 	inflightTransactions []*signal.Transaction
+	queueCapacity        int
+	occupancy            []occupancySample
 }
 
 // Tick updates memory controller's internal state.
@@ -62,6 +64,7 @@ func (c *MemController) Tick(now sim.VTimeInSec) (madeProgress bool) {
 	madeProgress = c.issue(now) || madeProgress
 	madeProgress = c.subTransactionQueue.Tick(now) || madeProgress
 	madeProgress = c.parseTop(now) || madeProgress
+	c.recordOccupancy(now)
 	return madeProgress
 }
 
@@ -169,7 +172,20 @@ func (c *MemController) finalizeWriteTrans(
 	t *signal.Transaction,
 	i int,
 ) (done bool) {
-	err := c.storage.Write(t.InternalAddress, t.Write.Data)
+	data := t.Write.Data
+	if t.Write.DirtyMask != nil {
+		old, err := c.storage.Read(t.InternalAddress, uint64(len(data)))
+		if err != nil {
+			panic(err)
+		}
+		for i, dirty := range t.Write.DirtyMask {
+			if dirty {
+				old[i] = data[i]
+			}
+		}
+		data = old
+	}
+	err := c.storage.Write(t.InternalAddress, data)
 	if err != nil {
 		panic(err)
 	}

@@ -178,7 +178,18 @@ func (c *coalescer) isReqLastInWave(req mem.AccessReq) bool {
 
 func (c *coalescer) canReqCoalesce(req mem.AccessReq) bool {
 	blockSize := uint64(1 << c.cache.log2BlockSize)
-	return req.GetAddress()/blockSize == c.toCoalesce[0].Address()/blockSize
+	first := c.toCoalesce[0]
+	switch r := req.(type) {
+	case *mem.ReadReq:
+		if first.read == nil || r.GLC != first.read.GLC || r.SLC != first.read.SLC {
+			return false
+		}
+	case *mem.WriteReq:
+		if first.write == nil || r.GLC != first.write.GLC || r.SLC != first.write.SLC {
+			return false
+		}
+	}
+	return req.GetPID() == first.PID() && req.GetAddress()/blockSize == first.Address()/blockSize
 }
 
 func (c *coalescer) coalesceAndSend(now sim.VTimeInSec) bool {
@@ -212,6 +223,8 @@ func (c *coalescer) coalesceRead() *transaction {
 	coalescedRead := mem.ReadReqBuilder{}.
 		WithAddress(cachelineID).
 		WithByteSize(blockSize).
+		WithGLC(c.toCoalesce[0].read.GLC).
+		WithSLC(c.toCoalesce[0].read.SLC).
 		WithPID(c.toCoalesce[0].PID()).
 		Build()
 	return &transaction{
@@ -227,6 +240,8 @@ func (c *coalescer) coalesceWrite() *transaction {
 	write := mem.WriteReqBuilder{}.
 		WithAddress(cachelineID).
 		WithPID(c.toCoalesce[0].PID()).
+		WithGLC(c.toCoalesce[0].write.GLC).
+		WithSLC(c.toCoalesce[0].write.SLC).
 		WithData(make([]byte, blockSize)).
 		WithDirtyMask(make([]bool, blockSize)).
 		Build()

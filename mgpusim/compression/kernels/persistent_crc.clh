@@ -1,0 +1,13 @@
+INLINE uint crc_shift(uint crc,uint row,__local uint *table) {
+    uint x=0;for(uint i=0;i<8;i++)x^=table[256+row*128+i*16+((crc>>(i*4))&15)];return x;
+}
+// Accumulate strided lane words; perform the cross-lane combine only once.
+INLINE uint crc_accumulate(uint acc,uint word,__local uint *table) {
+    uint crc=~0u;
+    for(uint b=0;b<4;b++){crc=table[(crc^word)&255]^(crc>>8);word>>=8;}
+    return crc_shift(acc,6,table)^(crc^~0u);
+}
+INLINE uint crc_finish(uint crc,uint lane,__local uint *table) {
+    for(uint row=0;row<6;row++){uint stride=1u<<row,next=shuffle(crc,lane+stride);uint shifted=crc_shift(crc,row,table);if((lane&((stride<<1)-1))==0)crc=shifted^next;}
+    return shuffle(crc,0);
+}

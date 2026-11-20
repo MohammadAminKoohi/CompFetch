@@ -24,13 +24,21 @@ func (a *IssueArbiter) Arbitrate(
 	}
 
 	wfToIssue := make([]*wavefront.Wavefront, 0)
+	var priority uint8
+	for _, pool := range wfPools {
+		for _, wf := range pool.wfs {
+			if wf.State == wavefront.WfReady && wf.InstToIssue != nil && wf.Priority > priority {
+				priority = wf.Priority
+			}
+		}
+	}
 	for i := 0; i < len(wfPools); i++ {
 		simdID := (a.lastSIMDID + i) % len(wfPools)
 
 		typeMask := make([]bool, 7)
 		wfPool := wfPools[simdID]
 		for _, wf := range wfPool.wfs {
-			if wf.State != wavefront.WfReady || wf.InstToIssue == nil {
+			if wf.State != wavefront.WfReady || wf.InstToIssue == nil || wf.Priority != priority {
 				continue
 			}
 

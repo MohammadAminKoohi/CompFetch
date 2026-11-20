@@ -110,6 +110,12 @@ func (u *ScalarUnit) runExecStage(now sim.VTimeInSec) bool {
 func (u *ScalarUnit) executeSMEMInst(now sim.VTimeInSec) bool {
 	inst := u.toExec.Inst()
 	switch inst.Opcode {
+	case 36:
+		// Read the core clock through the existing scalar pipeline, without an HBM request.
+		u.toExec.Scratchpad().AsSMEM().Clock = u.cu.Freq.Cycle(now)
+		u.alu.Run(u.toExec)
+		u.toWrite, u.toExec = u.toExec, nil
+		return true
 	case 0:
 		return u.executeSMEMLoad(4, now)
 	case 1:

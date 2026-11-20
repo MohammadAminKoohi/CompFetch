@@ -255,6 +255,7 @@ func (b *ReorderBuffer) duplicateReadReq(req *mem.ReadReq) *mem.ReadReq {
 		WithAddress(req.Address).
 		WithByteSize(req.AccessByteSize).
 		WithPID(req.PID).
+		WithGLC(req.GLC).WithSLC(req.SLC).WithInfo(req.Info).
 		WithDst(b.BottomUnit).
 		Build()
 }
@@ -263,6 +264,7 @@ func (b *ReorderBuffer) duplicateWriteReq(req *mem.WriteReq) *mem.WriteReq {
 	return mem.WriteReqBuilder{}.
 		WithAddress(req.Address).
 		WithPID(req.PID).
+		WithGLC(req.GLC).WithSLC(req.SLC).WithInfo(req.Info).
 		WithData(req.Data).
 		WithDirtyMask(req.DirtyMask).
 		WithDst(b.BottomUnit).

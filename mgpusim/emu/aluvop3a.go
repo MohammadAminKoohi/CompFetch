@@ -3,6 +3,7 @@ package emu
 import (
 	"log"
 	"math"
+	"math/bits"
 	"sort"
 	"strings"
 
@@ -16,10 +17,36 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 	u.vop3aPreprocess(state)
 
 	switch inst.Opcode {
+	case 651, 652, 653:
+		sp := state.Scratchpad().AsVOP3A()
+		for lane := uint(0); lane < 64; lane++ {
+			if !laneMasked(sp.EXEC, lane) {
+				continue
+			}
+			mask := uint32(0xffffffff)
+			if inst.Opcode == 652 && lane < 32 {
+				mask = uint32((uint64(1) << lane) - 1)
+			}
+			if inst.Opcode == 653 {
+				mask = 0
+				if lane > 32 {
+					mask = uint32((uint64(1) << (lane - 32)) - 1)
+				}
+			}
+			sp.DST[lane] = uint64(uint32(bits.OnesCount32(uint32(sp.SRC0[lane])&mask)) + uint32(sp.SRC1[lane]))
+		}
 	case 65: // 0x41
 		u.runVCmpLtF32VOP3a(state)
 	case 68: //0x44
 		u.runVCmpGtF32VOP3a(state)
+	case 70: // v_cmp_ge_f32
+		sp := state.Scratchpad().AsVOP3A()
+		sp.DST[0] = 0
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) && math.Float32frombits(uint32(sp.SRC0[lane])) >= math.Float32frombits(uint32(sp.SRC1[lane])) {
+				sp.DST[0] |= 1 << lane
+			}
+		}
 	case 78: // 0x41
 		u.runVCmpNltF32VOP3a(state)
 	case 193: // 0xC1
@@ -56,6 +83,19 @@ func (u *ALUImpl) runVOP3A(state InstEmuState) {
 		u.runVCNDMASKB32VOP3a(state)
 	case 258:
 		u.runVSUBF32VOP3a(state)
+	case 272, 273: // v_lshrrev_b32 / v_ashrrev_i32 (e64)
+		sp := state.Scratchpad().AsVOP3A()
+		for lane := uint(0); lane < 64; lane++ {
+			if !laneMasked(sp.EXEC, lane) {
+				continue
+			}
+			value, shift := uint32(sp.SRC1[lane]), sp.SRC0[lane]&31
+			if inst.Opcode == 272 {
+				sp.DST[lane] = uint64(value >> shift)
+			} else {
+				sp.DST[lane] = uint64(uint32(int32(value) >> shift))
+			}
+		}
 	case 274: // v_lshlrev_b32 (e64)
 		sp := state.Scratchpad().AsVOP3A()
 		for lane := uint(0); lane < 64; lane++ {

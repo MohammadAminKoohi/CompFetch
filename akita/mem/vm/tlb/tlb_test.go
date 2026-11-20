@@ -330,6 +330,33 @@ var _ = Describe("TLB", func() {
 			Expect(madeProgress).To(BeTrue())
 			Expect(tlb.isPaused).To(BeFalse())
 		})
+
+		It("should drain top and bottom ports cleanly without double retrieval on restart", func() {
+			restartReq := RestartReqBuilder{}.
+				WithSrc(nil).
+				WithDst(nil).
+				WithSendTime(10).
+				Build()
+			controlPort.EXPECT().Peek().Return(restartReq)
+			controlPort.EXPECT().Retrieve(sim.VTimeInSec(10)).Return(restartReq)
+			controlPort.EXPECT().Send(gomock.Any()).Return(nil)
+
+			dummyReq1 := vm.TranslationReqBuilder{}.WithVAddr(0x1000).Build()
+			dummyRsp1 := vm.TranslationRspBuilder{}.Build()
+
+			// topPort has exactly 1 message queued
+			topPort.EXPECT().Retrieve(sim.VTimeInSec(10)).Return(dummyReq1).Times(1)
+			topPort.EXPECT().Retrieve(sim.VTimeInSec(10)).Return(nil).Times(1)
+
+			// bottomPort has exactly 1 message queued
+			bottomPort.EXPECT().Retrieve(sim.VTimeInSec(10)).Return(dummyRsp1).Times(1)
+			bottomPort.EXPECT().Retrieve(sim.VTimeInSec(10)).Return(nil).Times(1)
+
+			madeProgress := tlb.performCtrlReq(10)
+
+			Expect(madeProgress).To(BeTrue())
+			Expect(tlb.isPaused).To(BeFalse())
+		})
 	})
 })
 

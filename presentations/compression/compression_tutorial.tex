@@ -1,0 +1,1493 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{helvet,adjustbox,amsmath,amssymb,booktabs,tabularx,array,tikz,graphicx}
+\usetikzlibrary{arrows.meta,positioning}
+\hypersetup{pdftitle={Compression and Decompression: Theory, GPU Algorithms and Evidence},pdfsubject={A 75-slide technical tutorial with worked examples}}
+\definecolor{Ink}{HTML}{142D43}
+\definecolor{Teal}{HTML}{007F86}
+\definecolor{Mist}{HTML}{EAF3F4}
+\definecolor{Slate}{HTML}{526477}
+\setbeamercolor{normal text}{fg=Ink,bg=white}
+\setbeamercolor{frametitle}{fg=Ink}
+\setbeamercolor{structure}{fg=Teal}
+\setbeamercolor{itemize item}{fg=Teal}
+\setbeamercolor{footline}{fg=Slate}
+\setbeamerfont{frametitle}{size=\fontsize{22}{25}\selectfont,series=\bfseries}
+\setbeamerfont{normal text}{size=\fontsize{11.5}{14.5}\selectfont}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\small\raise1pt\hbox{$\bullet$}}
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+\setbeamertemplate{frametitle}{\vspace{3mm}\insertframetitle\par\vspace{1mm}{\color{Teal}\rule{\linewidth}{0.6pt}}}
+\newcommand{\src}{Repo}
+\newcommand{\sect}{Orientation}
+\setbeamertemplate{footline}{\hspace{8mm}\tiny\sect\hfill Source: \src\hspace{5mm}\insertframenumber/\inserttotalframenumber\hspace{8mm}\vspace{3mm}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\begin{document}
+
+\section{Orientation}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Orientation}
+\begin{frame}[t]{Compression and decompression}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Information theory, algorithms and GPU execution
+\item Worked examples from the MGPUSim codec portfolio
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Redundancy};
+\node[box,right=of n0] (n1) {Representation};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Parallel execution};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {System benefit};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Fewer bytes are useful only when the system finishes sooner.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Orientation}
+\begin{frame}[t]{The learning route}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Part} & \textbf{Question}\\\midrule
+Theory & What can be removed?\\[2pt]
+Families & How is it represented?\\[2pt]
+GPU & What can run in parallel?\\[2pt]
+Portfolio & What do our five codecs do?\\[2pt]
+Systems & When does it pay?\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Keep representation, execution and deployment separate.}
+\end{frame}
+\section{Theory}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Lossless reconstruction}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item The decoder must reproduce every input bit
+\item A format includes metadata as well as payload
+\item Encoder and decoder must agree on byte order
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle D(E(x))=x\quad\text{for every supported }x$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Equal numerical values are not always equal bit patterns.}
+\end{frame}
+\renewcommand{\src}{Shannon}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Self-information}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item A rare symbol is more surprising
+\item Independent event probabilities multiply
+\item Information adds when events are independent
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle I(x)=-\log_2 p(x)\qquad I(1/8)=3\ \text{bits}$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Probability supplies a useful code-length target.}
+\end{frame}
+\renewcommand{\src}{MIT}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Entropy is an average}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Average surprise under a source model
+\item Units: bits per modeled symbol
+\item The symbol may be a bit, byte, word or token
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle H(X)=-\sum_x p(x)\log_2 p(x)$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Always state the source model and symbol alphabet.}
+\end{frame}
+\renewcommand{\src}{MIT}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{A complete entropy example}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Symbol} & \textbf{Probability} & \textbf{Information}\\\midrule
+A & 1/2 & 1 bit\\[2pt]
+B & 1/4 & 2 bits\\[2pt]
+C & 1/8 & 3 bits\\[2pt]
+D & 1/8 & 3 bits\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Entropy = 1.75 bits/symbol; 16 symbols suggest 28 bits.}
+\end{frame}
+\renewcommand{\src}{MIT}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{The lossless source-coding bound}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item For binary prefix codes, average length is at least entropy
+\item Huffman satisfies H $\leq$ L < H + 1 per symbol
+\item Long blocks reduce per-symbol rounding overhead
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle H(X)\leq L < H(X)+1$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries This bound describes an average, not every individual file.}
+\end{frame}
+\renewcommand{\src}{Shannon}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Order changes what a model can exploit}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Both strings have equal zero-order symbol frequencies
+\item One reveals a simple repeated pattern
+\item A conditional model uses preceding symbols
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{String} & \textbf{Model opportunity}\\\midrule
+ABABABABABAB & Predict the next symbol\\[2pt]
+AABBABBABAAB & Same counts; different order\\[2pt]
+P(next | context) & Exploit conditional structure\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A histogram alone cannot describe all compressibility.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Why every file cannot shrink}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item There are $2^n$ distinct n-bit strings
+\item There are only $2^n$ - 1 shorter binary strings
+\item An injective lossless mapping cannot fit them all
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle \sum_{k=0}^{n-1}2^k=2^n-1$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Some inputs must remain raw or expand.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Transforms do not destroy information}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item A reversible transform preserves joint information
+\item It may expose zeros or small residuals
+\item An inexpensive coder can then exploit that structure
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Words};
+\node[box,right=of n0] (n1) {Reversible transform};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Simple symbols};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Encoding};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Delta coding and transposition expose redundancy; they do not create it.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Theory}
+\begin{frame}[t]{Compression ratio has a denominator}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Original size U; stored size C
+\item Include headers, tables, alignment and fallback tags
+\item Wire bytes can exceed stored payload bytes
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle R=\frac{U}{C}\qquad s=1-\frac{C}{U}$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Ratio, space saved and speedup are three different quantities.}
+\end{frame}
+\section{Families}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{A map of algorithm families}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Family} & \textbf{Exploits} & \textbf{Examples}\\\midrule
+Omission / runs & Zeros, repetitions & Bitmap, RLE\\[2pt]
+Prediction & Small residuals & Delta, BDI\\[2pt]
+Bit transforms & Similar bit structure & Bit planes\\[2pt]
+Dictionary & Repeated substrings & LZ77, LZ4\\[2pt]
+Entropy coding & Skewed tokens & Huffman, arithmetic, ANS\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A family names a mechanism, not a guaranteed ranking.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{Run-length encoding}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Input: AAAAAABBBBCC
+\item Emit a symbol and its repetition count
+\item Decode by writing each symbol count times
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Input run} & \textbf{Stored pair}\\\midrule
+AAAAAA & (A,6)\\[2pt]
+BBBB & (B,4)\\[2pt]
+CC & (C,2)\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries With 8-bit symbols and counts: 12 bytes become 6 bytes.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{Bitmap omission}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Use one flag per possible position
+\item Store values only for flagged positions
+\item Decode by scattering values back into their slots
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{9.2}{13}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Position} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{7}\\\midrule
+Value & 0 & 7 & 0 & 0 & 9 & 0 & 2 & 0\\[2pt]
+Present & 0 & 1 & 0 & 0 & 1 & 0 & 1 & 0\\[2pt]
+\bottomrule
+\end{tabular}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The mask preserves the positions that compaction removes.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{Prediction and residuals}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Choose a base of 1000
+\item Represent nearby values as signed differences
+\item Reconstruct by adding the base
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.075\hsize}Y>{\hsize=1.075\hsize}Y>{\hsize=1.075\hsize}Y>{\hsize=1.075\hsize}Y}
+\toprule
+\textbf{Input} & \textbf{1000} & \textbf{1003} & \textbf{998} & \textbf{1001}\\\midrule
+Delta & 0 & 3 & -2 & 1\\[2pt]
+Rebuild & 1000 & 1003 & 998 & 1001\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A wide absolute value may need only a narrow residual.}
+\end{frame}
+\renewcommand{\src}{MIT}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{The Huffman tree}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item The root represents sixteen observations
+\item Short paths go to frequent symbols
+\item Edge labels form a prefix-free code
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\begin{tikzpicture}[level distance=10mm,level 1/.style={sibling distance=34mm},level 2/.style={sibling distance=23mm},level 3/.style={sibling distance=19mm},every node/.style={font=\fontsize{11}{13}\selectfont},edge from parent/.style={draw=Teal,thick},every edge quotes/.style={font=\small}]
+\node {16} child {node {A:8} edge from parent node[left]{0}} child {node {8} child {node {B:4} edge from parent node[left]{0}} child {node {4} child {node {C:2} edge from parent node[left]{0}} child {node {D:2} edge from parent node[right]{1}} edge from parent node[right]{1}} edge from parent node[right]{1}};
+\end{tikzpicture}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A codeword ends at a leaf, so the decoder knows when to restart.}
+\end{frame}
+\renewcommand{\src}{MIT}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{Huffman coding by hand}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.0999999999999999\hsize}Y>{\hsize=1.0999999999999999\hsize}Y>{\hsize=1.0999999999999999\hsize}Y}
+\toprule
+\textbf{Symbol} & \textbf{Count} & \textbf{Code} & \textbf{Bits used}\\\midrule
+A & 8 & 0 & 8\\[2pt]
+B & 4 & 10 & 8\\[2pt]
+C & 2 & 110 & 6\\[2pt]
+D & 2 & 111 & 6\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Total = 28 payload bits; a codebook still has a cost.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{Arithmetic coding and ANS}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Arithmetic coding refines a probability interval
+\item ANS evolves an integer coding state
+\item Both can approach fractional average bit costs
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Probability model};
+\node[box,right=of n0] (n1) {State update};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Renormalization bits};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Inverse state update};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries These are entropy-coding mechanisms, not dictionary match finders.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{LZ77 dictionary references}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Previously decoded output acts as a dictionary
+\item A token specifies distance and match length
+\item The decoder copies from its own history
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Input} & \textbf{Literal prefix} & \textbf{Reference}\\\midrule
+ABCABCABCX & ABC & distance 3, length 6\\[2pt]
+Decoded history & ABC & ABCABC\\[2pt]
+Final literal & X & ABCABCABCX\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Repeated byte sequences become references to earlier output.}
+\end{frame}
+\renewcommand{\src}{LZ4}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{LZ4 sequence format}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Field} & \textbf{Conceptual example}\\\midrule
+Token & 0x32: 3 literals, match length 6\\[2pt]
+Literals & A B C\\[2pt]
+Offset & 0x03 0x00\\[2pt]
+Tail & Final literals in a later sequence\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A sequence description is not automatically a valid complete block.}
+\end{frame}
+\renewcommand{\src}{RFC}
+\renewcommand{\sect}{Families}
+\begin{frame}[t]{DEFLATE combines two mechanisms}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item LZ77 creates literal and match tokens
+\item Huffman coding encodes those tokens
+\item Blocks may be stored, fixed-tree or dynamic-tree
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Bytes};
+\node[box,right=of n0] (n1) {Literals + matches};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Huffman codes};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Bitstream};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A better token histogram can help even when long matches are scarce.}
+\end{frame}
+\section{GPU foundations}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Address locality and value locality}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Property} & \textbf{Example} & \textbf{What benefits}\\\midrule
+Spatial address & Adjacent words & Coalescing / cache lines\\[2pt]
+Temporal address & Same address again & Caching\\[2pt]
+Spatial value & 1000,1001,1002 & Delta coding\\[2pt]
+Temporal value & Similar next snapshot & Predictive reuse\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A cache hit and a compressible value are different observations.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Temporal value similarity}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Values at the same positions can change only slightly
+\item A previous snapshot could predict the next snapshot
+\item The decoder must possess exactly the same reference
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Time} & \textbf{Illustrative values}\\\midrule
+t & 1000, 2000, 3000\\[2pt]
+t+1 & 1001, 1999, 3000\\[2pt]
+Difference & +1, -1, 0\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Our five page codecs do not maintain a cross-snapshot temporal reference.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Value locality depends on layout}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Structure-of-arrays groups comparable fields
+\item Array-of-structures interleaves unrelated fields
+\item Choose the block boundary before measuring locality
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Layout} & \textbf{Illustrative words}\\\midrule
+AoS & x0, id0, flag0, x1, id1, flag1\\[2pt]
+SoA & x0, x1, x2, ...\\[2pt]
+Effect & Shared bases and planes see different data\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The same application can expose different redundancy under a different layout.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{SIMT execution on gfx803}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item One wavefront contains 64 lanes
+\item Lanes execute a common instruction with an active mask
+\item A workgroup resides on one CU
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Workgroup};
+\node[box,right=of n0] (n1) {Wavefronts};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {64 lanes per wave};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {VGPRs + shared LDS};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Four wavefronts in one workgroup do not occupy four CUs.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{The page-to-lane mapping}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Owner} & \textbf{Page byte interval}\\\midrule
+W0 & 0 ... 16,383\\[2pt]
+W1 & 16,384 ... 32,767\\[2pt]
+W2 & 32,768 ... 49,151\\[2pt]
+W3 & 49,152 ... 65,535\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A full vector iteration spans four 64-byte cache lines.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Ballot and population count}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Ballot produces one bit per participating lane
+\item Population count gives the packed length
+\item The mask travels with the compressed data
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{9.2}{13}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Lane} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{7}\\\midrule
+Nonzero? & 0 & 1 & 0 & 0 & 1 & 0 & 1 & 0\\[2pt]
+Mask & bit 0 & bit 1 & bit 2 & bit 3 & bit 4 & bit 5 & bit 6 & bit 7\\[2pt]
+\bottomrule
+\end{tabular}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries For the toy mask 0x52, population count is three.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Prefix rank enables compaction}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Count set bits strictly before each lane
+\item Active lanes obtain consecutive output indices
+\item The decoder uses the same ranks to gather
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{9.2}{13}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Lane} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{7}\\\midrule
+Mask bit & 0 & 1 & 0 & 0 & 1 & 0 & 1 & 0\\[2pt]
+Exclusive rank & 0 & 0 & 1 & 1 & 1 & 2 & 2 & 3\\[2pt]
+Write index & - & 0 & - & - & 1 & - & 2 & -\\[2pt]
+\bottomrule
+\end{tabular}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Exclusive rank avoids a serial output-pointer update per value.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Registers, LDS and occupancy}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item VGPRs hold lane-private intermediate values
+\item LDS holds tables and cooperative scratch
+\item Higher resource use can reduce resident waves
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Resource} & \textbf{Codec use} & \textbf{Failure mode}\\\midrule
+VGPR & Words, deltas, planes & Spills / lower occupancy\\[2pt]
+LDS & Hash and Huffman tables & Capacity / bank conflicts\\[2pt]
+Global scratch & History, staging & Extra traffic and latency\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Saving bytes is not free when the working state consumes GPU resources.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GPU foundations}
+\begin{frame}[t]{Variable-length output needs coordination}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Each block produces a different byte count
+\item Prefixes or running wave pointers locate output
+\item Independent sub-chunks need lengths for decoding
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Local encoding};
+\node[box,right=of n0] (n1) {Per-block size};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Offset calculation};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Coalesced stores};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Output allocation is part of the codec cost.}
+\end{frame}
+\section{Sampler}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Sampler}
+\begin{frame}[t]{A 256-byte micro-sample}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Each owner loads the first 64-byte line only
+\item 16 words per owner; 64 words per page
+\item Keep the sampled first values for the codec loop
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Metric} & \textbf{Question}\\\midrule
+Z & How many sampled words are exactly zero?\\[2pt]
+D & How often do adjacent words have narrow signed deltas?\\[2pt]
+E & How similar are nonzero FP32 exponent prefixes?\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The sample is 0.390625\% of a 64-KiB page.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Sampler}
+\begin{frame}[t]{The floating-point sign-bit trap}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Operation} & \textbf{Result for +a and -a}\\\midrule
+word XOR neighbor & 0x80000000\\[2pt]
+Unshifted leading zeros & 0\\[2pt]
+(word XOR neighbor) << 1 & 0x00000000\\[2pt]
+Normalized leading zeros & 32\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Discard the sign bit before interpreting the exponent prefix.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Sampler}
+\begin{frame}[t]{A feature score is not a compression guarantee}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Sparse samples can miss a dense page tail
+\item Adjacent-delta similarity differs from base-delta width
+\item Similar exponents can coexist with random mantissas
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Sample features};
+\node[box,right=of n0] (n1) {Candidate codec};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Full encoding};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Size guard};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Use the sample to propose a codec; validate the actual output size.}
+\end{frame}
+\section{Zero-Mask}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Zero-Mask}
+\begin{frame}[t]{Zero-Mask encoding}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item For each 256-byte block, emit a 64-bit nonzero bitmap
+\item Append selected words in increasing lane order
+\item No numerical approximation is performed
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Toy input} & \textbf{0, 7, 0, 0, 9, 0, 2, 0}\\\midrule
+Mask & 0x52 (bit i corresponds to word i)\\[2pt]
+Packed values & 7, 9, 2\\[2pt]
+Real block size & 8 + 4k bytes for k nonzeros\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The format exploits exact word sparsity, not small magnitudes.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Zero-Mask}
+\begin{frame}[t]{Zero-Mask reconstruction}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Load the bitmap and compute each lane rank
+\item A clear bit reconstructs a literal zero word
+\item A set bit reads its ranked packed word
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{9.2}{13}\selectfont\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Lane} & \textbf{0} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{6} & \textbf{7}\\\midrule
+Rank & 0 & 0 & 1 & 1 & 1 & 2 & 2 & 3\\[2pt]
+Decoded & 0 & 7 & 0 & 0 & 9 & 0 & 2 & 0\\[2pt]
+\bottomrule
+\end{tabular}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Both directions use the same mask and rank relation.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Zero-Mask}
+\begin{frame}[t]{Zero-Mask size economics}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item 16 nonzeros: 8 + 64 = 72 bytes
+\item All zeros: only the 8-byte mask
+\item All nonzeros: 264 bytes, so raw fallback is necessary
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle C_{block}=8+4k\qquad C_{block}<256\iff k<62$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Exactly 62 nonzeros break even before page framing.}
+\end{frame}
+\section{SIMT-BDI}
+\renewcommand{\src}{BDI}
+\renewcommand{\sect}{SIMT-BDI}
+\begin{frame}[t]{The original Base-Delta-Immediate idea}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item One base describes clustered large values
+\item An implicit zero base describes small immediate values
+\item An encoding selector chooses a supported base/width combination
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Value type} & \textbf{Representation}\\\midrule
+Pointer-like cluster & base + narrow delta\\[2pt]
+Small integer field & zero + immediate\\[2pt]
+Our GPU simplification & one base + literal-zero omission\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Our SIMT-BDI is inspired by BDI, not a complete reproduction.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{SIMT-BDI}
+\begin{frame}[t]{Our SIMT-BDI block format}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Field} & \textbf{GPU persistent format}\\\midrule
+Base & 4 bytes\\[2pt]
+Nonzero mask & 8 bytes\\[2pt]
+Width & 4 bytes\\[2pt]
+Payload & k deltas, padded to 4 bytes\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The GPU aligned header is 16 bytes, not 8 bytes.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{SIMT-BDI}
+\begin{frame}[t]{BDI encoding example}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Field} & \textbf{Value}\\\midrule
+Base & 1000\\[2pt]
+Mask (toy positions) & 0x2E\\[2pt]
+Deltas & 0, +3, -2, +1\\[2pt]
+Payload bytes & 00 03 FE 01\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Zero words are omitted; a zero delta can still be explicitly stored.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{SIMT-BDI}
+\begin{frame}[t]{BDI reconstruction and width choice}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Stored delta} & \textbf{Signed meaning} & \textbf{Base + delta}\\\midrule
+0x00 & 0 & 1000\\[2pt]
+0x03 & 3 & 1003\\[2pt]
+0xFE & -2 & 998\\[2pt]
+0x01 & 1 & 1001\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Zero extension of 0xFE would reconstruct the wrong value.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{SIMT-BDI}
+\begin{frame}[t]{Adjacent deltas versus base deltas}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item A ramp can have tiny neighbor differences
+\item The distance from its first value grows across the block
+\item A width vote must inspect actual base deltas
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Sequence} & \textbf{Neighbor delta} & \textbf{Last base delta}\\\midrule
+1000 ... 7300 & 100 & 6300\\[2pt]
+Neighbor sampler & 8-bit-like & Suggests locality\\[2pt]
+Shared-base encoding & Needs 16 bits & Use real width vote\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A good D score is a candidate hint, not proof of byte deltas.}
+\end{frame}
+\section{Wavefront-BPC}
+\renewcommand{\src}{BPC}
+\renewcommand{\sect}{Wavefront-BPC}
+\begin{frame}[t]{Original BPC and Wavefront-BPC}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Original: neighboring deltas, then bit planes and plane XOR
+\item Original: zero-plane runs and frequent-pattern codes
+\item Our variant: sign rotation and zero-plane masks
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Design} & \textbf{Transformation / coding}\\\midrule
+Original BPC & 33-bit adjacent deltas; DBP / DBX\\[2pt]
+Original patterns & Zero runs, ones, sparse patterns\\[2pt]
+Our Wavefront-BPC & Rotate; 32-bit planes; XOR; mask\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The algorithm label does not imply byte-format compatibility.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Wavefront-BPC}
+\begin{frame}[t]{Bit planes transpose the representation}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.075\hsize}Y>{\hsize=1.075\hsize}Y>{\hsize=1.075\hsize}Y>{\hsize=1.075\hsize}Y}
+\toprule
+\textbf{4-bit word} & \textbf{b3} & \textbf{b2} & \textbf{b1} & \textbf{b0}\\\midrule
+8 & 1 & 0 & 0 & 0\\[2pt]
+9 & 1 & 0 & 0 & 1\\[2pt]
+10 & 1 & 0 & 1 & 0\\[2pt]
+11 & 1 & 0 & 1 & 1\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The four planes are 1111, 0000, 0011 and 0101.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Wavefront-BPC}
+\begin{frame}[t]{Rotate the FP32 sign into bit zero}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Original order: sign, exponent, fraction
+\item Rotate left by one before transposition
+\item Keep the sign plane separate from exponent differencing
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle r=(w\ll1)\;|\;(w\gg31)\qquad w=(r\gg1)\;|\;(r\ll31)$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries This is a bit permutation and is exactly reversible.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Wavefront-BPC}
+\begin{frame}[t]{Adjacent-plane XOR}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Plane} & \textbf{Before} & \textbf{Encoded}\\\midrule
+P31 & 1111 & 1111\\[2pt]
+P30 & 1111 & 0000\\[2pt]
+P29 & 1111 & 0000\\[2pt]
+P0 (sign) & 0101 & 0101\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Similar adjacent planes become zeros without coupling the sign plane.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Wavefront-BPC}
+\begin{frame}[t]{Reverse the XOR with a suffix scan}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Recover planes from the most significant plane downward
+\item Use strides 1, 2, 4, 8 and 16 in parallel
+\item Undo the transpose and rotate the sign back
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle P_b=\bigoplus_{j=b}^{31}Q_j\quad(1\le b\le31),\qquad P_0=Q_0$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The sign plane is excluded from the scan.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Wavefront-BPC}
+\begin{frame}[t]{BPC size and data sensitivity}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item A 32-word tile uses a 4-byte zero-plane mask
+\item Each nonzero encoded plane adds four bytes
+\item Random lower planes can dominate the output
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle C_{tile}=4+4q\qquad 0\le q\le32$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Shared exponents help only if enough transformed planes become zero.}
+\end{frame}
+\section{Warp-LZ4}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Warp-LZ4}
+\begin{frame}[t]{Cooperative dictionary search}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Hash four-byte prefixes in parallel
+\item Use a 2-KiB table: 1024 two-byte entries per owner
+\item Elect one writer when lanes collide
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {64 candidate prefixes};
+\node[box,right=of n0] (n1) {Hash / writer election};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Match extension};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Choose a match};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Dictionary size and search policy are explicit GPU design choices.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Warp-LZ4}
+\begin{frame}[t]{Our GPU mini-block container}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Each 16-KiB owner contains 64 mini-blocks
+\item A 128-byte directory stores 64 two-byte lengths
+\item Each mini-block has a bounded LZ4-like parse
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Sub-chunk region} & \textbf{Contents}\\\midrule
+Bytes 0..127 & 64 mini-block byte lengths\\[2pt]
+Following payload & Mini-block 0 encoding\\[2pt]
+Then & Mini-block 1 ... 63 encodings\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The GPU payload is not one generic raw LZ4 block.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Warp-LZ4}
+\begin{frame}[t]{Parallel match copying}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Literal output positions are independent
+\item A match may read bytes being generated by the match itself
+\item A decoder needs dependency-safe history handling
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{History} & \textbf{Match} & \textbf{Result}\\\midrule
+AB & distance 2, length 6 & ABABABAB\\[2pt]
+Parallel idea & repeat the known period & AB copied three times\\[2pt]
+General case & validate history and ordering & Not arbitrary racing stores\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Parallel back-reference copies require more than a prefix sum.}
+\end{frame}
+\section{GDeflate}
+\renewcommand{\src}{GDeflate}
+\renewcommand{\sect}{GDeflate}
+\begin{frame}[t]{GDeflate is parallelized DEFLATE}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Keep LZ77 and Huffman token semantics
+\item Reorganize packet consumption for 32 logical bit streams
+\item Expose decode parallelism within a tile
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {LZ77 + Huffman tokens};
+\node[box,right=of n0] (n1) {32 stream schedule};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Packed words};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Parallel decode};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries GDeflate in this project uses Huffman coding, not ANS.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GDeflate}
+\begin{frame}[t]{Mapping 32 streams onto a wave64}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Resource} & \textbf{Owner / purpose}\\\midrule
+64 lanes & Load 256 bytes and cooperate\\[2pt]
+32 logical streams & Consume scheduled code bits\\[2pt]
+LDS & Hash / codebook state\\[2pt]
+Global scratch & History and decoder status\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries 32 logical bit streams do not imply a 32-lane AMD wavefront.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GDeflate}
+\begin{frame}[t]{Our bounded dynamic Huffman profile}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Symbols} & \textbf{Code lengths}\\\midrule
+Two frequent literals & 2 bits each\\[2pt]
+228 other literal/length symbols & 9 bits each\\[2pt]
+56 remaining symbols & 10 bits each\\[2pt]
+Distance alphabet used by profile & 5-bit codes\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries This is a frequency-selected profile, not an optimal general tree builder.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{GDeflate}
+\begin{frame}[t]{Decoder stages and dependencies}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Construct canonical Huffman tables
+\item Consume stream packets in the specified order
+\item Resolve matches before publishing final output
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Header / tables};
+\node[box,right=of n0] (n1) {Decode tokens};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Literal / match history};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Final output + CRC};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Parallel bit parsing does not remove all LZ77 history dependencies.}
+\end{frame}
+\section{Comparison}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Comparison}
+\begin{frame}[t]{Which redundancy fits which codec?}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Codec} & \textbf{Good candidate} & \textbf{Poor candidate}\\\midrule
+Zero-Mask & Exact word zeros & Dense nonzero data\\[2pt]
+SIMT-BDI & Tight integer base range & Outlier-heavy blocks\\[2pt]
+Wavefront-BPC & Few nonzero planes & Noisy mantissas\\[2pt]
+Warp-LZ4 & Repeated byte records & Short random strings\\[2pt]
+GDeflate & Matches + symbol skew & Small / random tiles\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries There is no universal best codec.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Comparison}
+\begin{frame}[t]{Execution tradeoffs on a GPU}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Codec} & \textbf{Main collective work} & \textbf{Primary sensitivity}\\\midrule
+Zero-Mask & Ballot + rank & Nonzero gather/scatter\\[2pt]
+SIMT-BDI & Base shuffle + width vote & Outlier width / packing\\[2pt]
+Wavefront-BPC & Transpose + XOR scan & Nonzero plane count\\[2pt]
+Warp-LZ4 & Hash election + match copy & Divergence / dependencies\\[2pt]
+GDeflate & Histogram + tables + bit decode & Scratch / token dependencies\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Use measured instructions and traffic, not algorithm names as timing weights.}
+\end{frame}
+\section{Formats}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Formats}
+\begin{frame}[t]{A 64-byte page header}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Field group} & \textbf{Bytes}\\\midrule
+Magic + codec + mask + reserved & 8\\[2pt]
+Original VA + total size & 12\\[2pt]
+Four sub-chunk sizes & 8\\[2pt]
+Four CRC32 values & 16\\[2pt]
+Metrics and padding & 20\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The sums equal 64 bytes; lengths enable bounded stream parsing.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Formats}
+\begin{frame}[t]{Fallback bounds space expansion}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Encode a 16-KiB candidate into bounded staging
+\item If candidate size is at least 16 KiB, store raw
+\item Clear that sub-chunk bit in the page mask
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle C_{page}\leq 65536+64=65600\ \text{bytes}$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Fallback bounds stored space; it does not refund encoding work.}
+\end{frame}
+\section{Systems}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Systems}
+\begin{frame}[t]{When does compression save time?}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Let U be raw bytes and C be stored payload bytes
+\item Bandwidth B determines only the transfer term
+\item Codec, framing and contention costs must also fit
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle T_c+T_d+T_o < \frac{U-C}{B}$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries This inequality is a simplified serial-path test, not our simulator timing model.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Systems}
+\begin{frame}[t]{A break-even example}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Illustrative U = 64 KiB and C = 16 KiB
+\item Saved bytes = 49,152
+\item The same byte saving buys very different time budgets
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Effective bandwidth} & \textbf{Ideal transfer time saved}\\\midrule
+16 GB/s & 3.072 microseconds\\[2pt]
+0.25 GB/s & 196.608 microseconds\\[2pt]
+0.025 GB/s & 1,966.080 microseconds\\[2pt]
+\bottomrule
+\end{tabularx}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Fast links leave little time to pay for software codecs.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Systems}
+\begin{frame}[t]{Compression traffic amplification}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Read the original and write an encoded candidate
+\item Read encoded bytes and write reconstructed output
+\item Add tables, scratch, CRC and queue requests
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Source HBM / L2};
+\node[box,right=of n0] (n1) {Encode staging};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Peer link};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Decode scratch / output};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Fewer link bytes can coexist with more memory-system work.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Systems}
+\begin{frame}[t]{Coherence and cache allocation}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item A streaming read must see the latest dirty data
+\item Cache bypass policy and coherence are distinct
+\item The measured path uses coherent GLC accesses
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {GPU load};
+\node[box,right=of n0] (n1) {L1 bypass request};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Coherent L2 lookup};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {HBM on miss};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Our measured backend does not promise pollution-free L2 behavior.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Systems}
+\begin{frame}[t]{Cut-through and prefetch are different}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Cut-through overlaps sub-chunks within a transfer
+\item Prefetch starts a future page before it is demanded
+\item Both need real buffers and dependency tracking
+\end{itemize}\vspace{1mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Mechanism} & \textbf{What overlaps}\\\midrule
+Four-way cut-through & Encode / link / decode of sub-chunks\\[2pt]
+Page prefetch & Current page work / future page preparation\\[2pt]
+Capacity constraint & Protect current data and bound staging\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Earlier work is useful only if resources and frame lifetimes permit it.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Systems}
+\begin{frame}[t]{The executable stride baseline}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.15\hsize}Y>{\hsize=1.15\hsize}Y}
+\toprule
+\textbf{Observed pages} & \textbf{Predictor state} & \textbf{Action}\\\midrule
+0 & No delta & Demand\\[2pt]
+0,1 & One delta +1 & Demand\\[2pt]
+0,1,2 & Two deltas +1 & Prefetch 3\\[2pt]
+Next demand 3 & Already in flight & Wait or consume\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries A wrong prediction still pays its full transfer and decode cost.}
+\end{frame}
+\section{Measured evidence}
+\renewcommand{\src}{Results}
+\renewcommand{\sect}{Measured evidence}
+\begin{frame}[t]{The experiment contract}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Property} & \textbf{Configuration}\\\midrule
+Page / frames & 64 KiB / two resident frames\\[2pt]
+Codec compute & Four helper CUs per GPU\\[2pt]
+Predictor & One-page GPU stride policy\\[2pt]
+Work per page & 8192 arithmetic rounds, or zero\\[2pt]
+Evidence & Source-sealed simulation snapshots\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Raw demand, raw prefetch, codec demand and codec prefetch must all be compared.}
+\end{frame}
+\renewcommand{\src}{Results}
+\renewcommand{\sect}{Measured evidence}
+\begin{frame}[t]{Sparse data: prefetch hides codec delay}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Codec path time falls by 27.5 percent
+\item Codec-prefetch / raw-prefetch speedup: 0.761x
+\item Useful compressed prefetches: 5; all still late
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,0.48) {Raw demand};
+\fill[Slate] (0,0.0) rectangle (2.5950,0.22);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.6750,0.11) {5.844};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-0.35) {Raw prefetch};
+\fill[Slate] (0,-0.83) rectangle (2.5909,-0.61);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.6709,-0.72) {5.834};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-1.18) {Codec demand};
+\fill[Slate] (0,-1.66) rectangle (4.7000,-1.44);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (4.7800,-1.5499999999999998) {10.584};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-2.01) {Codec prefetch};
+\fill[Teal] (0,-2.4899999999999998) rectangle (3.4057,-2.2699999999999996);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (3.4857,-2.38) {7.669};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-3.20) {Consumer completion time (ms); lower is faster};
+\end{tikzpicture}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Compare elapsed time, not the count of demand-initiated fetches.}
+\end{frame}
+\renewcommand{\src}{Results}
+\renewcommand{\sect}{Measured evidence}
+\begin{frame}[t]{Stencil data: BDI still pays execution costs}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Codec path time falls by 26.1 percent
+\item Codec-prefetch / raw-prefetch speedup: 0.708x
+\item Useful compressed prefetches: 5; all still late
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,0.48) {Raw demand};
+\fill[Slate] (0,0.0) rectangle (2.4618,0.22);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.5418,0.11) {5.844};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-0.35) {Raw prefetch};
+\fill[Slate] (0,-0.83) rectangle (2.4579,-0.61);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.5379,-0.72) {5.834};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-1.18) {Codec demand};
+\fill[Slate] (0,-1.66) rectangle (4.7000,-1.44);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (4.7800,-1.5499999999999998) {11.156};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-2.01) {Codec prefetch};
+\fill[Teal] (0,-2.4899999999999998) rectangle (3.4717,-2.2699999999999996);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (3.5517,-2.38) {8.241};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-3.20) {Consumer completion time (ms); lower is faster};
+\end{tikzpicture}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Compare elapsed time, not the count of demand-initiated fetches.}
+\end{frame}
+\renewcommand{\src}{Results}
+\renewcommand{\sect}{Measured evidence}
+\begin{frame}[t]{A severely throttled peer link}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Codec path time falls by 11.2 percent
+\item Codec-prefetch / raw-prefetch speedup: 1.661x
+\item Useful compressed prefetches: 5; all still late
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,0.48) {Raw demand};
+\fill[Slate] (0,0.0) rectangle (4.7000,0.22);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (4.7800,0.11) {41.500};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-0.35) {Raw prefetch};
+\fill[Slate] (0,-0.83) rectangle (4.3697,-0.61);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (4.4497,-0.72) {38.583};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-1.18) {Codec demand};
+\fill[Slate] (0,-1.66) rectangle (2.9611,-1.44);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (3.0411,-1.5499999999999998) {26.145};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-2.01) {Codec prefetch};
+\fill[Teal] (0,-2.4899999999999998) rectangle (2.6306,-2.2699999999999996);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.7106,-2.38) {23.227};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-3.20) {Consumer completion time (ms); lower is faster};
+\end{tikzpicture}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Compare elapsed time, not the count of demand-initiated fetches.}
+\end{frame}
+\renewcommand{\src}{Results}
+\renewcommand{\sect}{Measured evidence}
+\begin{frame}[t]{Oversubscription does not gain resident capacity}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Codec path time falls by 33.1 percent
+\item Codec-prefetch / raw-prefetch speedup: 0.823x
+\item Useful compressed prefetches: 18; all still late
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,0.48) {Raw demand};
+\fill[Slate] (0,0.0) rectangle (2.5943,0.22);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.6743,0.11) {17.506};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-0.35) {Raw prefetch};
+\fill[Slate] (0,-0.83) rectangle (2.5886,-0.61);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (2.6686,-0.72) {17.467};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-1.18) {Codec demand};
+\fill[Slate] (0,-1.66) rectangle (4.7000,-1.44);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (4.7800,-1.5499999999999998) {31.714};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-2.01) {Codec prefetch};
+\fill[Teal] (0,-2.4899999999999998) rectangle (3.1441,-2.2699999999999996);
+\node[anchor=west,font=\fontsize{10}{12}\selectfont] at (3.2241,-2.38) {21.215};
+\node[anchor=west,font=\fontsize{9}{11}\selectfont] at (0,-3.20) {Consumer completion time (ms); lower is faster};
+\end{tikzpicture}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Compare elapsed time, not the count of demand-initiated fetches.}
+\end{frame}
+\renewcommand{\src}{Results}
+\renewcommand{\sect}{Measured evidence}
+\begin{frame}[t]{Little independent work means little hiding}
+\vspace{1mm}\begin{columns}[T,onlytextwidth]\begin{column}{0.38\textwidth}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{6pt}
+\item Sparse memory-only consumer at 16 GB/s
+\item Codec demand: 6.259 ms; codec prefetch: 6.046 ms
+\item Raw prefetch: 1.508 ms
+\end{itemize}\end{column}\begin{column}{0.57\textwidth}\centering
+\vspace{9mm}
+\begin{adjustbox}{max width=0.97\linewidth,max height=25mm}{\Large$\displaystyle \text{Codec time reduction}=3.4\%$}\end{adjustbox}
+\vspace{7mm}
+\end{column}\end{columns}
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Prefetching does not make an expensive codec disappear.}
+\end{frame}
+\section{Decision}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Decision}
+\begin{frame}[t]{A practical codec decision sequence}
+\vspace{1mm}
+\fontsize{11.5}{14.5}\selectfont\begin{itemize}\setlength\itemsep{2pt}
+\item Check exact sparsity, base range, plane structure and repetition
+\item Estimate benefit using measured stage and traffic costs
+\item Retain bypass and validate against raw-prefetch
+\end{itemize}\vspace{1mm}\centering
+\begin{tikzpicture}[node distance=5mm,box/.style={draw=Teal,rounded corners=1pt,text width=2.9cm,align=center,minimum height=7mm,font=\fontsize{11}{14}\selectfont},>={Latex[length=2mm]}]
+\node[box] (n0) {Observe data};
+\node[box,right=of n0] (n1) {Choose candidate};
+\draw[->,Teal] (n0) -- (n1);
+\node[box,right=of n1] (n2) {Check size + cost};
+\draw[->,Teal] (n1) -- (n2);
+\node[box,right=of n2] (n3) {Measure complete path};
+\draw[->,Teal] (n2) -- (n3);
+\end{tikzpicture}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Choose the cheapest complete path that satisfies correctness.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Decision}
+\begin{frame}[t]{Correctness is part of the format}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Test} & \textbf{Failure it exposes}\\\midrule
+Alternating signs & Exponent-prefix sign bug\\[2pt]
+Large outlier & Wrong delta width\\[2pt]
+All nonzeros / random & Expansion / fallback\\[2pt]
+Overlapping match & Incorrect parallel copy\\[2pt]
+Wrong stride / wrap & Overwrite or duplicate transfer\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries CRC is useful error detection, not a substitute for decoder validation.}
+\end{frame}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Decision}
+\begin{frame}[t]{Evidence and open questions}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Established here} & \textbf{Not established}\\\midrule
+Bit-exact examples / tests & Universal codec ranking\\[2pt]
+Explicit GPU and VRAM mapping & Stock SDMA implementation\\[2pt]
+Fresh matched microbenchmarks & Native UVM / full application gains\\[2pt]
+Partial latency hiding & Perfect or general prediction\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Keep algorithm correctness, format compatibility and performance claims separate.}
+\end{frame}
+\section{Discussion}
+\renewcommand{\src}{Repo}
+\renewcommand{\sect}{Discussion}
+\begin{frame}[t]{Exercises for the audience}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{1.10}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{Prompt} & \textbf{Check your reasoning}\\\midrule
+Zero-Mask payload [5,9] & Need the position mask\\[2pt]
+1000,1001,1002,1000000 & Width can jump to 4 bytes\\[2pt]
+All exponent bits equal & Mantissa planes may stay nonzero\\[2pt]
+Compressed-prefetch faster than demand & Still compare against raw-prefetch\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries Use the decoder to test whether your encoder explanation is complete.}
+\end{frame}
+\section{References}
+\renewcommand{\src}{References}
+\renewcommand{\sect}{References}
+\begin{frame}[t]{Primary sources and code}
+\vspace{1mm}
+\vspace{4mm}\centering
+\fontsize{10.4}{13}\selectfont\renewcommand{\arraystretch}{0.98}\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{>{\hsize=.7\hsize}Y>{\hsize=1.3\hsize}Y}
+\toprule
+\textbf{ID} & \textbf{Reference}\\\midrule
+Shannon & \href{https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x}{A Mathematical Theory of Communication, 1948}\\[2pt]
+MIT & \href{https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/}{6.441: entropy, source coding, Huffman}\\[2pt]
+BDI & \href{https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf}{PACT 2012: Base-Delta-Immediate}\\[2pt]
+BPC & \href{https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf}{ISCA 2016: Bit-Plane Compression}\\[2pt]
+LZ4 & \href{https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md}{Official LZ4 block specification}\\[2pt]
+RFC & \href{https://www.rfc-editor.org/rfc/rfc1951}{RFC 1951: DEFLATE}\\[2pt]
+GDeflate & \href{https://github.com/microsoft/DirectStorage/tree/main/GDeflate}{Microsoft DirectStorage reference}\\[2pt]
+Results & prefetch-results/summary.json\\[2pt]
+\bottomrule
+\end{tabularx}
+\par
+\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries The presenter guide contains direct links and per-slide source pointers.}
+\end{frame}
+\end{document}

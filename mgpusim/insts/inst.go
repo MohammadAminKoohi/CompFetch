@@ -120,6 +120,9 @@ func (i Inst) flatString() string {
 }
 
 func (i Inst) smemString() string {
+	if i.Opcode == 36 || i.Opcode == 37 {
+		return i.InstName + " " + i.Data.String()
+	}
 	// TODO: Consider store instructions, and the case if imm = 0
 	s := fmt.Sprintf("%s %s, %s, %#x",
 		i.InstName, i.Data.String(), i.Base.String(), uint16(i.Offset.IntValue))
@@ -331,8 +334,9 @@ func (i Inst) dsString() string {
 	return s
 }
 
-//nolint:gocyclo
 // String returns the disassembly of an instruction
+//
+//nolint:gocyclo
 func (i Inst) String(file *elf.File) string {
 	switch i.FormatType {
 	case SOP2:

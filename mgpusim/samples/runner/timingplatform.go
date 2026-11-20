@@ -3,6 +3,7 @@ package runner
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 
 	memtraces "github.com/sarchlab/akita/v3/mem/trace"
@@ -20,6 +21,9 @@ import (
 
 // R9NanoPlatformBuilder can build a platform that equips R9Nano GPU.
 type R9NanoPlatformBuilder struct {
+	physicalCompression                bool
+	pcieBandwidth                      uint64
+	memoryBanks                        int
 	useParallelEngine                  bool
 	debugISA                           bool
 	traceVis                           bool
@@ -53,6 +57,16 @@ func MakeR9NanoBuilder() R9NanoPlatformBuilder {
 		traceVisStartTime: -1,
 		traceVisEndTime:   -1,
 	}
+	return b
+}
+
+// WithComputeUnitsPerGPU sizes a focused timing experiment while retaining the
+// stock cache, translation and HBM paths. Defaults remain 16 arrays x 4 CUs.
+func (b R9NanoPlatformBuilder) WithComputeUnitsPerGPU(shaderArrays, perArray int) R9NanoPlatformBuilder {
+	if shaderArrays < 1 || perArray < 1 || perArray > 4 {
+		panic("invalid shader-array/CU geometry")
+	}
+	b.numSAPerGPU, b.numCUPerSA = shaderArrays, perArray
 	return b
 }
 
@@ -126,6 +140,17 @@ func (b R9NanoPlatformBuilder) WithPerfAnalyzer(
 	return b
 }
 
+// WithPhysicalCompression attaches finite DMA engines; codec execution must be
+// supplied by persistent HSA workers. No calibrated compute callback is used.
+func (b R9NanoPlatformBuilder) WithPhysicalCompression() R9NanoPlatformBuilder {
+	if b.useParallelEngine {
+		panic("physical compression requires the serial engine")
+	}
+	b.physicalCompression = true
+	b.log2PageSize = 16
+	return b
+}
+
 // WithMagicMemoryCopy uses global storage as memory components
 func (b R9NanoPlatformBuilder) WithMagicMemoryCopy() R9NanoPlatformBuilder {
 	b.useMagicMemoryCopy = true
@@ -134,6 +159,12 @@ func (b R9NanoPlatformBuilder) WithMagicMemoryCopy() R9NanoPlatformBuilder {
 
 // Build builds a platform with R9Nano GPUs.
 func (b R9NanoPlatformBuilder) Build() *Platform {
+	if b.physicalCompression && b.useParallelEngine {
+		panic("persistent helpers require the serial engine")
+	}
+	if b.physicalCompression && b.useMagicMemoryCopy {
+		panic("physical compression requires real setup/readback DMA")
+	}
 	b.engine = b.createEngine()
 	if b.monitor != nil {
 		b.monitor.RegisterEngine(b.engine)
@@ -142,7 +173,9 @@ func (b R9NanoPlatformBuilder) Build() *Platform {
 	b.setupPerformanceAnalyzer()
 	b.setupVisTracing()
 
-	b.globalStorage = mem.NewStorage(uint64(1+b.numGPU) * 4 * mem.GB)
+	if b.globalStorage == nil {
+		b.globalStorage = mem.NewStorage(uint64(1+b.numGPU) * 4 * mem.GB)
+	}
 
 	mmuComponent, pageTable := b.createMMU(b.engine)
 
@@ -298,6 +331,14 @@ func (b R9NanoPlatformBuilder) createConnection(
 		pcieConnector = pcieConnector.WithVisTracer(b.visTracer)
 	}
 
+	rate := b.pcieBandwidth
+	if rate != 0 {
+		// Keep one-byte flits representable while preserving the 140-ns switch delay.
+		if rate < 1000000000 {
+			pcieConnector.WithFrequency(sim.Freq(rate)).WithSwitchLatency(int(math.Round(140 * float64(rate) / 1e9)))
+		}
+		pcieConnector.WithBandwidth(rate)
+	}
 	pcieConnector.CreateNetwork("PCIe")
 	rootComplexID := pcieConnector.AddRootComplex(
 		[]sim.Port{
@@ -352,10 +393,12 @@ func (b *R9NanoPlatformBuilder) createGPUBuilder(
 		WithMMU(mmuComponent).
 		WithNumCUPerShaderArray(b.numCUPerSA).
 		WithNumShaderArray(b.numSAPerGPU).
-		WithNumMemoryBank(16).
+		WithNumMemoryBank(b.memoryBankCount()).
 		WithLog2MemoryBankInterleavingSize(7).
 		WithLog2PageSize(b.log2PageSize).
 		WithGlobalStorage(b.globalStorage)
+
+	gpuBuilder.physicalCompression = b.physicalCompression
 
 	if b.monitor != nil {
 		gpuBuilder = gpuBuilder.WithMonitor(b.monitor)
@@ -457,4 +500,35 @@ func (b *R9NanoPlatformBuilder) configPMC(
 		gpu.PMC.GetPortByName("Remote"))
 	gpuDriver.RemotePMCPorts = append(
 		gpuDriver.RemotePMCPorts, gpu.PMC.GetPortByName("Remote"))
+}
+
+// WithGlobalStorage supplies backing bytes for reproducible timing experiments.
+func (b R9NanoPlatformBuilder) WithGlobalStorage(storage *mem.Storage) R9NanoPlatformBuilder {
+	b.globalStorage = storage
+	return b
+}
+
+// WithPCIeBandwidth sets bytes/second for bandwidth-controlled baselines too.
+func (b R9NanoPlatformBuilder) WithPCIeBandwidth(rate uint64) R9NanoPlatformBuilder {
+	if rate == 0 {
+		panic("invalid PCIe bandwidth")
+	}
+	b.pcieBandwidth = rate
+	return b
+}
+
+func (b R9NanoPlatformBuilder) memoryBankCount() int {
+	if b.memoryBanks == 0 {
+		return 16
+	}
+	return b.memoryBanks
+}
+
+// WithMemoryBanksPerGPU controls aggregate HBM-channel pressure in experiments.
+func (b R9NanoPlatformBuilder) WithMemoryBanksPerGPU(n int) R9NanoPlatformBuilder {
+	if n < 1 || n > 16 {
+		panic("invalid HBM bank count")
+	}
+	b.memoryBanks = n
+	return b
 }

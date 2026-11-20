@@ -197,9 +197,7 @@ func (t *AddressTranslator) parseTranslation(now sim.VTimeInSec) bool {
 	transaction.translationRsp = transRsp
 	transaction.translationDone = true
 	reqFromTop := transaction.incomingReqs[0]
-	translatedReq := t.createTranslatedReq(
-		reqFromTop,
-		transaction.translationRsp.Page)
+	translatedReq := t.createTranslatedReq(reqFromTop, transaction.translationRsp.Page)
 	translatedReq.Meta().SendTime = now
 	err := t.bottomPort.Send(translatedReq)
 	if err != nil {
@@ -345,6 +343,8 @@ func (t *AddressTranslator) createTranslatedReadReq(
 		WithByteSize(req.AccessByteSize).
 		WithPID(0).
 		WithInfo(req.Info).
+		WithGLC(req.GLC).
+		WithSLC(req.SLC).
 		Build()
 	clone.CanWaitForCoalesce = req.CanWaitForCoalesce
 	return clone
@@ -364,6 +364,8 @@ func (t *AddressTranslator) createTranslatedWriteReq(
 		WithAddress(addr).
 		WithPID(0).
 		WithInfo(req.Info).
+		WithGLC(req.GLC).
+		WithSLC(req.SLC).
 		Build()
 	clone.CanWaitForCoalesce = req.CanWaitForCoalesce
 	return clone

@@ -12,6 +12,25 @@ import (
 func (u *ALUImpl) runSOP2(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 18: // s_andn2_b32
+		sp := state.Scratchpad().AsSOP2()
+		sp.DST = uint64(uint32(sp.SRC0) &^ uint32(sp.SRC1))
+		sp.SCC = 0
+		if sp.DST != 0 {
+			sp.SCC = 1
+		}
+	case 37: // s_bfe_u32: packed offset[4:0], width[22:16]; sets SCC.
+		sp := state.Scratchpad().AsSOP2()
+		offset, width := sp.SRC1&31, (sp.SRC1>>16)&127
+		value := uint32(sp.SRC0) >> offset
+		if width < 32 {
+			value &= (uint32(1) << width) - 1
+		}
+		sp.DST = uint64(value)
+		sp.SCC = 0
+		if value != 0 {
+			sp.SCC = 1
+		}
 	case 0:
 		u.runSADDU32(state)
 	case 1:

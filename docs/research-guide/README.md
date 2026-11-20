@@ -6,6 +6,8 @@
 
 ## Read this first
 
+For the project's research objective, start with the [paper idea summary](../PAPER_IDEA.md).
+
 **The bundled source trees form a compatible, linked v3 baseline.** [MGPUSim's go.mod](../../mgpusim/go.mod) requires **Akita v3.0.0-alpha.31** and replaces that module with `../akita`. The MGPUSim source is from **v3.0.0**; [the local Akita module](../../akita/go.mod) is from **v3.0.0-alpha.31**. Both declare Go 1.20. Editing local Akita affects MGPUSim after rebuilding.
 
 Start with [01 — Versions and first runs](01-versions-and-setup.md), including dependency-resolution checks and development branches.

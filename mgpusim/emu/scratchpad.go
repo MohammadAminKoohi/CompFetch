@@ -114,18 +114,21 @@ type SMEMLayout struct {
 	Offset uint64     // 16:24
 	Base   uint64     // 24:32
 	DST    [16]uint32 // 32:96
+	Clock  uint64     // 96:104, sampled by the CU for S_MEMTIME
 }
 
 // SOPPLayout reqpresents the scratchpad layout for SOPP instructions
 type SOPPLayout struct {
-	EXEC uint64
-	PC   uint64
-	IMM  uint64
-	SCC  byte
-	VCC  uint64
+	EXEC        uint64
+	PC          uint64
+	IMM         uint64
+	SCC         byte
+	VCC         uint64
+	SleepCycles uint64
+	Priority    uint8
 }
 
-//SOPKLayout represents the scratchpad layout for SOPK instructions
+// SOPKLayout represents the scratchpad layout for SOPK instructions
 type SOPKLayout struct {
 	DST uint64
 	IMM uint64

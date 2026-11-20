@@ -1,0 +1,178 @@
+// Optimized variants retain the reference kernels for controlled comparisons.
+// Explicit VGPR data dependencies keep load consumers after completion points.
+// Wait asm has no fictitious memory access (avoids ROCm 3.8 clause bundling).
+// Stores drain before publishing final sizes.
+INLINE uint load_async(const __global uchar *p) {uint x;__asm volatile("flat_load_dword %0, %1 glc slc":"=v"(x):"v"(p):"memory");return x;}
+INLINE uint byte_async(const __global uchar *p) {uint x;__asm volatile("flat_load_ubyte %0, %1 glc slc":"=v"(x):"v"(p):"memory");return x;}
+INLINE uint ready(uint x) {uint y;__asm volatile("s_waitcnt vmcnt(0)\n\tv_mov_b32 %0, %1":"=v"(y):"v"(x));return y;}
+INLINE uint2 load2_async(const __global uchar *p) {return (uint2)(load_async(p),load_async(p+4));}
+INLINE uint2 ready2(uint2 x) {return (uint2)(ready(x.x),ready(x.y));}
+INLINE uint4 load4_async(const __global uchar *p) {return (uint4)(load_async(p),load_async(p+4),load_async(p+8),load_async(p+12));}
+INLINE uint4 ready4(uint4 x) {return (uint4)(ready(x.x),ready(x.y),ready(x.z),ready(x.w));}
+INLINE void drain(void) {__asm volatile("s_waitcnt vmcnt(0) lgkmcnt(0)");}
+INLINE void store_async(__global uchar *p,uint x) {__asm volatile("flat_store_dword %0, %1 glc slc"::"v"(p),"v"(x):"memory");}
+INLINE void byte_store_async(__global uchar *p,uint x) {__asm volatile("flat_store_byte %0, %1 glc slc"::"v"(p),"v"(x):"memory");}
+INLINE void put_async(__global uchar *p,uint x,uint n) {for(uint i=0;i<n;i++) byte_store_async(p+i,x>>(8*i));}
+INLINE uint get_async_bytes(const __global uchar *p,uint n) {
+    uint4 x=(uint4)(0,0,0,0);x.x=byte_async(p);if(n>1)x.y=byte_async(p+1);if(n>2)x.z=byte_async(p+2);if(n>3)x.w=byte_async(p+3);
+    x=ready4(x);return x.x|(x.y<<8)|(x.z<<16)|(x.w<<24);
+}
+INLINE uint sample_fast(const __global uchar *src,__global uint *metrics,uint lane) {
+    uint word=0;if(lane<16)word=load_async(src+lane*4);word=ready(word);
+    uint prev=shuffle(word,(lane-1)&63),delta=word-prev,overflow=((word^prev)&(word^delta))>>31;
+    uint z=pop(ballot(lane<16&&word==0)),d=pop(ballot(lane>0&&lane<16&&!overflow&&leading(delta)>=17));
+    uint e=pop(ballot(lane>0&&lane<16&&word!=0&&leading_u((word^prev)<<1)>=6));
+    uint count=lane==0?z:lane==1?d:e;if(lane<3)store_async((__global uchar *)(metrics+lane),count);
+    return word;
+}
+INLINE uint zero_fast_block(uint word,__global uchar *dst,uint ptr,uint lane) {
+    ulong mask=ballot(word!=0);uint idx=rank(mask),n=pop(mask);
+    if(lane<2)store_async(dst+ptr+lane*4,lane==0?(uint)mask:(uint)(mask>>32));
+    if(word!=0)store_async(dst+ptr+8+idx*4,word);return ptr+8+n*4;
+}
+
+// Aligned BDI v2: base, nonzero-mask lo/hi, width (four u32s), padded payload.
+INLINE uint bdi_aligned_block(uint word,__global uchar *dst,uint ptr,uint lane) {
+    ulong nz=ballot(word!=0);uint n=pop(nz),idx=rank(nz),base=shuffle(word,first(nz)&63),delta=word-base;
+    uint overflow=((word^base)&(word^delta))>>31,signs=leading(delta);
+    uint width=ballot(word!=0&&(overflow||signs<25))==0?1:(ballot(word!=0&&(overflow||signs<17))==0?2:4);
+    // All lanes participate in a permutation: nonzeros go first, then zeros.
+    uint address=word!=0?idx:n+rank(~nz);
+    uint dense=__builtin_amdgcn_ds_permute(address*4,delta);if(lane>=n)dense=0;
+    uint header=lane==0?base:lane==1?(uint)nz:lane==2?(uint)(nz>>32):width;
+    if(lane<4)store_async(dst+ptr+lane*4,header);
+    uint packed=dense;
+    if(width<4){uint part=dense&(width==1?255u:65535u);packed=part|((uint)__builtin_amdgcn_ds_swizzle(part,0x041f)<<(width*8));
+        if(width==1)packed|=(uint)__builtin_amdgcn_ds_swizzle(packed,0x081f)<<16;}
+    uint group=4/width;
+    if(lane<n&&(lane%group)==0)store_async(dst+ptr+16+(lane/group)*4,packed);
+    return ptr+16+((n*width+3)&~3u);
+}
+
+INLINE uint transpose_step(uint x,uint lane,uint stride,uint mask) {
+    uint peer=shuffle(x,lane^stride);
+    return (lane&stride)?((x&~mask)|((peer&~mask)>>stride)):((x&mask)|((peer&mask)<<stride));
+}
+INLINE uint transpose_fast(uint x,uint lane) {
+    x=transpose_step(x,lane,16,0x0000ffff);x=transpose_step(x,lane,8,0x00ff00ff);
+    x=transpose_step(x,lane,4,0x0f0f0f0f);x=transpose_step(x,lane,2,0x33333333);
+    return transpose_step(x,lane,1,0x55555555);
+}
+INLINE uint bpc_fast_block(uint word,__global uchar *dst,uint ptr,uint lane) {
+    uint b=lane&31,plane=transpose_fast((word<<1)|(word>>31),lane),neighbor=shuffle(plane,lane+1),x=plane;
+    if(b>=1&&b<=30)x^=neighbor;
+    ulong nz=ballot(x!=0);uint low=pop((ulong)(uint)nz),n=pop(nz),idx=rank(nz);
+    if(lane==0)store_async(dst+ptr,~(uint)nz);if(lane==32)store_async(dst+ptr+4+low*4,~(uint)(nz>>32));
+    if(x!=0)store_async(dst+ptr+4+idx*4+(lane>=32?4:0),x);return ptr+8+n*4;
+}
+
+// One next-iteration VGPR is prefetched only AFTER Tier-2 has finished. It
+// overlaps the current iteration's ballots/packing and adds no profiling loads.
+#define PIPELINED_COMPRESS(NAME,BLOCK) \
+__kernel void NAME(const __global uchar *input,__global uchar *output,__global uint *sizes,__global uint *metrics) { \
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63;const __global uchar *src=input+wave*16384;__global uchar *dst=output+wave*STRIDE; \
+ uint word=sample_fast(src,metrics+wave*3,lane);if(lane>=16)word=load_async(src+lane*4);word=ready(word);uint ptr=0; \
+ for(uint step=0;step<64;step++){uint next=0;if(step<63)next=load_async(src+(step+1)*256+lane*4);ptr=BLOCK(word,dst,ptr,lane);if(step<63)word=ready(next);} \
+ drain();if(lane==0)store_async((__global uchar *)(sizes+wave),ptr);drain(); }
+PIPELINED_COMPRESS(zero_fast_compress,zero_fast_block)
+PIPELINED_COMPRESS(bdi_aligned_compress,bdi_aligned_block)
+PIPELINED_COMPRESS(bpc_fast_compress,bpc_fast_block)
+
+__kernel void raw_compress(const __global uchar *input,__global uchar *output,__global uint *sizes,__global uint *metrics) {
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63;const __global uchar *src=input+wave*16384;__global uchar *dst=output+wave*STRIDE;
+ uint word=sample(src,metrics+wave*3,lane);if(lane>=16)word=ld(src+lane*4);st(dst+lane*4,word);
+ for(uint step=1;step<64;step++)st(dst+step*256+lane*4,ld(src+step*256+lane*4));if(lane==0)st((__global uchar *)(sizes+wave),16384);
+}
+__kernel void raw_fast_compress(const __global uchar *input,__global uchar *output,__global uint *sizes,__global uint *metrics) {
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63;const __global uchar *src=input+wave*16384;__global uchar *dst=output+wave*STRIDE;
+ uint word=sample_fast(src,metrics+wave*3,lane);if(lane>=16)word=load_async(src+lane*4);word=ready(word);
+ for(uint step=0;step<64;step++){uint next=0;if(step<63)next=load_async(src+(step+1)*256+lane*4);store_async(dst+step*256+lane*4,word);if(step<63)word=ready(next);}
+ drain();if(lane==0)store_async((__global uchar *)(sizes+wave),16384);drain();
+}
+__kernel void raw_decompress(const __global uchar *input,__global uchar *output,const __global uint *sizes) {
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63;for(uint step=0;step<64;step++)st(output+wave*16384+step*256+lane*4,ld(input+wave*STRIDE+step*256+lane*4));
+}
+__kernel void raw_fast_decompress(const __global uchar *input,__global uchar *output,const __global uint *sizes) {
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63;for(uint step=0;step<64;step++)st(output+wave*16384+step*256+lane*4,ld(input+wave*STRIDE+step*256+lane*4));
+}
+
+__kernel void zero_fast_decompress(const __global uchar *input,__global uchar *output,const __global uint *sizes) {
+    uint wave=get_global_id(0)>>6,lane=get_local_id(0)&63,ptr=0;const __global uchar *src=input+wave*STRIDE;
+    for(uint step=0;step<64;step++) {
+        uint lo=ld(src+ptr),hi=ld(src+ptr+4);ulong mask=(ulong)scalar(lo)|((ulong)scalar(hi)<<32);
+        uint idx=rank(mask),word=0;if((mask>>lane)&1) word=ld(src+ptr+8+idx*4);
+        store_async(output+wave*16384+step*256+lane*4,word);ptr+=8+pop(mask)*4;
+    }drain();
+}
+__kernel void bdi_aligned_decompress(const __global uchar *input,__global uchar *output,const __global uint *sizes) {
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63,ptr=0;const __global uchar *src=input+wave*STRIDE;
+ for(uint step=0;step<64;step++) {
+    uint4 h=(uint4)(ld(src+ptr),ld(src+ptr+4),ld(src+ptr+8),ld(src+ptr+12));uint base=scalar(h.x),width=scalar(h.w);ulong mask=(ulong)scalar(h.y)|((ulong)scalar(h.z)<<32);
+    uint idx=rank(mask),packed=0;if((mask>>lane)&1)packed=ld(src+ptr+16+(idx*width&~3u));
+    uint raw=packed>>((idx*width&3)*8);int delta=(int)raw;if(width==1)delta=(int)(raw<<24)>>24;else if(width==2)delta=(int)(raw<<16)>>16;
+    uint word=((mask>>lane)&1)?base+(uint)delta:0;store_async(output+wave*16384+step*256+lane*4,word);
+    ptr+=16+((pop(mask)*width+3)&~3u);
+ }drain();
+}
+__kernel void bpc_fast_decompress(const __global uchar *input,__global uchar *output,const __global uint *sizes) {
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63,ptr=0,b=lane&31;const __global uchar *src=input+wave*STRIDE;
+ for(uint step=0;step<64;step++) {
+    uint low=scalar(ld(src+ptr)),clo=32-pop((ulong)low),high=scalar(ld(src+ptr+4+clo*4));
+    ulong mask=(ulong)~low|((ulong)~high<<32);uint idx=rank(mask),plane=0;
+    if((mask>>lane)&1)plane=ld(src+ptr+4+idx*4+(lane>=32?4:0));
+    for(uint stride=1;stride<32;stride*=2){uint next=shuffle(plane,lane+stride);if(b>=1&&b+stride<32)plane^=next;}
+    uint rot=transpose_fast(plane,lane);store_async(output+wave*16384+step*256+lane*4,(rot>>1)|(rot<<31));ptr+=8+pop(mask)*4;
+ }drain();
+}
+
+__kernel void lz4_fast_compress(const __global uchar *input,__global uchar *output,__global uint *sizes,__global uint *metrics) {
+ __local ushort dictionaries[4*1024];uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63,localwave=get_local_id(0)>>6;
+ __local volatile ushort *table=dictionaries+localwave*1024;for(uint i=lane;i<1024;i+=64)table[i]=65535;
+ const __global uchar *src=input+wave*16384;__global uchar *dst=output+wave*STRIDE;uint ptr=128;
+ uint word=sample_fast(src,metrics+wave*3,lane);if(lane>=16)word=load_async(src+lane*4);word=ready(word);
+ for(uint step=0;step<64;step++) {
+    uint next=0;if(step<63)next=load_async(src+(step+1)*256+lane*4);
+    uint hash=(word*2654435761u)>>22,key=(hash<<6)|lane;
+    // Bitonic sort by (hash,lane) elects a unique first-lane writer per key.
+    for(uint k=2;k<=64;k*=2)for(uint j=k/2;j;j/=2){uint peer=shuffle(key,lane^j);key=(((lane&j)==0)==((lane&k)==0))?min(key,peer):max(key,peer);}
+    uint previous=shuffle(key,(lane-1)&63);if(lane==0||(key>>6)!=(previous>>6))table[key>>6]=(ushort)(step*256+(key&63)*4);
+    __asm volatile("s_waitcnt lgkmcnt(0)":::"memory");
+    uint ref=table[hash],pos=step*256+lane*4,r=(ref-step*256)/4;
+    uint same=shuffle(word,r),length=ref<pos&&lane<=61&&same==word?4:0,live=length!=0;
+    for(uint j=1;j<63;j++){if(ballot(live)==0)break;uint a=shuffle(word,lane+j),v=shuffle(word,r+j);uint ok=live&&(lane+j)*4<=244&&a==v;if(ok)length+=4;live=ok;}
+    uint best=length;for(uint stride=1;stride<64;stride*=2)best=max(best,shuffle(best,lane^stride));
+    ulong winners=ballot(best>=4&&length==best);uint winner=first(winners),has=winners!=0;
+    uint lit=has?winner*4:256,match=has?scalar(shuffle(length,winner&63)):0,offset=has?lit-(scalar(shuffle(ref,winner&63))-step*256):0;
+    uint el=lit>=15,em=match>=19,tail=has?256-lit-match:0,block=1+el+lit+(has?2+em+1+(tail>=15)+tail:0);
+    if(lane==0){put_async(dst+step*2,block,2);byte_store_async(dst+ptr,(min(lit,15u)<<4)|(has?min(match-4,15u):0));if(el)byte_store_async(dst+ptr+1,lit-15);}
+    uint literal=ptr+1+el;for(uint j=0;j<4;j++){uint at=lane+j*64,v=byteat(word,at);if(at<lit)byte_store_async(dst+literal+at,v);}
+    uint after=literal+lit;if(has){if(lane==0){put_async(dst+after,offset,2);if(em)byte_store_async(dst+after+2,match-19);byte_store_async(dst+after+2+em,min(tail,15u)<<4);if(tail>=15)byte_store_async(dst+after+3+em,tail-15);}
+        uint start=after+3+em+(tail>=15);for(uint j=0;j<4;j++){uint at=lane+j*64,v=byteat(word,lit+match+at);if(at<tail)byte_store_async(dst+start+at,v);}}
+    ptr+=block;if(step<63)word=ready(next);
+ }drain();if(lane==0)store_async((__global uchar *)(sizes+wave),ptr);drain();
+}
+__kernel void lz4_fast_decompress(const __global uchar *input,__global uchar *output,const __global uint *sizes) {
+ __local uint history[4*64];uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63,ptr=128;__local volatile uint *hist=history+(get_local_id(0)>>6)*64;const __global uchar *src=input+wave*STRIDE;
+ for(uint step=0;step<64;step++) {
+    uint n=scalar(get(src+step*2,2)),token=scalar(get(src+ptr,1)),lit=token>>4,p=ptr+1;
+    if(lit==15){lit+=scalar(get(src+p,1));p++;}uint has=p+lit<ptr+n;
+    if(lane<lit/4)hist[lane]=get(src+p+lane*4,4);
+    if(has){uint q=p+lit,offset=scalar(get(src+q,2));q+=2;uint match=(token&15)+4;if((token&15)==15){match+=scalar(get(src+q,1));q++;}
+        uint token2=scalar(get(src+q,1));q++;if((token2>>4)==15)q++;
+        if(lane>=lit/4&&lane<(lit+match)/4)hist[lane]=hist[(lit-offset)/4+((lane-lit/4)%(offset/4))];
+        if(lane>=(lit+match)/4)hist[lane]=get(src+q+(lane-(lit+match)/4)*4,4);}
+    store_async(output+wave*16384+step*256+lane*4,hist[lane]);ptr+=n;
+ }drain();
+}
+
+// Dependency-preserving primitive probes; output prevents dead-code removal.
+#define PROBE(NAME,BODY) \
+__kernel void NAME(const __global uchar *input,__global uchar *output,__global uint *sizes,__global uint *metrics) { \
+ uint wave=scalar((uint)(get_global_id(0)>>6)),lane=get_local_id(0)&63,x=lane+1;BODY;store_async(output+wave*STRIDE+lane*4,x);drain();if(lane==0)store_async((__global uchar *)(sizes+wave),256);drain();}
+PROBE(probe_alu,for(uint i=0;i<256;i++){__asm volatile("v_add_u32 %0, vcc, 1, %0":"+v"(x)::"vcc");})
+PROBE(probe_ballot,for(uint i=0;i<256;i++){ulong vote=ballot((x^i)&1);x=(uint)vote+rank(vote)+i;})
+PROBE(probe_shuffle,for(uint i=0;i<256;i++)x=shuffle(x,lane^1)+i;)
+__kernel void probe_lds(const __global uchar *input,__global uchar *output,__global uint *sizes,__global uint *metrics) {
+ __local volatile uint mem[256];uint lane=get_local_id(0),wave=scalar((uint)(get_global_id(0)>>6)),x=lane+1;
+ for(uint i=0;i<256;i++){mem[lane]=x;x=mem[lane]+i;}store_async(output+wave*STRIDE+(lane&63)*4,x);drain();if((lane&63)==0)store_async((__global uchar *)(sizes+wave),256);drain();
+}

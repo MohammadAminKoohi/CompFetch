@@ -1,0 +1,2328 @@
+[
+  {
+    "section": "Orientation",
+    "title": "Compression and decompression",
+    "points": [
+      "Information theory, algorithms and GPU execution",
+      "Worked examples from the MGPUSim codec portfolio"
+    ],
+    "visual": [
+      "Redundancy",
+      "Representation",
+      "Parallel execution",
+      "System benefit"
+    ],
+    "take": "Fewer bytes are useful only when the system finishes sooner.",
+    "notes": "Audience: engineers comfortable with binary arithmetic, new to compression. This is a two-session tutorial or a modular workshop. All toy examples are illustrative; benchmark slides are explicitly labeled simulation results.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Orientation",
+    "title": "The learning route",
+    "points": [
+      "Explain where compressibility comes from",
+      "Trace encoders and decoders by hand",
+      "Choose a codec using data and system costs"
+    ],
+    "visual": [
+      [
+        "Part",
+        "Question"
+      ],
+      [
+        [
+          "Theory",
+          "What can be removed?"
+        ],
+        [
+          "Families",
+          "How is it represented?"
+        ],
+        [
+          "GPU",
+          "What can run in parallel?"
+        ],
+        [
+          "Portfolio",
+          "What do our five codecs do?"
+        ],
+        [
+          "Systems",
+          "When does it pay?"
+        ]
+      ]
+    ],
+    "take": "Keep representation, execution and deployment separate.",
+    "notes": "Plan 90\u2013120 minutes including exercises, or split after the GPU foundations. First half teaches concepts; second half traces actual formats and evaluates deployment. No universal throughput hierarchy is assumed.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Theory",
+    "title": "Lossless reconstruction",
+    "points": [
+      "The decoder must reproduce every input bit",
+      "A format includes metadata as well as payload",
+      "Encoder and decoder must agree on byte order"
+    ],
+    "visual": "D(E(x))=x\\quad\\text{for every supported }x",
+    "take": "Equal numerical values are not always equal bit patterns.",
+    "notes": "Explain negative zero and NaN payloads: a numeric equality check is weaker than a byte comparison. Our page paths are lossless. Compression is not encryption, and CRC detects accidental corruption rather than providing authentication.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Theory",
+    "title": "Self-information",
+    "points": [
+      "A rare symbol is more surprising",
+      "Independent event probabilities multiply",
+      "Information adds when events are independent"
+    ],
+    "visual": "I(x)=-\\log_2 p(x)\\qquad I(1/8)=3\\ \\text{bits}",
+    "take": "Probability supplies a useful code-length target.",
+    "notes": "Use a fair coin, then an event with probability one eighth. These are expected modeling quantities; an actual prefix code uses integral code lengths. Do not interpret surprise as semantic importance.",
+    "src": "Shannon",
+    "kind": "math"
+  },
+  {
+    "section": "Theory",
+    "title": "Entropy is an average",
+    "points": [
+      "Average surprise under a source model",
+      "Units: bits per modeled symbol",
+      "The symbol may be a bit, byte, word or token"
+    ],
+    "visual": "H(X)=-\\sum_x p(x)\\log_2 p(x)",
+    "take": "Always state the source model and symbol alphabet.",
+    "notes": "Entropy is not a property of a file independent of modeling assumptions. Zero-order byte entropy ignores ordering; a correlated process may have a much lower entropy rate. Probability-zero terms contribute zero.",
+    "src": "MIT",
+    "kind": "math"
+  },
+  {
+    "section": "Theory",
+    "title": "A complete entropy example",
+    "points": [
+      "Sixteen symbols: A occurs eight times",
+      "B occurs four times; C and D twice each",
+      "Fixed two-bit symbols need 32 payload bits"
+    ],
+    "visual": [
+      [
+        "Symbol",
+        "Probability",
+        "Information"
+      ],
+      [
+        [
+          "A",
+          "1/2",
+          "1 bit"
+        ],
+        [
+          "B",
+          "1/4",
+          "2 bits"
+        ],
+        [
+          "C",
+          "1/8",
+          "3 bits"
+        ],
+        [
+          "D",
+          "1/8",
+          "3 bits"
+        ]
+      ]
+    ],
+    "take": "Entropy = 1.75 bits/symbol; 16 symbols suggest 28 bits.",
+    "notes": "Compute 0.5\u00d71 + 0.25\u00d72 + 0.125\u00d73 + 0.125\u00d73 = 1.75. Counts and probabilities are an authored example, not measurements from our tensors. Later Huffman coding attains 28 payload bits; headers still cost space.",
+    "src": "MIT",
+    "kind": "table"
+  },
+  {
+    "section": "Theory",
+    "title": "The lossless source-coding bound",
+    "points": [
+      "For binary prefix codes, average length is at least entropy",
+      "Huffman satisfies H <= L < H + 1 per symbol",
+      "Long blocks reduce per-symbol rounding overhead"
+    ],
+    "visual": "H(X)\\leq L < H(X)+1",
+    "take": "This bound describes an average, not every individual file.",
+    "notes": "State the finite discrete memoryless-source assumptions for this familiar Huffman bound. A single-symbol source needs explicit conventions for empty codewords and lengths. Practical finite blocks also pay tables and framing. Entropy rate generalizes to correlated processes.",
+    "src": "MIT",
+    "kind": "math"
+  },
+  {
+    "section": "Theory",
+    "title": "Order changes what a model can exploit",
+    "points": [
+      "Both strings have equal zero-order symbol frequencies",
+      "One reveals a simple repeated pattern",
+      "A conditional model uses preceding symbols"
+    ],
+    "visual": [
+      [
+        "String",
+        "Model opportunity"
+      ],
+      [
+        [
+          "ABABABABABAB",
+          "Predict the next symbol"
+        ],
+        [
+          "AABBABBABAAB",
+          "Same counts; different order"
+        ],
+        [
+          "P(next | context)",
+          "Exploit conditional structure"
+        ]
+      ]
+    ],
+    "take": "A histogram alone cannot describe all compressibility.",
+    "notes": "Neither short string proves algorithmic randomness. The point is that equal marginal histograms need not imply equal compressibility under a sequence model. Conditional entropy and entropy rate capture dependencies that a byte histogram misses.",
+    "src": "Shannon",
+    "kind": "table"
+  },
+  {
+    "section": "Theory",
+    "title": "Why every file cannot shrink",
+    "points": [
+      "There are 2^n distinct n-bit strings",
+      "There are only 2^n - 1 shorter binary strings",
+      "An injective lossless mapping cannot fit them all"
+    ],
+    "visual": "\\sum_{k=0}^{n-1}2^k=2^n-1",
+    "take": "Some inputs must remain raw or expand.",
+    "notes": "This counting argument is independent of any probability model. Even a clever compressor cannot shorten every input. A bypass marker and framing can still cause bounded overhead; avoid claiming zero expansion including metadata.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Theory",
+    "title": "Transforms do not destroy information",
+    "points": [
+      "A reversible transform preserves joint information",
+      "It may expose zeros or small residuals",
+      "An inexpensive coder can then exploit that structure"
+    ],
+    "visual": [
+      "Words",
+      "Reversible transform",
+      "Simple symbols",
+      "Encoding"
+    ],
+    "take": "Delta coding and transposition expose redundancy; they do not create it.",
+    "notes": "For a bijection on a fixed-length random vector, joint entropy is unchanged. Marginal distributions can change dramatically, making a restricted coder more effective. This distinction resolves the apparent claim that a transform reduces entropy.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Theory",
+    "title": "Compression ratio has a denominator",
+    "points": [
+      "Original size U; stored size C",
+      "Include headers, tables, alignment and fallback tags",
+      "Wire bytes can exceed stored payload bytes"
+    ],
+    "visual": "R=\\frac{U}{C}\\qquad s=1-\\frac{C}{U}",
+    "take": "Ratio, space saved and speedup are three different quantities.",
+    "notes": "A ratio of 4 means 75 percent fewer stored bytes, not a fourfold application speedup. Explain decimal GB/s versus binary KiB. Packet overhead and queue accesses may further reduce network savings.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Families",
+    "title": "A map of algorithm families",
+    "points": [
+      "Several stages can be combined in one codec",
+      "The decoder must invert each stage",
+      "Lossy quantization is a separate design choice"
+    ],
+    "visual": [
+      [
+        "Family",
+        "Exploits",
+        "Examples"
+      ],
+      [
+        [
+          "Omission / runs",
+          "Zeros, repetitions",
+          "Bitmap, RLE"
+        ],
+        [
+          "Prediction",
+          "Small residuals",
+          "Delta, BDI"
+        ],
+        [
+          "Bit transforms",
+          "Similar bit structure",
+          "Bit planes"
+        ],
+        [
+          "Dictionary",
+          "Repeated substrings",
+          "LZ77, LZ4"
+        ],
+        [
+          "Entropy coding",
+          "Skewed tokens",
+          "Huffman, arithmetic, ANS"
+        ]
+      ]
+    ],
+    "take": "A family names a mechanism, not a guaranteed ranking.",
+    "notes": "Distinguish transforms, parsers and entropy coders. DEFLATE is a combination of LZ77 and Huffman; LZ4 generally avoids an entropy-coding stage. Our five choices overlap these families.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "Run-length encoding",
+    "points": [
+      "Input: AAAAAABBBBCC",
+      "Emit a symbol and its repetition count",
+      "Decode by writing each symbol count times"
+    ],
+    "visual": [
+      [
+        "Input run",
+        "Stored pair"
+      ],
+      [
+        [
+          "AAAAAA",
+          "(A,6)"
+        ],
+        [
+          "BBBB",
+          "(B,4)"
+        ],
+        [
+          "CC",
+          "(C,2)"
+        ]
+      ]
+    ],
+    "take": "With 8-bit symbols and counts: 12 bytes become 6 bytes.",
+    "notes": "This toy assumes one-byte counts and no external header. Alternating symbols can double the representation size. Count limits require split runs. RLE is useful for long zero-plane runs but is not the only plane encoding.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "Bitmap omission",
+    "points": [
+      "Use one flag per possible position",
+      "Store values only for flagged positions",
+      "Decode by scattering values back into their slots"
+    ],
+    "visual": [
+      [
+        "Position",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      [
+        [
+          "Value",
+          "0",
+          "7",
+          "0",
+          "0",
+          "9",
+          "0",
+          "2",
+          "0"
+        ],
+        [
+          "Present",
+          "0",
+          "1",
+          "0",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0"
+        ]
+      ]
+    ],
+    "take": "The mask preserves the positions that compaction removes.",
+    "notes": "Read positions left to right but define mask bit i as position i. The compact payload is [7,9,2]. Without the mask, the decoder cannot tell which zeros were omitted. This is a reduced eight-position example.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "Prediction and residuals",
+    "points": [
+      "Choose a base of 1000",
+      "Represent nearby values as signed differences",
+      "Reconstruct by adding the base"
+    ],
+    "visual": [
+      [
+        "Input",
+        "1000",
+        "1003",
+        "998",
+        "1001"
+      ],
+      [
+        [
+          "Delta",
+          "0",
+          "3",
+          "-2",
+          "1"
+        ],
+        [
+          "Rebuild",
+          "1000",
+          "1003",
+          "998",
+          "1001"
+        ]
+      ]
+    ],
+    "take": "A wide absolute value may need only a narrow residual.",
+    "notes": "A predictor can use a shared base or the previous value. Shared-base residuals decode independently; adjacent differences require a prefix sum to reconstruct many values in parallel. Check overflow before choosing a narrow representation.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "The Huffman tree",
+    "points": [
+      "The root represents sixteen observations",
+      "Short paths go to frequent symbols",
+      "Edge labels form a prefix-free code"
+    ],
+    "visual": null,
+    "take": "A codeword ends at a leaf, so the decoder knows when to restart.",
+    "notes": "Trace A along edge 0; B along 10; C along 110; D along 111. The counts are the same authored 8/4/2/2 example used on the following code-table slide. A different tie-break can produce another equally good code.",
+    "src": "MIT",
+    "kind": "tree"
+  },
+  {
+    "section": "Families",
+    "title": "Huffman coding by hand",
+    "points": [
+      "Merge the two least frequent symbols repeatedly",
+      "Assign 0/1 to tree edges",
+      "Decode by walking from root to leaf"
+    ],
+    "visual": [
+      [
+        "Symbol",
+        "Count",
+        "Code",
+        "Bits used"
+      ],
+      [
+        [
+          "A",
+          "8",
+          "0",
+          "8"
+        ],
+        [
+          "B",
+          "4",
+          "10",
+          "8"
+        ],
+        [
+          "C",
+          "2",
+          "110",
+          "6"
+        ],
+        [
+          "D",
+          "2",
+          "111",
+          "6"
+        ]
+      ]
+    ],
+    "take": "Total = 28 payload bits; a codebook still has a cost.",
+    "notes": "Merge C and D (2+2), merge their node with B (4+4), then merge with A (8+8). Codes are prefix-free: no complete code is another code prefix. Show decoding 010110111 as A B C D.",
+    "src": "MIT",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "Arithmetic coding and ANS",
+    "points": [
+      "Arithmetic coding refines a probability interval",
+      "ANS evolves an integer coding state",
+      "Both can approach fractional average bit costs"
+    ],
+    "visual": [
+      "Probability model",
+      "State update",
+      "Renormalization bits",
+      "Inverse state update"
+    ],
+    "take": "These are entropy-coding mechanisms, not dictionary match finders.",
+    "notes": "For an illustrative arithmetic step with P(A)=0.75, P(B)=0.25: A selects [0,.75), then B selects [.5625,.75). Finite precision and termination are necessary. ANS often decodes in stack order; practical parallel designs use multiple states. No ANS implementation is used in our GDeflate path.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Families",
+    "title": "LZ77 dictionary references",
+    "points": [
+      "Previously decoded output acts as a dictionary",
+      "A token specifies distance and match length",
+      "The decoder copies from its own history"
+    ],
+    "visual": [
+      [
+        "Input",
+        "Literal prefix",
+        "Reference"
+      ],
+      [
+        [
+          "ABCABCABCX",
+          "ABC",
+          "distance 3, length 6"
+        ],
+        [
+          "Decoded history",
+          "ABC",
+          "ABCABC"
+        ],
+        [
+          "Final literal",
+          "X",
+          "ABCABCABCX"
+        ]
+      ]
+    ],
+    "take": "Repeated byte sequences become references to earlier output.",
+    "notes": "This is a conceptual LZ77 parse, not an exact LZ4 byte stream. Match copies can overlap: distance three and length six generate two repeated copies. A parallel decoder must preserve those dependencies.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "LZ4 sequence format",
+    "points": [
+      "Token: literal-length nibble and match-length nibble",
+      "Literal bytes precede a 16-bit little-endian distance",
+      "Match length stores length minus four"
+    ],
+    "visual": [
+      [
+        "Field",
+        "Conceptual example"
+      ],
+      [
+        [
+          "Token",
+          "0x32: 3 literals, match length 6"
+        ],
+        [
+          "Literals",
+          "A B C"
+        ],
+        [
+          "Offset",
+          "0x03 0x00"
+        ],
+        [
+          "Tail",
+          "Final literals in a later sequence"
+        ]
+      ]
+    ],
+    "take": "A sequence description is not automatically a valid complete block.",
+    "notes": "Nibble value 15 introduces extension bytes. The LZ4 end-of-block constraints require a final literal sequence and restrictions on the last match; do not ship this short toy as a standard-valid block. Our GPU container also adds its own mini-block directory.",
+    "src": "LZ4",
+    "kind": "table"
+  },
+  {
+    "section": "Families",
+    "title": "DEFLATE combines two mechanisms",
+    "points": [
+      "LZ77 creates literal and match tokens",
+      "Huffman coding encodes those tokens",
+      "Blocks may be stored, fixed-tree or dynamic-tree"
+    ],
+    "visual": [
+      "Bytes",
+      "Literals + matches",
+      "Huffman codes",
+      "Bitstream"
+    ],
+    "take": "A better token histogram can help even when long matches are scarce.",
+    "notes": "Explain that dynamic blocks describe code lengths; decoding therefore needs table setup. More complex entropy coding can save bytes while increasing GPU instruction, scratch and synchronization costs. DEFLATE is not identical to gzip or zlib wrappers.",
+    "src": "RFC",
+    "kind": "flow"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Address locality and value locality",
+    "points": [
+      "Address locality: where accesses occur",
+      "Value locality: how the accessed bits relate",
+      "Coalesced addresses can still contain random values"
+    ],
+    "visual": [
+      [
+        "Property",
+        "Example",
+        "What benefits"
+      ],
+      [
+        [
+          "Spatial address",
+          "Adjacent words",
+          "Coalescing / cache lines"
+        ],
+        [
+          "Temporal address",
+          "Same address again",
+          "Caching"
+        ],
+        [
+          "Spatial value",
+          "1000,1001,1002",
+          "Delta coding"
+        ],
+        [
+          "Temporal value",
+          "Similar next snapshot",
+          "Predictive reuse"
+        ]
+      ]
+    ],
+    "take": "A cache hit and a compressible value are different observations.",
+    "notes": "Temporal value locality here means recurrence or predictability of data values over time, not merely reusing an address. A buffer overwritten with unrelated random values can have high temporal address locality but little temporal value similarity.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Temporal value similarity",
+    "points": [
+      "Values at the same positions can change only slightly",
+      "A previous snapshot could predict the next snapshot",
+      "The decoder must possess exactly the same reference"
+    ],
+    "visual": [
+      [
+        "Time",
+        "Illustrative values"
+      ],
+      [
+        [
+          "t",
+          "1000, 2000, 3000"
+        ],
+        [
+          "t+1",
+          "1001, 1999, 3000"
+        ],
+        [
+          "Difference",
+          "+1, -1, 0"
+        ]
+      ]
+    ],
+    "take": "Our five page codecs do not maintain a cross-snapshot temporal reference.",
+    "notes": "This is a potential temporal prediction design, not an implemented feature. Keeping a reference costs storage, coherence and version tracking. Our current portfolio mainly exploits structure within a block or sub-chunk; page reuse and stride prefetching concern addresses, not temporal delta coding.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Value locality depends on layout",
+    "points": [
+      "Structure-of-arrays groups comparable fields",
+      "Array-of-structures interleaves unrelated fields",
+      "Choose the block boundary before measuring locality"
+    ],
+    "visual": [
+      [
+        "Layout",
+        "Illustrative words"
+      ],
+      [
+        [
+          "AoS",
+          "x0, id0, flag0, x1, id1, flag1"
+        ],
+        [
+          "SoA",
+          "x0, x1, x2, ..."
+        ],
+        [
+          "Effect",
+          "Shared bases and planes see different data"
+        ]
+      ]
+    ],
+    "take": "The same application can expose different redundancy under a different layout.",
+    "notes": "Do not assume reordering is free. Layout changes require all consumers to agree and can alter coalescing and cache behavior. Our codecs preserve byte order and do not silently reorder application structures.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "SIMT execution on gfx803",
+    "points": [
+      "One wavefront contains 64 lanes",
+      "Lanes execute a common instruction with an active mask",
+      "A workgroup resides on one CU"
+    ],
+    "visual": [
+      "Workgroup",
+      "Wavefronts",
+      "64 lanes per wave",
+      "VGPRs + shared LDS"
+    ],
+    "take": "Four wavefronts in one workgroup do not occupy four CUs.",
+    "notes": "The standalone portfolio can use one four-wave workgroup. The persistent measured backend uses four independent one-wave workgroups on four actual CUs. Be precise about that distinction when presenting per-CU scaling or team geometry.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "The page-to-lane mapping",
+    "points": [
+      "A 64-KiB page contains four 16-KiB sub-chunks",
+      "A wave loads 64 words = 256 bytes per iteration",
+      "64 iterations cover one 16-KiB sub-chunk"
+    ],
+    "visual": [
+      [
+        "Owner",
+        "Page byte interval"
+      ],
+      [
+        [
+          "W0",
+          "0 ... 16,383"
+        ],
+        [
+          "W1",
+          "16,384 ... 32,767"
+        ],
+        [
+          "W2",
+          "32,768 ... 49,151"
+        ],
+        [
+          "W3",
+          "49,152 ... 65,535"
+        ]
+      ]
+    ],
+    "take": "A full vector iteration spans four 64-byte cache lines.",
+    "notes": "The Tier-2 sampler is smaller: only 16 lanes / 64 bytes per owner, or 256 bytes total. Never confuse the sample with a full 64-lane iteration. Use KiB for powers of 1024.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Ballot and population count",
+    "points": [
+      "Ballot produces one bit per participating lane",
+      "Population count gives the packed length",
+      "The mask travels with the compressed data"
+    ],
+    "visual": [
+      [
+        "Lane",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      [
+        [
+          "Nonzero?",
+          "0",
+          "1",
+          "0",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "Mask",
+          "bit 0",
+          "bit 1",
+          "bit 2",
+          "bit 3",
+          "bit 4",
+          "bit 5",
+          "bit 6",
+          "bit 7"
+        ]
+      ]
+    ],
+    "take": "For the toy mask 0x52, population count is three.",
+    "notes": "The real ballot is 64 bits. Inactive lanes must not contribute stale predicate bits. The simulator emulates scalar population counts and vector prefix operations; actual wave issue time is not simply one scalar operation per byte.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Prefix rank enables compaction",
+    "points": [
+      "Count set bits strictly before each lane",
+      "Active lanes obtain consecutive output indices",
+      "The decoder uses the same ranks to gather"
+    ],
+    "visual": [
+      [
+        "Lane",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      [
+        [
+          "Mask bit",
+          "0",
+          "1",
+          "0",
+          "0",
+          "1",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "Exclusive rank",
+          "0",
+          "0",
+          "1",
+          "1",
+          "1",
+          "2",
+          "2",
+          "3"
+        ],
+        [
+          "Write index",
+          "-",
+          "0",
+          "-",
+          "-",
+          "1",
+          "-",
+          "2",
+          "-"
+        ]
+      ]
+    ],
+    "take": "Exclusive rank avoids a serial output-pointer update per value.",
+    "notes": "GCN uses the low/high masked-bit-count operations as a chained prefix computation. The high-half operation includes the low-half count through its input accumulator. Count inactive positions carefully; only selected lanes write.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Registers, LDS and occupancy",
+    "points": [
+      "VGPRs hold lane-private intermediate values",
+      "LDS holds tables and cooperative scratch",
+      "Higher resource use can reduce resident waves"
+    ],
+    "visual": [
+      [
+        "Resource",
+        "Codec use",
+        "Failure mode"
+      ],
+      [
+        [
+          "VGPR",
+          "Words, deltas, planes",
+          "Spills / lower occupancy"
+        ],
+        [
+          "LDS",
+          "Hash and Huffman tables",
+          "Capacity / bank conflicts"
+        ],
+        [
+          "Global scratch",
+          "History, staging",
+          "Extra traffic and latency"
+        ]
+      ]
+    ],
+    "take": "Saving bytes is not free when the working state consumes GPU resources.",
+    "notes": "An algorithm name does not determine occupancy. Compiler output, workgroup size and register allocation matter. Our measured code rejects private-memory spills instead of modeling them as free registers. Resource usage must be read from the actual code object.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GPU foundations",
+    "title": "Variable-length output needs coordination",
+    "points": [
+      "Each block produces a different byte count",
+      "Prefixes or running wave pointers locate output",
+      "Independent sub-chunks need lengths for decoding"
+    ],
+    "visual": [
+      "Local encoding",
+      "Per-block size",
+      "Offset calculation",
+      "Coalesced stores"
+    ],
+    "take": "Output allocation is part of the codec cost.",
+    "notes": "A single wave can maintain a uniform pointer across iterations. Many workgroups may need a size pass and scan, reserved slots, or explicit allocation. Our finite buffers and metadata are real allocations; no unbounded host vector serves GPU output.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Sampler",
+    "title": "A 256-byte micro-sample",
+    "points": [
+      "Each owner loads the first 64-byte line only",
+      "16 words per owner; 64 words per page",
+      "Keep the sampled first values for the codec loop"
+    ],
+    "visual": [
+      [
+        "Metric",
+        "Question"
+      ],
+      [
+        [
+          "Z",
+          "How many sampled words are exactly zero?"
+        ],
+        [
+          "D",
+          "How often do adjacent words have narrow signed deltas?"
+        ],
+        [
+          "E",
+          "How similar are nonzero FP32 exponent prefixes?"
+        ]
+      ]
+    ],
+    "take": "The sample is 0.390625% of a 64-KiB page.",
+    "notes": "Adjacent comparisons reset at each sub-chunk sample. A word-zero metric has 64 observations; pair metrics exclude the first word of each line. The current persistent kernel computes these features even when a benchmark fixes the codec offline.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Sampler",
+    "title": "The floating-point sign-bit trap",
+    "points": [
+      "Adjacent small floats can alternate signs",
+      "Raw XOR then has its top bit set",
+      "Shift XOR left once before counting matching prefix bits"
+    ],
+    "visual": [
+      [
+        "Operation",
+        "Result for +a and -a"
+      ],
+      [
+        [
+          "word XOR neighbor",
+          "0x80000000"
+        ],
+        [
+          "Unshifted leading zeros",
+          "0"
+        ],
+        [
+          "(word XOR neighbor) << 1",
+          "0x00000000"
+        ],
+        [
+          "Normalized leading zeros",
+          "32"
+        ]
+      ]
+    ],
+    "take": "Discard the sign bit before interpreting the exponent prefix.",
+    "notes": "IEEE-754 FP32 uses sign bit 31, exponent bits 30..23 and fraction bits 22..0. The shift moves exponent bits to the top. Normalize the hardware zero-input sentinel before using a leading-bit count. Exclude zero words; same exponent alone does not imply low mantissa entropy. This feature assumes FP32: packed FP16 values need different exponent extraction.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Sampler",
+    "title": "A feature score is not a compression guarantee",
+    "points": [
+      "Sparse samples can miss a dense page tail",
+      "Adjacent-delta similarity differs from base-delta width",
+      "Similar exponents can coexist with random mantissas"
+    ],
+    "visual": [
+      "Sample features",
+      "Candidate codec",
+      "Full encoding",
+      "Size guard"
+    ],
+    "take": "Use the sample to propose a codec; validate the actual output size.",
+    "notes": "An E threshold of six matching exponent-prefix bits is a heuristic. D may suggest BDI but a drifting ramp can exceed the block base range. The current experiments use fixed codec choices and therefore do not establish adaptive selector accuracy.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Zero-Mask",
+    "title": "Zero-Mask encoding",
+    "points": [
+      "For each 256-byte block, emit a 64-bit nonzero bitmap",
+      "Append selected words in increasing lane order",
+      "No numerical approximation is performed"
+    ],
+    "visual": [
+      [
+        "Toy input",
+        "0, 7, 0, 0, 9, 0, 2, 0"
+      ],
+      [
+        [
+          "Mask",
+          "0x52 (bit i corresponds to word i)"
+        ],
+        [
+          "Packed values",
+          "7, 9, 2"
+        ],
+        [
+          "Real block size",
+          "8 + 4k bytes for k nonzeros"
+        ]
+      ]
+    ],
+    "take": "The format exploits exact word sparsity, not small magnitudes.",
+    "notes": "An FP32 negative-zero word has a nonzero sign bit and must be stored to preserve bits. A tiny nonzero floating-point value is also stored. Explain bitmap endianness separately from diagram reading direction.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Zero-Mask",
+    "title": "Zero-Mask reconstruction",
+    "points": [
+      "Load the bitmap and compute each lane rank",
+      "A clear bit reconstructs a literal zero word",
+      "A set bit reads its ranked packed word"
+    ],
+    "visual": [
+      [
+        "Lane",
+        "0",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      [
+        [
+          "Rank",
+          "0",
+          "0",
+          "1",
+          "1",
+          "1",
+          "2",
+          "2",
+          "3"
+        ],
+        [
+          "Decoded",
+          "0",
+          "7",
+          "0",
+          "0",
+          "9",
+          "0",
+          "2",
+          "0"
+        ]
+      ]
+    ],
+    "take": "Both directions use the same mask and rank relation.",
+    "notes": "Trace lane 6: its rank is two, so it reads packed[2]=2. Lane 5 has rank two too, but its bit is clear and it writes zero. This distinguishes a position calculation from permission to access the compact payload.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Zero-Mask",
+    "title": "Zero-Mask size economics",
+    "points": [
+      "16 nonzeros: 8 + 64 = 72 bytes",
+      "All zeros: only the 8-byte mask",
+      "All nonzeros: 264 bytes, so raw fallback is necessary"
+    ],
+    "visual": "C_{block}=8+4k\\qquad C_{block}<256\\iff k<62",
+    "take": "Exactly 62 nonzeros break even before page framing.",
+    "notes": "At least three zero words are needed for strict block shrinkage. Our safety guard works on the entire 16-KiB candidate, not necessarily every block: one expanded block may be offset by other compact blocks. Final framing still adds a 64-byte page header.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "SIMT-BDI",
+    "title": "The original Base-Delta-Immediate idea",
+    "points": [
+      "One base describes clustered large values",
+      "An implicit zero base describes small immediate values",
+      "An encoding selector chooses a supported base/width combination"
+    ],
+    "visual": [
+      [
+        "Value type",
+        "Representation"
+      ],
+      [
+        [
+          "Pointer-like cluster",
+          "base + narrow delta"
+        ],
+        [
+          "Small integer field",
+          "zero + immediate"
+        ],
+        [
+          "Our GPU simplification",
+          "one base + literal-zero omission"
+        ]
+      ]
+    ],
+    "take": "Our SIMT-BDI is inspired by BDI, not a complete reproduction.",
+    "notes": "The PACT 2012 design explicitly handles mixtures of low-dynamic-range values around a nonzero base and small values near zero. Its evaluated cache-line encoding choices differ from our 256-byte, 32-bit-word GPU block.",
+    "src": "BDI",
+    "kind": "table"
+  },
+  {
+    "section": "SIMT-BDI",
+    "title": "Our SIMT-BDI block format",
+    "points": [
+      "Use the first nonzero word as a shared base",
+      "Choose one signed-delta width for the block",
+      "A nonzero mask preserves literal zeros"
+    ],
+    "visual": [
+      [
+        "Field",
+        "GPU persistent format"
+      ],
+      [
+        [
+          "Base",
+          "4 bytes"
+        ],
+        [
+          "Nonzero mask",
+          "8 bytes"
+        ],
+        [
+          "Width",
+          "4 bytes"
+        ],
+        [
+          "Payload",
+          "k deltas, padded to 4 bytes"
+        ]
+      ]
+    ],
+    "take": "The GPU aligned header is 16 bytes, not 8 bytes.",
+    "notes": "The original BDI paper evaluates several base/width encodings and immediate values. Our GPU variant is a specific shared-base, 32-bit word scheme. The Go reference also has a different 13-byte header and can choose implicit-base versus implicit-zero mode.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "SIMT-BDI",
+    "title": "BDI encoding example",
+    "points": [
+      "Input words: 0, 1000, 1003, 998, 0, 1001",
+      "Base = 1000; nonzero positions = 1,2,3,5",
+      "Every emitted delta fits a signed byte"
+    ],
+    "visual": [
+      [
+        "Field",
+        "Value"
+      ],
+      [
+        [
+          "Base",
+          "1000"
+        ],
+        [
+          "Mask (toy positions)",
+          "0x2E"
+        ],
+        [
+          "Deltas",
+          "0, +3, -2, +1"
+        ],
+        [
+          "Payload bytes",
+          "00 03 FE 01"
+        ]
+      ]
+    ],
+    "take": "Zero words are omitted; a zero delta can still be explicitly stored.",
+    "notes": "Bit two is set because 1003 is nonzero, while a stored delta zero represents the base 1000. This is a six-word reduced example, not a complete 64-word encoded block. GPU format size is 16 plus padded delta bytes.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "SIMT-BDI",
+    "title": "BDI reconstruction and width choice",
+    "points": [
+      "Gather the delta using the nonzero-mask rank",
+      "Sign-extend the stored 8- or 16-bit value",
+      "Add the base using the agreed 32-bit arithmetic"
+    ],
+    "visual": [
+      [
+        "Stored delta",
+        "Signed meaning",
+        "Base + delta"
+      ],
+      [
+        [
+          "0x00",
+          "0",
+          "1000"
+        ],
+        [
+          "0x03",
+          "3",
+          "1003"
+        ],
+        [
+          "0xFE",
+          "-2",
+          "998"
+        ],
+        [
+          "0x01",
+          "1",
+          "1001"
+        ]
+      ]
+    ],
+    "take": "Zero extension of 0xFE would reconstruct the wrong value.",
+    "notes": "One outlier can widen the whole block to 16 or 32 bits. Select width using widened signed subtraction and overflow checks; encode/decode 32-bit wrap consistently where applicable. Leading-sign-bit hardware results must be interpreted against the ISA semantics.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "SIMT-BDI",
+    "title": "Adjacent deltas versus base deltas",
+    "points": [
+      "A ramp can have tiny neighbor differences",
+      "The distance from its first value grows across the block",
+      "A width vote must inspect actual base deltas"
+    ],
+    "visual": [
+      [
+        "Sequence",
+        "Neighbor delta",
+        "Last base delta"
+      ],
+      [
+        [
+          "1000 ... 7300",
+          "100",
+          "6300"
+        ],
+        [
+          "Neighbor sampler",
+          "8-bit-like",
+          "Suggests locality"
+        ],
+        [
+          "Shared-base encoding",
+          "Needs 16 bits",
+          "Use real width vote"
+        ]
+      ]
+    ],
+    "take": "A good D score is a candidate hint, not proof of byte deltas.",
+    "notes": "This 64-word ramp begins at 1000 and increments by 100, ending at 7300. All adjacent differences fit eight bits; the final base delta does not. Distinguish our SIMT variant from the richer original BDI candidate set.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Wavefront-BPC",
+    "title": "Original BPC and Wavefront-BPC",
+    "points": [
+      "Original: neighboring deltas, then bit planes and plane XOR",
+      "Original: zero-plane runs and frequent-pattern codes",
+      "Our variant: sign rotation and zero-plane masks"
+    ],
+    "visual": [
+      [
+        "Design",
+        "Transformation / coding"
+      ],
+      [
+        [
+          "Original BPC",
+          "33-bit adjacent deltas; DBP / DBX"
+        ],
+        [
+          "Original patterns",
+          "Zero runs, ones, sparse patterns"
+        ],
+        [
+          "Our Wavefront-BPC",
+          "Rotate; 32-bit planes; XOR; mask"
+        ]
+      ]
+    ],
+    "take": "The algorithm label does not imply byte-format compatibility.",
+    "notes": "Original 32-bit adjacent differences can require 33 bits and preserve an initial base for reconstruction. Our implementation does not apply that neighboring-delta stage and does not reproduce the original frequent-pattern token set. It targets an inexpensive SIMT transform.",
+    "src": "BPC",
+    "kind": "table"
+  },
+  {
+    "section": "Wavefront-BPC",
+    "title": "Bit planes transpose the representation",
+    "points": [
+      "Rows initially represent words",
+      "A plane collects the same bit from every word",
+      "Repeated high-order patterns become simple planes"
+    ],
+    "visual": [
+      [
+        "4-bit word",
+        "b3",
+        "b2",
+        "b1",
+        "b0"
+      ],
+      [
+        [
+          "8",
+          "1",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "9",
+          "1",
+          "0",
+          "0",
+          "1"
+        ],
+        [
+          "10",
+          "1",
+          "0",
+          "1",
+          "0"
+        ],
+        [
+          "11",
+          "1",
+          "0",
+          "1",
+          "1"
+        ]
+      ]
+    ],
+    "take": "The four planes are 1111, 0000, 0011 and 0101.",
+    "notes": "Read plane strings in word order, not as a claim about machine byte order. The production transform handles two independent 32-by-32 tiles per 64-lane iteration. This toy omits sign rotation to make transposition visible.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Wavefront-BPC",
+    "title": "Rotate the FP32 sign into bit zero",
+    "points": [
+      "Original order: sign, exponent, fraction",
+      "Rotate left by one before transposition",
+      "Keep the sign plane separate from exponent differencing"
+    ],
+    "visual": "r=(w\\ll1)\\;|\\;(w\\gg31)\\qquad w=(r\\gg1)\\;|\\;(r\\ll31)",
+    "take": "This is a bit permutation and is exactly reversible.",
+    "notes": "After rotation, exponent bits occupy 31..24, fraction 23..1 and sign bit zero. No conversion to floating-point numbers occurs, so signed zero and NaN payloads survive. This FP-oriented variant differs from the original BPC paper transformation.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Wavefront-BPC",
+    "title": "Adjacent-plane XOR",
+    "points": [
+      "Keep plane 31 unchanged",
+      "For b = 1..30, emit Q[b] = P[b] XOR P[b+1]",
+      "Keep sign plane zero unchanged"
+    ],
+    "visual": [
+      [
+        "Plane",
+        "Before",
+        "Encoded"
+      ],
+      [
+        [
+          "P31",
+          "1111",
+          "1111"
+        ],
+        [
+          "P30",
+          "1111",
+          "0000"
+        ],
+        [
+          "P29",
+          "1111",
+          "0000"
+        ],
+        [
+          "P0 (sign)",
+          "0101",
+          "0101"
+        ]
+      ]
+    ],
+    "take": "Similar adjacent planes become zeros without coupling the sign plane.",
+    "notes": "The figure is a reduced-width conceptual example. Our encoder stores zero-plane masks and nonzero planes. It does not claim every random mantissa compresses, nor that this is the exact token scheme in the original BPC publication.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Wavefront-BPC",
+    "title": "Reverse the XOR with a suffix scan",
+    "points": [
+      "Recover planes from the most significant plane downward",
+      "Use strides 1, 2, 4, 8 and 16 in parallel",
+      "Undo the transpose and rotate the sign back"
+    ],
+    "visual": "P_b=\\bigoplus_{j=b}^{31}Q_j\\quad(1\\le b\\le31),\\qquad P_0=Q_0",
+    "take": "The sign plane is excluded from the scan.",
+    "notes": "Each butterfly stage reads the previous-stage values through cross-lane operations. Predicate b+stride<32 prevents crossing into the other tile; sign lane zero never participates. Transposition is reversible and the final right rotation restores original words.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Wavefront-BPC",
+    "title": "BPC size and data sensitivity",
+    "points": [
+      "A 32-word tile uses a 4-byte zero-plane mask",
+      "Each nonzero encoded plane adds four bytes",
+      "Random lower planes can dominate the output"
+    ],
+    "visual": "C_{tile}=4+4q\\qquad 0\\le q\\le32",
+    "take": "Shared exponents help only if enough transformed planes become zero.",
+    "notes": "At q=32, a 128-byte tile expands to 132 bytes. q=31 breaks even; strict shrinkage needs q<=30. The 256-byte iteration has two masks and up to 64 payload planes. Whole-sub-chunk fallback bounds expansion.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Warp-LZ4",
+    "title": "Cooperative dictionary search",
+    "points": [
+      "Hash four-byte prefixes in parallel",
+      "Use a 2-KiB table: 1024 two-byte entries per owner",
+      "Elect one writer when lanes collide"
+    ],
+    "visual": [
+      "64 candidate prefixes",
+      "Hash / writer election",
+      "Match extension",
+      "Choose a match"
+    ],
+    "take": "Dictionary size and search policy are explicit GPU design choices.",
+    "notes": "The persistent implementation sorts hash/lane keys with bitonic shuffles for unique writers. It selects a bounded match per 256-byte mini-block rather than reproducing a production CPU LZ4 parser. The 2-KiB table differs from the earlier 4-KiB planning target.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Warp-LZ4",
+    "title": "Our GPU mini-block container",
+    "points": [
+      "Each 16-KiB owner contains 64 mini-blocks",
+      "A 128-byte directory stores 64 two-byte lengths",
+      "Each mini-block has a bounded LZ4-like parse"
+    ],
+    "visual": [
+      [
+        "Sub-chunk region",
+        "Contents"
+      ],
+      [
+        [
+          "Bytes 0..127",
+          "64 mini-block byte lengths"
+        ],
+        [
+          "Following payload",
+          "Mini-block 0 encoding"
+        ],
+        [
+          "Then",
+          "Mini-block 1 ... 63 encodings"
+        ]
+      ]
+    ],
+    "take": "The GPU payload is not one generic raw LZ4 block.",
+    "notes": "The envelope provides independent boundaries and helps parallel decoding. Go reference LZ4 and this GPU mini-block format are separate contracts; their compressed byte slices need not match. Validate the decoded bytes and dispatch with the correct container magic.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Warp-LZ4",
+    "title": "Parallel match copying",
+    "points": [
+      "Literal output positions are independent",
+      "A match may read bytes being generated by the match itself",
+      "A decoder needs dependency-safe history handling"
+    ],
+    "visual": [
+      [
+        "History",
+        "Match",
+        "Result"
+      ],
+      [
+        [
+          "AB",
+          "distance 2, length 6",
+          "ABABABAB"
+        ],
+        [
+          "Parallel idea",
+          "repeat the known period",
+          "AB copied three times"
+        ],
+        [
+          "General case",
+          "validate history and ordering",
+          "Not arbitrary racing stores"
+        ]
+      ]
+    ],
+    "take": "Parallel back-reference copies require more than a prefix sum.",
+    "notes": "Our bounded GPU mini-block decoder uses LDS history and word-aligned matches. A general LZ4 decoder must handle arbitrary byte offsets and valid overlap. Do not generalize the simplified match-copy example to every dictionary stream.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GDeflate",
+    "title": "GDeflate is parallelized DEFLATE",
+    "points": [
+      "Keep LZ77 and Huffman token semantics",
+      "Reorganize packet consumption for 32 logical bit streams",
+      "Expose decode parallelism within a tile"
+    ],
+    "visual": [
+      "LZ77 + Huffman tokens",
+      "32 stream schedule",
+      "Packed words",
+      "Parallel decode"
+    ],
+    "take": "GDeflate in this project uses Huffman coding, not ANS.",
+    "notes": "The official format reformats DEFLATE bit consumption for 32-way decoding. Raw pages are distinct from the DirectStorage tile-stream wrapper. The implementation here emits genuine raw GDeflate pages, not the earlier independent-DEFLATE-tile surrogate.",
+    "src": "GDeflate",
+    "kind": "flow"
+  },
+  {
+    "section": "GDeflate",
+    "title": "Mapping 32 streams onto a wave64",
+    "points": [
+      "All 64 lanes cooperate on loads and match work",
+      "The lower 32 lanes own the logical packet streams",
+      "Decoder history and table accesses are charged"
+    ],
+    "visual": [
+      [
+        "Resource",
+        "Owner / purpose"
+      ],
+      [
+        [
+          "64 lanes",
+          "Load 256 bytes and cooperate"
+        ],
+        [
+          "32 logical streams",
+          "Consume scheduled code bits"
+        ],
+        [
+          "LDS",
+          "Hash / codebook state"
+        ],
+        [
+          "Global scratch",
+          "History and decoder status"
+        ]
+      ]
+    ],
+    "take": "32 logical bit streams do not imply a 32-lane AMD wavefront.",
+    "notes": "The persistent backend still uses wave64. Raw bitstream ordering, packet reservation and deferred distance turns must follow the decoder schedule. More scratch and table work are genuine resource costs even when the wire format is interoperable.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GDeflate",
+    "title": "Our bounded dynamic Huffman profile",
+    "points": [
+      "Histogram the literal bytes",
+      "Assign the two most frequent literals two-bit codes",
+      "Use a complete bounded tree for other symbols"
+    ],
+    "visual": [
+      [
+        "Symbols",
+        "Code lengths"
+      ],
+      [
+        [
+          "Two frequent literals",
+          "2 bits each"
+        ],
+        [
+          "228 other literal/length symbols",
+          "9 bits each"
+        ],
+        [
+          "56 remaining symbols",
+          "10 bits each"
+        ],
+        [
+          "Distance alphabet used by profile",
+          "5-bit codes"
+        ]
+      ]
+    ],
+    "take": "This is a frequency-selected profile, not an optimal general tree builder.",
+    "notes": "Check Kraft: 2/4 + 228/512 + 56/1024 = 1. The remaining 284 literal/length symbols include unused symbols and the end marker. Additional histogram/source passes and code-length headers can outweigh entropy savings on small or random data.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "GDeflate",
+    "title": "Decoder stages and dependencies",
+    "points": [
+      "Construct canonical Huffman tables",
+      "Consume stream packets in the specified order",
+      "Resolve matches before publishing final output"
+    ],
+    "visual": [
+      "Header / tables",
+      "Decode tokens",
+      "Literal / match history",
+      "Final output + CRC"
+    ],
+    "take": "Parallel bit parsing does not remove all LZ77 history dependencies.",
+    "notes": "Our Go decoder accepts stored, fixed and dynamic blocks. The optimized GPU encoder uses the bounded two-tier profile. The GPU decoder uses explicit history scratch and status checks; CRC and independent upstream fixtures test correctness. No nvCOMP-throughput equivalence is claimed.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Comparison",
+    "title": "Which redundancy fits which codec?",
+    "points": [
+      "Choose from observed value structure",
+      "A family match is a hypothesis to test",
+      "Mixed pages may need different sub-chunk decisions"
+    ],
+    "visual": [
+      [
+        "Codec",
+        "Good candidate",
+        "Poor candidate"
+      ],
+      [
+        [
+          "Zero-Mask",
+          "Exact word zeros",
+          "Dense nonzero data"
+        ],
+        [
+          "SIMT-BDI",
+          "Tight integer base range",
+          "Outlier-heavy blocks"
+        ],
+        [
+          "Wavefront-BPC",
+          "Few nonzero planes",
+          "Noisy mantissas"
+        ],
+        [
+          "Warp-LZ4",
+          "Repeated byte records",
+          "Short random strings"
+        ],
+        [
+          "GDeflate",
+          "Matches + symbol skew",
+          "Small / random tiles"
+        ]
+      ]
+    ],
+    "take": "There is no universal best codec.",
+    "notes": "This table is qualitative guidance from mechanisms, not a measured universal ranking. Our fixed-codec benchmark favors representative sparse and stencil inputs. Always include a bypass option and a measured selection cost.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Comparison",
+    "title": "Execution tradeoffs on a GPU",
+    "points": [
+      "A stronger parser often saves bytes but costs work",
+      "Encode and decode bottlenecks can differ",
+      "Scratch and output packing affect occupancy"
+    ],
+    "visual": [
+      [
+        "Codec",
+        "Main collective work",
+        "Primary sensitivity"
+      ],
+      [
+        [
+          "Zero-Mask",
+          "Ballot + rank",
+          "Nonzero gather/scatter"
+        ],
+        [
+          "SIMT-BDI",
+          "Base shuffle + width vote",
+          "Outlier width / packing"
+        ],
+        [
+          "Wavefront-BPC",
+          "Transpose + XOR scan",
+          "Nonzero plane count"
+        ],
+        [
+          "Warp-LZ4",
+          "Hash election + match copy",
+          "Divergence / dependencies"
+        ],
+        [
+          "GDeflate",
+          "Histogram + tables + bit decode",
+          "Scratch / token dependencies"
+        ]
+      ]
+    ],
+    "take": "Use measured instructions and traffic, not algorithm names as timing weights.",
+    "notes": "Avoid presenting qualitative complexity as a promised throughput order. A particular decoder may be fast while its encoder is slow. The earlier GB/s targets are not measurements; compiled-kernel results are required for this backend.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Formats",
+    "title": "A 64-byte page header",
+    "points": [
+      "Identify the codec and original virtual page",
+      "Record four stored sub-chunk lengths and raw/compressed flags",
+      "Protect each original sub-chunk with CRC32"
+    ],
+    "visual": [
+      [
+        "Field group",
+        "Bytes"
+      ],
+      [
+        [
+          "Magic + codec + mask + reserved",
+          "8"
+        ],
+        [
+          "Original VA + total size",
+          "12"
+        ],
+        [
+          "Four sub-chunk sizes",
+          "8"
+        ],
+        [
+          "Four CRC32 values",
+          "16"
+        ],
+        [
+          "Metrics and padding",
+          "20"
+        ]
+      ]
+    ],
+    "take": "The sums equal 64 bytes; lengths enable bounded stream parsing.",
+    "notes": "CMP1 and SMP1 distinguish CPU/reference and GPU-format contracts. The physical DMA backend assembles a finalized header from GPU results after sub-chunks finish; this is not a claim that all future sizes were known before cut-through began.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Formats",
+    "title": "Fallback bounds space expansion",
+    "points": [
+      "Encode a 16-KiB candidate into bounded staging",
+      "If candidate size is at least 16 KiB, store raw",
+      "Clear that sub-chunk bit in the page mask"
+    ],
+    "visual": "C_{page}\\leq 65536+64=65600\\ \\text{bytes}",
+    "take": "Fallback bounds stored space; it does not refund encoding work.",
+    "notes": "A failed attempt still consumed loads, instructions, and possibly copies or CRC. Wire envelopes, queue traffic and reserved buffers are outside this stored-page bound. Random-data bypass policy can avoid wasted work only if its decision is accurate and charged.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Systems",
+    "title": "When does compression save time?",
+    "points": [
+      "Let U be raw bytes and C be stored payload bytes",
+      "Bandwidth B determines only the transfer term",
+      "Codec, framing and contention costs must also fit"
+    ],
+    "visual": "T_c+T_d+T_o < \\frac{U-C}{B}",
+    "take": "This inequality is a simplified serial-path test, not our simulator timing model.",
+    "notes": "Assume transfer and codec stages do not overlap and B is effective payload bandwidth. Tc and Td must include their actual traffic effects; To includes other overheads. Real packet overhead, overlap and shared resources require measurement rather than blindly adding isolated latencies.",
+    "src": "Repo",
+    "kind": "math"
+  },
+  {
+    "section": "Systems",
+    "title": "A break-even example",
+    "points": [
+      "Illustrative U = 64 KiB and C = 16 KiB",
+      "Saved bytes = 49,152",
+      "The same byte saving buys very different time budgets"
+    ],
+    "visual": [
+      [
+        "Effective bandwidth",
+        "Ideal transfer time saved"
+      ],
+      [
+        [
+          "16 GB/s",
+          "3.072 microseconds"
+        ],
+        [
+          "0.25 GB/s",
+          "196.608 microseconds"
+        ],
+        [
+          "0.025 GB/s",
+          "1,966.080 microseconds"
+        ]
+      ]
+    ],
+    "take": "Fast links leave little time to pay for software codecs.",
+    "notes": "These are arithmetic examples using decimal bandwidth, with no packet, queue or contention model. They are not measured page latencies. Ask the audience whether a codec taking 100 microseconds can pay at each rate before introducing the real results.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Systems",
+    "title": "Compression traffic amplification",
+    "points": [
+      "Read the original and write an encoded candidate",
+      "Read encoded bytes and write reconstructed output",
+      "Add tables, scratch, CRC and queue requests"
+    ],
+    "visual": [
+      "Source HBM / L2",
+      "Encode staging",
+      "Peer link",
+      "Decode scratch / output"
+    ],
+    "take": "Fewer link bytes can coexist with more memory-system work.",
+    "notes": "Some requests hit cache, so L2 request bytes cannot be called HBM traffic. Our counters distinguish DRAM-admitted bytes during the ROI from queue requests. Deferred dirty writebacks after the ROI are excluded from those DRAM counters.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Systems",
+    "title": "Coherence and cache allocation",
+    "points": [
+      "A streaming read must see the latest dirty data",
+      "Cache bypass policy and coherence are distinct",
+      "The measured path uses coherent GLC accesses"
+    ],
+    "visual": [
+      "GPU load",
+      "L1 bypass request",
+      "Coherent L2 lookup",
+      "HBM on miss"
+    ],
+    "take": "Our measured backend does not promise pollution-free L2 behavior.",
+    "notes": "The previous blanket no-allocation policy was removed from physical-performance claims. Dirty L2 data must be observed. GLC flags and routing are modeled; the current persistent kernel is not evidence that arbitrary SLC behavior is stock gfx803 hardware.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Systems",
+    "title": "Cut-through and prefetch are different",
+    "points": [
+      "Cut-through overlaps sub-chunks within a transfer",
+      "Prefetch starts a future page before it is demanded",
+      "Both need real buffers and dependency tracking"
+    ],
+    "visual": [
+      [
+        "Mechanism",
+        "What overlaps"
+      ],
+      [
+        [
+          "Four-way cut-through",
+          "Encode / link / decode of sub-chunks"
+        ],
+        [
+          "Page prefetch",
+          "Current page work / future page preparation"
+        ],
+        [
+          "Capacity constraint",
+          "Protect current data and bound staging"
+        ]
+      ]
+    ],
+    "take": "Earlier work is useful only if resources and frame lifetimes permit it.",
+    "notes": "A four-wave workgroup cannot span CUs; our physical backend uses separate workgroups. Ideal pipeline equations are useful intuition but cannot replace measured kernel/cache/network execution. Prefetch cannot increase codec service capacity indefinitely.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Systems",
+    "title": "The executable stride baseline",
+    "points": [
+      "Learn two equal nonzero page deltas",
+      "Predict one page ahead without reading future addresses",
+      "Use the other frame; wait without duplicating a request"
+    ],
+    "visual": [
+      [
+        "Observed pages",
+        "Predictor state",
+        "Action"
+      ],
+      [
+        [
+          "0",
+          "No delta",
+          "Demand"
+        ],
+        [
+          "0,1",
+          "One delta +1",
+          "Demand"
+        ],
+        [
+          "0,1,2",
+          "Two deltas +1",
+          "Prefetch 3"
+        ],
+        [
+          "Next demand 3",
+          "Already in flight",
+          "Wait or consume"
+        ]
+      ]
+    ],
+    "take": "A wrong prediction still pays its full transfer and decode cost.",
+    "notes": "Only one speculative request is allowed. The simple mechanism drains it before the next lookup, including after a wrong prediction. It stores 80 bytes of history/counters/tags/flags in an existing VRAM allocation and uses two real frames. This is software paging, not native UVM.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Measured evidence",
+    "title": "The experiment contract",
+    "points": [
+      "Two discrete simulated GPUs, 16 CUs each",
+      "Twenty fresh configurations: five matched four-way comparisons",
+      "All outputs, final frames and counters were checked"
+    ],
+    "visual": [
+      [
+        "Property",
+        "Configuration"
+      ],
+      [
+        [
+          "Page / frames",
+          "64 KiB / two resident frames"
+        ],
+        [
+          "Codec compute",
+          "Four helper CUs per GPU"
+        ],
+        [
+          "Predictor",
+          "One-page GPU stride policy"
+        ],
+        [
+          "Work per page",
+          "8192 arithmetic rounds, or zero"
+        ],
+        [
+          "Evidence",
+          "Source-sealed simulation snapshots"
+        ]
+      ]
+    ],
+    "take": "Raw demand, raw prefetch, codec demand and codec prefetch must all be compared.",
+    "notes": "Snapshot measured 30 October 2026; deck assembled 1 November 2026. Codec paths include GPU CRC; raw DMA has no software CRC. A custom finite DMA frontend is modeled hardware, not stock AMD SDMA. These are microbenchmarks, not native-UVM or silicon results.",
+    "src": "Results",
+    "kind": "table"
+  },
+  {
+    "section": "Measured evidence",
+    "title": "Sparse data: prefetch hides codec delay",
+    "points": [
+      "Codec path time falls by 27.5 percent",
+      "Codec-prefetch / raw-prefetch speedup: 0.761x",
+      "Useful compressed prefetches: 5; all still late"
+    ],
+    "visual": [
+      [
+        "Raw demand",
+        5.843568
+      ],
+      [
+        "Raw prefetch",
+        5.83419
+      ],
+      [
+        "Codec demand",
+        10.583532
+      ],
+      [
+        "Codec prefetch",
+        7.668982
+      ]
+    ],
+    "take": "Compare elapsed time, not the count of demand-initiated fetches.",
+    "notes": "Measured simulation row: stride-sparse-16. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.",
+    "src": "Results",
+    "kind": "bars"
+  },
+  {
+    "section": "Measured evidence",
+    "title": "Stencil data: BDI still pays execution costs",
+    "points": [
+      "Codec path time falls by 26.1 percent",
+      "Codec-prefetch / raw-prefetch speedup: 0.708x",
+      "Useful compressed prefetches: 5; all still late"
+    ],
+    "visual": [
+      [
+        "Raw demand",
+        5.843568
+      ],
+      [
+        "Raw prefetch",
+        5.83419
+      ],
+      [
+        "Codec demand",
+        11.156186
+      ],
+      [
+        "Codec prefetch",
+        8.240635999999999
+      ]
+    ],
+    "take": "Compare elapsed time, not the count of demand-initiated fetches.",
+    "notes": "Measured simulation row: stride-stencil-16. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.",
+    "src": "Results",
+    "kind": "bars"
+  },
+  {
+    "section": "Measured evidence",
+    "title": "A severely throttled peer link",
+    "points": [
+      "Codec path time falls by 11.2 percent",
+      "Codec-prefetch / raw-prefetch speedup: 1.661x",
+      "Useful compressed prefetches: 5; all still late"
+    ],
+    "visual": [
+      [
+        "Raw demand",
+        41.49971
+      ],
+      [
+        "Raw prefetch",
+        38.582989999999995
+      ],
+      [
+        "Codec demand",
+        26.145274
+      ],
+      [
+        "Codec prefetch",
+        23.227273999999998
+      ]
+    ],
+    "take": "Compare elapsed time, not the count of demand-initiated fetches.",
+    "notes": "Measured simulation row: stride-sparse-0.025. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.",
+    "src": "Results",
+    "kind": "bars"
+  },
+  {
+    "section": "Measured evidence",
+    "title": "Oversubscription does not gain resident capacity",
+    "points": [
+      "Codec path time falls by 33.1 percent",
+      "Codec-prefetch / raw-prefetch speedup: 0.823x",
+      "Useful compressed prefetches: 18; all still late"
+    ],
+    "visual": [
+      [
+        "Raw demand",
+        17.505544
+      ],
+      [
+        "Raw prefetch",
+        17.466921
+      ],
+      [
+        "Codec demand",
+        31.714120000000005
+      ],
+      [
+        "Codec prefetch",
+        21.215195
+      ]
+    ],
+    "take": "Compare elapsed time, not the count of demand-initiated fetches.",
+    "notes": "Measured simulation row: stride-oversub. Total transfers remain 24 with 22 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.",
+    "src": "Results",
+    "kind": "bars"
+  },
+  {
+    "section": "Measured evidence",
+    "title": "Little independent work means little hiding",
+    "points": [
+      "Sparse memory-only consumer at 16 GB/s",
+      "Codec demand: 6.259 ms; codec prefetch: 6.046 ms",
+      "Raw prefetch: 1.508 ms"
+    ],
+    "visual": "\\text{Codec time reduction}=3.4\\%",
+    "take": "Prefetching does not make an expensive codec disappear.",
+    "notes": "The same eight-page sparse input now has zero extra arithmetic rounds. It still reads every word. Contrast with 27.5 percent codec time reduction when there is independent arithmetic to overlap. Single realizations do not establish significance for tiny raw differences.",
+    "src": "Results",
+    "kind": "math"
+  },
+  {
+    "section": "Decision",
+    "title": "A practical codec decision sequence",
+    "points": [
+      "Check exact sparsity, base range, plane structure and repetition",
+      "Estimate benefit using measured stage and traffic costs",
+      "Retain bypass and validate against raw-prefetch"
+    ],
+    "visual": [
+      "Observe data",
+      "Choose candidate",
+      "Check size + cost",
+      "Measure complete path"
+    ],
+    "take": "Choose the cheapest complete path that satisfies correctness.",
+    "notes": "A deployment selector needs charged sampling and decision costs. Our fixed-codec comparisons demonstrate opportunities, not selector accuracy. Under HBM saturation or unpredictable demand, additional compression and prefetch traffic may be harmful.",
+    "src": "Repo",
+    "kind": "flow"
+  },
+  {
+    "section": "Decision",
+    "title": "Correctness is part of the format",
+    "points": [
+      "Round-trip bytes, not just floating-point equality",
+      "Reject bad lengths, widths, offsets and truncated streams",
+      "Test signed deltas, masks, overflow and wrong predictions"
+    ],
+    "visual": [
+      [
+        "Test",
+        "Failure it exposes"
+      ],
+      [
+        [
+          "Alternating signs",
+          "Exponent-prefix sign bug"
+        ],
+        [
+          "Large outlier",
+          "Wrong delta width"
+        ],
+        [
+          "All nonzeros / random",
+          "Expansion / fallback"
+        ],
+        [
+          "Overlapping match",
+          "Incorrect parallel copy"
+        ],
+        [
+          "Wrong stride / wrap",
+          "Overwrite or duplicate transfer"
+        ]
+      ]
+    ],
+    "take": "CRC is useful error detection, not a substitute for decoder validation.",
+    "notes": "Our two emulator fixes most relevant to the new consumer preserve explicit EXEC writes and correctly handle VCC half-register aliases. Both are existing ISA semantics, not free timing shortcuts. Independent GDeflate fixtures strengthen format interoperability checks.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Decision",
+    "title": "Evidence and open questions",
+    "points": [
+      "Five codecs have functional implementations",
+      "The latest stride timing sweep measures Zero-Mask and SIMT-BDI",
+      "No general application speedup follows from these toy streams"
+    ],
+    "visual": [
+      [
+        "Established here",
+        "Not established"
+      ],
+      [
+        [
+          "Bit-exact examples / tests",
+          "Universal codec ranking"
+        ],
+        [
+          "Explicit GPU and VRAM mapping",
+          "Stock SDMA implementation"
+        ],
+        [
+          "Fresh matched microbenchmarks",
+          "Native UVM / full application gains"
+        ],
+        [
+          "Partial latency hiding",
+          "Perfect or general prediction"
+        ]
+      ]
+    ],
+    "take": "Keep algorithm correctness, format compatibility and performance claims separate.",
+    "notes": "The installed ROCm compiler requires an optional-machine-pass workaround; no private spills are accepted. The absolute timings describe the current prototype. Historical all-five-codec transfer-only snapshots are separate from the latest two-codec prefetch sweep.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "Discussion",
+    "title": "Exercises for the audience",
+    "points": [
+      "Encode and reconstruct a sparse eight-word block",
+      "Choose the BDI width after adding one outlier",
+      "Explain why matching exponents may still compress poorly"
+    ],
+    "visual": [
+      [
+        "Prompt",
+        "Check your reasoning"
+      ],
+      [
+        [
+          "Zero-Mask payload [5,9]",
+          "Need the position mask"
+        ],
+        [
+          "1000,1001,1002,1000000",
+          "Width can jump to 4 bytes"
+        ],
+        [
+          "All exponent bits equal",
+          "Mantissa planes may stay nonzero"
+        ],
+        [
+          "Compressed-prefetch faster than demand",
+          "Still compare against raw-prefetch"
+        ]
+      ]
+    ],
+    "take": "Use the decoder to test whether your encoder explanation is complete.",
+    "notes": "Answers: bitmap positions are essential; the large base residual does not fit signed 16 bits; random mantissa planes can dominate; raw-prefetch is the appropriate control. Ask participants to explain their bit ordering and metadata assumptions.",
+    "src": "Repo",
+    "kind": "table"
+  },
+  {
+    "section": "References",
+    "title": "Primary sources and code",
+    "points": [
+      "Information theory: Shannon and MIT lecture notes",
+      "Formats and original research: LZ4, DEFLATE, BDI, BPC, GDeflate",
+      "Implementation and evidence: local source and sealed result files"
+    ],
+    "visual": [
+      [
+        "ID",
+        "Reference"
+      ],
+      [
+        [
+          "Shannon",
+          "A Mathematical Theory of Communication, 1948"
+        ],
+        [
+          "MIT",
+          "6.441: entropy, source coding, Huffman"
+        ],
+        [
+          "BDI",
+          "PACT 2012: Base-Delta-Immediate"
+        ],
+        [
+          "BPC",
+          "ISCA 2016: Bit-Plane Compression"
+        ],
+        [
+          "LZ4",
+          "Official LZ4 block specification"
+        ],
+        [
+          "RFC",
+          "RFC 1951: DEFLATE"
+        ],
+        [
+          "GDeflate",
+          "Microsoft DirectStorage reference"
+        ],
+        [
+          "Results",
+          "prefetch-results/summary.json"
+        ]
+      ]
+    ],
+    "take": "The presenter guide contains direct links and per-slide source pointers.",
+    "notes": "The source list distinguishes conceptual algorithm background from repository-specific variants. All toy diagrams and examples are authored anew rather than copied from paper figures. No target throughput is presented as an experimental result.",
+    "src": "References",
+    "kind": "table"
+  }
+]

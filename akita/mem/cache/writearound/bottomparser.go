@@ -59,6 +59,18 @@ func (p *bottomParser) processDataReady(
 		p.cache.bottomPort.Retrieve(now)
 		return true
 	}
+	if trans.block == nil {
+		for _, t := range trans.preCoalesceTransactions {
+			offset := t.read.Address - trans.read.Address
+			t.data = append([]byte(nil), dr.Data[offset:offset+t.read.AccessByteSize]...)
+			t.done = true
+		}
+		p.removeTransaction(trans)
+		p.cache.bottomPort.Retrieve(now)
+		tracing.TraceReqFinalize(trans.readToBottom, p.cache)
+		tracing.EndTask(trans.id, p.cache)
+		return true
+	}
 	pid := trans.readToBottom.PID
 	bankBuf := p.getBankBuf(trans.block)
 	if !bankBuf.CanPush() {

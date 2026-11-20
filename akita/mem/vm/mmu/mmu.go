@@ -193,7 +193,7 @@ func (mmu *MMU) sendMigrationToDriver(
 			trans.req.VAddr)
 
 	mmu.PageAccessedByDeviceID[page.VAddr] =
-		append(mmu.PageAccessedByDeviceID[page.VAddr], page.DeviceID)
+		append(mmu.PageAccessedByDeviceID[page.VAddr], trans.req.DeviceID)
 
 	migrationReq := vm.NewPageMigrationReqToDriver(
 		now, mmu.migrationPort, mmu.MigrationServiceProvider)

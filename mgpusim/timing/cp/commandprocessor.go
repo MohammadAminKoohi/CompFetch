@@ -293,11 +293,9 @@ func (p *CommandProcessor) processLaunchKernelReq(
 	req *protocol.LaunchKernelReq,
 ) bool {
 	d := p.findAvailableDispatcher()
-
 	if d == nil {
 		return false
 	}
-
 	d.StartDispatching(req)
 	p.ToDriver.Retrieve(now)
 

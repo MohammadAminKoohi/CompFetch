@@ -17,6 +17,7 @@ import (
 	"github.com/sarchlab/akita/v3/monitoring"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/akita/v3/tracing"
+	"github.com/sarchlab/mgpusim/v3/timing/compression/physical"
 	"github.com/sarchlab/mgpusim/v3/timing/cp"
 	"github.com/sarchlab/mgpusim/v3/timing/cu"
 	"github.com/sarchlab/mgpusim/v3/timing/pagemigrationcontroller"
@@ -25,6 +26,7 @@ import (
 
 // R9NanoGPUBuilder can build R9 Nano GPUs.
 type R9NanoGPUBuilder struct {
+	physicalCompression            bool
 	engine                         sim.Engine
 	freq                           sim.Freq
 	memAddrOffset                  uint64
@@ -240,6 +242,13 @@ func (b R9NanoGPUBuilder) Build(name string, id uint64) *GPU {
 	b.connectL1TLBToL2TLB()
 
 	b.populateExternalPorts()
+	if b.physicalCompression {
+		e := physical.New(b.gpuName+".PhysicalDMA", b.engine)
+		e.Finder = b.lowModuleFinderForL1
+		b.l1ToL2Connection.PlugIn(e.Memory, 64)
+		b.gpu.PhysicalDMA = e
+		b.gpu.Domain.AddPort("PhysicalCompressionDMA", e.Link)
+	}
 
 	return b.gpu
 }
@@ -303,6 +312,8 @@ func (b *R9NanoGPUBuilder) connectL1ToL2() {
 
 	l1ToL2Conn := sim.NewDirectConnection(b.gpuName+".L1ToL2",
 		b.engine, b.freq)
+	b.l1ToL2Connection = l1ToL2Conn
+	b.lowModuleFinderForL1 = lowModuleFinder
 
 	b.rdmaEngine.SetLocalModuleFinder(lowModuleFinder)
 	l1ToL2Conn.PlugIn(b.rdmaEngine.ToL1, 64)

@@ -25,6 +25,8 @@ func NewGrid() *Grid {
 
 // A WorkGroup is part of the kernel that runs on one ComputeUnit.
 type WorkGroup struct {
+	CUMask                          uint64
+	Helper                          bool
 	UID                             string
 	CodeObject                      *insts.HsaCo
 	Packet                          *HsaKernelDispatchPacket

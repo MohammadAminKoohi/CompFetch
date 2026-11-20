@@ -353,6 +353,7 @@ func (d *Driver) processLaunchKernelCommand(
 		d.gpuPort, d.GPUs[queue.GPUID-1])
 	req.PID = queue.Context.pid
 	req.HsaCo = cmd.CodeObject
+	req.CUMask, req.Helper = queue.CUMask, queue.Helper
 
 	req.Packet = cmd.Packet
 	req.PacketAddress = uint64(cmd.DPacket)

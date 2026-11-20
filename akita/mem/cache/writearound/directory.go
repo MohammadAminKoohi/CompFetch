@@ -64,6 +64,9 @@ func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 
 func (d *directory) processRead(now sim.VTimeInSec, trans *transaction) bool {
 	read := trans.read
+	if read.GLC {
+		return d.streamRead(now, trans)
+	}
 	addr := read.Address
 	pid := read.PID
 	blockSize := uint64(1 << d.cache.log2BlockSize)
@@ -206,6 +209,8 @@ func (d *directory) writeBottom(now sim.VTimeInSec, trans *transaction) bool {
 		WithPID(write.PID).
 		WithData(write.Data).
 		WithDirtyMask(write.DirtyMask).
+		WithGLC(write.GLC).
+		WithSLC(write.SLC).
 		Build()
 
 	err := d.cache.bottomPort.Send(writeToBottom)
@@ -248,7 +253,9 @@ func (d *directory) processWriteHit(
 	block.IsLocked = true
 	block.IsValid = true
 	block.Tag = cacheLineID
-	d.cache.directory.Visit(block)
+	if !write.GLC {
+		d.cache.directory.Visit(block)
+	}
 
 	trans.bankAction = bankActionWrite
 	trans.block = block
@@ -307,4 +314,28 @@ func (d *directory) getBankBuf(block *cache.Block) sim.Buffer {
 	blockID := block.SetID*numWaysPerSet + block.WayID
 	bankID := blockID % len(d.cache.bankBufs)
 	return d.cache.bankBufs[bankID]
+}
+
+func (d *directory) streamRead(now sim.VTimeInSec, trans *transaction) bool {
+	r := trans.read
+	// Drain older writes before a coherent read can observe lower-level data.
+	for _, t := range d.cache.postCoalesceTransactions {
+		if t == trans {
+			break
+		}
+		if t.write != nil && t.PID() == r.PID && t.Address() == r.Address {
+			return false
+		}
+	}
+	lower := mem.ReadReqBuilder{}.WithSrc(d.cache.bottomPort).
+		WithDst(d.cache.lowModuleFinder.Find(r.Address)).WithSendTime(now).
+		WithAddress(r.Address).WithByteSize(r.AccessByteSize).WithPID(r.PID).
+		WithGLC(r.GLC).WithSLC(r.SLC).Build()
+	if d.cache.bottomPort.Send(lower) != nil {
+		return false
+	}
+	trans.readToBottom = lower
+	d.buf.Pop()
+	tracing.TraceReqInitiate(lower, d.cache, trans.id)
+	return true
 }

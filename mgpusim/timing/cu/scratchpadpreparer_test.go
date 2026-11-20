@@ -367,6 +367,35 @@ var _ = Describe("ScratchpadPreparer", func() {
 		}
 	})
 
+	It("reads default-width VCC halves and preserves the other half on writes", func() {
+		for _, count := range []int{0, 1} {
+			wf.VCC = 0x12345678ffffffff
+			value := make([]byte, 4)
+			sp.readReg(insts.Regs[insts.VCCLO], count, wf, 0, value)
+			Expect(insts.BytesToUint32(value)).To(Equal(uint32(0xffffffff)))
+			sp.writeReg(insts.Regs[insts.VCCLO], count, wf, 0, insts.Uint32ToBytes(2))
+			Expect(wf.VCC).To(Equal(uint64(0x1234567800000002)))
+			sp.readReg(insts.Regs[insts.VCCHI], count, wf, 0, value)
+			Expect(insts.BytesToUint32(value)).To(Equal(uint32(0x12345678)))
+			sp.writeReg(insts.Regs[insts.VCCHI], count, wf, 0, insts.Uint32ToBytes(3))
+			Expect(wf.VCC).To(Equal(uint64(0x0000000300000002)))
+		}
+	})
+
+	It("preserves explicit SOP1 writes to EXEC", func() {
+		inst := insts.NewInst()
+		inst.FormatType = insts.SOP1
+		inst.Dst = insts.NewRegOperand(0, insts.EXEC, 2)
+		wf.SetDynamicInst(wavefront.NewInst(inst))
+		for _, mask := range []uint64{1, 0, 0xffffffff00000000} {
+			layout := wf.Scratchpad().AsSOP1()
+			layout.EXEC = ^uint64(0)
+			layout.DST = mask
+			sp.Commit(wf, wf)
+			Expect(wf.EXEC).To(Equal(mask))
+		}
+	})
+
 	It("should commit for SOP1", func() {
 		inst := insts.NewInst()
 		inst.FormatType = insts.SOP1

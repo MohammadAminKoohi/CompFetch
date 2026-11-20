@@ -11,6 +11,13 @@ import (
 func (u *ALUImpl) runVOP2(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 43: // v_lshrrev_b16
+		sp := state.Scratchpad().AsVOP2()
+		for lane := uint(0); lane < 64; lane++ {
+			if laneMasked(sp.EXEC, lane) {
+				sp.DST[lane] = uint64(uint16(sp.SRC1[lane]) >> (sp.SRC0[lane] & 15))
+			}
+		}
 	case 42: // v_lshlrev_b16
 		sp := state.Scratchpad().AsVOP2()
 		for lane := uint(0); lane < 64; lane++ {

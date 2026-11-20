@@ -1,0 +1,18 @@
+# Keep the requested characterization deliverables despite the module's broad
+# generated-data ignores.
+!phase1_codec_characterization.csv
+!phase1_calibration.json
+!phase1_simt_characterization.csv
+!phase1_simt_wavefronts.json
+
+!results/**/*.csv
+!results/*.csv
+!results/**/*.json
+!results/*.json
+!testdata/baseline_*.csv
+!testdata/baseline_*.json
+kernels/debug.*
+kernels/final-debug.log
+kernels/verify-debug.log
+
+!testdata/gdeflate/*.json

@@ -1,0 +1,40 @@
+{
+  "Date": "2026-10-30",
+  "LegacyBackendRemoved": true,
+  "Suites": [
+    {
+      "Module": "mgpusim",
+      "Command": "go test ./... -count=1 -timeout 30m",
+      "ExitCode": 0,
+      "PassingPackages": 26,
+      "LogSHA256": "e1e5b85822963e00a5b5af0419b159cfc7142d7e9e161ad223804ff36f964918"
+    },
+    {
+      "Module": "akita",
+      "Command": "go test ./... -count=1 -timeout 10m",
+      "ExitCode": 0,
+      "PassingPackages": 29,
+      "LogSHA256": "9248cd8d701e29075e85cead0622e462aa899ecd65bc8e7a83bd72027d8e1df8"
+    }
+  ],
+  "IncludedPhysicalTests": [
+    "TestPhysicalPersistentPipeline",
+    "TestPhysicalAllCodecs",
+    "TestPhysicalGPURejectsCorruptedData",
+    "TestPhysicalRingProcessesSecondPage",
+    "TestPersistentKernelPhysicalResources",
+    "TestSIMTSleepImmediateUsesLowThreeBits"
+  ],
+  "AdditionalPassed": [
+    "go vet: samples/runner, timing/cu, timing/cp/... and cmd/physical-experiment",
+    "analyze_physical.py: 36 validation + 21 timing cases, 25 source fingerprints, packet bytes and finite capacities",
+    "Legacy code/API/CLI/callback absence and stock MMU/TLB/PTE restoration checks",
+    "All 21 post-removal cases retain instruction counts and link bytes; warm latency change <= 1 ns",
+    "Updated canvas TSX syntax checks"
+  ],
+  "NotRun": [
+    "Silicon validation",
+    "Native UVM / oversubscription application benchmarks on physical backend",
+    "Optional live GDeflate external-library oracle (GDEFLATE_LIBRARY unset)"
+  ]
+}

@@ -409,7 +409,7 @@ func (d *Disassembler) decodeSMEM(inst *Inst, buf []byte) error {
 	switch inst.Opcode {
 	case 0:
 		inst.Data.RegCount = 1
-	case 1, 9, 17, 25:
+	case 1, 9, 17, 25, 36, 37:
 		inst.Data.RegCount = 2
 	case 2, 10, 18, 26:
 		inst.Data.RegCount = 4
@@ -455,6 +455,8 @@ func (d *Disassembler) decodeVOPC(inst *Inst, buf []byte) error {
 
 	bits := int(extractBits(bytes, 9, 16))
 	inst.Src1 = NewVRegOperand(bits, bits, 0)
+	d.setRegCountFromWidth(inst.Src0, inst.SRC0Width)
+	d.setRegCountFromWidth(inst.Src1, inst.SRC1Width)
 	return nil
 }
 
@@ -470,6 +472,8 @@ func (d *Disassembler) decodeSOPC(inst *Inst, buf []byte) error {
 	}
 
 	inst.Src1, _ = getOperand(uint16(extractBits(bytes, 8, 15)))
+	d.setRegCountFromWidth(inst.Src0, inst.SRC0Width)
+	d.setRegCountFromWidth(inst.Src1, inst.SRC1Width)
 	if inst.Src1.OperandType == LiteralConstant {
 		inst.ByteSize += 4
 		if len(buf) < 8 {

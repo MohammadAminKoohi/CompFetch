@@ -11,6 +11,21 @@ import (
 func (u *ALUImpl) runVOP1(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 47: // Signed leading-sign count; ISA sentinel for 0 and -1.
+		sp := state.Scratchpad().AsVOP1()
+		for lane := uint(0); lane < 64; lane++ {
+			if !laneMasked(sp.EXEC, lane) {
+				continue
+			}
+			x := uint32(sp.SRC0[lane])
+			if int32(x) < 0 {
+				x = ^x
+			}
+			sp.DST[lane] = 0xffffffff
+			if x != 0 {
+				sp.DST[lane] = uint64(bits.LeadingZeros32(x))
+			}
+		}
 	case 45: // v_ffbh_u32: count leading zero bits, or -1 for zero.
 		sp := state.Scratchpad().AsVOP1()
 		for lane := uint(0); lane < 64; lane++ {

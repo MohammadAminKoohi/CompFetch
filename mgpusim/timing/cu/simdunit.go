@@ -4,6 +4,7 @@ import (
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/akita/v3/tracing"
 	"github.com/sarchlab/mgpusim/v3/emu"
+	"github.com/sarchlab/mgpusim/v3/insts"
 	"github.com/sarchlab/mgpusim/v3/timing/wavefront"
 )
 
@@ -61,6 +62,12 @@ func (u *SIMDUnit) AcceptWave(wave *wavefront.Wavefront, now sim.VTimeInSec) {
 	u.toExec = wave
 
 	u.cycleLeft = 64 / u.NumSinglePrecisionUnit
+	// Explicit project timing weights, rather than treating every VALU op
+	// as four cycles on the stock SIMD16 datapath.
+	i := wave.Inst()
+	if i.FormatType == insts.VOP3a && (i.Opcode == 651 || i.Opcode == 652 || i.Opcode == 653) {
+		u.cycleLeft = 1
+	}
 	u.logPipelineTask(now, u.toExec.DynamicInst(), false)
 }
 

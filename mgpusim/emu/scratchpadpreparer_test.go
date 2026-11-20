@@ -354,6 +354,20 @@ var _ = Describe("ScratchpadPreparer", func() {
 		}
 	})
 
+	It("preserves explicit SOP1 writes to EXEC", func() {
+		inst := insts.NewInst()
+		inst.FormatType = insts.SOP1
+		inst.Dst = insts.NewRegOperand(0, insts.EXEC, 2)
+		wf.inst = inst
+		for _, mask := range []uint64{1, 0, 0xffffffff00000000} {
+			layout := wf.Scratchpad().AsSOP1()
+			layout.EXEC = ^uint64(0)
+			layout.DST = mask
+			sp.Commit(wf, wf)
+			Expect(wf.Exec).To(Equal(mask))
+		}
+	})
+
 	It("should commit for SOP1", func() {
 		inst := insts.NewInst()
 		inst.FormatType = insts.SOP1

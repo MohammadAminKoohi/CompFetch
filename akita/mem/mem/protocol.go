@@ -5,9 +5,37 @@ import (
 	"github.com/sarchlab/akita/v3/sim"
 )
 
-var accessReqByteOverhead = 12
-var accessRspByteOverhead = 4
-var controlMsgByteOverhead = 4
+// Default PCIe Gen3/Gen4 protocol overhead constants (TLP Header + LCRC):
+// Request overhead: 16B (4DW 64-bit Header) + 4B (LCRC) = 20B.
+// Response overhead: 12B (3DW Completion Header) + 4B (LCRC) = 16B.
+// Control message overhead: 12-16B (TLP Header) + 4B (LCRC) = 16B.
+const (
+	DefaultAccessReqByteOverhead  = 20
+	DefaultAccessRspByteOverhead  = 16
+	DefaultControlMsgByteOverhead = 16
+)
+
+var accessReqByteOverhead = DefaultAccessReqByteOverhead
+var accessRspByteOverhead = DefaultAccessRspByteOverhead
+var controlMsgByteOverhead = DefaultControlMsgByteOverhead
+
+// AccessReqByteOverhead returns the current request overhead in bytes.
+func AccessReqByteOverhead() int { return accessReqByteOverhead }
+
+// SetAccessReqByteOverhead sets the request overhead in bytes.
+func SetAccessReqByteOverhead(overhead int) { accessReqByteOverhead = overhead }
+
+// AccessRspByteOverhead returns the current response overhead in bytes.
+func AccessRspByteOverhead() int { return accessRspByteOverhead }
+
+// SetAccessRspByteOverhead sets the response overhead in bytes.
+func SetAccessRspByteOverhead(overhead int) { accessRspByteOverhead = overhead }
+
+// ControlMsgByteOverhead returns the current control message overhead in bytes.
+func ControlMsgByteOverhead() int { return controlMsgByteOverhead }
+
+// SetControlMsgByteOverhead sets the control message overhead in bytes.
+func SetControlMsgByteOverhead(overhead int) { controlMsgByteOverhead = overhead }
 
 // AccessReq abstracts read and write requests that are sent to the
 // cache modules or memory controllers.
@@ -32,6 +60,7 @@ type ReadReq struct {
 	AccessByteSize     uint64
 	PID                vm.PID
 	CanWaitForCoalesce bool
+	GLC, SLC           bool
 	Info               interface{}
 }
 
@@ -62,6 +91,7 @@ type ReadReqBuilder struct {
 	pid                vm.PID
 	address, byteSize  uint64
 	canWaitForCoalesce bool
+	glc, slc           bool
 	info               interface{}
 }
 
@@ -124,6 +154,7 @@ func (b ReadReqBuilder) Build() *ReadReq {
 	r.Address = b.address
 	r.PID = b.pid
 	r.Info = b.info
+	r.GLC, r.SLC = b.glc, b.slc
 	r.AccessByteSize = b.byteSize
 	r.CanWaitForCoalesce = b.canWaitForCoalesce
 	return r
@@ -138,6 +169,7 @@ type WriteReq struct {
 	DirtyMask          []bool
 	PID                vm.PID
 	CanWaitForCoalesce bool
+	GLC, SLC           bool
 	Info               interface{}
 }
 
@@ -171,6 +203,7 @@ type WriteReqBuilder struct {
 	data               []byte
 	dirtyMask          []bool
 	canWaitForCoalesce bool
+	glc, slc           bool
 }
 
 // WithSendTime sets the send time of the message to build.
@@ -236,6 +269,7 @@ func (b WriteReqBuilder) Build() *WriteReq {
 	r.SendTime = b.sendTime
 	r.PID = b.pid
 	r.Info = b.info
+	r.GLC, r.SLC = b.glc, b.slc
 	r.Address = b.address
 	r.Data = b.data
 	r.TrafficBytes = len(r.Data) + accessReqByteOverhead
@@ -525,6 +559,7 @@ func (b GL0InvalidateReqBuilder) Build() *GL0InvalidateReq {
 	r.Src = b.src
 	r.Dst = b.dst
 	r.SendTime = b.sendTime
+	r.TrafficBytes = controlMsgByteOverhead
 	return r
 }
 
@@ -613,5 +648,18 @@ func (b GL0InvalidateRspBuilder) Build() *GL0InvalidateRsp {
 	r.Dst = b.dst
 	r.SendTime = b.sendTime
 	r.RespondTo = b.rspTo
+	r.TrafficBytes = controlMsgByteOverhead
 	return r
 }
+
+// WithGLC bypasses private-cache allocation.
+func (b ReadReqBuilder) WithGLC(v bool) ReadReqBuilder { b.glc = v; return b }
+
+// WithSLC requests a coherent, non-allocating last-level-cache access.
+func (b ReadReqBuilder) WithSLC(v bool) ReadReqBuilder { b.slc = v; return b }
+
+// WithGLC bypasses private-cache allocation.
+func (b WriteReqBuilder) WithGLC(v bool) WriteReqBuilder { b.glc = v; return b }
+
+// WithSLC requests a coherent, non-allocating last-level-cache access.
+func (b WriteReqBuilder) WithSLC(v bool) WriteReqBuilder { b.slc = v; return b }

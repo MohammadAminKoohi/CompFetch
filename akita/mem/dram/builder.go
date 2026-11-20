@@ -395,6 +395,7 @@ func (b Builder) WithRFCb(cycle int) Builder {
 func (b Builder) Build(name string) *MemController {
 	m := &MemController{
 		addrConverter: b.addrConverter,
+		queueCapacity: b.transactionQueueSize,
 		storage:       b.storage,
 	}
 	m.TickingComponent = sim.NewTickingComponent(name, b.engine, b.freq, m)

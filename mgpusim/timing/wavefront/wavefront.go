@@ -10,6 +10,9 @@ import (
 	"github.com/sarchlab/mgpusim/v3/kernels"
 )
 
+// PrioMax is the highest s_setprio scheduling priority.
+const PrioMax uint8 = 3
+
 // WfState marks what state that wavefront it in.
 type WfState int
 
@@ -47,11 +50,12 @@ type Wavefront struct {
 	VRegOffset int
 	LDSOffset  int
 
-	PC   uint64
-	EXEC uint64
-	VCC  uint64
-	M0   uint32
-	SCC  uint8
+	PC       uint64
+	EXEC     uint64
+	VCC      uint64
+	M0       uint32
+	SCC      uint8
+	Priority uint8
 
 	OutstandingScalarMemAccess int
 	OutstandingVectorMemAccess int

@@ -63,7 +63,7 @@ func (c *Connector) WithBandwidth(bytePerSecond uint64) *Connector {
 	if c.flitByteSize == 0 {
 		panic("flit size is 0")
 	}
-
+	c.connector = c.connector.WithFlitSize(c.flitByteSize)
 	return c
 }
 

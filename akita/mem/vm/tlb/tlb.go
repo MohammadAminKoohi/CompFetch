@@ -325,11 +325,9 @@ func (tlb *TLB) handleTLBRestart(now sim.VTimeInSec, req *RestartReq) bool {
 	tlb.isPaused = false
 
 	for tlb.topPort.Retrieve(now) != nil {
-		tlb.topPort.Retrieve(now)
 	}
 
 	for tlb.bottomPort.Retrieve(now) != nil {
-		tlb.bottomPort.Retrieve(now)
 	}
 
 	return true

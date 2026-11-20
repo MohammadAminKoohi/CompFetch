@@ -31,4 +31,14 @@ __debug_bin
 
 samples/**/metrics.csv
 
+# Keep the reviewed physical-execution evidence alongside its source seals.
+!benchmarks/phase2/physical-results/*.json
+!benchmarks/phase2/physical-results/*.csv
+
 test
+
+!benchmarks/phase2/scenario-results/*.json
+!benchmarks/phase2/scenario-results/*.csv
+
+!benchmarks/phase2/prefetch-results/*.json
+!benchmarks/phase2/prefetch-results/*.csv

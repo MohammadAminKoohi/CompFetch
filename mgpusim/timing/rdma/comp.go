@@ -347,6 +347,7 @@ func (c *Comp) cloneReq(origin mem.AccessReq) mem.AccessReq {
 	case *mem.ReadReq:
 		read := mem.ReadReqBuilder{}.
 			WithSendTime(origin.SendTime).
+			WithPID(origin.PID).WithGLC(origin.GLC).WithSLC(origin.SLC).WithInfo(origin.Info).
 			WithSrc(origin.Src).
 			WithDst(origin.Dst).
 			WithAddress(origin.Address).
@@ -356,6 +357,7 @@ func (c *Comp) cloneReq(origin mem.AccessReq) mem.AccessReq {
 	case *mem.WriteReq:
 		write := mem.WriteReqBuilder{}.
 			WithSendTime(origin.SendTime).
+			WithPID(origin.PID).WithGLC(origin.GLC).WithSLC(origin.SLC).WithInfo(origin.Info).
 			WithSrc(origin.Src).
 			WithDst(origin.Dst).
 			WithAddress(origin.Address).

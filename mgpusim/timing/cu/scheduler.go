@@ -260,6 +260,29 @@ func (s *SchedulerImpl) EvaluateInternalInst(now sim.VTimeInSec) bool {
 			instProgress, instCompleted = s.evalSBarrier(executing, now)
 		case 12: // S_WAITCNT
 			instProgress, instCompleted = s.evalSWaitCnt(executing, now)
+		case 14: // S_SLEEP: keep ticking while this wave alone sleeps.
+			if s.nopCyclesLeft == nil {
+				s.nopCyclesLeft = make(map[*wavefront.Wavefront]int)
+			}
+			left, found := s.nopCyclesLeft[executing]
+			if !found {
+				left = 64 * int(executing.Inst().SImm16.IntValue&7)
+			}
+			if left > 0 {
+				left--
+			}
+			instProgress = true
+			if left == 0 {
+				delete(s.nopCyclesLeft, executing)
+				s.cu.UpdatePCAndSetReady(executing)
+				instCompleted = true
+			} else {
+				s.nopCyclesLeft[executing] = left
+			}
+		case 15:
+			executing.Priority = uint8(executing.Inst().SImm16.IntValue & 3)
+			s.cu.UpdatePCAndSetReady(executing)
+			instProgress, instCompleted = true, true
 		default:
 			// The program has to make progress
 			executing.State = wavefront.WfReady

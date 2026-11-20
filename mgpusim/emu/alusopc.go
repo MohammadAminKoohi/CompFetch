@@ -8,6 +8,12 @@ import (
 func (u *ALUImpl) runSOPC(state InstEmuState) {
 	inst := state.Inst()
 	switch inst.Opcode {
+	case 18, 19:
+		sp := state.Scratchpad().AsSOPC()
+		sp.SCC = 0
+		if (sp.SRC0 == sp.SRC1) == (inst.Opcode == 18) {
+			sp.SCC = 1
+		}
 	case 0:
 		u.runSCMPEQU32(state)
 	case 1:

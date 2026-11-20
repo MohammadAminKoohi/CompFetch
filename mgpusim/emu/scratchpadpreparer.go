@@ -232,6 +232,10 @@ func (p *ScratchpadPreparerImpl) prepareSMEM(
 	inst := instEmuState.Inst()
 	scratchpad := instEmuState.Scratchpad()
 
+	if inst.Opcode == 36 {
+		return
+	}
+
 	if inst.Opcode >= 16 && inst.Opcode <= 26 { // Store instructions
 		p.readOperand(inst.Data, wf, 0, scratchpad[0:16])
 	}
@@ -252,6 +256,8 @@ func (p *ScratchpadPreparerImpl) prepareSOPP(
 	layout.SCC = wf.SCC
 	layout.EXEC = wf.Exec
 	layout.VCC = wf.VCC
+	layout.Priority = wf.Priority
+	layout.SleepCycles = 0
 	p.readOperand(inst.SImm16, wf, 0, scratchPad[16:24])
 }
 
@@ -355,9 +361,10 @@ func (p *ScratchpadPreparerImpl) commitSOP1(
 	inst := instEmuState.Inst()
 	scratchpad := instEmuState.Scratchpad()
 
-	p.writeOperand(inst.Dst, wf, 0, scratchpad[8:16])
 	wf.WriteReg(insts.Regs[insts.EXEC], 1, 0, scratchpad[16:24])
 	wf.WriteReg(insts.Regs[insts.SCC], 1, 0, scratchpad[24:25])
+	// An explicit EXEC destination takes precedence over the saved input mask.
+	p.writeOperand(inst.Dst, wf, 0, scratchpad[8:16])
 	wf.PC = scratchpad.AsSOP1().PC
 }
 
@@ -511,7 +518,7 @@ func (p *ScratchpadPreparerImpl) commitSMEM(
 	inst := instEmuState.Inst()
 	scratchpad := instEmuState.Scratchpad()
 
-	if inst.Opcode <= 12 { // Load instructions
+	if inst.Opcode <= 12 || inst.Opcode == 36 { // Loads and clock read
 		p.writeOperand(inst.Data, wf, 0, scratchpad[32:96])
 	}
 }
@@ -530,6 +537,8 @@ func (p *ScratchpadPreparerImpl) commitSOPP(
 ) {
 	scratchpad := instEmuState.Scratchpad()
 	wf.PC = scratchpad.AsSOPP().PC
+	wf.Priority = scratchpad.AsSOPP().Priority
+	wf.SleepCycles = scratchpad.AsSOPP().SleepCycles
 }
 
 func (p *ScratchpadPreparerImpl) commitSOPK(

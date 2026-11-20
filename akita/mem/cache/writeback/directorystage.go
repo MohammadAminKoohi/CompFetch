@@ -50,6 +50,9 @@ func (ds *directoryStage) processTransaction(
 
 		addr := trans.accessReq().GetAddress()
 		cacheLineID, _ := getCacheLineID(addr, ds.cache.log2BlockSize)
+		if ds.cache.streamingLineBusy(trans.accessReq().GetPID(), cacheLineID) {
+			break
+		}
 		if _, evicting := ds.cache.evictingList[cacheLineID]; evicting {
 			break
 		}
@@ -112,6 +115,9 @@ func (ds *directoryStage) doRead(
 		return ds.handleReadHit(now, trans, block)
 	}
 
+	if trans.read.SLC {
+		return ds.stream(now, trans)
+	}
 	return ds.handleReadMiss(now, trans)
 }
 
@@ -243,6 +249,9 @@ func (ds *directoryStage) doWrite(
 		return ok
 	}
 
+	if trans.write.SLC {
+		return ds.stream(now, trans)
+	}
 	ok := ds.doWriteMiss(now, trans)
 	if ok {
 		tracing.AddTaskStep(
@@ -349,7 +358,9 @@ func (ds *directoryStage) readFromBank(
 		return false
 	}
 
-	ds.cache.directory.Visit(block)
+	if !trans.read.SLC {
+		ds.cache.directory.Visit(block)
+	}
 	block.ReadCount++
 	trans.block = block
 	trans.action = bankReadHit
@@ -373,7 +384,9 @@ func (ds *directoryStage) writeToBank(
 	addr := trans.write.Address
 	cachelineID, _ := getCacheLineID(addr, ds.cache.log2BlockSize)
 
-	ds.cache.directory.Visit(block)
+	if !trans.write.SLC {
+		ds.cache.directory.Visit(block)
+	}
 	block.IsLocked = true
 	block.Tag = cachelineID
 	block.IsValid = true
