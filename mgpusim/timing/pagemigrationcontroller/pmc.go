@@ -54,6 +54,8 @@ type PageMigrationController struct {
 	// CompFetch Compression Configuration and Telemetry
 	CompressionEnabled      bool
 	CompressionCodec        string // e.g., "adaptive", "bdi", "zero", "lz4"
+	CompressionLatency      sim.VTimeInSec
+	DecompressionLatency    sim.VTimeInSec
 	TotalCompressedBytes    uint64
 	TotalUncompressedBytes  uint64
 	TotalCompressedChunks   uint64
@@ -373,7 +375,8 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 					WithCompressed(true).
 					WithCodec(usedCodec).
 					WithOriginalSize(len(data)).
-					WithChecksum(compression.CRC32(data))
+					WithChecksum(compression.CRC32(data)).
+					WithSendTime(now + e.CompressionLatency)
 
 				e.TotalCompressedChunks++
 				e.TotalCompressedBytes += uint64(len(compressedData))
@@ -411,6 +414,10 @@ func (e *PageMigrationController) sendDataReadyRspToRequestingPMC(
 
 	for i := 0; i < len(e.toRspToAnotherPMC); i++ {
 		sendPacket := e.toRspToAnotherPMC[i]
+		if sendPacket.SendTime > now {
+			newInToSendRspToAnotherPMC = append(newInToSendRspToAnotherPMC, sendPacket)
+			continue
+		}
 		sendPacket.SendTime = now
 		sendErr := e.remotePort.Send(sendPacket)
 		if sendErr == nil {
@@ -424,6 +431,9 @@ func (e *PageMigrationController) sendDataReadyRspToRequestingPMC(
 	}
 
 	e.toRspToAnotherPMC = newInToSendRspToAnotherPMC
+	if len(e.toRspToAnotherPMC) > 0 {
+		e.TickLater(now)
+	}
 	return madeProgress
 }
 
@@ -459,6 +469,7 @@ func (e *PageMigrationController) processDataPullRsp(
 			delete(e.epochPullSent, packet.ID)
 		}
 		data := packet.Data
+		writeSendTime := now
 		if packet.Compressed {
 			decompressed, err := compression.DecompressDMAChunk(data, packet.Codec, packet.OriginalSize)
 			if err != nil {
@@ -471,6 +482,7 @@ func (e *PageMigrationController) processDataPullRsp(
 				}
 			}
 			data = decompressed
+			writeSendTime = now + e.DecompressionLatency
 		}
 
 		address, found := e.reqIDToWriteAddressMap[packet.ID]
@@ -478,7 +490,7 @@ func (e *PageMigrationController) processDataPullRsp(
 			log.Panicf("We do not know where the mem controller should write")
 		}
 		req := mem.WriteReqBuilder{}.
-			WithSendTime(now).
+			WithSendTime(writeSendTime).
 			WithSrc(e.localMemPort).
 			WithDst(e.MemCtrlFinder.Find(address)).
 			WithData(data).
@@ -507,22 +519,30 @@ func (e *PageMigrationController) sendWriteReqLocalMemPort(
 	newInWriteReqLocalMemPort := make([]*mem.WriteReq, 0)
 
 	for i := 0; i < len(e.writeReqLocalMemPort); i++ {
-		e.writeReqLocalMemPort[i].SendTime = now
-		err := e.localMemPort.Send(e.writeReqLocalMemPort[i])
+		req := e.writeReqLocalMemPort[i]
+		if req.SendTime > now {
+			newInWriteReqLocalMemPort = append(newInWriteReqLocalMemPort, req)
+			continue
+		}
+		req.SendTime = now
+		err := e.localMemPort.Send(req)
 		if err == nil {
 			if e.Epochs != nil {
-				w := e.epochWrites[e.writeReqLocalMemPort[i].ID]
+				w := e.epochWrites[req.ID]
 				w.sent = true
-				e.epochWrites[e.writeReqLocalMemPort[i].ID] = w
+				e.epochWrites[req.ID] = w
 			}
 			//log.Printf("Sending write req to mem ctrl with ID %d", e.writeReqLocalMemPort[i].ID)
 			madeProgress = true
 		} else {
-			newInWriteReqLocalMemPort = append(newInWriteReqLocalMemPort, e.writeReqLocalMemPort[i])
+			newInWriteReqLocalMemPort = append(newInWriteReqLocalMemPort, req)
 		}
 	}
 
 	e.writeReqLocalMemPort = newInWriteReqLocalMemPort
+	if len(e.writeReqLocalMemPort) > 0 {
+		e.TickLater(now)
+	}
 	return madeProgress
 }
 
@@ -638,6 +658,9 @@ func NewPageMigrationController(
 
 	e.reqIDToWriteAddressMap = make(map[string]uint64)
 	e.pullReqCompressedMap = make(map[string]bool)
+
+	e.CompressionLatency = 15 * sim.GHz.Period()
+	e.DecompressionLatency = 15 * sim.GHz.Period()
 
 	return e
 }

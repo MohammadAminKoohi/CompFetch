@@ -212,7 +212,7 @@ func (b DataPullReqBuilder) Build() *DataPullReq {
 	r.ToReadFromPhyAddress = b.ToReadFromPhyAddress
 	r.DataTransferSize = b.DataTransferSize
 	r.Compressed = b.Compressed
-	r.TrafficBytes = 12
+	r.TrafficBytes = 20
 
 	return r
 }
@@ -306,7 +306,11 @@ func (b DataPullRspBuilder) Build() *DataPullRsp {
 	r.OriginalSize = b.OriginalSize
 	r.Codec = b.Codec
 	r.Checksum = b.Checksum
-	r.TrafficBytes = len(r.Data) + 12
+	if r.Compressed {
+		r.TrafficBytes = len(r.Data) + 16 + 4
+	} else {
+		r.TrafficBytes = len(r.Data) + 16
+	}
 
 	return r
 }

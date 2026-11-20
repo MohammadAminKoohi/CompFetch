@@ -94,14 +94,16 @@ func (c *Connector) WithBandwidth(bytePerSecond uint64) *Connector {
 	return c
 }
 
-// WithVersion sets the version of the network.
+// WithVersion sets the version and width of the network.
+// linkBandwidthTable stores per-lane bandwidth (bytes/sec) so that
+// multiplying by width gives realistic aggregate link rates (e.g., Gen 3 x16 -> 16 GB/s, Gen 4 x16 -> 32 GB/s).
 func (c *Connector) WithVersion(version int, width int) *Connector {
 	linkBandwidthTable := map[int]uint64{
-		1: 2 * (1 << 30),
-		2: 4 * (1 << 30),
-		3: 8 * (1 << 30),
-		4: 16 * (1 << 30),
-		5: 32 * (1 << 30),
+		1: 250 * (1 << 20),
+		2: 500 * (1 << 20),
+		3: 1 * (1 << 30),
+		4: 2 * (1 << 30),
+		5: 4 * (1 << 30),
 	}
 
 	linkBandwidth := linkBandwidthTable[version]

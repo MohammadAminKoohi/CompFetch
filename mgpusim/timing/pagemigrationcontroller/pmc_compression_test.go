@@ -55,8 +55,13 @@ func TestPMCCompressionPipeline(t *testing.T) {
 	if sentRsp.Checksum != compression.CRC32(originalData) {
 		t.Fatalf("checksum mismatch: expected %x got %x", compression.CRC32(originalData), sentRsp.Checksum)
 	}
-	if sentRsp.TrafficBytes != len(sentRsp.Data)+12 {
-		t.Fatalf("expected TrafficBytes %d, got %d", len(sentRsp.Data)+12, sentRsp.TrafficBytes)
+	expectedTrafficBytes := len(sentRsp.Data) + 16 + 4
+	if sentRsp.TrafficBytes != expectedTrafficBytes {
+		t.Fatalf("expected TrafficBytes %d, got %d", expectedTrafficBytes, sentRsp.TrafficBytes)
+	}
+	expectedSendTime := sim.VTimeInSec(11) + pmc.CompressionLatency
+	if sentRsp.SendTime != expectedSendTime {
+		t.Fatalf("expected sent response SendTime %v, got %v", expectedSendTime, sentRsp.SendTime)
 	}
 
 	// Verify stats
@@ -88,6 +93,10 @@ func TestPMCCompressionPipeline(t *testing.T) {
 	}
 	if !bytes.Equal(writeReq.Data, originalData) {
 		t.Fatalf("decompressed data mismatch with original")
+	}
+	expectedWriteSendTime := sim.VTimeInSec(12) + destPMC.DecompressionLatency
+	if writeReq.SendTime != expectedWriteSendTime {
+		t.Fatalf("expected writeReq SendTime %v, got %v", expectedWriteSendTime, writeReq.SendTime)
 	}
 
 	// 3. Test incompressible data fallback
@@ -121,8 +130,11 @@ func TestPMCCompressionPipeline(t *testing.T) {
 	if rawRsp.Compressed {
 		t.Fatalf("expected uncompressed raw fallback")
 	}
-	if len(rawRsp.Data) != 64 || rawRsp.TrafficBytes != 76 {
-		t.Fatalf("expected 64 data bytes and 76 traffic bytes, got %d and %d", len(rawRsp.Data), rawRsp.TrafficBytes)
+	if len(rawRsp.Data) != 64 || rawRsp.TrafficBytes != 80 {
+		t.Fatalf("expected 64 data bytes and 80 traffic bytes, got %d and %d", len(rawRsp.Data), rawRsp.TrafficBytes)
+	}
+	if rawRsp.SendTime != 21 {
+		t.Fatalf("expected uncompressed raw response SendTime 21, got %v", rawRsp.SendTime)
 	}
 
 	// Decompressing raw response
@@ -138,4 +150,90 @@ func TestPMCCompressionPipeline(t *testing.T) {
 	if !bytes.Equal(writeRaw.Data, incompressible) {
 		t.Fatalf("raw data mismatch")
 	}
+	if writeRaw.SendTime != 22 {
+		t.Fatalf("expected uncompressed raw writeReq SendTime 22, got %v", writeRaw.SendTime)
+	}
 }
+
+func TestPMCDeferredCodecLatencyTiming(t *testing.T) {
+	engine := sim.NewSerialEngine()
+	finder := new(mem.SingleLowModuleFinder)
+
+	pmc := NewPageMigrationController("SenderPMC", engine, finder, nil)
+	pmc.CompressionEnabled = true
+	pmc.CompressionLatency = 15e-9
+	pmc.DecompressionLatency = 15e-9
+
+	remotePort := sim.NewLimitNumMsgPort(nil, 4, "RemotePort")
+	remoteDest := sim.NewLimitNumMsgPort(nil, 4, "RemoteDest")
+	conn := sim.NewDirectConnection("TestConn", engine, sim.GHz)
+	conn.PlugIn(remotePort, 4)
+	conn.PlugIn(remoteDest, 4)
+	pmc.remotePort = remotePort
+
+	// Add compressed response with SendTime = 15ns
+	compressedRsp := DataPullRspBuilder{}.
+		WithSendTime(15e-9).
+		WithSrc(remotePort).
+		WithDst(remoteDest).
+		WithData([]byte{1, 2, 3}).
+		WithCompressed(true).
+		Build()
+	pmc.toRspToAnotherPMC = append(pmc.toRspToAnotherPMC, compressedRsp)
+
+	// Attempt to send at cycle now = 5ns (< 15ns)
+	madeProgress := pmc.sendDataReadyRspToRequestingPMC(5e-9)
+	if madeProgress {
+		t.Fatalf("expected no progress before CompressionLatency completes")
+	}
+	if len(pmc.toRspToAnotherPMC) != 1 {
+		t.Fatalf("expected packet to remain in send queue")
+	}
+
+	// Advance to cycle now = 15ns (>= 15ns)
+	madeProgress = pmc.sendDataReadyRspToRequestingPMC(15e-9)
+	if !madeProgress {
+		t.Fatalf("expected progress when CompressionLatency completes")
+	}
+	if len(pmc.toRspToAnotherPMC) != 0 {
+		t.Fatalf("expected packet to be sent")
+	}
+
+	// Test receiver side decompression latency
+	destPMC := NewPageMigrationController("ReceiverPMC", engine, finder, nil)
+	destPMC.DecompressionLatency = 15e-9
+	localMemPort := sim.NewLimitNumMsgPort(nil, 4, "LocalMemPort")
+	memDest := sim.NewLimitNumMsgPort(nil, 4, "MemDest")
+	memConn := sim.NewDirectConnection("MemConn", engine, sim.GHz)
+	memConn.PlugIn(localMemPort, 4)
+	memConn.PlugIn(memDest, 4)
+	destPMC.localMemPort = localMemPort
+
+	writeReq := mem.WriteReqBuilder{}.
+		WithSendTime(25e-9).
+		WithSrc(localMemPort).
+		WithDst(memDest).
+		WithData([]byte{1, 2, 3, 4}).
+		WithAddress(0x1000).
+		Build()
+	destPMC.writeReqLocalMemPort = append(destPMC.writeReqLocalMemPort, writeReq)
+
+	// Attempt to send write at now = 20ns (< 25ns)
+	madeProgress = destPMC.sendWriteReqLocalMemPort(20e-9)
+	if madeProgress {
+		t.Fatalf("expected no progress before DecompressionLatency completes")
+	}
+	if len(destPMC.writeReqLocalMemPort) != 1 {
+		t.Fatalf("expected writeReq to remain in queue")
+	}
+
+	// Advance to now = 25ns
+	madeProgress = destPMC.sendWriteReqLocalMemPort(25e-9)
+	if !madeProgress {
+		t.Fatalf("expected writeReq to be sent when DecompressionLatency completes")
+	}
+	if len(destPMC.writeReqLocalMemPort) != 0 {
+		t.Fatalf("expected writeReq to be cleared after sending")
+	}
+}
+
