@@ -1,0 +1,25 @@
+{
+  "interpretation": "2175 =2048 distinct64B lines +127 workgroup boundary halo lines observed on another CU;40433 logical remote-owner reads reuse these lines. This is not a page-migration or cache-hit counter.",
+  "observed": [
+    {
+      "VA": 135168,
+      "bytes": 131072,
+      "consumer": 2,
+      "logical_shared_reads": 40433,
+      "per_GPU_RDMA": 2175,
+      "producer": 1,
+      "unique_CU_input_lines": 2175,
+      "unique_input_lines": 2048
+    },
+    {
+      "VA": 569344,
+      "bytes": 131072,
+      "consumer": 4,
+      "logical_shared_reads": 40433,
+      "per_GPU_RDMA": 2175,
+      "producer": 3,
+      "unique_CU_input_lines": 2175,
+      "unique_input_lines": 2048
+    }
+  ]
+}

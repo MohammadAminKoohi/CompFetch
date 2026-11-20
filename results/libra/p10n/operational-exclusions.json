@@ -1,0 +1,19 @@
+{
+  "workflow_SIGTERM": {
+    "exit_code": 143,
+    "accepted_measurements": 0,
+    "path": "excluded-interrupted-workflow",
+    "cause": "not established"
+  },
+  "component_interrupt": {
+    "exit_code": 130,
+    "reason": "defer DMA/paired full GPU fixture until sequential native gate",
+    "log": "validation/DMA-and-pair-race-interrupted.log",
+    "accepted_result": false
+  },
+  "pre_correction": {
+    "path": "before-owner-fanout",
+    "source_changed": true,
+    "mixed_into_final": false
+  }
+}

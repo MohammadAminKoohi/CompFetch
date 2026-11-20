@@ -1,0 +1,32 @@
+[
+  {
+    "name": "baseline-mmu",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2E_MMUQueue$",
+      "-v",
+      "./research/libra"
+    ],
+    "cwd": "mgpusim",
+    "exit_code": 1
+  },
+  {
+    "name": "baseline-allocator",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2H$",
+      "-v",
+      "./driver/internal"
+    ],
+    "cwd": "mgpusim",
+    "exit_code": 1
+  }
+]

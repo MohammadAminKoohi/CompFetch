@@ -19,6 +19,19 @@ func (s *respondStage) Tick(now sim.VTimeInSec) bool {
 		if !trans.done {
 			continue
 		}
+		if trans.fault != "" {
+			var req mem.AccessReq = trans.read
+			if trans.read == nil {
+				req = trans.write
+			}
+			rsp := mem.NewAccessFaultRsp(now, s.cache.topPort, req.Meta().Src, req.Meta().ID, trans.fault)
+			if s.cache.topPort.Send(rsp) != nil {
+				return false
+			}
+			s.removeTransaction(trans)
+			tracing.TraceReqComplete(req, s.cache)
+			return true
+		}
 
 		if trans.read != nil {
 			return s.respondReadTrans(now, trans)

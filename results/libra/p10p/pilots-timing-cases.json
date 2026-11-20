@@ -1,0 +1,57 @@
+[
+  {
+    "case": "1-uncacheable-gpu-serial",
+    "time_ns": 971647,
+    "last_kernel_ns": 809347,
+    "queue_wait_ns": {
+      "n": 661,
+      "min": 1,
+      "p50": 474196,
+      "p90": 639356,
+      "max": 746335,
+      "sum": 230893220
+    },
+    "mappings_issued": 538,
+    "migration_wait_ns": {
+      "n": 50,
+      "min": 144,
+      "p50": 275111.0,
+      "p90": 720011,
+      "max": 742932,
+      "sum": 17470048
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 13,
+      "A_prediction_after_first_demand": 8,
+      "B_demand_before_queue_admission": 2
+    },
+    "eventually_used": 12
+  },
+  {
+    "case": "1-uncacheable-gpu-pipelined",
+    "time_ns": 973301,
+    "last_kernel_ns": 797264,
+    "queue_wait_ns": {
+      "n": 619,
+      "min": 0,
+      "p50": 3,
+      "p90": 119041,
+      "max": 747353,
+      "sum": 30693533
+    },
+    "mappings_issued": 545,
+    "migration_wait_ns": {
+      "n": 53,
+      "min": 1,
+      "p50": 461873,
+      "p90": 730854,
+      "max": 747353,
+      "sum": 21201162
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 6,
+      "A_prediction_after_first_demand": 15
+    },
+    "eventually_used": 6
+  }
+]

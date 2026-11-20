@@ -1,0 +1,103 @@
+=== RUN   TestP10JDiscardDirectoryPipeline
+=== RUN   TestP10JDiscardDirectoryPipeline/0
+=== RUN   TestP10JDiscardDirectoryPipeline/3
+--- PASS: TestP10JDiscardDirectoryPipeline (0.00s)
+    --- PASS: TestP10JDiscardDirectoryPipeline/0 (0.00s)
+    --- PASS: TestP10JDiscardDirectoryPipeline/3 (0.00s)
+=== RUN   TestP10JDiscardQueuedIngress
+--- PASS: TestP10JDiscardQueuedIngress (0.00s)
+=== RUN   TestP7CCorrelatedRestartBackpressure
+--- PASS: TestP7CCorrelatedRestartBackpressure (0.00s)
+=== RUN   TestP9CObserveNonTargetIngressDiscard
+=== RUN   TestP9CObserveNonTargetIngressDiscard/non_discard_flag
+    page_scope_diagnostic_test.go:46: DIAGNOSTIC ONLY: whole-cache command ACK discards queued unrelated B=0x100002000 before acceptance; DiscardInflight=false does not preserve its port entry. Global CU replay is required; leaving B CUs live would need a lossless new control contract.
+=== RUN   TestP9CObserveNonTargetIngressDiscard/native_discard_flag
+    page_scope_diagnostic_test.go:46: DIAGNOSTIC ONLY: whole-cache command ACK discards queued unrelated B=0x100002000 before acceptance; DiscardInflight=true does not preserve its port entry. Global CU replay is required; leaving B CUs live would need a lossless new control contract.
+--- PASS: TestP9CObserveNonTargetIngressDiscard (0.00s)
+    --- PASS: TestP9CObserveNonTargetIngressDiscard/non_discard_flag (0.00s)
+    --- PASS: TestP9CObserveNonTargetIngressDiscard/native_discard_flag (0.00s)
+=== RUN   TestP10MUncacheableCoalescingAndBackpressure
+--- FAIL: TestP10MUncacheableCoalescingAndBackpressure (0.00s)
+panic: Name element must start with a capital letter [recovered]
+	panic: Name native is not valid: Name element must start with a capital letter [recovered]
+	panic: Name native is not valid: Name element must start with a capital letter
+
+goroutine 14 [running]:
+testing.tRunner.func1.2({0x8b9d80, 0xc0001a1250})
+	/usr/lib/go-1.22/src/testing/testing.go:1631 +0x24a
+testing.tRunner.func1()
+	/usr/lib/go-1.22/src/testing/testing.go:1634 +0x377
+panic({0x8b9d80?, 0xc0001a1250?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.NameMustBeValid.func1()
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:78 +0x8a
+panic({0x8b9d80?, 0xa13600?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.tokenMustBeValid({{0x9560e4, 0x6}, {0xd4c680, 0x0, 0x0}})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:104 +0x14d
+github.com/sarchlab/akita/v3/sim.NameMustBeValid({0x9560e4?, 0x40?})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:84 +0xb4
+github.com/sarchlab/akita/v3/sim.NewComponentBase({0x9560e4, 0x6})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/component.go:34 +0x25
+github.com/sarchlab/akita/v3/sim.NewSecondaryTickingComponent({0x9560e4, 0x6}, {0xa1ade8, 0xc0001ac1b0}, 0x41cdcd6500000000, {0xa14c00, 0xc00019b8c0})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/ticker.go:170 +0xe5
+github.com/sarchlab/akita/v3/sim.NewDirectConnection(...)
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/directconnection.go:158
+github.com/sarchlab/akita/v3/mem/cache/writearound.TestP10MUncacheableCoalescingAndBackpressure(0xc00019e680)
+	/home/ali/Desktop/mgpu/CompFetch/akita/mem/cache/writearound/uncacheable_test.go:18 +0x2f6
+testing.tRunner(0xc00019e680, 0x995b38)
+	/usr/lib/go-1.22/src/testing/testing.go:1689 +0xfb
+created by testing.(*T).Run in goroutine 1
+	/usr/lib/go-1.22/src/testing/testing.go:1742 +0x390
+FAIL	github.com/sarchlab/akita/v3/mem/cache/writearound	0.007s
+=== RUN   TestP10BDiscardDirectoryPipeline
+=== RUN   TestP10BDiscardDirectoryPipeline/0
+=== RUN   TestP10BDiscardDirectoryPipeline/3
+--- PASS: TestP10BDiscardDirectoryPipeline (0.00s)
+    --- PASS: TestP10BDiscardDirectoryPipeline/0 (0.00s)
+    --- PASS: TestP10BDiscardDirectoryPipeline/3 (0.00s)
+=== RUN   TestP10BDiscardQueuedIngress
+--- PASS: TestP10BDiscardQueuedIngress (0.00s)
+=== RUN   TestP7CCorrelatedRestartBackpressure
+--- PASS: TestP7CCorrelatedRestartBackpressure (0.00s)
+=== RUN   TestP10KVirtualInstructionPageHoldPreservesB
+=== RUN   TestP10KVirtualInstructionPageHoldPreservesB/same_birth
+=== RUN   TestP10KVirtualInstructionPageHoldPreservesB/retired_birth
+--- PASS: TestP10KVirtualInstructionPageHoldPreservesB (0.00s)
+    --- PASS: TestP10KVirtualInstructionPageHoldPreservesB/same_birth (0.00s)
+    --- PASS: TestP10KVirtualInstructionPageHoldPreservesB/retired_birth (0.00s)
+=== RUN   TestP10MUncacheableCoalescingAndBackpressure
+--- FAIL: TestP10MUncacheableCoalescingAndBackpressure (0.00s)
+panic: Name element must start with a capital letter [recovered]
+	panic: Name native is not valid: Name element must start with a capital letter [recovered]
+	panic: Name native is not valid: Name element must start with a capital letter
+
+goroutine 27 [running]:
+testing.tRunner.func1.2({0x8cd5e0, 0xc0001cd840})
+	/usr/lib/go-1.22/src/testing/testing.go:1631 +0x24a
+testing.tRunner.func1()
+	/usr/lib/go-1.22/src/testing/testing.go:1634 +0x377
+panic({0x8cd5e0?, 0xc0001cd840?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.NameMustBeValid.func1()
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:78 +0x8a
+panic({0x8cd5e0?, 0xa2bd10?})
+	/usr/lib/go-1.22/src/runtime/panic.go:770 +0x132
+github.com/sarchlab/akita/v3/sim.tokenMustBeValid({{0x96b7a4, 0x6}, {0xd6fb80, 0x0, 0x0}})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:104 +0x14d
+github.com/sarchlab/akita/v3/sim.NameMustBeValid({0x96b7a4?, 0x40?})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/tokenizedname.go:84 +0xb4
+github.com/sarchlab/akita/v3/sim.NewComponentBase({0x96b7a4, 0x6})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/component.go:34 +0x25
+github.com/sarchlab/akita/v3/sim.NewSecondaryTickingComponent({0x96b7a4, 0x6}, {0xa33708, 0xc0001cf710}, 0x41cdcd6500000000, {0xa2d3c0, 0xc0001e7e30})
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/ticker.go:170 +0xe5
+github.com/sarchlab/akita/v3/sim.NewDirectConnection(...)
+	/home/ali/Desktop/mgpu/CompFetch/akita/sim/directconnection.go:158
+github.com/sarchlab/akita/v3/mem/cache/writethrough.TestP10MUncacheableCoalescingAndBackpressure(0xc0001ca4e0)
+	/home/ali/Desktop/mgpu/CompFetch/akita/mem/cache/writethrough/uncacheable_test.go:18 +0x2e7
+testing.tRunner(0xc0001ca4e0, 0x9abba0)
+	/usr/lib/go-1.22/src/testing/testing.go:1689 +0xfb
+created by testing.(*T).Run in goroutine 1
+	/usr/lib/go-1.22/src/testing/testing.go:1742 +0x390
+FAIL	github.com/sarchlab/akita/v3/mem/cache/writethrough	0.010s
+FAIL

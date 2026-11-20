@@ -1,0 +1,46 @@
+=== RUN   TestP9GOriginalPPCNonRequesterDestination
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/dirty=false
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/dirty=true
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/physical-quiescence/dirty=false
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/physical-quiescence/dirty=true
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/lifecycle/physical-quiescence/dirty=false
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/lifecycle/physical-quiescence/dirty=true
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/early-cut/lifecycle/physical-quiescence/dirty=false
+=== RUN   TestP9GOriginalPPCNonRequesterDestination/early-cut/lifecycle/physical-quiescence/dirty=true
+--- PASS: TestP9GOriginalPPCNonRequesterDestination (8.16s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/dirty=false (1.14s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/dirty=true (1.01s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/physical-quiescence/dirty=false (1.01s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/physical-quiescence/dirty=true (0.97s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/lifecycle/physical-quiescence/dirty=false (0.98s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/lifecycle/physical-quiescence/dirty=true (1.02s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/early-cut/lifecycle/physical-quiescence/dirty=false (1.00s)
+    --- PASS: TestP9GOriginalPPCNonRequesterDestination/early-cut/lifecycle/physical-quiescence/dirty=true (1.02s)
+=== RUN   TestP10GNativeEarlyRestartMovement
+=== RUN   TestP10GNativeEarlyRestartMovement/dirty=false
+    native_lifecycle_test.go:364: controlled native epoch1: actual copy 24434..25572 ns, independent CU completions strictly inside=81; source retired/released after complete copy
+    native_lifecycle_test.go:480: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:364: controlled native epoch2: actual copy 41256..42974 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:480: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:364: controlled native epoch3: actual copy 58658..60414 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:480: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10GNativeEarlyRestartMovement/dirty=true
+    native_lifecycle_test.go:364: controlled native epoch1: actual copy 26210..27350 ns, independent CU completions strictly inside=81; source retired/released after complete copy
+    native_lifecycle_test.go:480: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:364: controlled native epoch2: actual copy 47588..49304 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:480: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:364: controlled native epoch3: actual copy 69544..71298 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:480: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+--- PASS: TestP10GNativeEarlyRestartMovement (2.29s)
+    --- PASS: TestP10GNativeEarlyRestartMovement/dirty=false (1.09s)
+    --- PASS: TestP10GNativeEarlyRestartMovement/dirty=true (1.20s)
+=== RUN   TestP10GNativeEarlyRestartFrameReuse
+    native_lifecycle_test.go:364: controlled native epoch1: actual copy 26210..27352 ns, independent CU completions strictly inside=81; source retired/released after complete copy
+    native_lifecycle_test.go:480: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:364: controlled native epoch3: actual copy 63920..65638 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:480: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:364: controlled native epoch4: actual copy 85878..87632 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:480: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+--- PASS: TestP10GNativeEarlyRestartFrameReuse (1.27s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	11.786s

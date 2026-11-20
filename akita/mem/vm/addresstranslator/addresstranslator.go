@@ -16,6 +16,8 @@ type transaction struct {
 	translationReq  *vm.TranslationReq
 	translationRsp  *vm.TranslationRsp
 	translationDone bool
+	fenceBirth      uint64
+	waitingForEpoch bool
 }
 
 type reqToBottom struct {
@@ -37,9 +39,12 @@ type AddressTranslator struct {
 	translationProvider sim.Port
 	log2PageSize        uint64
 	deviceID            uint64
+	migrationFence      *vm.MigrationEpochs
+	fenceObserved       bool
 	numReqPerCycle      int
 
-	isFlushing bool
+	isFlushing    bool
+	drainPhysical bool
 
 	transactions        []*transaction
 	inflightReqToBottom []reqToBottom
@@ -67,6 +72,13 @@ func (t *AddressTranslator) Tick(now sim.VTimeInSec) bool {
 		madeProgress = t.runPipeline(now)
 	}
 
+	if t.isFlushing && t.drainPhysical {
+		// CU shadow state owns the logical retry; finish accepted physical work while
+		// ROB/CU admission is closed. Keep exact physical response correlation.
+		for i := 0; i < t.numReqPerCycle; i++ {
+			madeProgress = t.respond(now) || madeProgress
+		}
+	}
 	madeProgress = t.handleCtrlRequest(now) || madeProgress
 
 	return madeProgress
@@ -74,6 +86,12 @@ func (t *AddressTranslator) Tick(now sim.VTimeInSec) bool {
 
 func (t *AddressTranslator) runPipeline(now sim.VTimeInSec) bool {
 	madeProgress := false
+	translationBudget := t.numReqPerCycle
+	if t.migrationFence != nil {
+		var issued int
+		madeProgress, issued = t.retryFencedTranslations(now)
+		translationBudget -= issued
+	}
 
 	for i := 0; i < t.numReqPerCycle; i++ {
 		madeProgress = t.respond(now) || madeProgress
@@ -83,7 +101,7 @@ func (t *AddressTranslator) runPipeline(now sim.VTimeInSec) bool {
 		madeProgress = t.parseTranslation(now) || madeProgress
 	}
 
-	for i := 0; i < t.numReqPerCycle; i++ {
+	for i := 0; i < translationBudget; i++ {
 		madeProgress = t.translate(now) || madeProgress
 	}
 
@@ -135,8 +153,23 @@ func (t *AddressTranslator) translate(now sim.VTimeInSec) bool {
 	}
 
 	req := item.(mem.AccessReq)
+	t.fenceObserved = true
 	vAddr := req.GetAddress()
 	vPageID := t.addrToPageID(vAddr)
+	_, write := req.(*mem.WriteReq)
+	var birth uint64
+	if t.migrationFence != nil {
+		_, b, ok := t.migrationFence.Lookup(req.GetPID(), vPageID)
+		if ok {
+			birth = b.Allocation
+		}
+		if a := t.migrationFence.Active(); a != nil && a.Token.PID == req.GetPID() && a.Token.VAddr == vPageID {
+			t.transactions = append(t.transactions, &transaction{incomingReqs: []mem.AccessReq{req}, fenceBirth: a.Token.Allocation, waitingForEpoch: true})
+			t.topPort.Retrieve(now)
+			tracing.TraceReqReceive(req, t)
+			return true
+		}
+	}
 
 	transReq := vm.TranslationReqBuilder{}.
 		WithSendTime(now).
@@ -145,6 +178,7 @@ func (t *AddressTranslator) translate(now sim.VTimeInSec) bool {
 		WithPID(req.GetPID()).
 		WithVAddr(vPageID).
 		WithDeviceID(t.deviceID).
+		WithWrite(write).
 		Build()
 	err := t.translationPort.Send(transReq)
 	if err != nil {
@@ -154,6 +188,7 @@ func (t *AddressTranslator) translate(now sim.VTimeInSec) bool {
 	translation := &transaction{
 		incomingReqs:   []mem.AccessReq{req},
 		translationReq: transReq,
+		fenceBirth:     birth,
 	}
 	t.transactions = append(t.transactions, translation)
 
@@ -191,6 +226,53 @@ func (t *AddressTranslator) parseTranslation(now sim.VTimeInSec) bool {
 	transaction := t.findTranslationByReqID(transRsp.RespondTo)
 	if transaction == nil {
 		t.translationPort.Retrieve(now)
+		return true
+	}
+	if t.migrationFence != nil && transRsp.Fault == "" {
+		r := transaction.incomingReqs[0]
+		offset := r.GetAddress() % (1 << t.log2PageSize)
+		if offset >= transRsp.Page.PageSize || r.GetByteSize() > transRsp.Page.PageSize-offset {
+			// Native CU requests are split at cache-line/page boundaries. An
+			// unsupported span cannot borrow B's valid PTE to reach isolated A.
+			copy := *transRsp
+			copy.Fault = "cross_page_physical_request"
+			transRsp = &copy
+		}
+	}
+	if t.migrationFence != nil && transRsp.Fault == "migration_pending" {
+		r := transaction.incomingReqs[0]
+		if transRsp.Src == t.translationProvider && transRsp.Page.PID == r.GetPID() && transRsp.Page.VAddr == t.addrToPageID(r.GetAddress()) && transaction.fenceBirth != 0 {
+			t.holdTranslationAttempt(now, transaction)
+			return true
+		}
+		copy := *transRsp
+		copy.Fault = "invalid_migration_retry"
+		transRsp = &copy
+	}
+	if transRsp.Fault != "" {
+		req := transaction.incomingReqs[0]
+		failure := mem.NewAccessFaultRsp(now, t.topPort, req.Meta().Src, req.Meta().ID, transRsp.Fault)
+		if err := t.topPort.Send(failure); err != nil {
+			return false
+		}
+		transaction.incomingReqs = transaction.incomingReqs[1:]
+		if len(transaction.incomingReqs) == 0 {
+			t.removeExistingTranslation(transaction)
+		}
+		t.translationPort.Retrieve(now)
+		tracing.TraceReqFinalize(transaction.translationReq, t)
+		tracing.TraceReqComplete(req, t)
+		return true
+	}
+	if t.migrationFence != nil && transRsp.Page.Unified &&
+		(!t.migrationFence.ValidateMapping(transaction.translationReq, transRsp.Page, transRsp.Mapping) ||
+			transaction.fenceBirth != 0 && transRsp.Mapping != nil && transaction.fenceBirth != transRsp.Mapping.Allocation) {
+		// The old response is consumed, not the logical operation. Keeping it
+		// at the port head would obstruct unrelated B translations indefinitely.
+		if transaction.fenceBirth == 0 && transRsp.Mapping != nil {
+			transaction.fenceBirth = transRsp.Mapping.Allocation
+		}
+		t.holdTranslationAttempt(now, transaction)
 		return true
 	}
 
@@ -280,9 +362,10 @@ func (t *AddressTranslator) respond(now sim.VTimeInSec) bool {
 	}
 
 	if reqInBottom {
-		err := t.topPort.Send(rspToTop)
-		if err != nil {
-			return false
+		if !t.drainPhysical {
+			if err := t.topPort.Send(rspToTop); err != nil {
+				return false
+			}
 		}
 
 		t.removeReqToBottomByID(rsp.(mem.AccessRsp).GetRspTo())
@@ -377,7 +460,7 @@ func (t *AddressTranslator) addrToPageID(addr uint64) uint64 {
 
 func (t *AddressTranslator) findTranslationByReqID(id string) *transaction {
 	for _, t := range t.transactions {
-		if t.translationReq.ID == id {
+		if t.translationReq != nil && t.translationReq.ID == id {
 			return t
 		}
 	}
@@ -452,6 +535,10 @@ func (t *AddressTranslator) handleFlushReq(
 		ToNotifyDone().
 		Build()
 
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
+
 	err := t.ctrlPort.Send(rsp)
 	if err != nil {
 		return false
@@ -460,7 +547,10 @@ func (t *AddressTranslator) handleFlushReq(
 	t.ctrlPort.Retrieve(now)
 
 	t.transactions = nil
-	t.inflightReqToBottom = nil
+	if !req.DrainPhysical {
+		t.inflightReqToBottom = nil
+	}
+	t.drainPhysical = req.DrainPhysical
 	t.isFlushing = true
 
 	return true
@@ -476,6 +566,10 @@ func (t *AddressTranslator) handleRestartReq(
 		WithSendTime(now).
 		ToNotifyDone().
 		Build()
+
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
 
 	err := t.ctrlPort.Send(rsp)
 
@@ -493,6 +587,7 @@ func (t *AddressTranslator) handleRestartReq(
 	}
 
 	t.isFlushing = false
+	t.drainPhysical = false
 
 	t.ctrlPort.Retrieve(now)
 

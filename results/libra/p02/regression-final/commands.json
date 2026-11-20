@@ -1,0 +1,88 @@
+[
+  {
+    "label": "akita-all",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./..."
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/regression-final/akita-all"
+    },
+    "exit_code": 0,
+    "wall_seconds": 6.489203085999179,
+    "stdout_stderr": "akita-all.log"
+  },
+  {
+    "label": "mgpusim-all",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./..."
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/regression-final/mgpusim-all"
+    },
+    "exit_code": 1,
+    "wall_seconds": 10.405614761000834,
+    "stdout_stderr": "mgpusim-all.log"
+  },
+  {
+    "label": "fir2-regression",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/regression-final/fir2-regression"
+    },
+    "exit_code": 0,
+    "wall_seconds": 1.4131958380003198,
+    "stdout_stderr": "fir2-regression.log"
+  },
+  {
+    "label": "fir4-regression",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "environment": {
+      "GOTOOLCHAIN": "local",
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "LIBRA_P2_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/regression-final/fir4-regression"
+    },
+    "exit_code": 0,
+    "wall_seconds": 1.914846587998909,
+    "stdout_stderr": "fir4-regression.log"
+  }
+]

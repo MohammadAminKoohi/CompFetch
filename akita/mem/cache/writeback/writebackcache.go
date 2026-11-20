@@ -3,6 +3,7 @@ package writeback
 import (
 	"github.com/sarchlab/akita/v3/mem/cache"
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
@@ -52,6 +53,7 @@ type Cache struct {
 	inFlightTransactions []*transaction
 	evictingList         map[uint64]bool
 	streaming            map[string]*transaction
+	pageEpochs           *vm.MigrationEpochs
 }
 
 // SetLowModuleFinder sets the LowModuleFinder used by the cache.

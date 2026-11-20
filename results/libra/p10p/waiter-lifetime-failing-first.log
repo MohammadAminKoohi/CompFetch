@@ -1,0 +1,5 @@
+--- FAIL: TestP10PPostCommitProactiveJoinKeepsOwnLifetime (0.00s)
+    unified_visibility_test.go:247: valid new-generation PTE inherited old demand lifetime &{post-commit-policy {post-commit-policy <nil> <nil> 0 0 0 0} 4096 1 1 false} {<nil> 1 post-commit-policy visibility-3 stale_pending_proactive_mapping false <nil> <nil> <nil>}
+FAIL
+FAIL	github.com/sarchlab/akita/v3/mem/vm	0.004s
+FAIL

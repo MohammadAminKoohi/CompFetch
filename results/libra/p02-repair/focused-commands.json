@@ -1,0 +1,261 @@
+[
+  {
+    "log": "r1-unit.log",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./mem/vm/mmu"
+    ],
+    "exit_code": 1,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r1-unit"
+  },
+  {
+    "log": "r1-unit-2.log",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./mem/vm/mmu"
+    ],
+    "exit_code": 1,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r1-unit-2"
+  },
+  {
+    "log": "r1-unit-3.log",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./mem/vm/mmu"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r1-unit-3"
+  },
+  {
+    "log": "r1-integrated.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2(E_MMUQueue|E|C|D|F)$",
+      "-v",
+      "./research/libra"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r1-integrated"
+  },
+  {
+    "log": "r1-correlated.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2RCorrelated$",
+      "-v",
+      "./research/libra"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r1-correlated"
+  },
+  {
+    "log": "r2-unit.log",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./mem/vm/tlb",
+      "./mem/vm/mmu"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r2-unit"
+  },
+  {
+    "log": "r2-integrated.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2(E_MMUQueue|RCorrelated|E|C|D|F)$",
+      "-v",
+      "./research/libra"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r2-integrated"
+  },
+  {
+    "log": "r3-unit.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "./driver/internal"
+    ],
+    "exit_code": 1,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r3-unit"
+  },
+  {
+    "log": "r3-unit-2.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "./driver/internal"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r3-unit-2"
+  },
+  {
+    "log": "r3-mmu-tlb-regression.log",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./mem/vm/mmu",
+      "./mem/vm/tlb"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r3-mmu-tlb-regression"
+  },
+  {
+    "log": "r3-integrated.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-run",
+      "^TestP2(E_MMUQueue|RCorrelated|E|C|D)$",
+      "-v",
+      "./research/libra"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/r3-integrated"
+  },
+  {
+    "log": "race-akita.log",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-race",
+      "-run",
+      "^TestRepairR[12]",
+      "./mem/vm/mmu",
+      "./mem/vm/tlb"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/race-akita"
+  },
+  {
+    "log": "race-allocator.log",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-race",
+      "-run",
+      "^Test(RepairR[34]|P2H)$",
+      "./driver/internal"
+    ],
+    "exit_code": 0,
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "note": "LIBRA_P2_OUT for integration/allocator JSON equals <repo>/results/libra/p02-repair/race-allocator"
+  },
+  {
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../results/libra/p02-repair/port-order-probe.go"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "log": "port-order-probe-2.log"
+  }
+]

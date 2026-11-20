@@ -1,0 +1,65 @@
+{
+  "Phase3": "PARTIAL",
+  "binary_sha256": "fbfa33517699563831ec9d11c4b179365f0e57ed2dc5699a4772a62534363944",
+  "blocked": [
+    "general post-control recovery",
+    "full-aperture routing"
+  ],
+  "checkpoint_P10M": "3295ed48786ab1cb02bf50d8434bf293863cb1bc",
+  "classification": "PASS \u2014 opt-in native GPU-page evidence correction; no paper-equivalence or automatic speedup claim",
+  "correctness_pilots": 6,
+  "default_Tier1_R9_global": true,
+  "exact_replays": 4,
+  "full_suites": {
+    "akita": {
+      "no_test": 20,
+      "passed": 29
+    },
+    "mgpusim": {
+      "no_test": 83,
+      "passed": 34
+    }
+  },
+  "matched_repetitions": 30,
+  "original_algorithms_unchanged": true,
+  "source_files": 1027,
+  "summary": {
+    "r9-gpu-selective": {
+      "copies": 0,
+      "median_ns": 85807,
+      "source_releases": 0,
+      "speedup_visibility": 0.9987879776708194
+    },
+    "r9-tier1-selective": {
+      "copies": 45,
+      "median_ns": 102997,
+      "source_releases": 45,
+      "speedup_visibility": 0.8320921968601027
+    },
+    "r9-visibility": {
+      "copies": 0,
+      "median_ns": 85703,
+      "source_releases": 0,
+      "speedup_visibility": 1.0
+    },
+    "uncacheable-gpu-selective": {
+      "copies": 0,
+      "median_ns": 249479,
+      "source_releases": 0,
+      "speedup_visibility": 0.9993666801614565
+    },
+    "uncacheable-tier1-selective": {
+      "copies": 40,
+      "median_ns": 282205,
+      "source_releases": 40,
+      "speedup_visibility": 0.8834747789727326
+    },
+    "uncacheable-visibility": {
+      "copies": 0,
+      "median_ns": 249321,
+      "source_releases": 0,
+      "speedup_visibility": 1.0
+    }
+  },
+  "validation_commands": 29
+}

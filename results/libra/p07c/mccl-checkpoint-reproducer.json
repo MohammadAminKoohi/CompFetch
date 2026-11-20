@@ -1,0 +1,22 @@
+{
+  "checkpoint": "37eb8c99622ac04ede52d0a2b4d85599ad8296c3",
+  "source": "/tmp/libra-p7c-checkpoint-source",
+  "extraction": "git archive checkpoint akita mgpusim; no checkout or branch change",
+  "archive_bytes": 39628800,
+  "command": [
+    "go",
+    "test",
+    "-race",
+    "-mod=readonly",
+    "-count=1",
+    "./benchmarks/mccl"
+  ],
+  "environment": {
+    "GOCACHE": "/tmp/libra-phase0-go-cache",
+    "GOTOOLCHAIN": "local"
+  },
+  "exit_code": 1,
+  "raw_log": "mccl-checkpoint-race.log",
+  "observation": "race in checkpoint needFlushing reading Context.buffers while AllocateMemory appends; three functional Ginkgo specs passed, Go race diagnostic failed",
+  "repair_applied": false
+}

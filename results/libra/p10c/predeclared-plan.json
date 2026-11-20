@@ -1,0 +1,12 @@
+{
+ "checkpoint": "6f81cb391ff2613aff17f5b22be33ff1c68d869c",
+ "profile": "transpose-distributed-unified",
+ "placement": "Fresh contiguous page blocks, balanced in GPU order 1,2,3,4, for both input and output. Matches the original stationary distribution at these divisible sizes; no future-event selection.",
+ "widths": [256,512],
+ "larger_gate": "Only after all 256 correctness pilots pass, within existing routing and native operation bounds",
+ "modes": ["off","visibility","count-shadow","count-pte","count-migrate","count-combined"],
+ "repetitions": 5,
+ "hardware": "Default 4 GiB/GPU, original network, 4 KiB pages, four useful GPUs",
+ "policy": "Unchanged Equation 2, remote370ns/migration4648ns, local threshold4, maintenance0; native P9J lifecycle and P9B restart overlap for supported active modes",
+ "measurement": "Original full initialization, kernel, synchronization and verified final output-copy boundary; sequential processes; identical inputs and initial mappings"
+}

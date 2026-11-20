@@ -1,0 +1,16 @@
+{
+ "application":"original AMD APP SDK Matrix Transpose ISA, explicit unified variant",
+ "initial_owner":1,
+ "gpus":[1,2,3,4],
+ "primary_width":256,
+ "conditional_larger_width":512,
+ "larger_gate":"primary six-mode pilots correct, then larger six-mode pilots correct before five larger repetitions",
+ "modes":["off","visibility","count-shadow","count-pte","count-migrate","count-combined"],
+ "repetitions":5,
+ "boundaries":"time zero through initialization, all four original kernels and final CPU-reference output delivery",
+ "placement":"existing AllocateUnifiedMemory contract; no Distribute; same native initial mappings in every mode",
+ "hardware":"default 4 GiB/GPU, original network and 4096-byte pages",
+ "policy":"unchanged original predictor/MMAT/estimator/PPC, threshold4, maintenance0, costs370/4648ns",
+ "lifecycle":"safe P9J default for active modes; true stock has no LIBRA epochs",
+ "measurements":"representative full stream for rep1, compact native/pipeline/request ledgers for rep2-5; sequential processes"
+}

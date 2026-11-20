@@ -1,0 +1,103 @@
+{
+  "phase": "P9A independently verified before P9B production edits",
+  "parent": "d890d6bfca45e58e400000d78d9f0d8d3bdaef0c",
+  "intended_files": [
+    {
+      "path": "mgpusim/samples/libra-performance/main.go",
+      "sha256": "0a26be3889ee86f5643f56a732c19307622a372d0496b0f49005ae20dc6f7cd0"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/causal_audit.go",
+      "sha256": "d0bcd2666c5a7f7883f9c8222d79b63d4005cd3a39a860bba65a48bece68f36d"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/causal_audit_test.go",
+      "sha256": "68ecfa91d1322586cff241c58510246a9b4fa1fcae476d962e7f0e02a4257a9a"
+    },
+    {
+      "path": "scripts/libra-phase9a-run.py",
+      "sha256": "cd88a3ea07d59f1be76bb0852ee6d61711400317318059f7a99be26d82aa3fe2"
+    },
+    {
+      "path": "scripts/libra-phase9a-analyze.py",
+      "sha256": "07b34318c7786ba442b64612536a311fa826ec7a3cd6f331fd0732142718af84"
+    },
+    {
+      "path": "scripts/test_libra_phase9a_analysis.py",
+      "sha256": "8936583a8d461a522f909f681604093618ae30527e46570dccaf440ca8ee3612"
+    },
+    {
+      "path": "docs/libra/09A-performance-attribution.md",
+      "sha256": "4e1973839e88a37abdd719be47521dd3f3e5cbe099e4bde791a6b0c3bcbff840"
+    },
+    {
+      "path": "docs/libra/09A-prefetch-timeliness.md",
+      "sha256": "83f207a11e945d94ca2a6c788c7f13127c49ef25ed0d2abd6ffb9b5095a54c22"
+    },
+    {
+      "path": "docs/libra/STATUS.md",
+      "sha256": "a9d48798333bea246f04ab5b40c681ec5a832fd9edccc6ae226daad419eaf033"
+    }
+  ],
+  "original_artifacts_verified": 2638,
+  "frozen_go_sources": 879,
+  "source_binary_sha256": "6e5b91149f0041bdbbc3a2fd88db32b50280e34a606a72852f9c092a07b8d2ff",
+  "original_analysis_byte_identical_files": 21,
+  "new_reproduction_runs": 32,
+  "timings_ns": {
+    "count-combined": [
+      1932485,
+      1932485,
+      1932485,
+      1932485,
+      1932485
+    ],
+    "count-migrate": [
+      1932485,
+      1932485,
+      1931059,
+      1932485,
+      1932463
+    ],
+    "count-pte": [
+      1850293,
+      1850295,
+      1850293,
+      1843303,
+      1850295
+    ],
+    "count-shadow": [
+      1850293,
+      1850293,
+      1850293,
+      1850293,
+      1843303
+    ],
+    "off": [
+      1912645,
+      1914507,
+      1912645,
+      1913137,
+      1914507
+    ],
+    "visibility": [
+      1850423,
+      1850293,
+      1843283,
+      1842253,
+      1850423
+    ]
+  },
+  "all_34_action_accounting": {
+    "cancelled_before_issue": 1,
+    "confirmed": 31,
+    "rejected": 2
+  },
+  "regression_commands": 25,
+  "successful": 22,
+  "blocked_lifecycle_tests": 3,
+  "full_suites_pass": true,
+  "original_fir2_fir4_five_each_pass": true,
+  "raw_evidence": "results/libra/p09b/checkpoint/",
+  "bulk_evidence_committed": false
+}

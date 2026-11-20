@@ -12,11 +12,31 @@ import (
 
 // Connector can connect devices into a PCIe network.
 type Connector struct {
+	linkCycles    int
 	freq          sim.Freq
 	bandwidth     uint64
 	flitByteSize  int
 	switchLatency int
 	connector     networkconnector.Connector
+}
+
+// WithRateLimitedLinks opts into existing flit channels instead of ideal
+// connections. Each direction serves one64-byte connector flit per cycles
+// interface clocks. Zero preserves the original ideal links. WithBandwidth
+// alone historically does not change the connector's64-byte flit geometry.
+func (c *Connector) WithRateLimitedLinks(cycles int) *Connector {
+	if cycles < 0 {
+		panic("negative link service cycles")
+	}
+	c.linkCycles = cycles
+	return c
+}
+
+func (c *Connector) linkParameter() networkconnector.LinkParameter {
+	if c.linkCycles == 0 {
+		return networkconnector.LinkParameter{IsIdeal: true, Frequency: c.freq}
+	}
+	return networkconnector.LinkParameter{Frequency: c.freq, NumStage: 1, CyclePerStage: c.linkCycles, PipelineWidth: 1}
 }
 
 // NewConnector creates a new connector that can help configure PCIe networks.
@@ -131,10 +151,7 @@ func (c *Connector) AddSwitch(baseSwitchID int) (switchID int) {
 				NumInputChannel:  1,
 				NumOutputChannel: 1,
 			},
-			LinkParam: networkconnector.LinkParameter{
-				IsIdeal:   true,
-				Frequency: c.freq,
-			},
+			LinkParam: c.linkParameter(),
 		})
 
 	return switchID
@@ -157,10 +174,7 @@ func (c *Connector) PlugInDevice(baseSwitchID int, devicePorts []sim.Port) {
 				NumInputChannel:  1,
 				NumOutputChannel: 1,
 			},
-			LinkParam: networkconnector.LinkParameter{
-				IsIdeal:   true,
-				Frequency: c.freq,
-			},
+			LinkParam: c.linkParameter(),
 		})
 }
 

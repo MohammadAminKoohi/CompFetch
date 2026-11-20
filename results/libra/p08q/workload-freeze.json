@@ -1,0 +1,28 @@
+{
+  "original_stream_trial": "stream-shadow-first:16384floats,16tiles,64distinctCUs; only first stream per CU, no native estimates at a later fault",
+  "fixed_measurement": {
+    "pilot_floats": 4096,
+    "stream_floats": 65536,
+    "tile_floats": 1024,
+    "tile_placement": "alternating native allocations; GPU1 then GPU2",
+    "reason": "64tiles naturally revisit each CU four times under unchanged round-robin admission",
+    "threshold": 4,
+    "remote_ns": 370,
+    "migration_ns": 4648,
+    "mmp_defaults": true,
+    "visibility_cycles": 32,
+    "visibility_max_pages": 512,
+    "executor_max_observed_origins": 750000,
+    "trials_per_mode": 5,
+    "comparison_modes": [
+      "off",
+      "visibility",
+      "count-shadow",
+      "count-pte",
+      "counter-disabled",
+      "prediction-disabled"
+    ]
+  },
+  "not_parameter_search": "single structural enlargement chosen from observed CU rotation; no placement/cost/predictor tuning after results",
+  "scope": "no source reclaim, unpin, recovery, scheduler change or paper claim"
+}

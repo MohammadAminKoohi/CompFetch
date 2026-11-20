@@ -1,0 +1,22 @@
+{
+  "phase": "10N only",
+  "question": "GPU-page accepted local lookup counters versus Tier1 completed-CU-local counter, unchanged MMP/MMAT/PPC math and same native owner bridge",
+  "cases": [
+    "r9-visibility",
+    "r9-tier1-selective",
+    "r9-gpu-selective",
+    "uncacheable-visibility",
+    "uncacheable-tier1-selective",
+    "uncacheable-gpu-selective"
+  ],
+  "pilots": 1,
+  "repetitions": 5,
+  "execution": "sequential processes, one final source and executable hash; correctness/output/native work/placement signatures before acceptance; no historical timings reused",
+  "application": "existing 16384-value 16-tap FIR bank with two distinct analysis responses, 12 kernels, 196608 CPU reference values, 64 CUs per GPU",
+  "hardware": "4 GPUs,4 GiB each,4 KiB pages,default DRAM/network; R9 or explicit P10M remote-data no-retention",
+  "policy": "370/4648 ns,threshold4,maintenance0,DMA certificate off; native page-selective path",
+  "shared_baseline": "one visibility baseline per physical memory profile; monitoring inactive and no interrupt latency modeled in that mode",
+  "capture": "full active pilot traces, compact complete roots/native/PPC/memory records in all repetitions",
+  "additional_workload": "none frozen: further footprint change requires a distinct causal question and safe native bounds, no parameter search",
+  "revision": "final after cross-page owner report fanout correction; before-owner-fanout retains prior complete cohort"
+}

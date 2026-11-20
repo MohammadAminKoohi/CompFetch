@@ -1,0 +1,7 @@
+--- FAIL: TestP10OEndpointAdmissionWake (0.00s)
+    p10o_admission_test.go:31: admission free but blocked producer receives no wakeup until unrelated flits drain: pending=16
+    controller.go:269: missing call(s) to *switching.MockPort.Send(is equal to &{{queued-control-ACK 0xc00003fca0 <nil> 0 0 0 16}} (*switching.sampleMsg)) /home/ali/Desktop/mgpu/CompFetch/akita/noc/networking/switching/p10o_admission_test.go:21
+    controller.go:269: aborting test due to missing call(s)
+FAIL
+FAIL	github.com/sarchlab/akita/v3/noc/networking/switching	0.004s
+FAIL

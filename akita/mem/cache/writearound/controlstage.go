@@ -32,9 +32,21 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 	if s.currFlushReq == nil {
 		return false
 	}
+	if s.currFlushReq.PageScope != nil {
+		return s.processPageFlush(now)
+	}
 
 	if s.shouldWaitForInFlightTransactions() {
 		return false
+	}
+	if s.currFlushReq.DiscardInflight && s.currFlushReq.PauseAfterFlushing {
+		// Upstream logical operations are retained by the native CU/ROB retry
+		// path. Include their finite, producer-closed transport ingress in the
+		// discarded child population before acknowledging the cut.
+		s.flushPort(s.cache.topPort, now)
+		if !sim.DirectPortIngressIdle(s.cache.topPort) {
+			return true
+		}
 	}
 
 	rsp := cache.FlushRspBuilder{}.
@@ -63,6 +75,7 @@ func (s *controlStage) hardResetCache(now sim.VTimeInSec) {
 	}
 
 	s.directory.Reset()
+	s.cache.directoryStage.Reset()
 	s.cache.mshr.Reset()
 	s.cache.coalesceStage.Reset()
 	for _, bankStage := range s.cache.bankStages {
@@ -121,6 +134,9 @@ func (s *controlStage) startCacheFlush(
 }
 
 func (s *controlStage) doCacheRestart(now sim.VTimeInSec, req *cache.RestartReq) bool {
+	if req.Correlate {
+		return s.correlatedCacheRestart(now, req)
+	}
 	s.cache.isPaused = false
 
 	s.ctrlPort.Retrieve(now)
@@ -149,4 +165,22 @@ func (s *controlStage) doCacheRestart(now sim.VTimeInSec, req *cache.RestartReq)
 
 func (s *controlStage) shouldWaitForInFlightTransactions() bool {
 	return !s.currFlushReq.DiscardInflight && len(s.cache.transactions) != 0
+}
+
+// Correlated control retains admission under ACK-port backpressure. The normal
+// unblocked restart uses the original cache/port reset and no added latency.
+func (s *controlStage) correlatedCacheRestart(now sim.VTimeInSec, req *cache.RestartReq) bool {
+	rsp := cache.RestartRspBuilder{}.WithSendTime(now).WithSrc(s.ctrlPort).WithDst(req.Src).WithRspTo(req.ID).Build()
+	if s.ctrlPort.Send(rsp) != nil {
+		return false
+	}
+	s.cache.isPaused = false
+	s.ctrlPort.Retrieve(now)
+	for s.cache.topPort.Peek() != nil {
+		s.cache.topPort.Retrieve(now)
+	}
+	for s.cache.bottomPort.Peek() != nil {
+		s.cache.bottomPort.Retrieve(now)
+	}
+	return true
 }

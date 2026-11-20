@@ -20,6 +20,9 @@ import (
 // simulation of a GCN3 ComputeUnit
 type ComputeUnit struct {
 	*sim.TickingComponent
+	// Non-nil only after a failed opt-in memory request. No success bytes or ISA
+	// recovery are fabricated; the engine receives a correlated explicit error.
+	MemoryFault *mem.AccessFaultRsp
 
 	helperReserved atomic.Bool
 
@@ -114,6 +117,9 @@ func (cu *ComputeUnit) LDSBytes() int {
 func (cu *ComputeUnit) Tick(now sim.VTimeInSec) bool {
 	cu.Lock()
 	defer cu.Unlock()
+	if cu.MemoryFault != nil {
+		return false
+	}
 
 	madeProgress := false
 
@@ -221,9 +227,16 @@ func (cu *ComputeUnit) handlePipelineResume(
 		WithDst(cu.currentRestartReq.Src).
 		WithSendTime(now).
 		Build()
+	if req.Correlate {
+		rsp.RespondTo = req.ID
+	}
 	err := cu.ToCP.Send(rsp)
 
 	if err != nil {
+		if req.Correlate {
+			cu.toSendToCP = rsp
+			return nil
+		}
 		cu.currentRestartReq = nil
 		log.Panicf("Unable to send restart rsp to CP")
 	}
@@ -274,6 +287,9 @@ func (cu *ComputeUnit) flushPipeline(now sim.VTimeInSec) bool {
 		WithSrc(cu.ToCP).
 		WithDst(cu.currentFlushReq.Src).
 		Build()
+	if cu.currentFlushReq.Correlate {
+		respondToCP.RespondTo = cu.currentFlushReq.ID
+	}
 	cu.toSendToCP = respondToCP
 	cu.currentFlushReq = nil
 	cu.isFlushing = false
@@ -391,6 +407,10 @@ func (cu *ComputeUnit) processInputFromInstMem(now sim.VTimeInSec) bool {
 	if rsp == nil {
 		return false
 	}
+	if f, ok := rsp.(*mem.AccessFaultRsp); ok {
+		cu.failDemand(now, f)
+		return true
+	}
 
 	switch rsp := rsp.(type) {
 	case *mem.DataReadyRsp:
@@ -435,6 +455,10 @@ func (cu *ComputeUnit) processInputFromScalarMem(now sim.VTimeInSec) bool {
 	rsp := cu.ToScalarMem.Retrieve(now)
 	if rsp == nil {
 		return false
+	}
+	if f, ok := rsp.(*mem.AccessFaultRsp); ok {
+		cu.failDemand(now, f)
+		return true
 	}
 
 	switch rsp := rsp.(type) {
@@ -488,6 +512,10 @@ func (cu *ComputeUnit) processInputFromVectorMem(now sim.VTimeInSec) bool {
 	rsp := cu.ToVectorMem.Retrieve(now)
 	if rsp == nil {
 		return false
+	}
+	if f, ok := rsp.(*mem.AccessFaultRsp); ok {
+		cu.failDemand(now, f)
+		return true
 	}
 
 	switch rsp := rsp.(type) {
@@ -703,11 +731,14 @@ func (cu *ComputeUnit) sendScalarShadowBufferAccesses(
 	if len(cu.shadowInFlightScalarMemAccess) > 0 {
 		info := cu.shadowInFlightScalarMemAccess[0]
 
-		req := info.Req
+		req := new(mem.ReadReq)
+		*req = *info.Req
+		req.RetryOf = info.Req.ID
 		req.ID = xid.New().String()
 		req.SendTime = now
 		err := cu.ToScalarMem.Send(req)
 		if err == nil {
+			info.Req = req
 			cu.InFlightScalarMemAccess =
 				append(cu.InFlightScalarMemAccess, info)
 			cu.shadowInFlightScalarMemAccess =
@@ -725,22 +756,28 @@ func (cu *ComputeUnit) sendVectorShadowBufferAccesses(
 	if len(cu.shadowInFlightVectorMemAccess) > 0 {
 		info := cu.shadowInFlightVectorMemAccess[0]
 		if info.Read != nil {
-			req := info.Read
+			req := new(mem.ReadReq)
+			*req = *info.Read
+			req.RetryOf = info.Read.ID
 			req.ID = sim.GetIDGenerator().Generate()
 			req.SendTime = now
 			err := cu.ToVectorMem.Send(req)
 			if err == nil {
+				info.Read = req
 				cu.InFlightVectorMemAccess = append(
 					cu.InFlightVectorMemAccess, info)
 				cu.shadowInFlightVectorMemAccess = cu.shadowInFlightVectorMemAccess[1:]
 				return true
 			}
 		} else if info.Write != nil {
-			req := info.Write
+			req := new(mem.WriteReq)
+			*req = *info.Write
+			req.RetryOf = info.Write.ID
 			req.ID = sim.GetIDGenerator().Generate()
 			req.SendTime = now
 			err := cu.ToVectorMem.Send(req)
 			if err == nil {
+				info.Write = req
 				cu.InFlightVectorMemAccess = append(cu.InFlightVectorMemAccess, info)
 				cu.shadowInFlightVectorMemAccess = cu.shadowInFlightVectorMemAccess[1:]
 				return true
@@ -755,11 +792,14 @@ func (cu *ComputeUnit) sendInstFetchShadowBufferAccesses(
 ) bool {
 	if len(cu.shadowInFlightInstFetch) > 0 {
 		info := cu.shadowInFlightInstFetch[0]
-		req := info.Req
+		req := new(mem.ReadReq)
+		*req = *info.Req
+		req.RetryOf = info.Req.ID
 		req.ID = xid.New().String()
 		req.SendTime = now
 		err := cu.ToInstMem.Send(req)
 		if err == nil {
+			info.Req = req
 			cu.InFlightInstFetch = append(cu.InFlightInstFetch, info)
 			cu.shadowInFlightInstFetch = cu.shadowInFlightInstFetch[1:]
 			return true

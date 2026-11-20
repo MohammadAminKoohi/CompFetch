@@ -7,6 +7,9 @@ import (
 )
 
 type mshrEntry struct {
+	mapping     *vm.MappingIdentity
+	fault       string
+	visibility  *vm.VisibilityToken
 	pid         vm.PID
 	vAddr       uint64
 	Requests    []*vm.TranslationReq

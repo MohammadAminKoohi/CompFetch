@@ -1,0 +1,121 @@
+{
+  "adapter": {
+    "Selection": "data",
+    "TriggerMode": "synthetic_first_miss",
+    "MaxRecords": 1000000
+  },
+  "candidate_budget": 4,
+  "config": {
+    "Ways": 4,
+    "Strides": 4,
+    "WayDistance": 512,
+    "DepthThresholdPercent": 25,
+    "MinStride": -32,
+    "MaxStride": 31,
+    "StrideCounterMax": 63,
+    "AccessMax": 255,
+    "CounterPolicy": "saturate",
+    "WayTie": "lowest_slot",
+    "StrideTie": "lowest_slot",
+    "MinVPN": 0,
+    "MaxVPN": 68719476735,
+    "MaxGPUs": 32,
+    "CUsPerGPU": 64,
+    "MaxContexts": 4096,
+    "MaxObservedMisses": 1000000,
+    "TriggerCapacity": 1024,
+    "TriggerClearInterval": 0
+  },
+  "counts": {
+    "records": 86523,
+    "event_counts": {
+      "demand_access": 67181,
+      "page_walk": 40,
+      "pte_map": 40,
+      "tlb_hit": 18588,
+      "tlb_merge": 542,
+      "tlb_miss": 132
+    },
+    "l2_misses": 40,
+    "l2_by_path": {
+      "instruction": 11,
+      "scalar": 22,
+      "vector": 7
+    },
+    "learned": 29,
+    "unrepresentable_strides": 0,
+    "stock_trigger_events": 0,
+    "offered_triggers": 29,
+    "prediction_requests": 29,
+    "suppressed": 0,
+    "candidates": 57
+  },
+  "evidence_class": "offline_prediction_diagnostic_on_recorded_tier1_events",
+  "future_window": 8,
+  "genuine_far_faults_available": false,
+  "manifest": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/validated-metadata/bfs-on/run.json",
+  "manifest_format": "benchmark",
+  "models": {
+    "libra_mmp": {
+      "observed_learning_events": 29,
+      "triggers": 29,
+      "prediction_requests": 29,
+      "suppressed": 0,
+      "candidate_instances": 57,
+      "unique_source_pages": 55,
+      "invalid_predictions": 9,
+      "duplicate_predictions": 1,
+      "zero_stride_steps_skipped": 0,
+      "candidate_depth_distribution": {
+        "0": 11,
+        "1": 1,
+        "2": 6,
+        "4": 11
+      },
+      "scored_candidates": 0,
+      "correct_future_candidates": 0,
+      "censored_tail_candidates": 57,
+      "full_window_prediction_hit_fraction": null
+    },
+    "next_page": {
+      "observed_learning_events": 29,
+      "triggers": 29,
+      "prediction_requests": 29,
+      "suppressed": 0,
+      "candidate_instances": 116,
+      "unique_source_pages": 72,
+      "invalid_predictions": 0,
+      "duplicate_predictions": 0,
+      "zero_stride_steps_skipped": 0,
+      "candidate_depth_distribution": {
+        "4": 29
+      },
+      "scored_candidates": 0,
+      "correct_future_candidates": 0,
+      "censored_tail_candidates": 116,
+      "full_window_prediction_hit_fraction": null
+    },
+    "single_stride": {
+      "observed_learning_events": 29,
+      "triggers": 29,
+      "prediction_requests": 29,
+      "suppressed": 0,
+      "candidate_instances": 60,
+      "unique_source_pages": 56,
+      "invalid_predictions": 12,
+      "duplicate_predictions": 0,
+      "zero_stride_steps_skipped": 0,
+      "candidate_depth_distribution": {
+        "0": 14,
+        "4": 15
+      },
+      "scored_candidates": 0,
+      "correct_future_candidates": 0,
+      "censored_tail_candidates": 60,
+      "full_window_prediction_hit_fraction": null
+    }
+  },
+  "phase": 4,
+  "prefetch_operations": 0,
+  "trace": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p03/validated-metadata/bfs-on/trace.jsonl"
+}

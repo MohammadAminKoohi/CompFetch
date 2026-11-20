@@ -1,0 +1,39 @@
+{
+  "utc": "2026-10-29T12:13:06.813666+00:00",
+  "branch": "LIBRA",
+  "commit": "b3687632a033ed1e823cc1adde022b6e6600c930",
+  "tracked_diff_empty": true,
+  "staged_diff_empty": true,
+  "prior_hashes_preserved_excluding_intentionally_updated_STATUS": {
+    "LIBRA_CODEX_ROADMAP.md": true,
+    "docs/libra/01-feasibility-matrix.md": true,
+    "akita/go.mod": true,
+    "akita/go.sum": true,
+    "mgpusim/go.mod": true,
+    "mgpusim/go.sum": true,
+    "results/libra/p01/provenance.json": true,
+    "results/libra/p01/commands.json": true,
+    "results/libra/p01/checks.json": true
+  },
+  "stash_unchanged": true,
+  "created_or_updated_code_docs": [
+    "mgpusim/driver/memoryinspection.go",
+    "mgpusim/driver/internal/libra_capacity_test.go",
+    "mgpusim/research/libra/memory_test.go",
+    "mgpusim/samples/libra-microbench/main.go",
+    "scripts/libra-phase2.py",
+    "scripts/libra-phase2-report.py",
+    "docs/libra/02-memory-validation.md",
+    "docs/libra/STATUS.md"
+  ],
+  "git_status": "?? LIBRA.pdf\n?? LIBRA_CODEX_ROADMAP.md\n?? docs/libra/00-repo-audit.md\n?? docs/libra/01-feasibility-matrix.md\n?? docs/libra/02-memory-validation.md\n?? docs/libra/STATUS.md\n?? llll.zip\n?? mgpusim/driver/internal/libra_capacity_test.go\n?? mgpusim/driver/memoryinspection.go\n?? mgpusim/research/libra/memory_test.go\n?? mgpusim/samples/libra-microbench/main.go\n?? results/grit-demo/index.html\n?? results/grit-demo/normalized_performance.svg\n?? results/grit-demo/page_faults.svg\n?? results/grit-demo/results.csv\n?? results/libra/audit/baseline-tests.json\n?? results/libra/audit/commands.json\n?? results/libra/audit/grit-trace-inventory.json\n?? results/libra/audit/inventory.json\n?? results/libra/p01/checks.json\n?? results/libra/p01/commands.json\n?? results/libra/p01/provenance.json\n?? results/libra/p02/analysis.json\n?? results/libra/p02/development/a01/build-failure.txt\n?? results/libra/p02/development/a03/TestP2A.json\n?? results/libra/p02/development/b01/TestP2B.json\n?? results/libra/p02/development/b02/TestP2B.json\n?? results/libra/p02/development/b03/TestP2B.json\n?? results/libra/p02/development/b04/TestP2B.json\n?? results/libra/p02/development/b05/TestP2B.json\n?? results/libra/p02/development/c01/TestP2C.json\n?? results/libra/p02/development/c02/TestP2C.json\n?? results/libra/p02/development/d01/TestP2D.json\n?? results/libra/p02/development/e-mmu01/TestP2E_MMUQueue.json\n?? results/libra/p02/development/e-mmu02/TestP2E_MMUQueue.json\n?? results/libra/p02/development/e01/TestP2E_destination_pending.json\n?? results/libra/p02/development/e01/TestP2E_source_pending.json\n?? results/libra/p02/development/f01/TestP2F_concurrent.json\n?? results/libra/p02/development/f01/TestP2F_serialized.json\n?? results/libra/p02/development/g01/TestP2G.json\n?? results/libra/p02/development/h01/TestP2H.json\n?? results/libra/p02/development/i01/TestP2I.json\n?? results/libra/p02/memory/commands.json\n?? results/libra/p02/memory/p2a/TestP2A.json\n?? results/libra/p02/memory/p2b/TestP2B.json\n?? results/libra/p02/memory/p2c/TestP2C.json\n?? results/libra/p02/memory/p2d/TestP2D.json\n?? results/libra/p02/memory/p2e-mmu-contract/TestP2E_MMUQueue.json\n?? results/libra/p02/memory/p2e/TestP2E_destination_pending.json\n?? results/libra/p02/memory/p2e/TestP2E_source_pending.json\n?? results/libra/p02/memory/p2f/TestP2F_concurrent.json\n?? results/libra/p02/memory/p2f/TestP2F_serialized.json\n?? results/libra/p02/memory/p2g/TestP2G.json\n?? results/libra/p02/memory/p2h/TestP2H.json\n?? results/libra/p02/memory/p2i/TestP2I.json\n?? results/libra/p02/memory/provenance.json\n?? results/libra/p02/pending-final/TestP2E_destination_pending.json\n?? results/libra/p02/pending-final/TestP2E_source_pending.json\n?? results/libra/p02/pending-final/TestP2E_source_replay.json\n?? results/libra/p02/provenance-start.json\n?? results/libra/p02/regression-final/commands.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2A.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2B.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2C.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2D.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2E_MMUQueue.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2E_destination_pending.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2E_source_pending.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2E_source_replay.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2F_concurrent.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2F_serialized.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2G.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2H.json\n?? results/libra/p02/regression-final/mgpusim-all/TestP2I.json\n?? results/libra/p02/regression-final/provenance.json\n?? results/libra/p02/regression/commands.json\n?? results/libra/p02/regression/mgpusim-all/TestP2A.json\n?? results/libra/p02/regression/mgpusim-all/TestP2B.json\n?? results/libra/p02/regression/mgpusim-all/TestP2C.json\n?? results/libra/p02/regression/mgpusim-all/TestP2D.json\n?? results/libra/p02/regression/mgpusim-all/TestP2E_MMUQueue.json\n?? results/libra/p02/regression/mgpusim-all/TestP2E_destination_pending.json\n?? results/libra/p02/regression/mgpusim-all/TestP2E_source_pending.json\n?? results/libra/p02/regression/mgpusim-all/TestP2F_concurrent.json\n?? results/libra/p02/regression/mgpusim-all/TestP2F_serialized.json\n?? results/libra/p02/regression/mgpusim-all/TestP2G.json\n?? results/libra/p02/regression/mgpusim-all/TestP2H.json\n?? results/libra/p02/regression/mgpusim-all/TestP2I.json\n?? results/libra/p02/regression/provenance.json\n?? results/libra/p02/source-replay/TestP2E_MMUQueue.json\n?? results/libra/p02/source-replay/TestP2E_source_replay.json\n?? results/libra/p02/supplemental-commands.json\n?? results/libra/p02/timing/commands.json\n?? results/libra/p02/timing/fir-observed-1/events.jsonl.gz\n?? results/libra/p02/timing/fir-observed-1/fir.json\n?? results/libra/p02/timing/fir-observed-2/events.jsonl.gz\n?? results/libra/p02/timing/fir-observed-2/fir.json\n?? results/libra/p02/timing/fir-observed-3/events.jsonl.gz\n?? results/libra/p02/timing/fir-observed-3/fir.json\n?? results/libra/p02/timing/fir-observed-4/events.jsonl.gz\n?? results/libra/p02/timing/fir-observed-4/fir.json\n?? results/libra/p02/timing/fir-observed-5/events.jsonl.gz\n?? results/libra/p02/timing/fir-observed-5/fir.json\n?? results/libra/p02/timing/p2a-1/TestP2A.json\n?? results/libra/p02/timing/p2a-2/TestP2A.json\n?? results/libra/p02/timing/p2a-3/TestP2A.json\n?? results/libra/p02/timing/p2a-4/TestP2A.json\n?? results/libra/p02/timing/p2a-5/TestP2A.json\n?? results/libra/p02/timing/p2b-1/TestP2B.json\n?? results/libra/p02/timing/p2b-2/TestP2B.json\n?? results/libra/p02/timing/p2b-3/TestP2B.json\n?? results/libra/p02/timing/p2b-4/TestP2B.json\n?? results/libra/p02/timing/p2b-5/TestP2B.json\n?? results/libra/p02/timing/p2c-1/TestP2C.json\n?? results/libra/p02/timing/p2c-2/TestP2C.json\n?? results/libra/p02/timing/p2c-3/TestP2C.json\n?? results/libra/p02/timing/p2c-4/TestP2C.json\n?? results/libra/p02/timing/p2c-5/TestP2C.json\n?? results/libra/p02/timing/provenance.json\n?? scripts/libra-phase2-report.py\n?? scripts/libra-phase2.py\n",
+  "checks": [
+    "all evidence JSON parses",
+    "Python scripts parse",
+    "new Go files gofmt clean",
+    "regression return codes checked",
+    "branch/HEAD and tracked files preserved",
+    "report and STATUS local links resolve"
+  ],
+  "overall": "P2 FAIL; stop before Phase 3"
+}

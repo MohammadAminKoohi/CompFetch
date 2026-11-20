@@ -1,0 +1,62 @@
+{
+  "binary_sha256": "522245d568a1dfe1ea3ad06e01cd04ff26368135415999e2d75e528de342b57b",
+  "checkpoint": "e65df79d7837a6966d070ae4dedacc53e29ef39f",
+  "classification": "PASS \u2014 safe opt-in page-selective migration and real GPU progress during isolation/copy",
+  "correctness_pilots": 5,
+  "default_protocol": "global",
+  "exact_replays": 3,
+  "excluded": "pre-certificate-final-cohort and incomplete/failing development records; no previous-executable timings pooled",
+  "expected_BLOCKED": [
+    "general post-control recovery",
+    "full-aperture routing"
+  ],
+  "focused_regression_commands": 16,
+  "full_suites": [
+    {
+      "argv": [
+        "go",
+        "test",
+        "-mod=readonly",
+        "-p=1",
+        "-count=1",
+        "-timeout=20m",
+        "./..."
+      ],
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+      "exit_code": 0,
+      "name": "akita-all",
+      "wall_seconds": 17.69670120498631
+    },
+    {
+      "argv": [
+        "go",
+        "test",
+        "-mod=readonly",
+        "-p=1",
+        "-count=1",
+        "-timeout=20m",
+        "./..."
+      ],
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "exit_code": 0,
+      "name": "mgpusim-all",
+      "wall_seconds": 389.83112075796816
+    }
+  ],
+  "hardware_changes": false,
+  "matched_measurements": 25,
+  "original_algorithm_changes": false,
+  "page_selective": "explicit opt-in",
+  "remaining": [],
+  "scope": "Phase10K only",
+  "selective_pilot_overlap": {
+    "copies": 7,
+    "copies_with_unrelated_CU_completions": 6,
+    "unrelated_CU_completions": 44691,
+    "unrelated_completions_after_close_before_isolation": 119272,
+    "unrelated_completions_during_pre_copy": 181432
+  },
+  "stop": "Stop after Phase10K; no 8-GPU or next phase started",
+  "stopped": true,
+  "unrelated": "pre-existing RAW_EVIDENCE.md deletion and unrelated user files preserved"
+}

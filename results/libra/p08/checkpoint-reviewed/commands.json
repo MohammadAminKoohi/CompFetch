@@ -1,0 +1,552 @@
+[
+  {
+    "label": "native-capacity",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8CapacityInspection$",
+      "./driver/internal"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 0.45337663099053316
+  },
+  {
+    "label": "native-service",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8BMappingServiceCapacity$",
+      "./mem/vm/mmu"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 0.7042490449966863
+  },
+  {
+    "label": "active-race",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-race",
+      "-v",
+      "-run",
+      "^TestP8",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/active-race"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 64.21405876401695
+  },
+  {
+    "label": "active-repeat-1",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/active-repeat-1"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 8.435803850006778
+  },
+  {
+    "label": "active-repeat-2",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/active-repeat-2"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 8.159090886008926
+  },
+  {
+    "label": "active-repeat-3",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/active-repeat-3"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 8.008253043983132
+  },
+  {
+    "label": "active-repeat-4",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/active-repeat-4"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 8.028651914006332
+  },
+  {
+    "label": "active-repeat-5",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/active-repeat-5"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 7.9936370459909085
+  },
+  {
+    "label": "mmu-race",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-race",
+      "./mem/vm/..."
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.7629932360141538
+  },
+  {
+    "label": "driver-race",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-race",
+      "./driver",
+      "./driver/internal",
+      "./benchmarks/mccl"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 109.42218120498
+  },
+  {
+    "label": "akita-all",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./..."
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 6.9431793589901645
+  },
+  {
+    "label": "mgpusim-all",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./..."
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 67.05740820799838
+  },
+  {
+    "label": "fir-2-1",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.3435173699981533
+  },
+  {
+    "label": "fir-2-2",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.3511254070035648
+  },
+  {
+    "label": "fir-2-3",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.4863053180160932
+  },
+  {
+    "label": "fir-2-4",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.532795603008708
+  },
+  {
+    "label": "fir-2-5",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "2",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.5525104989937972
+  },
+  {
+    "label": "fir-4-1",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 2.0547378010232933
+  },
+  {
+    "label": "fir-4-2",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.971256536024157
+  },
+  {
+    "label": "fir-4-3",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 2.0326846419775393
+  },
+  {
+    "label": "fir-4-4",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 1.9381967810040805
+  },
+  {
+    "label": "fir-4-5",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "run",
+      "-mod=readonly",
+      "../docs/research-guide/examples/research-baseline-v3/main.go",
+      "-num-gpus",
+      "4",
+      "-length",
+      "1024",
+      "-page-bits",
+      "12"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "expected_exit": 0,
+    "wall_seconds": 2.0365184730035253
+  },
+  {
+    "label": "TestP8FRequireRetiredPhysicalReferences",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-tags=libra_active_lifecycle_experimental",
+      "-v",
+      "-run",
+      "^TestP8FRequireRetiredPhysicalReferences$",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/TestP8FRequireRetiredPhysicalReferences"
+    },
+    "exit_code": 1,
+    "expected_exit": 1,
+    "wall_seconds": 1.476930030999938
+  },
+  {
+    "label": "TestP8FRequireRepeatedMigration",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-tags=libra_active_lifecycle_experimental",
+      "-v",
+      "-run",
+      "^TestP8FRequireRepeatedMigration$",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/TestP8FRequireRepeatedMigration"
+    },
+    "exit_code": 1,
+    "expected_exit": 1,
+    "wall_seconds": 1.429983672016533
+  },
+  {
+    "label": "TestP8FRequirePostControlRecovery",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-tags=libra_active_lifecycle_experimental",
+      "-v",
+      "-run",
+      "^TestP8FRequirePostControlRecovery$",
+      "./research/libra"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local",
+      "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08/checkpoint-recheck-quiescence/TestP8FRequirePostControlRecovery"
+    },
+    "exit_code": 1,
+    "expected_exit": 1,
+    "wall_seconds": 1.4197981439938303
+  }
+]

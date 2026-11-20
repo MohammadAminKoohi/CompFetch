@@ -1,0 +1,55 @@
+=== RUN   TestP10NNativeGPUPageCounter
+    gpupage_native_test.go:109: actual threshold event=18 root=3749 GPU=1 observer CU=1 source subscriber CU0; before completion=true; one GPU report for4 actual local lookups;3 remote accesses excluded
+--- PASS: TestP10NNativeGPUPageCounter (0.55s)
+=== RUN   TestP10NNativeCounterMigrationGenerations
+=== RUN   TestP10NNativeCounterMigrationGenerations/global/dirty=false
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10NNativeCounterMigrationGenerations/global/dirty=true
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10NNativeCounterMigrationGenerations/early/dirty=false
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 23641..24780 ns, independent CU completions strictly inside=81; source retired/released after complete copy
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 56957..58678 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch4: actual copy 74530..76280 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10NNativeCounterMigrationGenerations/early/dirty=true
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 25414..26562 ns, independent CU completions strictly inside=81; source retired/released after complete copy
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 63298..65010 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch4: actual copy 85418..87170 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10NNativeCounterMigrationGenerations/selective/dirty=false
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 22528..23656 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch1 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 54388..56092 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch3 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch4: actual copy 70489..72198 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch4 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10NNativeCounterMigrationGenerations/selective/dirty=true
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 24302..25436 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch1 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 60724..62436 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch3 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch4: actual copy 81390..83102 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch4 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+--- PASS: TestP10NNativeCounterMigrationGenerations (8.68s)
+    --- PASS: TestP10NNativeCounterMigrationGenerations/global/dirty=false (1.03s)
+    --- PASS: TestP10NNativeCounterMigrationGenerations/global/dirty=true (1.06s)
+    --- PASS: TestP10NNativeCounterMigrationGenerations/early/dirty=false (1.20s)
+    --- PASS: TestP10NNativeCounterMigrationGenerations/early/dirty=true (1.24s)
+    --- PASS: TestP10NNativeCounterMigrationGenerations/selective/dirty=false (2.03s)
+    --- PASS: TestP10NNativeCounterMigrationGenerations/selective/dirty=true (2.11s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	9.293s

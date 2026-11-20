@@ -1,0 +1,37 @@
+[
+  {
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=5",
+      "-v",
+      "-run",
+      "^TestP8BNativeIdentityAndDuplicateGuards$|^TestP10D",
+      "./research/libra",
+      "./research/libra/active"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "log": "results/libra/p10d/wire-identity-final-five.log",
+    "record": "exact executed tool command; successful exit and log reviewed"
+  },
+  {
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-race",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8BNativeIdentityAndDuplicateGuards$|^TestP10D",
+      "./research/libra",
+      "./research/libra/active"
+    ],
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "log": "results/libra/p10d/wire-identity-race.log",
+    "record": "exact executed tool command; successful exit and log reviewed"
+  }
+]

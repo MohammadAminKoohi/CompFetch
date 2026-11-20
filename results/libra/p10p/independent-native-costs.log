@@ -1,0 +1,34 @@
+=== RUN   TestP10PIndependentNativeServiceCosts
+=== RUN   TestP10PIndependentNativeServiceCosts/false
+    native_cost_p10p_test.go:76: memory_profile_uncacheable=false samples=136 loaded_remote=96: exact byte/ACK checks pass
+=== RUN   TestP10PIndependentNativeServiceCosts/true
+    native_cost_p10p_test.go:76: memory_profile_uncacheable=true samples=136 loaded_remote=96: exact byte/ACK checks pass
+--- PASS: TestP10PIndependentNativeServiceCosts (1.09s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/false (0.58s)
+    --- PASS: TestP10PIndependentNativeServiceCosts/true (0.51s)
+=== RUN   TestP10KNativePageSelectiveMovement
+=== RUN   TestP10KNativePageSelectiveMovement/clean
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 23320..24438 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch1 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch2: actual copy 38680..40391 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch2 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 54621..56334 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch3 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+=== RUN   TestP10KNativePageSelectiveMovement/dirty
+    native_lifecycle_test.go:410: controlled native epoch1: actual copy 25096..26222 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch1 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step0 owner1→2 mapping2 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch2: actual copy 45016..46726 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch2 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step1 owner2→3 mapping3 bytes4096 source retained=false pinned=false
+    native_lifecycle_test.go:410: controlled native epoch3: actual copy 65512..67225 ns, independent CU completions strictly inside=113; source retired/released after complete copy
+    native_lifecycle_test.go:436: epoch3 unrelated CU completions during page isolation=32
+    native_lifecycle_test.go:549: step2 owner3→1 mapping4 bytes4096 source retained=false pinned=false
+--- PASS: TestP10KNativePageSelectiveMovement (4.08s)
+    --- PASS: TestP10KNativePageSelectiveMovement/clean (2.03s)
+    --- PASS: TestP10KNativePageSelectiveMovement/dirty (2.05s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra	5.233s

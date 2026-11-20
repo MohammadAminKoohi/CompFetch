@@ -1,0 +1,88 @@
+{
+  "candidate_budget": 4,
+  "config": {
+    "Ways": 4,
+    "Strides": 4,
+    "WayDistance": 512,
+    "DepthThresholdPercent": 25,
+    "MinStride": -32,
+    "MaxStride": 31,
+    "StrideCounterMax": 63,
+    "AccessMax": 255,
+    "CounterPolicy": "saturate",
+    "WayTie": "lowest_slot",
+    "StrideTie": "lowest_slot",
+    "MinVPN": 0,
+    "MaxVPN": 68719476735,
+    "MaxGPUs": 32,
+    "CUsPerGPU": 64,
+    "MaxContexts": 4096,
+    "MaxObservedMisses": 1000000,
+    "TriggerCapacity": 1024,
+    "TriggerClearInterval": 0
+  },
+  "evidence_class": "unit_synthetic_prediction_diagnostic",
+  "future_window": 8,
+  "models": {
+    "libra_mmp": {
+      "observed_learning_events": 256,
+      "triggers": 256,
+      "prediction_requests": 246,
+      "suppressed": 10,
+      "candidate_instances": 454,
+      "unique_source_pages": 428,
+      "invalid_predictions": 0,
+      "duplicate_predictions": 0,
+      "zero_stride_steps_skipped": 0,
+      "candidate_depth_distribution": {
+        "0": 127,
+        "3": 22,
+        "4": 97
+      },
+      "scored_candidates": 434,
+      "correct_future_candidates": 0,
+      "censored_tail_candidates": 20,
+      "full_window_prediction_hit_fraction": 0
+    },
+    "next_page": {
+      "observed_learning_events": 256,
+      "triggers": 256,
+      "prediction_requests": 246,
+      "suppressed": 10,
+      "candidate_instances": 984,
+      "unique_source_pages": 892,
+      "invalid_predictions": 0,
+      "duplicate_predictions": 0,
+      "zero_stride_steps_skipped": 0,
+      "candidate_depth_distribution": {
+        "4": 246
+      },
+      "scored_candidates": 952,
+      "correct_future_candidates": 2,
+      "censored_tail_candidates": 32,
+      "full_window_prediction_hit_fraction": 0.0021008403361344537
+    },
+    "single_stride": {
+      "observed_learning_events": 256,
+      "triggers": 256,
+      "prediction_requests": 246,
+      "suppressed": 10,
+      "candidate_instances": 16,
+      "unique_source_pages": 16,
+      "invalid_predictions": 0,
+      "duplicate_predictions": 0,
+      "zero_stride_steps_skipped": 0,
+      "candidate_depth_distribution": {
+        "0": 242,
+        "4": 4
+      },
+      "scored_candidates": 16,
+      "correct_future_candidates": 0,
+      "censored_tail_candidates": 0,
+      "full_window_prediction_hit_fraction": 0
+    }
+  },
+  "phase": 4,
+  "prefetch_operations": 0,
+  "trigger_source": "synthetic"
+}

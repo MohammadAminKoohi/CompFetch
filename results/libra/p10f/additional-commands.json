@@ -1,0 +1,37 @@
+[
+  {
+    "name": "final-two-read-write-boundary-fixtures",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-race",
+      "-count=20",
+      "-v",
+      "-run",
+      "^TestP10F",
+      "./mem/vm/addresstranslator",
+      "./mem/cache/writeback"
+    ],
+    "exit_code": 0,
+    "log": "new-boundaries-final-race-v2.log"
+  },
+  {
+    "name": "initial-transport-test-compilation",
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP10F",
+      "./mem/vm/addresstranslator"
+    ],
+    "exit_code": 1,
+    "log": "transport-first.log",
+    "classification": "test development compilation error; not a safety requirement or production regression"
+  }
+]

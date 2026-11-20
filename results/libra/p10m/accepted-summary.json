@@ -1,0 +1,894 @@
+{
+  "binary_sha256": "b050aadafda24e1e4961655e9857de03ca89c953981d4c327f566d69c102117a",
+  "definition": "five independent complete processes per case, original fixed costs and hardware; all ratios use the same hardware visibility baseline",
+  "groups": {
+    "r9-selective": {
+      "CU_completions_strictly_inside_copy": 348598,
+      "PPC": {
+        "Batches": 639,
+        "Cancelled": 0,
+        "Confirmed": 1353,
+        "Defers": 1819,
+        "DuplicateBatches": 0,
+        "DuplicateOutcomes": 0,
+        "DuplicatePages": 0,
+        "Evaluations": 4202,
+        "Failed": 48,
+        "InputPages": 2674,
+        "MappingProposals": 1312,
+        "MigrationProposals": 89,
+        "NoOps": 982,
+        "Pending": 0,
+        "Proposals": 1401,
+        "RejectedBatches": 0,
+        "Rejects": 0,
+        "Resumed": 1528,
+        "StaleOutcomes": 0,
+        "SuppressedBatches": 20,
+        "TimedOut": 0,
+        "Waiting": 0
+      },
+      "RDMA": [
+        8964,
+        8964,
+        8844,
+        8904,
+        8964
+      ],
+      "copies": [
+        8,
+        8,
+        10,
+        7,
+        8
+      ],
+      "copy_bytes": 167936,
+      "copy_intervals_ns": [
+        10884.0,
+        10884.0,
+        14309.0,
+        9024.0,
+        10884.0
+      ],
+      "median_ns": 102997,
+      "native_intervals_ns": [
+        35841.0,
+        35841.0,
+        44291.0,
+        31393.0,
+        35841.0
+      ],
+      "new_initiating_PTE": 14,
+      "pooled": {
+        "access_coverage": {
+          "denominator": 808360,
+          "numerator": 1264,
+          "ratio": 0.001563659755554456
+        },
+        "data_accuracy": {
+          "denominator": 14,
+          "numerator": 1,
+          "ratio": 0.07142857142857142
+        },
+        "instance_accuracy": {
+          "denominator": 2055,
+          "numerator": 230,
+          "ratio": 0.11192214111922141
+        },
+        "page_coverage": {
+          "denominator": 640,
+          "numerator": 1,
+          "ratio": 0.0015625
+        },
+        "pte_accuracy": {
+          "denominator": 720,
+          "numerator": 17,
+          "ratio": 0.02361111111111111
+        },
+        "unique_accuracy": {
+          "denominator": 1751,
+          "numerator": 190,
+          "ratio": 0.10850942318675043
+        }
+      },
+      "raw_mean_RDMA_round_trip_ns": [],
+      "raw_ns": [
+        102997,
+        102997,
+        111053,
+        98609,
+        102997
+      ],
+      "repeated_moves": 0,
+      "service": {
+        "DRAM": [
+          {
+            "completed": 46704,
+            "max_endpoint_depth": 52,
+            "max_ns": 498,
+            "read_bytes": 1112064,
+            "weighted_mean_ns": 100.6677372387804,
+            "write_bytes": 1876656
+          },
+          {
+            "completed": 46704,
+            "max_endpoint_depth": 52,
+            "max_ns": 498,
+            "read_bytes": 1112064,
+            "weighted_mean_ns": 100.6677372387804,
+            "write_bytes": 1876656
+          },
+          {
+            "completed": 46960,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1120256,
+            "weighted_mean_ns": 99.58373083475298,
+            "write_bytes": 1884848
+          },
+          {
+            "completed": 46512,
+            "max_endpoint_depth": 52,
+            "max_ns": 497.9999999999927,
+            "read_bytes": 1103872,
+            "weighted_mean_ns": 101.07903336773303,
+            "write_bytes": 1872560
+          },
+          {
+            "completed": 46704,
+            "max_endpoint_depth": 52,
+            "max_ns": 498,
+            "read_bytes": 1112064,
+            "weighted_mean_ns": 100.6677372387804,
+            "write_bytes": 1876656
+          }
+        ],
+        "RDMA": [
+          {
+            "completed": 8964,
+            "max_endpoint_depth": 1024,
+            "max_ns": 4166,
+            "read_bytes": 573696,
+            "weighted_mean_ns": 1988.2597054886212,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8964,
+            "max_endpoint_depth": 1024,
+            "max_ns": 4166,
+            "read_bytes": 573696,
+            "weighted_mean_ns": 1988.2597054886212,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8844,
+            "max_endpoint_depth": 1024,
+            "max_ns": 3253,
+            "read_bytes": 566016,
+            "weighted_mean_ns": 1875.5776797829037,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8904,
+            "max_endpoint_depth": 1024,
+            "max_ns": 3249,
+            "read_bytes": 569856,
+            "weighted_mean_ns": 1661.890274034142,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8964,
+            "max_endpoint_depth": 1024,
+            "max_ns": 4166,
+            "read_bytes": 573696,
+            "weighted_mean_ns": 1988.2597054886212,
+            "write_bytes": 0
+          }
+        ]
+      },
+      "source_releases": 41,
+      "speedup_vs_same_profile_visibility": 0.8314125654145267,
+      "stages": {
+        "admission_to_reserve": {
+          "count": 41,
+          "max": 150.0,
+          "median": 150.0,
+          "min": 150.0
+        },
+        "closure": {
+          "count": 41,
+          "max": 3414.0,
+          "median": 693.0,
+          "min": 691.0
+        },
+        "commit_to_release": {
+          "count": 41,
+          "max": 0.0,
+          "median": 0.0,
+          "min": 0.0
+        },
+        "copy": {
+          "count": 41,
+          "max": 1835.0,
+          "median": 1182.0,
+          "min": 1114.0
+        },
+        "copy_to_complete": {
+          "count": 41,
+          "max": 151.0,
+          "median": 151.0,
+          "min": 150.0
+        },
+        "dirty_cache_flush": {
+          "count": 41,
+          "max": 2849.0,
+          "median": 719.0,
+          "min": 715.0
+        },
+        "drain": {
+          "count": 41,
+          "max": 2792.0,
+          "median": 597.0,
+          "min": 595.0
+        },
+        "early_complete_completion_lead": {
+          "count": 1,
+          "max": 1965.0,
+          "median": 1965.0,
+          "min": 1965.0
+        },
+        "early_complete_prediction_lead": {
+          "count": 1,
+          "max": 12594.0,
+          "median": 12594.0,
+          "min": 12594.0
+        },
+        "epoch": {
+          "count": 41,
+          "max": 7538.0,
+          "median": 4022.0,
+          "min": 3432.0
+        },
+        "flush": {
+          "count": 41,
+          "max": 2849.0,
+          "median": 719.0,
+          "min": 715.0
+        },
+        "initiating_demand_completion_lead": {
+          "count": 26,
+          "max": -10467.0,
+          "median": -29772.0,
+          "min": -38493.0
+        },
+        "initiating_demand_prediction_lead": {
+          "count": 26,
+          "max": 12591.0,
+          "median": -443.0,
+          "min": -709.0
+        },
+        "reserve_to_copy": {
+          "count": 41,
+          "max": 5538.0,
+          "median": 2013.0,
+          "min": 2007.0
+        }
+      }
+    },
+    "r9-visibility": {
+      "CU_completions_strictly_inside_copy": 0,
+      "PPC": {},
+      "RDMA": [
+        8696,
+        8696,
+        8696,
+        8696,
+        8696
+      ],
+      "copies": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "copy_bytes": 0,
+      "copy_intervals_ns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ns": 85633,
+      "native_intervals_ns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "new_initiating_PTE": 0,
+      "pooled": {
+        "access_coverage": {
+          "denominator": 808360,
+          "numerator": 0,
+          "ratio": 0.0
+        },
+        "data_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        },
+        "instance_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        },
+        "page_coverage": {
+          "denominator": 640,
+          "numerator": 0,
+          "ratio": 0.0
+        },
+        "pte_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        },
+        "unique_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        }
+      },
+      "raw_mean_RDMA_round_trip_ns": [],
+      "raw_ns": [
+        85719,
+        85629,
+        85719,
+        85633,
+        85633
+      ],
+      "repeated_moves": 0,
+      "service": {
+        "DRAM": [
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.04234369480749,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.20328505828329,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.04234369480749,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.20328505828329,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.20328505828329,
+            "write_bytes": 1843888
+          }
+        ],
+        "RDMA": [
+          {
+            "completed": 8696,
+            "max_endpoint_depth": 1024,
+            "max_ns": 6047,
+            "read_bytes": 556544,
+            "weighted_mean_ns": 2730.2686292548296,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8696,
+            "max_endpoint_depth": 1024,
+            "max_ns": 5416,
+            "read_bytes": 556544,
+            "weighted_mean_ns": 2710.811982520699,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8696,
+            "max_endpoint_depth": 1024,
+            "max_ns": 6047,
+            "read_bytes": 556544,
+            "weighted_mean_ns": 2730.2686292548296,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8696,
+            "max_endpoint_depth": 1024,
+            "max_ns": 5698,
+            "read_bytes": 556544,
+            "weighted_mean_ns": 2722.9713661453543,
+            "write_bytes": 0
+          },
+          {
+            "completed": 8696,
+            "max_endpoint_depth": 1024,
+            "max_ns": 5698,
+            "read_bytes": 556544,
+            "weighted_mean_ns": 2722.9713661453543,
+            "write_bytes": 0
+          }
+        ]
+      },
+      "source_releases": 0,
+      "speedup_vs_same_profile_visibility": 1.0,
+      "stages": {}
+    },
+    "uncacheable-selective": {
+      "CU_completions_strictly_inside_copy": 96949,
+      "PPC": {
+        "Batches": 629,
+        "Cancelled": 0,
+        "Confirmed": 1358,
+        "Defers": 1828,
+        "DuplicateBatches": 0,
+        "DuplicateOutcomes": 0,
+        "DuplicatePages": 0,
+        "Evaluations": 4214,
+        "Failed": 48,
+        "InputPages": 2686,
+        "MappingProposals": 1312,
+        "MigrationProposals": 94,
+        "NoOps": 980,
+        "Pending": 0,
+        "Proposals": 1406,
+        "RejectedBatches": 0,
+        "Rejects": 0,
+        "Resumed": 1528,
+        "StaleOutcomes": 0,
+        "SuppressedBatches": 12,
+        "TimedOut": 0,
+        "Waiting": 0
+      },
+      "RDMA": [
+        160472,
+        161672,
+        160408,
+        161672,
+        160142
+      ],
+      "copies": [
+        8,
+        7,
+        6,
+        14,
+        11
+      ],
+      "copy_bytes": 188416,
+      "copy_intervals_ns": [
+        42115.0,
+        39050.0,
+        11411.0,
+        21918.0,
+        14946.0
+      ],
+      "median_ns": 283173,
+      "native_intervals_ns": [
+        220751.0,
+        170489.0,
+        193552.0,
+        245233.0,
+        216350.0
+      ],
+      "new_initiating_PTE": 22,
+      "pooled": {
+        "access_coverage": {
+          "denominator": 808360,
+          "numerator": 1264,
+          "ratio": 0.001563659755554456
+        },
+        "data_accuracy": {
+          "denominator": 19,
+          "numerator": 1,
+          "ratio": 0.05263157894736842
+        },
+        "instance_accuracy": {
+          "denominator": 2069,
+          "numerator": 230,
+          "ratio": 0.111164813919768
+        },
+        "page_coverage": {
+          "denominator": 640,
+          "numerator": 1,
+          "ratio": 0.0015625
+        },
+        "pte_accuracy": {
+          "denominator": 728,
+          "numerator": 21,
+          "ratio": 0.028846153846153848
+        },
+        "unique_accuracy": {
+          "denominator": 1772,
+          "numerator": 190,
+          "ratio": 0.1072234762979684
+        }
+      },
+      "raw_mean_RDMA_round_trip_ns": [],
+      "raw_ns": [
+        287911,
+        273399,
+        269261,
+        311763,
+        283173
+      ],
+      "repeated_moves": 0,
+      "service": {
+        "DRAM": [
+          {
+            "completed": 46528,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1100800,
+            "weighted_mean_ns": 101.39851272352138,
+            "write_bytes": 1876656
+          },
+          {
+            "completed": 46576,
+            "max_endpoint_depth": 52,
+            "max_ns": 498,
+            "read_bytes": 1107968,
+            "weighted_mean_ns": 100.9933871521814,
+            "write_bytes": 1872560
+          },
+          {
+            "completed": 46320,
+            "max_endpoint_depth": 52,
+            "max_ns": 498,
+            "read_bytes": 1095680,
+            "weighted_mean_ns": 101.56360103626943,
+            "write_bytes": 1868464
+          },
+          {
+            "completed": 47344,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1128448,
+            "weighted_mean_ns": 98.49438154782021,
+            "write_bytes": 1901232
+          },
+          {
+            "completed": 46896,
+            "max_endpoint_depth": 52,
+            "max_ns": 498.0000000000291,
+            "read_bytes": 1112064,
+            "weighted_mean_ns": 99.81789491641062,
+            "write_bytes": 1888944
+          }
+        ],
+        "RDMA": [
+          {
+            "completed": 160472,
+            "max_endpoint_depth": 1024,
+            "max_ns": 10081,
+            "read_bytes": 10270208,
+            "weighted_mean_ns": 3180.3014233012614,
+            "write_bytes": 0
+          },
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 10382.000000000015,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 3151.6338512543916,
+            "write_bytes": 0
+          },
+          {
+            "completed": 160408,
+            "max_endpoint_depth": 1024,
+            "max_ns": 9074,
+            "read_bytes": 10266112,
+            "weighted_mean_ns": 3228.3272156002195,
+            "write_bytes": 0
+          },
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 10418,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 3124.919726359543,
+            "write_bytes": 0
+          },
+          {
+            "completed": 160142,
+            "max_endpoint_depth": 1024,
+            "max_ns": 5230,
+            "read_bytes": 10249088,
+            "weighted_mean_ns": 2789.297417292153,
+            "write_bytes": 0
+          }
+        ]
+      },
+      "source_releases": 46,
+      "speedup_vs_same_profile_visibility": 0.8804970812895299,
+      "stages": {
+        "admission_to_reserve": {
+          "count": 46,
+          "max": 151.0,
+          "median": 150.0,
+          "min": 150.0
+        },
+        "closure": {
+          "count": 46,
+          "max": 58673.0,
+          "median": 693.0,
+          "min": 690.0
+        },
+        "commit_to_release": {
+          "count": 46,
+          "max": 0.0,
+          "median": 0.0,
+          "min": 0.0
+        },
+        "copy": {
+          "count": 46,
+          "max": 30151.0,
+          "median": 1711.0,
+          "min": 1122.0
+        },
+        "copy_to_complete": {
+          "count": 46,
+          "max": 151.0,
+          "median": 151.0,
+          "min": 150.0
+        },
+        "dirty_cache_flush": {
+          "count": 46,
+          "max": 85073.0,
+          "median": 719.5,
+          "min": 715.0
+        },
+        "drain": {
+          "count": 46,
+          "max": 60331.0,
+          "median": 596.5,
+          "min": 594.0
+        },
+        "early_complete_completion_lead": {
+          "count": 1,
+          "max": 1965.0,
+          "median": 1965.0,
+          "min": 1965.0
+        },
+        "early_complete_prediction_lead": {
+          "count": 1,
+          "max": 64722.0,
+          "median": 64722.0,
+          "min": 64722.0
+        },
+        "epoch": {
+          "count": 46,
+          "max": 97663.0,
+          "median": 4067.0,
+          "min": 3428.0
+        },
+        "flush": {
+          "count": 46,
+          "max": 85073.0,
+          "median": 719.5,
+          "min": 715.0
+        },
+        "initiating_demand_completion_lead": {
+          "count": 26,
+          "max": -61799.0,
+          "median": -168383.0,
+          "min": -236191.0
+        },
+        "initiating_demand_prediction_lead": {
+          "count": 26,
+          "max": -399.0,
+          "median": -442.0,
+          "min": -709.0
+        },
+        "late_complete_completion_lead": {
+          "count": 5,
+          "max": -55717.0,
+          "median": -69533.0,
+          "min": -83201.0
+        },
+        "late_complete_prediction_lead": {
+          "count": 5,
+          "max": 129238.0,
+          "median": 101882.0,
+          "min": 100006.0
+        },
+        "reserve_to_copy": {
+          "count": 46,
+          "max": 96140.0,
+          "median": 2015.0,
+          "min": 2005.0
+        }
+      }
+    },
+    "uncacheable-visibility": {
+      "CU_completions_strictly_inside_copy": 0,
+      "PPC": {},
+      "RDMA": [
+        161672,
+        161672,
+        161672,
+        161672,
+        161672
+      ],
+      "copies": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "copy_bytes": 0,
+      "copy_intervals_ns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "median_ns": 249333.00000000003,
+      "native_intervals_ns": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "new_initiating_PTE": 0,
+      "pooled": {
+        "access_coverage": {
+          "denominator": 808360,
+          "numerator": 0,
+          "ratio": 0.0
+        },
+        "data_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        },
+        "instance_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        },
+        "page_coverage": {
+          "denominator": 640,
+          "numerator": 0,
+          "ratio": 0.0
+        },
+        "pte_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        },
+        "unique_accuracy": {
+          "denominator": 0,
+          "numerator": 0,
+          "ratio": null
+        }
+      },
+      "raw_mean_RDMA_round_trip_ns": [],
+      "raw_ns": [
+        249297,
+        249315,
+        249343.00000000003,
+        249333.00000000003,
+        249487
+      ],
+      "repeated_moves": 0,
+      "service": {
+        "DRAM": [
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 103.94648534086895,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 103.94825150123633,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.20328505828329,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.20023843164957,
+            "write_bytes": 1843888
+          },
+          {
+            "completed": 45296,
+            "max_endpoint_depth": 52,
+            "max_ns": 488,
+            "read_bytes": 1054720,
+            "weighted_mean_ns": 104.04234369480749,
+            "write_bytes": 1843888
+          }
+        ],
+        "RDMA": [
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 9212,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 3999.131624523727,
+            "write_bytes": 0
+          },
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 9212,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 3997.0136387253206,
+            "write_bytes": 0
+          },
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 9212,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 4003.8743072393486,
+            "write_bytes": 0
+          },
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 9212,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 3970.6846454549955,
+            "write_bytes": 0
+          },
+          {
+            "completed": 161672,
+            "max_endpoint_depth": 1024,
+            "max_ns": 9212,
+            "read_bytes": 10347008,
+            "weighted_mean_ns": 4016.2365468355683,
+            "write_bytes": 0
+          }
+        ]
+      },
+      "source_releases": 0,
+      "speedup_vs_same_profile_visibility": 1.0,
+      "stages": {}
+    }
+  }
+}

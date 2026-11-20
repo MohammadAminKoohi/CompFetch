@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"fmt"
 	"log"
 	"reflect"
 	"runtime/debug"
@@ -19,11 +20,17 @@ import (
 
 // Driver is an Akita component that controls the simulated GPUs
 type Driver struct {
+	dmaOrdering           *dmaOrdering
+	MigrationEpochs       *vm.MigrationEpochs
+	epochState            *epochDriverState
+	MigrationError        error
+	RejectedMigrationACKs uint64
 	*sim.TickingComponent
 
-	memAllocator  internal.MemoryAllocator
-	distributor   distributor
-	globalStorage *mem.Storage
+	memAllocator       internal.MemoryAllocator
+	distributor        distributor
+	globalStorage      *mem.Storage
+	memoryFailureCheck func() error // setup-only, nil in baseline.
 
 	GPUs        []sim.Port
 	devices     []*internal.Device
@@ -123,6 +130,9 @@ func (d *Driver) runEngine() {
 	d.engineMutex.Lock()
 	defer d.engineMutex.Unlock()
 	err := d.Engine.Run()
+	if err == nil {
+		err = d.CheckMemoryFailures()
+	}
 	if err != nil {
 		panic(err)
 	}
@@ -132,10 +142,39 @@ func (d *Driver) runEngine() {
 	d.engineRunningMutex.Unlock()
 }
 
+// SetMemoryFailureCheck binds an opt-in GPU failure inspection at quiescent setup.
+// It schedules no work. The normal driver execution path and manual platform runs
+// use the same check; stock engine Handler error propagation is unchanged.
+func (d *Driver) SetMemoryFailureCheck(check func() error) { d.memoryFailureCheck = check }
+func (d *Driver) CheckMemoryFailures() error {
+	if x := d.dmaOrdering; x != nil {
+		if x.err != nil {
+			return x.err
+		}
+		if x.group != nil || x.waiting {
+			return fmt.Errorf("ordinary DMA reference proof incomplete")
+		}
+	}
+	if d.MigrationEpochs != nil {
+		if d.MigrationError != nil {
+			return d.MigrationError
+		}
+		if e := d.MigrationEpochs.CheckQuiescent(); e != nil {
+			return e
+		}
+	}
+	if d.memoryFailureCheck != nil {
+		return d.memoryFailureCheck()
+	}
+	return nil
+}
+
 // DeviceProperties defines the properties of a device
 type DeviceProperties struct {
-	CUCount  int
-	DRAMSize uint64
+	// AllocatableBytes is an optional frame quota, not physical DRAM geometry.
+	AllocatableBytes uint64
+	CUCount          int
+	DRAMSize         uint64
 }
 
 // RegisterGPU tells the driver about the existence of a GPU
@@ -146,9 +185,10 @@ func (d *Driver) RegisterGPU(
 	d.GPUs = append(d.GPUs, commandProcessorPort)
 
 	gpuDevice := &internal.Device{
-		ID:       len(d.GPUs),
-		Type:     internal.DeviceTypeGPU,
-		MemState: internal.NewDeviceMemoryState(d.Log2PageSize),
+		AllocatableBytes: properties.AllocatableBytes,
+		ID:               len(d.GPUs),
+		Type:             internal.DeviceTypeGPU,
+		MemState:         internal.NewDeviceMemoryState(d.Log2PageSize),
 		Properties: internal.DeviceProperties{
 			CUCount:  properties.CUCount,
 			DRAMSize: properties.DRAMSize,
@@ -227,15 +267,53 @@ func (d *Driver) processReturnReq(now sim.VTimeInSec) bool {
 }
 
 func (d *Driver) processNewCommand(now sim.VTimeInSec) bool {
+	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq {
+		// Selective migration already fences every ordinary physical producer
+		// for A. A prepared kernel introduces no allocation, DMA or cache reset;
+		// its accesses use those same AT/TLB fences as running kernels. Global
+		// and early-restart epochs retain their existing admission boundary.
+		if !d.MigrationEpochs.PageSelectiveEnabled() || d.epochState == nil {
+			return false
+		}
+		a := d.MigrationEpochs.Active()
+		if a == nil || a.Token != d.epochState.token || d.MigrationError != nil || a.Failure != "" || a.Stage == "failed" || a.Stage == "aborted" {
+			return false
+		}
+	}
 	madeProgress := false
 
 	d.contextMutex.Lock()
+	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq && d.runningMemoryCopyLocked() {
+		d.contextMutex.Unlock()
+		return false
+	}
 	for _, ctx := range d.contexts {
 		madeProgress = d.processNewCommandFromContext(now, ctx) || madeProgress
 	}
 	d.contextMutex.Unlock()
 
 	return madeProgress
+}
+
+// Caller holds contextMutex and no context queueMutex. An ordinary copy keeps
+// its queue running through all native data/flush ACKs, including backpressure.
+// This inspection reuses that authority; it creates no coherence certificate.
+func (d *Driver) runningMemoryCopyLocked() bool {
+	for _, ctx := range d.contexts {
+		ctx.queueMutex.Lock()
+		for _, q := range ctx.queues {
+			if !q.IsRunning {
+				continue
+			}
+			switch q.Peek().(type) {
+			case *MemCopyH2DCommand, *MemCopyD2HCommand:
+				ctx.queueMutex.Unlock()
+				return true
+			}
+		}
+		ctx.queueMutex.Unlock()
+	}
+	return false
 }
 
 func (d *Driver) processNewCommandFromContext(
@@ -256,12 +334,25 @@ func (d *Driver) processNewCommandFromCmdQueue(
 	now sim.VTimeInSec,
 	q *CommandQueue,
 ) bool {
+	if d.dmaControlBusy() {
+		return false
+	}
 	if q.NumCommand() == 0 {
 		return false
 	}
 
 	if q.IsRunning {
 		return false
+	}
+	if d.MigrationEpochs != nil && d.isCurrentlyHandlingMigrationReq {
+		// Queue order proves preparation has completed. In particular, never
+		// admit a new ordinary DMA/global flush during selective isolation.
+		if !d.MigrationEpochs.PageSelectiveEnabled() {
+			return false
+		}
+		if _, prepared := q.Peek().(*LaunchKernelCommand); !prepared {
+			return false
+		}
 	}
 
 	return d.processOneCommand(now, q)
@@ -275,12 +366,18 @@ func (d *Driver) processOneCommand(
 
 	switch cmd := cmd.(type) {
 	case *LaunchKernelCommand:
+		if d.dmaOrdering != nil && d.dmaOrdering.copies != 0 {
+			return false
+		}
 		d.logCmdStart(cmd, now)
 		return d.processLaunchKernelCommand(now, cmd, cmdQueue)
 	case *NoopCommand:
 		d.logCmdStart(cmd, now)
 		return d.processNoopCommand(now, cmd, cmdQueue)
 	case *LaunchUnifiedMultiGPUKernelCommand:
+		if d.dmaOrdering != nil && d.dmaOrdering.copies != 0 {
+			return false
+		}
 		d.logCmdStart(cmd, now)
 		return d.processUnifiedMultiGPULaunchKernelCommand(now, cmd, cmdQueue)
 	default:
@@ -363,8 +460,11 @@ func (d *Driver) processLaunchKernelCommand(
 
 	d.requestsToSend = append(d.requestsToSend, req)
 
-	queue.Context.l2Dirty = true
 	queue.Context.markAllBuffersDirty()
+	if d.dmaOrdering != nil {
+		d.dmaOrdering.kernels++
+		d.NoteCacheActivity()
+	}
 
 	d.logTaskToGPUInitiate(now, cmd, req)
 
@@ -416,8 +516,11 @@ func (d *Driver) processUnifiedMultiGPULaunchKernelCommand(
 
 		d.requestsToSend = append(d.requestsToSend, req)
 
-		queue.Context.l2Dirty = true
 		queue.Context.markAllBuffersDirty()
+		if d.dmaOrdering != nil {
+			d.dmaOrdering.kernels++
+			d.NoteCacheActivity()
+		}
 
 		d.logTaskToGPUInitiate(now, cmd, req)
 	}
@@ -464,6 +567,12 @@ func (d *Driver) processLaunchKernelReturn(
 	rsp *protocol.LaunchKernelRsp,
 ) bool {
 	req, cmd, cmdQueue := d.findCommandByReqID(rsp.RspTo)
+	if d.dmaOrdering != nil {
+		d.dmaOrdering.kernels--
+		if d.dmaOrdering.kernels < 0 {
+			panic("unmatched DMA producer completion")
+		}
+	}
 	cmd.RemoveReq(req)
 
 	d.logTaskToGPUClear(now, req)
@@ -537,6 +646,9 @@ func (d *Driver) findCommandByReqID(reqID string) (
 }
 
 func (d *Driver) parseFromMMU(now sim.VTimeInSec) bool {
+	if d.dmaControlBusy() {
+		return false
+	}
 	if d.isCurrentlyHandlingMigrationReq {
 		return false
 	}
@@ -548,6 +660,9 @@ func (d *Driver) parseFromMMU(now sim.VTimeInSec) bool {
 
 	switch req := req.(type) {
 	case *vm.PageMigrationReqToDriver:
+		if d.MigrationEpochs != nil {
+			return d.acceptEpochMigration(now, req)
+		}
 		d.currentPageMigrationReq = req
 		d.isCurrentlyHandlingMigrationReq = true
 		d.initiateRDMADrain(now)
@@ -574,6 +689,9 @@ func (d *Driver) processRDMADrainRsp(
 	now sim.VTimeInSec,
 	req *protocol.RDMADrainRspToDriver,
 ) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "drain", req)
+	}
 	d.numRDMADrainACK--
 
 	if d.numRDMADrainACK == 0 {
@@ -619,6 +737,12 @@ func (d *Driver) processShootdownCompleteRsp(
 	now sim.VTimeInSec,
 	req *protocol.ShootDownCompleteRsp,
 ) bool {
+	if d.MigrationEpochs != nil {
+		if req.ProducerClosure {
+			return d.processEpochACK(now, "closure", req)
+		}
+		return d.processEpochACK(now, "shootdown", req)
+	}
 	d.numShootDownACK--
 
 	if d.numShootDownACK == 0 {
@@ -724,6 +848,9 @@ func (d *Driver) sendMigrationReqToCP(now sim.VTimeInSec) bool {
 	if err == nil {
 		d.migrationReqToSendToCP = d.migrationReqToSendToCP[1:]
 		d.isCurrentlyMigratingOnePage = true
+		if d.MigrationEpochs != nil {
+			d.epochCopyIssued(now, req)
+		}
 		return true
 	}
 
@@ -734,6 +861,9 @@ func (d *Driver) processPageMigrationRspFromCP(
 	now sim.VTimeInSec,
 	rsp *protocol.PageMigrationRspToDriver,
 ) bool {
+	if d.MigrationEpochs != nil {
+		return d.processEpochACK(now, "copy", rsp)
+	}
 	d.numPagesMigratingACK--
 	d.isCurrentlyMigratingOnePage = false
 
@@ -793,6 +923,16 @@ func (d *Driver) handleGPURestartRsp(
 	now sim.VTimeInSec,
 	req *protocol.GPURestartRsp,
 ) bool {
+	if d.MigrationEpochs != nil {
+		stage := "gpu_restart"
+		if req.BeforeCopy {
+			stage = "early_gpu_restart"
+			if req.RestartPart == "receivers" {
+				stage = "early_receivers"
+			}
+		}
+		return d.processEpochACK(now, stage, req)
+	}
 	d.numRestartACK--
 	if d.numRestartACK == 0 {
 		d.prepareRDMARestartReqs(now)
@@ -812,6 +952,13 @@ func (d *Driver) prepareRDMARestartReqs(now sim.VTimeInSec) {
 func (d *Driver) processRDMARestartRspToDriver(
 	now sim.VTimeInSec,
 	rsp *protocol.RDMARestartRspToDriver) bool {
+	if d.MigrationEpochs != nil {
+		stage := "rdma_restart"
+		if rsp.BeforeCopy {
+			stage = "early_rdma_restart"
+		}
+		return d.processEpochACK(now, stage, rsp)
+	}
 	d.numRDMARestartACK--
 
 	if d.numRDMARestartACK == 0 {
@@ -831,6 +978,9 @@ func (d *Driver) sendToMMU(now sim.VTimeInSec) bool {
 	err := d.mmuPort.Send(req)
 	if err == nil {
 		d.toSendToMMU = nil
+		if d.MigrationEpochs != nil {
+			d.finishEpochSend()
+		}
 		return true
 	}
 

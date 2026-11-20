@@ -1,0 +1,75 @@
+{
+  "CUs_per_GPU": {
+    "4": 64,
+    "2": 64,
+    "1": 64,
+    "3": 64
+  },
+  "logical_by_GPU_path": [
+    {
+      "GPU": 1,
+      "path": "instruction",
+      "requests": 162816
+    },
+    {
+      "GPU": 1,
+      "path": "scalar",
+      "requests": 61440
+    },
+    {
+      "GPU": 1,
+      "path": "vector",
+      "requests": 254976
+    },
+    {
+      "GPU": 2,
+      "path": "instruction",
+      "requests": 162816
+    },
+    {
+      "GPU": 2,
+      "path": "scalar",
+      "requests": 61440
+    },
+    {
+      "GPU": 2,
+      "path": "vector",
+      "requests": 254976
+    },
+    {
+      "GPU": 3,
+      "path": "instruction",
+      "requests": 162816
+    },
+    {
+      "GPU": 3,
+      "path": "scalar",
+      "requests": 61440
+    },
+    {
+      "GPU": 3,
+      "path": "vector",
+      "requests": 254976
+    },
+    {
+      "GPU": 4,
+      "path": "instruction",
+      "requests": 162816
+    },
+    {
+      "GPU": 4,
+      "path": "scalar",
+      "requests": 61440
+    },
+    {
+      "GPU": 4,
+      "path": "vector",
+      "requests": 254976
+    }
+  ],
+  "native_completion_locality": {
+    "local": 618616,
+    "remote": 647048
+  },
+  "actual_accepted_run": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10o/pilots/1-uncacheable-visibility"
+}

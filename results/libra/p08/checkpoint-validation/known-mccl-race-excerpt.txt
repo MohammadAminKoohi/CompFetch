@@ -1,0 +1,111 @@
+Running Suite: MCCL Suite - /tmp/libra-p7c-checkpoint-source/mgpusim/benchmarks/mccl
+====================================================================================
+Random Seed: [1m1793486601[0m
+
+Will run [1m3[0m of [1m3[0m specs
+[38;5;10m•[0m==================
+WARNING: DATA RACE
+Read at 0x00c051cac040 by goroutine 58:
+  github.com/sarchlab/mgpusim/v3/driver.(*defaultMemoryCopyMiddleware).needFlushing()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/memorycopy.go:137 +0xf7
+  github.com/sarchlab/mgpusim/v3/driver.(*defaultMemoryCopyMiddleware).processMemCopyH2DCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/memorycopy.go:37 +0x4b
+  github.com/sarchlab/mgpusim/v3/driver.(*defaultMemoryCopyMiddleware).ProcessCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/memorycopy.go:24 +0xc4
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processCommandWithMiddleware()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:312 +0xc4
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processOneCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:302 +0x164
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processNewCommandFromCmdQueue()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:282 +0x6d
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processNewCommandFromContext()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:263 +0xa4
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processNewCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:249 +0xaa
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).Tick()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:191 +0x12b
+  github.com/sarchlab/akita/v3/sim.(*TickingComponent).Handle()
+      /tmp/libra-p7c-checkpoint-source/akita/sim/ticker.go:140 +0x6c
+  github.com/sarchlab/akita/v3/sim.(*SerialEngine).Run()
+      /tmp/libra-p7c-checkpoint-source/akita/sim/serialengine.go:96 +0x508
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).runEngine()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:126 +0x13d
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).runAsync.gowrap1()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:109 +0x33
+
+Previous write at 0x00c051cac040 by goroutine 48:
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).AllocateMemory()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/api.go:140 +0x1e4
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).allocateGPUMemory()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/kernel.go:43 +0x70
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).EnqueueLaunchKernel()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/kernel.go:26 +0x1d2
+  github.com/sarchlab/mgpusim/v3/benchmarks/mccl.allReduceReduce()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/benchmarks/mccl/allreduce.go:153 +0x136
+  github.com/sarchlab/mgpusim/v3/benchmarks/mccl.AllReduceRing()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/benchmarks/mccl/allreduce.go:39 +0x3b6
+  github.com/sarchlab/mgpusim/v3/benchmarks/mccl_test.init.func1.4()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/benchmarks/mccl/mccl_test.go:88 +0x8bc
+  github.com/onsi/ginkgo/v2/internal.extractBodyFunction.func3()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/node.go:463 +0x2e
+  github.com/onsi/ginkgo/v2/internal.(*Suite).runNode.func3()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/suite.go:889 +0x12b
+
+Goroutine 58 (running) created at:
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).runAsync()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:109 +0x356
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).Run.gowrap1()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:68 +0x33
+
+Goroutine 48 (running) created at:
+  github.com/onsi/ginkgo/v2/internal.(*Suite).runNode()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/suite.go:876 +0x1464
+  github.com/onsi/ginkgo/v2/internal.(*group).attemptSpec()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/group.go:199 +0x1164
+  github.com/onsi/ginkgo/v2/internal.(*group).run()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/group.go:349 +0x1207
+  github.com/onsi/ginkgo/v2/internal.(*Suite).runSpecs()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/suite.go:489 +0x1291
+  github.com/onsi/ginkgo/v2/internal.(*Suite).Run()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/internal/suite.go:130 +0x5f7
+  github.com/onsi/ginkgo/v2.RunSpecs()
+      /home/ali/go/pkg/mod/github.com/onsi/ginkgo/v2@v2.13.2/core_dsl.go:300 +0xeaa
+  github.com/sarchlab/mgpusim/v3/benchmarks/mccl_test.TestLayers()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/benchmarks/mccl/mccl_suite_test.go:12 +0x4d
+  testing.tRunner()
+      /usr/lib/go-1.22/src/testing/testing.go:1689 +0x21e
+  testing.(*T).Run.gowrap1()
+      /usr/lib/go-1.22/src/testing/testing.go:1742 +0x44
+==================
+==================
+WARNING: DATA RACE
+Read at 0x00c02895c178 by goroutine 58:
+  github.com/sarchlab/mgpusim/v3/driver.(*defaultMemoryCopyMiddleware).needFlushing()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/memorycopy.go:137 +0x171
+  github.com/sarchlab/mgpusim/v3/driver.(*defaultMemoryCopyMiddleware).processMemCopyH2DCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/memorycopy.go:37 +0x4b
+  github.com/sarchlab/mgpusim/v3/driver.(*defaultMemoryCopyMiddleware).ProcessCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/memorycopy.go:24 +0xc4
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processCommandWithMiddleware()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:312 +0xc4
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processOneCommand()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:302 +0x164
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processNewCommandFromCmdQueue()
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:282 +0x6d
+  github.com/sarchlab/mgpusim/v3/driver.(*Driver).processNewCommandFromContext()
+[middle omitted; full original preserved in p07c/mccl-checkpoint-race.log]
+      /tmp/libra-p7c-checkpoint-source/mgpusim/driver/driver.go:68 +0x33
+==================
+2026/11/01 02:14:22 Passed
+2026/11/01 02:14:22 Passed
+2026/11/01 02:14:22 Passed
+2026/11/01 02:14:22 Passed
+[38;5;10m•[0m
+
+[38;5;10m[1mRan 3 of 3 Specs in 61.179 seconds[0m
+[38;5;10m[1mSUCCESS![0m -- [38;5;10m[1m3 Passed[0m | [38;5;9m[1m0 Failed[0m | [38;5;11m[1m0 Pending[0m | [38;5;14m[1m0 Skipped[0m
+--- FAIL: TestLayers (61.18s)
+    testing.go:1398: race detected during execution of test
+FAIL
+FAIL	github.com/sarchlab/mgpusim/v3/benchmarks/mccl	61.366s
+FAIL

@@ -1,0 +1,6221 @@
+[
+  {
+    "migration": {
+      "case": "3-uncacheable-gpu-selective",
+      "mode": "gpu",
+      "rep": 3,
+      "role": "speculative",
+      "classification": "B_demand_before_queue_admission",
+      "pid": 1,
+      "birth": 381,
+      "version": 1,
+      "vpn": 381,
+      "requester": 4,
+      "destination": 1,
+      "CU": 51,
+      "event_id": 1924495,
+      "prediction_request_id": "26705140",
+      "decision_id": "ppc-631",
+      "native_request_id": "137029740",
+      "epoch": 45,
+      "prediction_ns": 65196,
+      "decision_ns": 657390,
+      "queue_ns": 657390,
+      "issue_ns": 817255,
+      "admitted_ns": 817256,
+      "isolation_ns": 819415,
+      "copy_begin_ns": 819416,
+      "copy_end_ns": 821138,
+      "finish_ns": 821289,
+      "confirmed_ns": 821323,
+      "first_destination_demand_ns": 301832,
+      "last_destination_demand_ns": 628085,
+      "last_destination_completion_ns": 649154,
+      "prediction_lead_ns": 236636,
+      "predicted_after_first_demand": false,
+      "predicted_at_first_demand": false,
+      "no_destination_root_after_prediction": false,
+      "destination_new_roots_after_prediction": 1264,
+      "destination_new_roots_after_issue": 0,
+      "queue_wait_ns": 159865,
+      "queue_map_service_ns": 5252,
+      "queue_migration_service_ns": 154195,
+      "unattributed_queue_gap_ns": 418,
+      "precopy_service_ns": 2160,
+      "copy_service_ns": 1722,
+      "commit_release_service_ns": 151,
+      "destination_post_complete_uses": 0,
+      "first_demand_id": "89276991",
+      "last_demand_id": "133094330",
+      "selected_requester_estimate": 60,
+      "owner_proof": {
+        "Value": 60,
+        "Evidence": "native_gpu_page_local_lookup_counter_v1",
+        "Monitor": {
+          "label": "native_gpu_page_local_lookup_counter_v1",
+          "token": {
+            "gpu_id": 3,
+            "sm_id": 48,
+            "process_id": 1,
+            "way": 0,
+            "monitor_vpn": 365,
+            "generation": 424,
+            "allocation_generation": 365,
+            "mapping_version": 1
+          },
+          "cause": {
+            "id": "local-tlb:1685152:24524262:gpu_lookup:gpu:142:window:60:subscriber:424",
+            "event_id": 1685152,
+            "sim_time_s": 5.9731e-05
+          }
+        },
+        "Cause": {
+          "id": "local-tlb:1750185:25523586:gpu_local_owner_estimate:48:0",
+          "event_id": 1750185,
+          "sim_time_s": 6.0993e-05
+        },
+        "CU": 48
+      },
+      "queue_blockers": [
+        {
+          "id": "ppc-213",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-214",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-215",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-216",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-217",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-218",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-219",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-220",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-221",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-222",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-223",
+          "kind": "migrate",
+          "overlap_ns": 25649
+        },
+        {
+          "id": "ppc-224",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-229",
+          "kind": "migrate",
+          "overlap_ns": 11309
+        },
+        {
+          "id": "ppc-230",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-231",
+          "kind": "migrate",
+          "overlap_ns": 10981
+        },
+        {
+          "id": "ppc-233",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-234",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-238",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-239",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-240",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-244",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-245",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-246",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-249",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-250",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-251",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-252",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-256",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-257",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-258",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-259",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-260",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-261",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-262",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-264",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-266",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-267",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-268",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-269",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-270",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-271",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-272",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-273",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-274",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-275",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-276",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-277",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-278",
+          "kind": "migrate",
+          "overlap_ns": 15295
+        },
+        {
+          "id": "ppc-279",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-280",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-281",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-282",
+          "kind": "migrate",
+          "overlap_ns": 11223
+        },
+        {
+          "id": "ppc-285",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-286",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-287",
+          "kind": "migrate",
+          "overlap_ns": 10931
+        },
+        {
+          "id": "ppc-288",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-289",
+          "kind": "migrate",
+          "overlap_ns": 12548
+        },
+        {
+          "id": "ppc-291",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-292",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-293",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-296",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-300",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-301",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-302",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-303",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-304",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-306",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-307",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-308",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-309",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-310",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-311",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-313",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-314",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-316",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-317",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-318",
+          "kind": "migrate",
+          "overlap_ns": 11107
+        },
+        {
+          "id": "ppc-319",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-322",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-323",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-324",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-325",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-326",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-327",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-328",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-329",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-331",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-332",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-333",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-334",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-335",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-336",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-337",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-338",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-339",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-340",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-341",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-342",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-343",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-344",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-345",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-347",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-348",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-349",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-350",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-351",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-352",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-353",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-354",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-355",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-356",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-357",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-358",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-359",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-360",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-361",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-362",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-363",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-364",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-365",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-368",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-369",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-370",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-371",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-372",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-373",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-374",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-375",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-376",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-377",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-378",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-379",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-380",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-381",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-382",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-383",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-384",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-385",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-386",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-387",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-388",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-389",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-390",
+          "kind": "migrate",
+          "overlap_ns": 13964
+        },
+        {
+          "id": "ppc-391",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-392",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-394",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-396",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-397",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-401",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-402",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-403",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-404",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-405",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-406",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-407",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-408",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-409",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-410",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-412",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-413",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-414",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-415",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-416",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-417",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-418",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-419",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-420",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-421",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-422",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-423",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-424",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-425",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-426",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-427",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-429",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-430",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-432",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-433",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-435",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-436",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-437",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-438",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-439",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-440",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-441",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-442",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-444",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-445",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-447",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-448",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-453",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-454",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-455",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-456",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-457",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-458",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-460",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-462",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-463",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-466",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-467",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-469",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-470",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-471",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-472",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-474",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-475",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-476",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-477",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-478",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-479",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-480",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-483",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-484",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-485",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-486",
+          "kind": "migrate",
+          "overlap_ns": 9771
+        },
+        {
+          "id": "ppc-487",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-488",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-489",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-490",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-493",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-494",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-495",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-496",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-497",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-498",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-499",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-500",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-501",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-502",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-503",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-504",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-505",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-506",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-507",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-508",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-509",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-510",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-511",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-514",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-515",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-516",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-517",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-518",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-519",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-520",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-521",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-522",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-523",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-524",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-525",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-526",
+          "kind": "migrate",
+          "overlap_ns": 6343
+        },
+        {
+          "id": "ppc-527",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-528",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-531",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-533",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-534",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-535",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-536",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-537",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-538",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-540",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-541",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-542",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-543",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-544",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-545",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-546",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-547",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-548",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-549",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-553",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-554",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-555",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-556",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-557",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-558",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-559",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-560",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-561",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-562",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-563",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-564",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-565",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-566",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-567",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-568",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-569",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-570",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-571",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-572",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-573",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-574",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-575",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-576",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-577",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-578",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-579",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-580",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-581",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-582",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-583",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-584",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-585",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-586",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-587",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-589",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-591",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-592",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-593",
+          "kind": "migrate",
+          "overlap_ns": 4034
+        },
+        {
+          "id": "ppc-594",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-595",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-596",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-598",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-599",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-600",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-601",
+          "kind": "migrate",
+          "overlap_ns": 3458
+        },
+        {
+          "id": "ppc-602",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-603",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-604",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-605",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-606",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-607",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-608",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-609",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-610",
+          "kind": "migrate",
+          "overlap_ns": 4069
+        },
+        {
+          "id": "ppc-612",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-613",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-614",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-615",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-616",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-617",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-618",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-619",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-620",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-621",
+          "kind": "migrate",
+          "overlap_ns": 3426
+        },
+        {
+          "id": "ppc-623",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-624",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-625",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-626",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-627",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-628",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-629",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-630",
+          "kind": "map",
+          "overlap_ns": 3
+        }
+      ]
+    },
+    "original_page_action_chain": [
+      {
+        "stage": "queued",
+        "time_ns": 65027,
+        "decision": "ppc-212",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1923827,
+        "prediction_time_ns": 65027,
+        "request": {
+          "ID": "27509630",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-212",
+          "PredictionRequestID": "26616851",
+          "EventID": 1923827,
+          "PID": 1,
+          "VAddr": 1560576,
+          "Requester": 4,
+          "CU": 48,
+          "Destination": 3,
+          "Owner": 3,
+          "Expected": {
+            "Allocation": 381,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "issued",
+        "time_ns": 657386,
+        "decision": "ppc-212",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1923827,
+        "prediction_time_ns": 65027,
+        "request": {
+          "ID": "27509630",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000657386,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-212",
+          "PredictionRequestID": "26616851",
+          "EventID": 1923827,
+          "PID": 1,
+          "VAddr": 1560576,
+          "Requester": 4,
+          "CU": 48,
+          "Destination": 3,
+          "Owner": 3,
+          "Expected": {
+            "Allocation": 381,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "confirmed",
+        "time_ns": 657389,
+        "decision": "ppc-212",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1923827,
+        "prediction_time_ns": 65027,
+        "request": {
+          "ID": "27509630",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000657386,
+          "RecvTime": 0.000657386,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-212",
+          "PredictionRequestID": "26616851",
+          "EventID": 1923827,
+          "PID": 1,
+          "VAddr": 1560576,
+          "Requester": 4,
+          "CU": 48,
+          "Destination": 3,
+          "Owner": 3,
+          "Expected": {
+            "Allocation": 381,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 657390,
+        "decision": "ppc-631",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924495,
+        "prediction_time_ns": 65196,
+        "request": null
+      },
+      {
+        "stage": "queued",
+        "time_ns": 657390,
+        "decision": "ppc-631",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924495,
+        "prediction_time_ns": 65196,
+        "request": {
+          "ID": "137029740",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-631",
+          "PredictionRequestID": "26705140",
+          "EventID": 1924495,
+          "PID": 1,
+          "VAddr": 1560576,
+          "Requester": 4,
+          "CU": 51,
+          "Destination": 1,
+          "Owner": 3,
+          "Expected": {
+            "Allocation": 381,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "issued",
+        "time_ns": 817255,
+        "decision": "ppc-631",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924495,
+        "prediction_time_ns": 65196,
+        "request": {
+          "ID": "137029740",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000817255,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-631",
+          "PredictionRequestID": "26705140",
+          "EventID": 1924495,
+          "PID": 1,
+          "VAddr": 1560576,
+          "Requester": 4,
+          "CU": 51,
+          "Destination": 1,
+          "Owner": 3,
+          "Expected": {
+            "Allocation": 381,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "confirmed",
+        "time_ns": 821323,
+        "decision": "ppc-631",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924495,
+        "prediction_time_ns": 65196,
+        "request": {
+          "ID": "137029740",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000817255,
+          "RecvTime": 0.000817255,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-631",
+          "PredictionRequestID": "26705140",
+          "EventID": 1924495,
+          "PID": 1,
+          "VAddr": 1560576,
+          "Requester": 4,
+          "CU": 51,
+          "Destination": 1,
+          "Owner": 3,
+          "Expected": {
+            "Allocation": 381,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 821324,
+        "decision": "",
+        "action": "noop",
+        "reason": "remote_mapping_already_confirmed",
+        "requester": null,
+        "prediction_event": 1926116,
+        "prediction_time_ns": 65598,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 821324,
+        "decision": "",
+        "action": "noop",
+        "reason": "remote_mapping_already_confirmed",
+        "requester": null,
+        "prediction_event": 1927692,
+        "prediction_time_ns": 65994,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 821324,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3851183,
+        "prediction_time_ns": 301606,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 821324,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3871189,
+        "prediction_time_ns": 302174,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 821324,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3871579,
+        "prediction_time_ns": 302234,
+        "request": null
+      }
+    ]
+  },
+  {
+    "migration": {
+      "case": "5-uncacheable-gpu-selective",
+      "mode": "gpu",
+      "rep": 5,
+      "role": "speculative",
+      "classification": "B_demand_before_queue_admission",
+      "pid": 1,
+      "birth": 494,
+      "version": 1,
+      "vpn": 494,
+      "requester": 3,
+      "destination": 2,
+      "CU": 54,
+      "event_id": 1924005,
+      "prediction_request_id": "26652289",
+      "decision_id": "ppc-660",
+      "native_request_id": "144797881",
+      "epoch": 56,
+      "prediction_ns": 64901,
+      "decision_ns": 712710,
+      "queue_ns": 712710,
+      "issue_ns": 845887,
+      "admitted_ns": 845888,
+      "isolation_ns": 848049,
+      "copy_begin_ns": 848050,
+      "copy_end_ns": 849772,
+      "finish_ns": 849923,
+      "confirmed_ns": 849957,
+      "first_destination_demand_ns": 302522,
+      "last_destination_demand_ns": 782663,
+      "last_destination_completion_ns": 792421,
+      "prediction_lead_ns": 237621,
+      "predicted_after_first_demand": false,
+      "predicted_at_first_demand": false,
+      "no_destination_root_after_prediction": false,
+      "destination_new_roots_after_prediction": 1264,
+      "destination_new_roots_after_issue": 0,
+      "queue_wait_ns": 133177,
+      "queue_map_service_ns": 5139,
+      "queue_migration_service_ns": 127589,
+      "unattributed_queue_gap_ns": 449,
+      "precopy_service_ns": 2162,
+      "copy_service_ns": 1722,
+      "commit_release_service_ns": 151,
+      "destination_post_complete_uses": 0,
+      "first_demand_id": "89738648",
+      "last_demand_id": "153435312",
+      "selected_requester_estimate": 60,
+      "owner_proof": {
+        "Value": 60,
+        "Evidence": "native_gpu_page_local_lookup_counter_v1",
+        "Monitor": {
+          "label": "native_gpu_page_local_lookup_counter_v1",
+          "token": {
+            "gpu_id": 4,
+            "sm_id": 54,
+            "process_id": 1,
+            "way": 0,
+            "monitor_vpn": 462,
+            "generation": 310,
+            "allocation_generation": 462,
+            "mapping_version": 1
+          },
+          "cause": {
+            "id": "local-tlb:1339773:20115330:gpu_lookup:gpu:84:window:60:subscriber:310",
+            "event_id": 1339773,
+            "sim_time_s": 5.7272e-05
+          }
+        },
+        "Cause": {
+          "id": "local-tlb:1725680:25087577:gpu_local_owner_estimate:54:0",
+          "event_id": 1725680,
+          "sim_time_s": 6.0129e-05
+        },
+        "CU": 54
+      },
+      "queue_blockers": [
+        {
+          "id": "ppc-211",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-213",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-214",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-215",
+          "kind": "migrate",
+          "overlap_ns": 14819
+        },
+        {
+          "id": "ppc-216",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-217",
+          "kind": "migrate",
+          "overlap_ns": 11643
+        },
+        {
+          "id": "ppc-218",
+          "kind": "migrate",
+          "overlap_ns": 11085
+        },
+        {
+          "id": "ppc-219",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-220",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-221",
+          "kind": "migrate",
+          "overlap_ns": 12826
+        },
+        {
+          "id": "ppc-222",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-223",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-224",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-225",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-227",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-228",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-229",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-230",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-231",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-232",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-233",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-234",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-236",
+          "kind": "migrate",
+          "overlap_ns": 10331
+        },
+        {
+          "id": "ppc-239",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-240",
+          "kind": "migrate",
+          "overlap_ns": 9337
+        },
+        {
+          "id": "ppc-244",
+          "kind": "migrate",
+          "overlap_ns": 7165
+        },
+        {
+          "id": "ppc-248",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-249",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-250",
+          "kind": "migrate",
+          "overlap_ns": 4963
+        },
+        {
+          "id": "ppc-252",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-253",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-254",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-255",
+          "kind": "migrate",
+          "overlap_ns": 3424
+        },
+        {
+          "id": "ppc-256",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-257",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-258",
+          "kind": "migrate",
+          "overlap_ns": 3429
+        },
+        {
+          "id": "ppc-259",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-260",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-261",
+          "kind": "migrate",
+          "overlap_ns": 3459
+        },
+        {
+          "id": "ppc-262",
+          "kind": "migrate",
+          "overlap_ns": 3459
+        },
+        {
+          "id": "ppc-263",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-264",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-265",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-266",
+          "kind": "migrate",
+          "overlap_ns": 3459
+        },
+        {
+          "id": "ppc-268",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-269",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-270",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-271",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-272",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-273",
+          "kind": "migrate",
+          "overlap_ns": 3440
+        },
+        {
+          "id": "ppc-274",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-275",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-276",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-277",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-279",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-280",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-281",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-282",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-283",
+          "kind": "migrate",
+          "overlap_ns": 3458
+        },
+        {
+          "id": "ppc-284",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-285",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-286",
+          "kind": "migrate",
+          "overlap_ns": 3439
+        },
+        {
+          "id": "ppc-287",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-288",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-289",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-290",
+          "kind": "migrate",
+          "overlap_ns": 3439
+        },
+        {
+          "id": "ppc-291",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-292",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-293",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-295",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-297",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-301",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-302",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-303",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-304",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-307",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-308",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-309",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-312",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-313",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-315",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-316",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-317",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-318",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-319",
+          "kind": "migrate",
+          "overlap_ns": 3457
+        },
+        {
+          "id": "ppc-321",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-323",
+          "kind": "migrate",
+          "overlap_ns": 3425
+        },
+        {
+          "id": "ppc-325",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-326",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-327",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-328",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-329",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-330",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-331",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-332",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-334",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-335",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-336",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-337",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-338",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-339",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-340",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-344",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-345",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-346",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-347",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-348",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-351",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-352",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-353",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-355",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-356",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-358",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-359",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-360",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-361",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-362",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-363",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-364",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-365",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-366",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-367",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-374",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-375",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-376",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-377",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-378",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-379",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-380",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-381",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-382",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-383",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-385",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-386",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-387",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-388",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-389",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-390",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-392",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-393",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-394",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-395",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-396",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-397",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-398",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-399",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-400",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-401",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-402",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-403",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-404",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-405",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-406",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-407",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-409",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-411",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-412",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-414",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-415",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-416",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-417",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-418",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-422",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-423",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-425",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-426",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-427",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-428",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-430",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-432",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-433",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-435",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-436",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-437",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-438",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-439",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-440",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-441",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-442",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-444",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-446",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-447",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-448",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-449",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-450",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-451",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-453",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-454",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-456",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-457",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-458",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-459",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-460",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-461",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-462",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-463",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-464",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-465",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-466",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-467",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-468",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-470",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-471",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-473",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-474",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-480",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-481",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-482",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-484",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-485",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-486",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-487",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-488",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-489",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-490",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-491",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-492",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-493",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-494",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-495",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-496",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-497",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-504",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-505",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-506",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-508",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-509",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-510",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-513",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-514",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-515",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-516",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-517",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-518",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-520",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-521",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-522",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-523",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-524",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-525",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-526",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-527",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-528",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-529",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-530",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-531",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-532",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-533",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-534",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-535",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-536",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-537",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-538",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-539",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-540",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-541",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-542",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-543",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-544",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-545",
+          "kind": "migrate",
+          "overlap_ns": 4004
+        },
+        {
+          "id": "ppc-547",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-548",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-549",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-550",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-554",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-555",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-556",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-557",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-558",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-559",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-560",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-561",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-562",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-563",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-564",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-565",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-566",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-567",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-568",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-569",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-570",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-571",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-572",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-573",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-574",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-577",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-578",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-579",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-580",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-581",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-582",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-583",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-584",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-585",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-588",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-589",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-590",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-594",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-595",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-596",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-597",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-598",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-599",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-600",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-601",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-602",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-603",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-604",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-605",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-606",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-607",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-608",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-609",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-610",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-611",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-612",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-613",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-614",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-615",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-616",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-617",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-618",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-619",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-620",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-621",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-622",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-623",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-624",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-625",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-626",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-627",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-628",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-629",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-630",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-631",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-632",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-633",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-634",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-635",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-636",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-637",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-638",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-639",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-640",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-641",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-642",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-643",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-645",
+          "kind": "migrate",
+          "overlap_ns": 3429
+        },
+        {
+          "id": "ppc-646",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-647",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-648",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-649",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-650",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-651",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-652",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-653",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-654",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-658",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-659",
+          "kind": "map",
+          "overlap_ns": 3
+        }
+      ]
+    },
+    "original_page_action_chain": [
+      {
+        "stage": "queued",
+        "time_ns": 64806,
+        "decision": "ppc-210",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1923633,
+        "prediction_time_ns": 64806,
+        "request": {
+          "ID": "27500401",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-210",
+          "PredictionRequestID": "26627550",
+          "EventID": 1923633,
+          "PID": 1,
+          "VAddr": 2023424,
+          "Requester": 3,
+          "CU": 54,
+          "Destination": 4,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 494,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "issued",
+        "time_ns": 712706,
+        "decision": "ppc-210",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1923633,
+        "prediction_time_ns": 64806,
+        "request": {
+          "ID": "27500401",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000712706,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-210",
+          "PredictionRequestID": "26627550",
+          "EventID": 1923633,
+          "PID": 1,
+          "VAddr": 2023424,
+          "Requester": 3,
+          "CU": 54,
+          "Destination": 4,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 494,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "confirmed",
+        "time_ns": 712709,
+        "decision": "ppc-210",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1923633,
+        "prediction_time_ns": 64806,
+        "request": {
+          "ID": "27500401",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000712706,
+          "RecvTime": 0.000712706,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-210",
+          "PredictionRequestID": "26627550",
+          "EventID": 1923633,
+          "PID": 1,
+          "VAddr": 2023424,
+          "Requester": 3,
+          "CU": 54,
+          "Destination": 4,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 494,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 712710,
+        "decision": "ppc-660",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924005,
+        "prediction_time_ns": 64901,
+        "request": null
+      },
+      {
+        "stage": "queued",
+        "time_ns": 712710,
+        "decision": "ppc-660",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924005,
+        "prediction_time_ns": 64901,
+        "request": {
+          "ID": "144797881",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-660",
+          "PredictionRequestID": "26652289",
+          "EventID": 1924005,
+          "PID": 1,
+          "VAddr": 2023424,
+          "Requester": 3,
+          "CU": 54,
+          "Destination": 2,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 494,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "issued",
+        "time_ns": 845887,
+        "decision": "ppc-660",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924005,
+        "prediction_time_ns": 64901,
+        "request": {
+          "ID": "144797881",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000845887,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-660",
+          "PredictionRequestID": "26652289",
+          "EventID": 1924005,
+          "PID": 1,
+          "VAddr": 2023424,
+          "Requester": 3,
+          "CU": 54,
+          "Destination": 2,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 494,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "confirmed",
+        "time_ns": 849957,
+        "decision": "ppc-660",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1924005,
+        "prediction_time_ns": 64901,
+        "request": {
+          "ID": "144797881",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000845887,
+          "RecvTime": 0.000845887,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-660",
+          "PredictionRequestID": "26652289",
+          "EventID": 1924005,
+          "PID": 1,
+          "VAddr": 2023424,
+          "Requester": 3,
+          "CU": 54,
+          "Destination": 2,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 494,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 849958,
+        "decision": "",
+        "action": "noop",
+        "reason": "remote_mapping_already_confirmed",
+        "requester": null,
+        "prediction_event": 1926425,
+        "prediction_time_ns": 65507,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 849958,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3889343,
+        "prediction_time_ns": 303036,
+        "request": null
+      }
+    ]
+  },
+  {
+    "migration": {
+      "case": "5-uncacheable-gpu-selective",
+      "mode": "gpu",
+      "rep": 5,
+      "role": "speculative",
+      "classification": "B_demand_before_queue_admission",
+      "pid": 1,
+      "birth": 511,
+      "version": 1,
+      "vpn": 511,
+      "requester": 3,
+      "destination": 2,
+      "CU": 59,
+      "event_id": 1925008,
+      "prediction_request_id": "27135326",
+      "decision_id": "ppc-682",
+      "native_request_id": "153470884",
+      "epoch": 57,
+      "prediction_ns": 65146,
+      "decision_ns": 782873,
+      "queue_ns": 782873,
+      "issue_ns": 850082,
+      "admitted_ns": 850083,
+      "isolation_ns": 852243,
+      "copy_begin_ns": 852244,
+      "copy_end_ns": 853966,
+      "finish_ns": 854117,
+      "confirmed_ns": 854151,
+      "first_destination_demand_ns": 302538,
+      "last_destination_demand_ns": 784471,
+      "last_destination_completion_ns": 793521,
+      "prediction_lead_ns": 237392,
+      "predicted_after_first_demand": false,
+      "predicted_at_first_demand": false,
+      "no_destination_root_after_prediction": false,
+      "destination_new_roots_after_prediction": 1264,
+      "destination_new_roots_after_issue": 0,
+      "queue_wait_ns": 67209,
+      "queue_map_service_ns": 5159,
+      "queue_migration_service_ns": 61612,
+      "unattributed_queue_gap_ns": 438,
+      "precopy_service_ns": 2161,
+      "copy_service_ns": 1722,
+      "commit_release_service_ns": 151,
+      "destination_post_complete_uses": 0,
+      "first_demand_id": "89766190",
+      "last_demand_id": "153666305",
+      "selected_requester_estimate": 255,
+      "owner_proof": {
+        "Value": 60,
+        "Evidence": "native_gpu_page_local_lookup_counter_v1",
+        "Monitor": {
+          "label": "native_gpu_page_local_lookup_counter_v1",
+          "token": {
+            "gpu_id": 4,
+            "sm_id": 56,
+            "process_id": 1,
+            "way": 0,
+            "monitor_vpn": 463,
+            "generation": 398,
+            "allocation_generation": 463,
+            "mapping_version": 1
+          },
+          "cause": {
+            "id": "local-tlb:1327788:19964902:gpu_lookup:gpu:126:window:60:subscriber:398",
+            "event_id": 1327788,
+            "sim_time_s": 5.7195e-05
+          }
+        },
+        "Cause": {
+          "id": "local-tlb:1751529:25526578:gpu_local_owner_estimate:56:0",
+          "event_id": 1751529,
+          "sim_time_s": 6.1169e-05
+        },
+        "CU": 56
+      },
+      "queue_blockers": [
+        {
+          "id": "ppc-244",
+          "kind": "migrate",
+          "overlap_ns": 7165
+        },
+        {
+          "id": "ppc-248",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-249",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-250",
+          "kind": "migrate",
+          "overlap_ns": 4963
+        },
+        {
+          "id": "ppc-252",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-253",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-254",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-255",
+          "kind": "migrate",
+          "overlap_ns": 3424
+        },
+        {
+          "id": "ppc-256",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-257",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-258",
+          "kind": "migrate",
+          "overlap_ns": 3429
+        },
+        {
+          "id": "ppc-259",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-260",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-261",
+          "kind": "migrate",
+          "overlap_ns": 3459
+        },
+        {
+          "id": "ppc-262",
+          "kind": "migrate",
+          "overlap_ns": 3459
+        },
+        {
+          "id": "ppc-263",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-264",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-265",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-266",
+          "kind": "migrate",
+          "overlap_ns": 3459
+        },
+        {
+          "id": "ppc-268",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-269",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-270",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-271",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-272",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-273",
+          "kind": "migrate",
+          "overlap_ns": 3440
+        },
+        {
+          "id": "ppc-274",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-275",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-276",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-277",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-279",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-280",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-281",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-282",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-283",
+          "kind": "migrate",
+          "overlap_ns": 3458
+        },
+        {
+          "id": "ppc-284",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-285",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-286",
+          "kind": "migrate",
+          "overlap_ns": 3439
+        },
+        {
+          "id": "ppc-287",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-288",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-289",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-290",
+          "kind": "migrate",
+          "overlap_ns": 3439
+        },
+        {
+          "id": "ppc-291",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-292",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-293",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-295",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-297",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-301",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-302",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-303",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-304",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-307",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-308",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-309",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-312",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-313",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-315",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-316",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-317",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-318",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-319",
+          "kind": "migrate",
+          "overlap_ns": 3457
+        },
+        {
+          "id": "ppc-321",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-323",
+          "kind": "migrate",
+          "overlap_ns": 3425
+        },
+        {
+          "id": "ppc-325",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-326",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-327",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-328",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-329",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-330",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-331",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-332",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-334",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-335",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-336",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-337",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-338",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-339",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-340",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-344",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-345",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-346",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-347",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-348",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-351",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-352",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-353",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-355",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-356",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-358",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-359",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-360",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-361",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-362",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-363",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-364",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-365",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-366",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-367",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-374",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-375",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-376",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-377",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-378",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-379",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-380",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-381",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-382",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-383",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-385",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-386",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-387",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-388",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-389",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-390",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-392",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-393",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-394",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-395",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-396",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-397",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-398",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-399",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-400",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-401",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-402",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-403",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-404",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-405",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-406",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-407",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-409",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-411",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-412",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-414",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-415",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-416",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-417",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-418",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-422",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-423",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-425",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-426",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-427",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-428",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-430",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-432",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-433",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-435",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-436",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-437",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-438",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-439",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-440",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-441",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-442",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-444",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-446",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-447",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-448",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-449",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-450",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-451",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-453",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-454",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-456",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-457",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-458",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-459",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-460",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-461",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-462",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-463",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-464",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-465",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-466",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-467",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-468",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-470",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-471",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-473",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-474",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-480",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-481",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-482",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-484",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-485",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-486",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-487",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-488",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-489",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-490",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-491",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-492",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-493",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-494",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-495",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-496",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-497",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-504",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-505",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-506",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-508",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-509",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-510",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-513",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-514",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-515",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-516",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-517",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-518",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-520",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-521",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-522",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-523",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-524",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-525",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-526",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-527",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-528",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-529",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-530",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-531",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-532",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-533",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-534",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-535",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-536",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-537",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-538",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-539",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-540",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-541",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-542",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-543",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-544",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-545",
+          "kind": "migrate",
+          "overlap_ns": 4004
+        },
+        {
+          "id": "ppc-547",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-548",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-549",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-550",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-554",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-555",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-556",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-557",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-558",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-559",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-560",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-561",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-562",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-563",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-564",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-565",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-566",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-567",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-568",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-569",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-570",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-571",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-572",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-573",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-574",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-577",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-578",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-579",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-580",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-581",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-582",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-583",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-584",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-585",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-588",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-589",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-590",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-594",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-595",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-596",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-597",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-598",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-599",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-600",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-601",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-602",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-603",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-604",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-605",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-606",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-607",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-608",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-609",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-610",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-611",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-612",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-613",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-614",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-615",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-616",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-617",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-618",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-619",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-620",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-621",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-622",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-623",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-624",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-625",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-626",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-627",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-628",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-629",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-630",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-631",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-632",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-633",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-634",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-635",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-636",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-637",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-638",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-639",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-640",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-641",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-642",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-643",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-645",
+          "kind": "migrate",
+          "overlap_ns": 3429
+        },
+        {
+          "id": "ppc-646",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-647",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-648",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-649",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-650",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-651",
+          "kind": "migrate",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-652",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-653",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-654",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-658",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-659",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-660",
+          "kind": "migrate",
+          "overlap_ns": 4070
+        },
+        {
+          "id": "ppc-661",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-662",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-663",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-668",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-671",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-672",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-673",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-674",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-675",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-676",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-678",
+          "kind": "map",
+          "overlap_ns": 35
+        },
+        {
+          "id": "ppc-679",
+          "kind": "map",
+          "overlap_ns": 3
+        },
+        {
+          "id": "ppc-681",
+          "kind": "map",
+          "overlap_ns": 3
+        }
+      ]
+    },
+    "original_page_action_chain": [
+      {
+        "stage": "queued",
+        "time_ns": 64912,
+        "decision": "ppc-243",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1924065,
+        "prediction_time_ns": 64912,
+        "request": {
+          "ID": "27516946",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-243",
+          "PredictionRequestID": "26685005",
+          "EventID": 1924065,
+          "PID": 1,
+          "VAddr": 2093056,
+          "Requester": 3,
+          "CU": 57,
+          "Destination": 4,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 511,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "rejected",
+        "time_ns": 782872,
+        "decision": "ppc-243",
+        "action": "map_remote_pte_only",
+        "reason": "owner_has_highest_demand",
+        "requester": null,
+        "prediction_event": 1924065,
+        "prediction_time_ns": 64912,
+        "request": {
+          "ID": "27516946",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-243",
+          "PredictionRequestID": "26685005",
+          "EventID": 1924065,
+          "PID": 1,
+          "VAddr": 2093056,
+          "Requester": 3,
+          "CU": 57,
+          "Destination": 4,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 511,
+            "Version": 1
+          },
+          "Kind": "map"
+        }
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 782873,
+        "decision": "ppc-682",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1925008,
+        "prediction_time_ns": 65146,
+        "request": null
+      },
+      {
+        "stage": "queued",
+        "time_ns": 782873,
+        "decision": "ppc-682",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1925008,
+        "prediction_time_ns": 65146,
+        "request": {
+          "ID": "153470884",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-682",
+          "PredictionRequestID": "27135326",
+          "EventID": 1925008,
+          "PID": 1,
+          "VAddr": 2093056,
+          "Requester": 3,
+          "CU": 59,
+          "Destination": 2,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 511,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "issued",
+        "time_ns": 850082,
+        "decision": "ppc-682",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1925008,
+        "prediction_time_ns": 65146,
+        "request": {
+          "ID": "153470884",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000850082,
+          "RecvTime": 0,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-682",
+          "PredictionRequestID": "27135326",
+          "EventID": 1925008,
+          "PID": 1,
+          "VAddr": 2093056,
+          "Requester": 3,
+          "CU": 59,
+          "Destination": 2,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 511,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "confirmed",
+        "time_ns": 854151,
+        "decision": "ppc-682",
+        "action": "migrate",
+        "reason": "benefit_exceeds_cost",
+        "requester": null,
+        "prediction_event": 1925008,
+        "prediction_time_ns": 65146,
+        "request": {
+          "ID": "153470884",
+          "Src": {},
+          "Dst": {},
+          "SendTime": 0.000850082,
+          "RecvTime": 0.000850082,
+          "TrafficClass": 0,
+          "TrafficBytes": 0,
+          "DecisionID": "ppc-682",
+          "PredictionRequestID": "27135326",
+          "EventID": 1925008,
+          "PID": 1,
+          "VAddr": 2093056,
+          "Requester": 3,
+          "CU": 59,
+          "Destination": 2,
+          "Owner": 4,
+          "Expected": {
+            "Allocation": 511,
+            "Version": 1
+          },
+          "Kind": "migrate"
+        }
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 854152,
+        "decision": "",
+        "action": "noop",
+        "reason": "remote_mapping_already_confirmed",
+        "requester": null,
+        "prediction_event": 1927045,
+        "prediction_time_ns": 65654,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 854152,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3871678,
+        "prediction_time_ns": 302439,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 854152,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3889262,
+        "prediction_time_ns": 303007,
+        "request": null
+      },
+      {
+        "stage": "resumed",
+        "time_ns": 854152,
+        "decision": "",
+        "action": "noop",
+        "reason": "already_local:recent_migration",
+        "requester": null,
+        "prediction_event": 3889376,
+        "prediction_time_ns": 303049,
+        "request": null
+      }
+    ]
+  }
+]

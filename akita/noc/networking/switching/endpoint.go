@@ -125,12 +125,6 @@ func (ep *EndPoint) sendFlitOut(now sim.VTimeInSec) bool {
 			// 	ep.Engine.CurrentTime(), ep.Name(),
 			// 	flit.Meta().ID, len(ep.flitsToSend))
 
-			if len(ep.flitsToSend) == 0 {
-				for _, p := range ep.DevicePorts {
-					p.NotifyAvailable(now)
-				}
-			}
-
 			madeProgress = true
 		}
 	}
@@ -138,19 +132,40 @@ func (ep *EndPoint) sendFlitOut(now sim.VTimeInSec) bool {
 	return madeProgress
 }
 
-func (ep *EndPoint) prepareFlits(_ sim.VTimeInSec) bool {
+func (ep *EndPoint) prepareFlits(now sim.VTimeInSec) bool {
 	madeProgress := false
 
-	for len(ep.msgOutBuf) > 0 {
-		msg := ep.msgOutBuf[0]
-		ep.msgOutBuf = ep.msgOutBuf[1:]
-
-		flits := ep.msgToFlits(msg)
-		for _, flit := range flits {
-			ep.logFlitE2ETask(flit, false)
+	for {
+		if len(ep.msgOutBuf) == 0 {
+			return madeProgress
 		}
 
-		ep.flitsToSend = append(ep.flitsToSend, flits...)
+		if len(ep.msgOutBuf) > ep.numOutputChannels {
+			return madeProgress
+		}
+
+		wasFull := len(ep.msgOutBuf) == ep.msgOutBufSize
+		msg := ep.msgOutBuf[0]
+		ep.msgOutBuf = ep.msgOutBuf[1:]
+		newFlits := ep.msgToFlits(msg)
+		ep.flitsToSend = append(ep.flitsToSend, newFlits...)
+
+		// Send/CanSend expose message-admission space, not an empty wire
+		// queue. Wake blocked producers when that exact resource becomes
+		// available, even while accepted unrelated flits are transmitting.
+		if wasFull {
+			for _, p := range ep.DevicePorts {
+				p.NotifyAvailable(now)
+			}
+		}
+
+		// fmt.Printf("%.10f, %s, ep send, msg-%s, %d\n",
+		// 	ep.Engine.CurrentTime(), ep.Name(), msg.Meta().ID,
+		// 	len(ep.flitsToSend))
+
+		for _, flit := range newFlits {
+			ep.logFlitE2ETask(flit, false)
+		}
 
 		madeProgress = true
 	}

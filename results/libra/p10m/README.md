@@ -1,0 +1,15 @@
+# P10M: remote data cacheability and counter/owner fidelity
+
+Existing R9 remains the default. The opt-in `-libra-remote-uncacheable` selects no requester retention for physical scalar/vector remote data, using the actual native L1→RDMA route. Home L2 authority, instruction caching, original hardware and all original algorithms are unchanged. This is one documented architectural interpretation of the paper's uncacheable remote-data statement, not full paper equivalence.
+
+P10L was reviewed and checkpointed as `1aece6a2c2babc8caa24da406345527e0a05b0a2`. Its sealed data and all P10K data are preserved. `checkpoint/inventory.json` records the 114 content hashes verified before checkpointing. The exact P10L whitelist contains116 paths, including the inventory and whitelist themselves. Historical CSV CRLF formatting is preserved.
+
+The report is `docs/libra/10M-remote-cache-and-counter-fidelity.md`. `plan.json`, `freeze.json` and the command journals identify the fixed application, source/executable and every fresh process. The bank uses the unchanged original16-tap FIR ISA, four GPUs/all64 CUs,12 kernels and196,608 CPU-verified values. Every mode has matched initial native placement and useful computation. The two-million origin bound is host attribution capacity only; native ports, action bound and policy/hardware inputs remain unchanged.
+
+Reproduce with the existing Go1.22 environment, `GOCACHE=/tmp/libra-phase0-go-cache`, `GOTOOLCHAIN=local`, `GOMAXPROCS=2`. To reproduce, copy the scripts and plan into a fresh sibling under `results/libra/` without overwriting this sealed directory, then run `python3 run.py freeze`, `python3 run.py pilots`, then `python3 workflow.py` (from this directory or use full paths). The fixed workflow scores all pilots first, runs20 sequential measurements, scores them under the existing P8S metric adapter, runs the original application controls and complete regression/replay gate. It never overwrites incomplete directories or mixes executable seals.
+
+`counter_population.py` reads only sealed P10K/P10L inputs and writes `counter-population-diagnostic.json`; it never creates a hardware report or sends data to the online estimator/PPC. It is a conservative lower-bound population comparison under stable birth/version/owner, not a prediction of speedup.
+
+`pre-origin-budget/` retains the first executable seal, three correctness completions and the fourth incomplete active pilot. Its one-million-origin recording failure is excluded from accepted measurements (`excluded.json`). Failed fixture setup/name/receive-timestamp attempts and the genuine failing-first remote-retention and origin-budget tests remain in their development logs. No request was removed to obtain completion.
+
+Bulk raw traces and native fixture JSON stay local, outside the compact review inventory. Compact scoring, native accounting, raw timing/traffic tables, exact replay reports, source hashes and command logs are the reviewable evidence. General post-control recovery and full-aperture routing remain BLOCKED; historical Phase3 remains PARTIAL. Stop after P10M.

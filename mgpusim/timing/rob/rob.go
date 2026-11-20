@@ -73,6 +73,9 @@ func (b *ReorderBuffer) discardTransactions(
 		ToNotifyDone().
 		Build()
 
+	if msg.Correlate {
+		rsp.RespondTo = msg.ID
+	}
 	err := b.controlPort.Send(rsp)
 	if err != nil {
 		return false
@@ -99,6 +102,9 @@ func (b *ReorderBuffer) restart(
 		ToNotifyDone().
 		Build()
 
+	if msg.Correlate {
+		rsp.RespondTo = msg.ID
+	}
 	err := b.controlPort.Send(rsp)
 	if err != nil {
 		return false
@@ -276,6 +282,8 @@ func (b *ReorderBuffer) duplicateRsp(
 	rspTo string,
 ) mem.AccessRsp {
 	switch rsp := rsp.(type) {
+	case *mem.AccessFaultRsp:
+		return mem.NewAccessFaultRsp(0, nil, nil, rspTo, rsp.Fault)
 	case *mem.DataReadyRsp:
 		return b.duplicateDataReadyRsp(rsp, rspTo)
 	case *mem.WriteDoneRsp:

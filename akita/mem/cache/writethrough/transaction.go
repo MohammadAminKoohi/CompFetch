@@ -16,7 +16,8 @@ const (
 )
 
 type transaction struct {
-	id string
+	uncacheable bool
+	id          string
 
 	read         *mem.ReadReq
 	readToBottom *mem.ReadReq
@@ -33,6 +34,8 @@ type transaction struct {
 
 	fetchAndWrite bool
 	done          bool
+	pageBirth     uint64
+	fault         string
 }
 
 func (t *transaction) Address() uint64 {

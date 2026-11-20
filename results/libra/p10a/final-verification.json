@@ -1,0 +1,32 @@
+{
+  "applications": 3,
+  "branch": "LIBRA",
+  "checkpoint": "c84b19f22b75ffbf01245718f9d4d082b75af0ee",
+  "complete_evaluation_runs": 90,
+  "exact_replays": 6,
+  "gate": "PASS supported stationary four-GPU suite; separate unified Transpose BLOCKED",
+  "modes": 6,
+  "new_application_data_migrations": 0,
+  "ordinary_test_packages": {
+    "akita": 29,
+    "mgpusim": 34
+  },
+  "performance_binary_sha256": "4dfd84d74554cdebf12eb62c33d566fe912297fc958fa97e40c2e32f5780cc08",
+  "phase10a_committed": false,
+  "post_performance_change": "native audit event cursor only; new representative captures independently verified",
+  "protected_algorithms_dependencies_unchanged": true,
+  "race_diagnostics": true,
+  "real_shared_regression_migrations": 62,
+  "repetitions": 5,
+  "source_inventory_files": 23,
+  "source_releases": 62,
+  "unified_variant": "BLOCKED: stock kernel queue pending; incomplete result excluded",
+  "unrelated_deletion_preserved": true,
+  "unsupported_capabilities": [
+    "general post-control recovery",
+    "asynchronous page-scoped execution/AT fencing",
+    "full-aperture routing",
+    "paper-equivalent faults/counters/hierarchy"
+  ],
+  "validation_binary_sha256": "8fb3aded6aff60850801292c3335f565f0cd88881cffa1fe1485c5a3863f8b14"
+}

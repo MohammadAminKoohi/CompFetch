@@ -1,0 +1,142 @@
+[
+  {
+    "argv": [
+      "/tmp/libra-p10i",
+      "-num-gpus",
+      "4",
+      "-unified",
+      "-epoch-visibility",
+      "-length",
+      "16384",
+      "-mode",
+      "off",
+      "-counter-lookups=false",
+      "-restart-overlap=false",
+      "-early-restart=false",
+      "-dma-ordering=true",
+      "-capture=false",
+      "-causal-audit",
+      "-memory-profile",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/small/1-ordered-stock",
+      "-fir-cascade"
+    ],
+    "binary_sha256": "aa79898d8002c7f3a6733d5bc0b6355b4bb3098154752acc45da0664d447310e",
+    "case": {
+      "early": false,
+      "mode": "off",
+      "name": "ordered-stock",
+      "ordered": true
+    },
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "1-ordered-stock",
+    "repetition": 1,
+    "wall_seconds": 10.638
+  },
+  {
+    "argv": [
+      "/tmp/libra-p10i",
+      "-num-gpus",
+      "4",
+      "-unified",
+      "-epoch-visibility",
+      "-length",
+      "16384",
+      "-mode",
+      "visibility",
+      "-counter-lookups=false",
+      "-restart-overlap=true",
+      "-early-restart=false",
+      "-dma-ordering=true",
+      "-capture=false",
+      "-causal-audit",
+      "-memory-profile",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/small/1-ordered-visibility",
+      "-fir-cascade"
+    ],
+    "binary_sha256": "aa79898d8002c7f3a6733d5bc0b6355b4bb3098154752acc45da0664d447310e",
+    "case": {
+      "early": false,
+      "mode": "visibility",
+      "name": "ordered-visibility",
+      "ordered": true
+    },
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "1-ordered-visibility",
+    "repetition": 1,
+    "wall_seconds": 13.156
+  },
+  {
+    "argv": [
+      "/tmp/libra-p10i",
+      "-num-gpus",
+      "4",
+      "-unified",
+      "-epoch-visibility",
+      "-length",
+      "16384",
+      "-mode",
+      "count-combined",
+      "-counter-lookups=true",
+      "-restart-overlap=true",
+      "-early-restart=false",
+      "-dma-ordering=true",
+      "-capture=true",
+      "-causal-audit",
+      "-memory-profile",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/small/1-ordered-global",
+      "-fir-cascade"
+    ],
+    "binary_sha256": "aa79898d8002c7f3a6733d5bc0b6355b4bb3098154752acc45da0664d447310e",
+    "case": {
+      "early": false,
+      "mode": "count-combined",
+      "name": "ordered-global",
+      "ordered": true
+    },
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "1-ordered-global",
+    "repetition": 1,
+    "wall_seconds": 45.163
+  },
+  {
+    "argv": [
+      "/tmp/libra-p10i",
+      "-num-gpus",
+      "4",
+      "-unified",
+      "-epoch-visibility",
+      "-length",
+      "16384",
+      "-mode",
+      "count-combined",
+      "-counter-lookups=true",
+      "-restart-overlap=true",
+      "-early-restart=true",
+      "-dma-ordering=true",
+      "-capture=true",
+      "-causal-audit",
+      "-memory-profile",
+      "-out",
+      "/home/ali/Desktop/mgpu/CompFetch/results/libra/p10i/small/1-ordered-early",
+      "-fir-cascade"
+    ],
+    "binary_sha256": "aa79898d8002c7f3a6733d5bc0b6355b4bb3098154752acc45da0664d447310e",
+    "case": {
+      "early": true,
+      "mode": "count-combined",
+      "name": "ordered-early",
+      "ordered": true
+    },
+    "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+    "exit_code": 0,
+    "name": "1-ordered-early",
+    "repetition": 1,
+    "wall_seconds": 45.051
+  }
+]

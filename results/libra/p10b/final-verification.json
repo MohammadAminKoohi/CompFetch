@@ -1,0 +1,20 @@
+{
+  "result": "PASS genuine migration-eligible unified application; no policy-selected LIBRA physical action",
+  "branch": "LIBRA",
+  "checkpoint": "1b39f45aad710a4f77cb8080f44cc492a89c2381",
+  "phase10b_uncommitted": true,
+  "final_binary_sha256": "c82b5029d1a98b9a37fcc052d52c446f4df1e273315d25c5b2b8732757cdca5b",
+  "correctness_pilots": 12,
+  "evaluation_runs": 60,
+  "exact_replays": 8,
+  "all_outputs_correct": true,
+  "original90_unchanged": true,
+  "protected_algorithms_and_hardware_unchanged": true,
+  "source_identity_preserved": true,
+  "known_blocked": [
+    "post-control recovery",
+    "asynchronous page-scoped AT fencing",
+    "full-aperture routing"
+  ],
+  "LIBRA_speedup_demonstrated": false
+}

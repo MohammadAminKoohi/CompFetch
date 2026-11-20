@@ -294,6 +294,7 @@ var _ = Describe("MMU", func() {
 			updatedPage := page
 			updatedPage.IsMigrating = false
 			pageTable.EXPECT().Update(updatedPage)
+			topSender.EXPECT().CanSend(1).Return(true)
 			topSender.EXPECT().Send(gomock.Any())
 
 			madeProgress := mmu.sendMigrationToDriver(11)
@@ -362,14 +363,15 @@ var _ = Describe("MMU", func() {
 			topSender.EXPECT().CanSend(1).Return(true)
 			topSender.EXPECT().Send(gomock.Any()).
 				Do(func(rsp *vm.TranslationRsp) {
-					Expect(rsp.Page).To(Equal(page))
+					expected := page
+					expected.IsMigrating = false
+					expected.IsPinned = true
+					Expect(rsp.Page).To(Equal(expected))
 				})
 			migrationPort.EXPECT().Retrieve(gomock.Any())
 
 			updatedPage := page
 			updatedPage.IsMigrating = false
-			pageTable.EXPECT().Update(updatedPage)
-
 			updatedPage.IsPinned = true
 			pageTable.EXPECT().Update(updatedPage)
 

@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/akita/v3/tracing"
 )
@@ -32,6 +33,9 @@ type Comp struct {
 	isDraining              bool
 	pauseIncomingReqsFromL1 bool
 	currentDrainReq         *DrainReq
+	PageEpochs              *vm.MigrationEpochs
+	PageIdle                func(vm.MigrationToken) bool
+	PhysicalIdle            func() bool // opt-in serial global inspection, not an empty-array certificate.
 
 	localModules           mem.LowModuleFinder
 	RemoteRDMAAddressTable mem.LowModuleFinder
@@ -66,12 +70,15 @@ func (c *Comp) processFromCtrlPort(now sim.VTimeInSec) bool {
 		return false
 	}
 
+	if r, ok := req.(*RestartReq); ok && r.Correlate {
+		return c.correlatedRestart(now, r)
+	}
 	req = c.CtrlPort.Retrieve(now)
 	switch req := req.(type) {
 	case *DrainReq:
 		c.currentDrainReq = req
 		c.isDraining = true
-		c.pauseIncomingReqsFromL1 = true
+		c.pauseIncomingReqsFromL1 = !req.DrainAccepted
 		return true
 	case *RestartReq:
 		return c.processRDMARestartReq(now)
@@ -99,6 +106,14 @@ func (c *Comp) processRDMARestartReq(now sim.VTimeInSec) bool {
 }
 
 func (c *Comp) drainRDMA(now sim.VTimeInSec) bool {
+	if c.currentDrainReq.PageSelective {
+		return c.drainPage(now)
+	}
+	if c.currentDrainReq.DrainAccepted && (c.PhysicalIdle == nil || !c.PhysicalIdle()) {
+		// Other GPUs may own the last outstanding operation; keep this existing
+		// ticking component awake until their real responses arrive.
+		return true
+	}
 	if c.fullyDrained() {
 		drainCompleteRsp := DrainRspBuilder{}.
 			WithSendTime(now).
@@ -106,11 +121,15 @@ func (c *Comp) drainRDMA(now sim.VTimeInSec) bool {
 			WithDst(c.currentDrainReq.Src).
 			Build()
 
+		if c.currentDrainReq.Correlate {
+			drainCompleteRsp.RespondTo = c.currentDrainReq.ID
+		}
 		err := c.CtrlPort.Send(drainCompleteRsp)
 		if err != nil {
 			return false
 		}
 		c.isDraining = false
+		c.pauseIncomingReqsFromL1 = true
 		return true
 	}
 	return false
@@ -467,4 +486,21 @@ func (c *Comp) traceInsideOutEnd(trans transaction) {
 func (c *Comp) traceOutsideInEnd(trans transaction) {
 	tracing.TraceReqFinalize(trans.toInside, c)
 	tracing.TraceReqComplete(trans.fromOutside, c)
+}
+
+// Correlated restart retains the real request under response-port pressure.
+func (c *Comp) correlatedRestart(now sim.VTimeInSec, r *RestartReq) bool {
+	if c.currentDrainReq == nil || r.Migration == nil || c.currentDrainReq.Migration == nil || *r.Migration != *c.currentDrainReq.Migration {
+		c.CtrlPort.Retrieve(now)
+		return true
+	}
+	rsp := RestartRspBuilder{}.WithSendTime(now).WithSrc(c.CtrlPort).WithDst(r.Src).Build()
+	rsp.RespondTo = r.ID
+	if c.CtrlPort.Send(rsp) != nil {
+		return false
+	}
+	c.CtrlPort.Retrieve(now)
+	c.currentDrainReq = nil
+	c.pauseIncomingReqsFromL1 = false
+	return true
 }

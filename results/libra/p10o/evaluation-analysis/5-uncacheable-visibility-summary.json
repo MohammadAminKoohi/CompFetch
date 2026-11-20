@@ -1,0 +1,183 @@
+{
+  "access_coverage": {
+    "denominator": 647048,
+    "numerator": 0,
+    "value": 0.0
+  },
+  "actual_vector_issuing_CUs_per_GPU": {
+    "1": 64,
+    "2": 64,
+    "3": 64,
+    "4": 64
+  },
+  "capacity": {
+    "allocatable_quota_bytes": 0,
+    "capacity_changed": false,
+    "final_available_pages": {
+      "1": 1048305,
+      "2": 1048305,
+      "3": 1048305,
+      "4": 1048305
+    },
+    "hbm_geometry_changed": false,
+    "initial_allocated_bytes_by_gpu": {
+      "1": 1110016,
+      "2": 1110016,
+      "3": 1110016,
+      "4": 1110016
+    },
+    "per_gpu_bytes": 4294967296,
+    "physical_aperture_bytes": 4294967296,
+    "source_frames_reclaimed": false,
+    "source_frames_reclaimed_count": 0,
+    "tlb_reach_changed": false
+  },
+  "case": "uncacheable-visibility",
+  "complete_ns": 935779,
+  "completed_migrations": 0,
+  "data_accuracy": {
+    "denominator": 0,
+    "numerator": 0,
+    "value": null
+  },
+  "decision_reasons": [],
+  "disjoint_time_delta_visibility_ns": {
+    "before_first_kernel_ns": 0,
+    "final_output_tail_ns": 0,
+    "gaps_between_kernels_ns": 0.0,
+    "kernel_union_ns": 0.0,
+    "quiescence_after_output_ns": 0
+  },
+  "early_restart": false,
+  "instance_accuracy": {
+    "denominator": 0,
+    "lower": null,
+    "numerator": 0,
+    "unknown_order": 0,
+    "upper": null
+  },
+  "known_initiating": 0,
+  "known_requester_decisions": 0,
+  "legacy_copies": 0,
+  "logical_requests": 1916928,
+  "migration_roles": {},
+  "mode": "visibility",
+  "name": "5-uncacheable-visibility",
+  "native_outcomes": {},
+  "output": [
+    "61958160b84d39a74ee9da57ba7d96b1745cc5ca609acc1b16da9d2b4d9b51e5"
+  ],
+  "page_coverage": {
+    "denominator": 512,
+    "numerator": 0,
+    "value": 0.0
+  },
+  "per_gpu_work": {
+    "1": {
+      "kernels": 3,
+      "verified_output_values": 196608
+    },
+    "2": {
+      "kernels": 3,
+      "verified_output_values": 196608
+    },
+    "3": {
+      "kernels": 3,
+      "verified_output_values": 196608
+    },
+    "4": {
+      "kernels": 3,
+      "verified_output_values": 196608
+    }
+  },
+  "ppc": null,
+  "predictions": 0,
+  "pte": {},
+  "pte_accuracy": {
+    "denominator": 0,
+    "numerator": 0,
+    "value": null
+  },
+  "remote_uncacheable": true,
+  "repeated_moves": 0,
+  "repetition": 5,
+  "source_releases": 0,
+  "stages": {},
+  "synchronization": {
+    "all_paused_union_ns": 0,
+    "copy_union_ns": 0,
+    "native_interval_union_ns": 0,
+    "overlap_copies": 0,
+    "useful_CU_completions_inside_copy": 0
+  },
+  "traffic": {
+    "CopyBytes": 0,
+    "CopyPulls": 0,
+    "PMCWireBytes": 0,
+    "PerGPU": {
+      "1": {
+        "logical_instruction_bytes": 10420224,
+        "logical_instruction_requests": 162816,
+        "logical_scalar_bytes": 344064,
+        "logical_scalar_requests": 61440,
+        "logical_vector_bytes": 16318464,
+        "logical_vector_requests": 254976,
+        "logical_write_requests": 12288,
+        "rdma_packets": 323524,
+        "rdma_wire_bytes": 31058304,
+        "remote_payload_bytes": 10352768,
+        "remote_requests": 161762
+      },
+      "2": {
+        "logical_instruction_bytes": 10420224,
+        "logical_instruction_requests": 162816,
+        "logical_scalar_bytes": 344064,
+        "logical_scalar_requests": 61440,
+        "logical_vector_bytes": 16318464,
+        "logical_vector_requests": 254976,
+        "logical_write_requests": 12288,
+        "rdma_packets": 323524,
+        "rdma_wire_bytes": 31058304,
+        "remote_payload_bytes": 10352768,
+        "remote_requests": 161762
+      },
+      "3": {
+        "logical_instruction_bytes": 10420224,
+        "logical_instruction_requests": 162816,
+        "logical_scalar_bytes": 344064,
+        "logical_scalar_requests": 61440,
+        "logical_vector_bytes": 16318464,
+        "logical_vector_requests": 254976,
+        "logical_write_requests": 12288,
+        "rdma_packets": 323524,
+        "rdma_wire_bytes": 31058304,
+        "remote_payload_bytes": 10352768,
+        "remote_requests": 161762
+      },
+      "4": {
+        "logical_instruction_bytes": 10420224,
+        "logical_instruction_requests": 162816,
+        "logical_scalar_bytes": 344064,
+        "logical_scalar_requests": 61440,
+        "logical_vector_bytes": 16318464,
+        "logical_vector_requests": 254976,
+        "logical_write_requests": 12288,
+        "rdma_packets": 323524,
+        "rdma_wire_bytes": 31058304,
+        "remote_payload_bytes": 10352768,
+        "remote_requests": 161762
+      }
+    },
+    "RDMAWireBytes": 124233216,
+    "RemoteBytes": 41411072,
+    "RemoteRequests": 647048
+  },
+  "triggers": {},
+  "unique_accuracy": {
+    "denominator": 0,
+    "lower": null,
+    "numerator": 0,
+    "unknown_order": 0,
+    "upper": null
+  }
+}

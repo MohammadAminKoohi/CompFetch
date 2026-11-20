@@ -22,7 +22,16 @@ type directory struct {
 	buf      sim.Buffer
 }
 
+// Reset discards every directory-stage child along with the cache transaction
+// tables. Otherwise a buffered child can recreate an untracked MSHR on restart.
+// The upstream CU/ROB retains the logical request for the existing retry path.
+func (d *directory) Reset() {
+	d.pipeline.Clear()
+	d.buf.Clear()
+}
+
 func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
+	madeProgress = d.cache.releasePageHeld(now) || madeProgress
 	for i := 0; i < d.cache.numReqPerCycle; i++ {
 		if !d.pipeline.CanAccept() {
 			break
@@ -49,6 +58,11 @@ func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 		}
 
 		trans := item.(dirPipelineItem).trans
+		if d.cache.holdPageTransaction(trans) {
+			d.buf.Pop()
+			madeProgress = true
+			continue
+		}
 
 		if trans.read != nil {
 			madeProgress = d.processRead(now, trans) || madeProgress
@@ -62,6 +76,9 @@ func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 }
 
 func (d *directory) processRead(now sim.VTimeInSec, trans *transaction) bool {
+	if d.cache.isUncacheable(trans) {
+		return d.processUncacheable(now, trans)
+	}
 	read := trans.read
 	addr := read.Address
 	pid := read.PID
@@ -157,6 +174,9 @@ func (d *directory) processWrite(
 	now sim.VTimeInSec,
 	trans *transaction,
 ) bool {
+	if d.cache.isUncacheable(trans) {
+		return d.processUncacheable(now, trans)
+	}
 	write := trans.write
 	addr := write.Address
 	pid := write.PID

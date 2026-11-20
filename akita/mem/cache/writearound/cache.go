@@ -3,11 +3,13 @@ package writearound
 import (
 	"github.com/sarchlab/akita/v3/mem/cache"
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
 // A Cache is a customized L1 cache the for R9nano GPUs.
 type Cache struct {
+	uncacheableModule sim.Port // cold opt-in: requesting data only; native route is locality
 	*sim.TickingComponent
 
 	topPort     sim.Port
@@ -37,7 +39,8 @@ type Cache struct {
 	transactions             []*transaction
 	postCoalesceTransactions []*transaction
 
-	isPaused bool
+	isPaused   bool
+	pageEpochs *vm.MigrationEpochs
 }
 
 // SetLowModuleFinder sets the finder that tells which remote port can serve

@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "git",
+    "diff",
+    "--exit-code",
+    "HEAD",
+    "--",
+    "mgpusim/research/libra/mmp",
+    "mgpusim/research/libra/estimator",
+    "mgpusim/research/libra/ppc",
+    "mgpusim/research/libra/pipeline",
+    "mgpusim/research/libra/active",
+    "mgpusim/driver/dmaordering.go"
+  ],
+  "exit_code": 0,
+  "compared_to": "868a2450d3c258bea2ca9b4551359fd4e576b854",
+  "meaning": "Original predictor, monitoring/estimator/PPC/pipeline/executor and DMA driver remain unchanged. Native cache/drain repairs and separately named application harness are listed independently."
+}

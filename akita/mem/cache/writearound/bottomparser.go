@@ -37,6 +37,11 @@ func (p *bottomParser) processDoneRsp(
 		return true
 	}
 
+	if trans.uncacheable && (done.Src != trans.writeToBottom.Dst || done.Dst != p.cache.bottomPort) {
+		p.cache.bottomPort.Retrieve(now)
+		return true
+	}
+
 	for _, t := range trans.preCoalesceTransactions {
 		t.done = true
 	}
@@ -58,6 +63,9 @@ func (p *bottomParser) processDataReady(
 	if trans == nil {
 		p.cache.bottomPort.Retrieve(now)
 		return true
+	}
+	if trans.uncacheable {
+		return p.processUncacheableData(now, dr, trans)
 	}
 	if trans.block == nil {
 		for _, t := range trans.preCoalesceTransactions {

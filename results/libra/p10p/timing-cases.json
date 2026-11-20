@@ -1,0 +1,281 @@
+[
+  {
+    "case": "1-uncacheable-gpu-selective",
+    "time_ns": 989326.9999999999,
+    "last_kernel_ns": 797336,
+    "queue_wait_ns": {
+      "n": 677,
+      "min": 1,
+      "p50": 488050,
+      "p90": 642233,
+      "max": 733585,
+      "sum": 233116946
+    },
+    "mappings_issued": 540,
+    "migration_wait_ns": {
+      "n": 54,
+      "min": 527.9999999999927,
+      "p50": 325741.5,
+      "p90": 686188.0,
+      "max": 729945,
+      "sum": 18571205.0
+    },
+    "speculative_classes": {
+      "A_prediction_after_first_demand": 16,
+      "B_demand_during_executor_queue": 6,
+      "B_demand_before_queue_admission": 2
+    },
+    "eventually_used": 8
+  },
+  {
+    "case": "2-uncacheable-gpu-selective",
+    "time_ns": 1009907,
+    "last_kernel_ns": 799496,
+    "queue_wait_ns": {
+      "n": 639,
+      "min": 1,
+      "p50": 523276,
+      "p90": 710168,
+      "max": 777224,
+      "sum": 239173389
+    },
+    "mappings_issued": 484,
+    "migration_wait_ns": {
+      "n": 63,
+      "min": 72.00000000001455,
+      "p50": 452500.0,
+      "p90": 753028.0,
+      "max": 773770,
+      "sum": 26494162.0
+    },
+    "speculative_classes": {
+      "C_native_service_exhausts_lead": 1,
+      "A_prediction_after_first_demand": 20,
+      "B_demand_during_executor_queue": 11,
+      "B_demand_before_queue_admission": 1
+    },
+    "eventually_used": 10
+  },
+  {
+    "case": "3-uncacheable-gpu-selective",
+    "time_ns": 959957,
+    "last_kernel_ns": 805252,
+    "queue_wait_ns": {
+      "n": 605,
+      "min": 1,
+      "p50": 459998,
+      "p90": 640248,
+      "max": 701609,
+      "sum": 213756960
+    },
+    "mappings_issued": 502,
+    "migration_wait_ns": {
+      "n": 47,
+      "min": 36.00000000001455,
+      "p50": 254851.0,
+      "p90": 640515,
+      "max": 690563,
+      "sum": 14361942.0
+    },
+    "speculative_classes": {
+      "A_prediction_after_first_demand": 12,
+      "B_demand_during_executor_queue": 8,
+      "B_demand_before_queue_admission": 2
+    },
+    "eventually_used": 8
+  },
+  {
+    "case": "4-uncacheable-gpu-selective",
+    "time_ns": 954149,
+    "last_kernel_ns": 800153,
+    "queue_wait_ns": {
+      "n": 696,
+      "min": 1,
+      "p50": 460605.0,
+      "p90": 573918,
+      "max": 722908,
+      "sum": 239699631
+    },
+    "mappings_issued": 557,
+    "migration_wait_ns": {
+      "n": 46,
+      "min": 34.999999999992724,
+      "p50": 301493.5,
+      "p90": 662895.0,
+      "max": 710536.0,
+      "sum": 15161445.0
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 6,
+      "A_prediction_after_first_demand": 14
+    },
+    "eventually_used": 6
+  },
+  {
+    "case": "5-uncacheable-gpu-selective",
+    "time_ns": 987021,
+    "last_kernel_ns": 796318,
+    "queue_wait_ns": {
+      "n": 672,
+      "min": 1,
+      "p50": 513671.5,
+      "p90": 725099,
+      "max": 768145,
+      "sum": 254447715
+    },
+    "mappings_issued": 526,
+    "migration_wait_ns": {
+      "n": 58,
+      "min": 78,
+      "p50": 416262.0,
+      "p90": 747423.0,
+      "max": 764740,
+      "sum": 23839882.0
+    },
+    "speculative_classes": {
+      "C_native_service_exhausts_lead": 1,
+      "B_demand_during_executor_queue": 10,
+      "A_prediction_after_first_demand": 17,
+      "B_demand_before_queue_admission": 2
+    },
+    "eventually_used": 8
+  },
+  {
+    "case": "1-uncacheable-tier1-selective",
+    "time_ns": 1047645,
+    "last_kernel_ns": 796425,
+    "queue_wait_ns": {
+      "n": 624,
+      "min": 0,
+      "p50": 599948.0,
+      "p90": 798041,
+      "max": 829185,
+      "sum": 264520727
+    },
+    "mappings_issued": 478,
+    "migration_wait_ns": {
+      "n": 75,
+      "min": 269.9999999999927,
+      "p50": 666472.0,
+      "p90": 801501,
+      "max": 825725,
+      "sum": 39354859.0
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 9,
+      "A_prediction_after_first_demand": 29,
+      "B_demand_before_queue_admission": 5
+    },
+    "eventually_used": 6
+  },
+  {
+    "case": "2-uncacheable-tier1-selective",
+    "time_ns": 1061775,
+    "last_kernel_ns": 795354,
+    "queue_wait_ns": {
+      "n": 609,
+      "min": 0,
+      "p50": 575463,
+      "p90": 798823,
+      "max": 843741,
+      "sum": 262769742
+    },
+    "mappings_issued": 460,
+    "migration_wait_ns": {
+      "n": 79,
+      "min": 72.00000000001455,
+      "p50": 650019,
+      "p90": 816093.0,
+      "max": 840373.0,
+      "sum": 40033814.0
+    },
+    "speculative_classes": {
+      "C_native_service_exhausts_lead": 1,
+      "A_prediction_after_first_demand": 26,
+      "B_demand_during_executor_queue": 8,
+      "B_demand_before_queue_admission": 1
+    },
+    "eventually_used": 9
+  },
+  {
+    "case": "3-uncacheable-tier1-selective",
+    "time_ns": 1056785,
+    "last_kernel_ns": 798518,
+    "queue_wait_ns": {
+      "n": 601,
+      "min": 0,
+      "p50": 583653,
+      "p90": 794452,
+      "max": 811994,
+      "sum": 255252577
+    },
+    "mappings_issued": 450,
+    "migration_wait_ns": {
+      "n": 76,
+      "min": 145.00000000000728,
+      "p50": 581573.5,
+      "p90": 784129.0,
+      "max": 808516.0,
+      "sum": 35262457.0
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 8,
+      "A_prediction_after_first_demand": 28
+    },
+    "eventually_used": 6
+  },
+  {
+    "case": "4-uncacheable-tier1-selective",
+    "time_ns": 1060727,
+    "last_kernel_ns": 806099,
+    "queue_wait_ns": {
+      "n": 600,
+      "min": 1,
+      "p50": 566454.0,
+      "p90": 796492,
+      "max": 834541,
+      "sum": 254736244
+    },
+    "mappings_issued": 430,
+    "migration_wait_ns": {
+      "n": 76,
+      "min": 1.0,
+      "p50": 612964.5,
+      "p90": 806729.0,
+      "max": 830972,
+      "sum": 38861361.0
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 4,
+      "A_prediction_after_first_demand": 23
+    },
+    "eventually_used": 6
+  },
+  {
+    "case": "5-uncacheable-tier1-selective",
+    "time_ns": 1020761,
+    "last_kernel_ns": 806936,
+    "queue_wait_ns": {
+      "n": 596,
+      "min": 0,
+      "p50": 521369.0,
+      "p90": 779177,
+      "max": 789848,
+      "sum": 237900854
+    },
+    "mappings_issued": 444,
+    "migration_wait_ns": {
+      "n": 62,
+      "min": 1,
+      "p50": 467153.5,
+      "p90": 765456,
+      "max": 786051.0,
+      "sum": 26310312.0
+    },
+    "speculative_classes": {
+      "B_demand_during_executor_queue": 2,
+      "A_prediction_after_first_demand": 18
+    },
+    "eventually_used": 3
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "checkpoint": "6278401a6c6ebb8bcde359b4d521f3e24c428755",
+  "parent": "82343c376faa6c1e67d51c58a822409f16e11ed9",
+  "reviewed_file_count": 26,
+  "inventory": "results/libra/p10d/final-review.json",
+  "focused_test": {
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^TestP8BNativeIdentityAndDuplicateGuards$|^TestP10D|^TestP9JOriginalPipelineRepeatedOwnership$",
+      "./research/libra",
+      "./research/libra/active"
+    ],
+    "cwd": "mgpusim",
+    "exit_code": 0,
+    "log": "checkpoint/focused.log"
+  }
+}

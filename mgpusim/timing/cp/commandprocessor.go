@@ -4,6 +4,7 @@ import (
 	"github.com/sarchlab/akita/v3/mem/cache"
 	"github.com/sarchlab/akita/v3/mem/idealmemcontroller"
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/mem/vm/tlb"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/akita/v3/tracing"
@@ -18,6 +19,11 @@ import (
 // requests from the driver and dispatch the requests to other parts of the
 // GPU.
 type CommandProcessor struct {
+	MigrationEpochs       *vm.MigrationEpochs
+	epochToken            *vm.MigrationToken
+	epochParents          map[string]epochCommand
+	epochExpected         map[string]expectedControl
+	RejectedEpochControls uint64
 	*sim.TickingComponent
 
 	Dispatchers        []dispatching.Dispatcher
@@ -62,6 +68,7 @@ type CommandProcessor struct {
 	numCacheACK                  uint64
 
 	shootDownInProcess bool
+	producerClosed     bool
 
 	bottomKernelLaunchReqIDToTopReqMap map[string]*protocol.LaunchKernelReq
 	bottomMemCopyH2DReqIDToTopReqMap   map[string]*protocol.MemCopyH2DReq
@@ -255,6 +262,12 @@ func (p *CommandProcessor) processRspFromATs(now sim.VTimeInSec) bool {
 		return p.processAddressTranslatorRestartRsp(now, msg)
 	}
 
+	if p.MigrationEpochs != nil {
+		// A delayed/duplicate closure response cannot enter a later phase or panic.
+		p.RejectedEpochControls++
+		p.ToAddressTranslators.Retrieve(now)
+		return true
+	}
 	panic("never")
 }
 
@@ -319,12 +332,22 @@ func (p *CommandProcessor) processRDMADrainCmd(
 	now sim.VTimeInSec,
 	cmd *protocol.RDMADrainCmdFromDriver,
 ) bool {
+	if cmd.PageSelective {
+		return p.processPageDrain(now, cmd)
+	}
+	if !p.beginEpochCommand(now, "drain", cmd) {
+		return true
+	}
 	req := rdma.DrainReqBuilder{}.
 		WithSendTime(now).
 		WithSrc(p.ToRDMA).
 		WithDst(p.RDMA).
 		Build()
 
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PhysicalQuiescenceEnabled() {
+		req.DrainAccepted = true
+	}
+	p.trackEpochControl(req)
 	p.toRDMASender.Send(req)
 	p.ToDriver.Retrieve(now)
 
@@ -335,8 +358,15 @@ func (p *CommandProcessor) processRDMADrainRsp(
 	now sim.VTimeInSec,
 	rsp *rdma.DrainRsp,
 ) bool {
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() {
+		return p.processPageDrainRsp(now, rsp)
+	}
+	if ok, blocked := p.acceptEpochACK(now, "drain", rsp, p.ToRDMA); !ok {
+		return !blocked
+	}
 	req := protocol.NewRDMADrainRspToDriver(now, p.ToDriver, p.Driver)
 
+	p.epochReply("drain", req)
 	p.toDriverSender.Send(req)
 	p.ToRDMA.Retrieve(now)
 
@@ -347,12 +377,27 @@ func (p *CommandProcessor) processShootdownCommand(
 	now sim.VTimeInSec,
 	cmd *protocol.ShootDownCommand,
 ) bool {
+	if cmd.PageSelective {
+		return p.processPageControl(now, cmd)
+	}
 	if p.shootDownInProcess == true {
 		return false
 	}
 
+	stage := "shootdown"
+	if cmd.ProducerClosure {
+		stage = "closure"
+	}
+	if !p.beginEpochCommand(now, stage, cmd) {
+		return true
+	}
 	p.currShootdownRequest = cmd
 	p.shootDownInProcess = true
+	if !cmd.ProducerClosure && p.producerClosed {
+		p.startFinalCacheFlush(now)
+		p.ToDriver.Retrieve(now)
+		return true
+	}
 
 	for i := 0; i < len(p.CUs); i++ {
 		p.numCUAck++
@@ -361,6 +406,7 @@ func (p *CommandProcessor) processShootdownCommand(
 			WithSrc(p.ToCUs).
 			WithDst(p.CUs[i]).
 			Build()
+		p.trackEpochControl(req)
 		p.toCUsSender.Send(req)
 	}
 
@@ -373,6 +419,9 @@ func (p *CommandProcessor) processCUPipelineFlushRsp(
 	now sim.VTimeInSec,
 	rsp *protocol.CUPipelineFlushRsp,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "cu_flush", rsp, p.ToCUs); !ok {
+		return !blocked
+	}
 	p.numCUAck--
 
 	if p.numCUAck == 0 {
@@ -383,6 +432,8 @@ func (p *CommandProcessor) processCUPipelineFlushRsp(
 				WithDst(p.AddressTranslators[i]).
 				ToDiscardTransactions().
 				Build()
+			req.DrainPhysical = p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure
+			p.trackEpochControl(req)
 			p.toAddressTranslatorsSender.Send(req)
 			p.numAddrTranslationFlushAck++
 		}
@@ -397,29 +448,45 @@ func (p *CommandProcessor) processAddressTranslatorFlushRsp(
 	now sim.VTimeInSec,
 	msg *mem.ControlMsg,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "at_flush", msg, p.ToAddressTranslators); !ok {
+		return !blocked
+	}
 	p.numAddrTranslationFlushAck--
 
 	if p.numAddrTranslationFlushAck == 0 {
-		for _, port := range p.L1SCaches {
-			p.flushAndResetL1Cache(now, port)
-		}
-
-		for _, port := range p.L1VCaches {
-			p.flushAndResetL1Cache(now, port)
-		}
-
-		for _, port := range p.L1ICaches {
-			p.flushAndResetL1Cache(now, port)
-		}
-
-		for _, port := range p.L2Caches {
-			p.flushAndResetL2Cache(now, port)
+		if p.currShootdownRequest != nil && p.currShootdownRequest.ProducerClosure {
+			p.producerClosed = true
+			r := protocol.NewShootdownCompleteRsp(now, p.ToDriver, p.Driver)
+			r.ProducerClosure = true
+			p.epochReply("closure", r)
+			p.toDriverSender.Send(r)
+			p.shootDownInProcess = false
+		} else {
+			p.startFinalCacheFlush(now)
 		}
 	}
 
 	p.ToAddressTranslators.Retrieve(now)
 
 	return true
+}
+
+func (p *CommandProcessor) startFinalCacheFlush(now sim.VTimeInSec) {
+	for _, port := range p.L1SCaches {
+		p.flushAndResetL1Cache(now, port)
+	}
+
+	for _, port := range p.L1VCaches {
+		p.flushAndResetL1Cache(now, port)
+	}
+
+	for _, port := range p.L1ICaches {
+		p.flushAndResetL1Cache(now, port)
+	}
+
+	for _, port := range p.L2Caches {
+		p.flushAndResetL2Cache(now, port)
+	}
 }
 
 func (p *CommandProcessor) flushAndResetL1Cache(
@@ -435,6 +502,7 @@ func (p *CommandProcessor) flushAndResetL1Cache(
 		InvalidateAllCacheLines().
 		Build()
 
+	p.trackEpochControl(req)
 	p.toCachesSender.Send(req)
 	p.numCacheACK++
 }
@@ -449,6 +517,7 @@ func (p *CommandProcessor) flushAndResetL2Cache(now sim.VTimeInSec, port sim.Por
 		InvalidateAllCacheLines().
 		Build()
 
+	p.trackEpochControl(req)
 	p.toCachesSender.Send(req)
 	p.numCacheACK++
 }
@@ -457,6 +526,12 @@ func (p *CommandProcessor) processCacheFlushRsp(
 	now sim.VTimeInSec,
 	rsp *cache.FlushRsp,
 ) bool {
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() && p.shootDownInProcess {
+		return p.processPageCacheRsp(now, rsp)
+	}
+	if ok, blocked := p.acceptEpochACK(now, "cache_flush", rsp, p.ToCaches); !ok {
+		return !blocked
+	}
 	p.numCacheACK--
 	p.ToCaches.Retrieve(now)
 
@@ -505,6 +580,7 @@ func (p *CommandProcessor) processCacheFlushCausedByTLBShootdown(
 			WithVAddrs(shootDownCmd.VAddr).
 			Build()
 
+		p.trackEpochControl(req)
 		p.toTLBsSender.Send(req)
 		p.numTLBAck++
 	}
@@ -516,10 +592,17 @@ func (p *CommandProcessor) processTLBFlushRsp(
 	now sim.VTimeInSec,
 	rsp *tlb.FlushRsp,
 ) bool {
+	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() {
+		return p.processPageTLBRsp(now, rsp)
+	}
+	if ok, blocked := p.acceptEpochACK(now, "tlb_flush", rsp, p.ToTLBs); !ok {
+		return !blocked
+	}
 	p.numTLBAck--
 
 	if p.numTLBAck == 0 {
 		req := protocol.NewShootdownCompleteRsp(now, p.ToDriver, p.Driver)
+		p.epochReply("shootdown", req)
 		p.toDriverSender.Send(req)
 
 		p.shootDownInProcess = false
@@ -534,12 +617,20 @@ func (p *CommandProcessor) processRDMARestartCommand(
 	now sim.VTimeInSec,
 	cmd *protocol.RDMARestartCmdFromDriver,
 ) bool {
+	stage := "rdma_restart"
+	if cmd.BeforeCopy {
+		stage = "early_rdma_restart"
+	}
+	if !p.beginEpochCommand(now, stage, cmd) {
+		return true
+	}
 	req := rdma.RestartReqBuilder{}.
 		WithSrc(p.ToRDMA).
 		WithDst(p.RDMA).
 		WithSendTime(now).
 		Build()
 
+	p.trackEpochControl(req)
 	p.toRDMASender.Send(req)
 
 	p.ToDriver.Retrieve(now)
@@ -548,7 +639,15 @@ func (p *CommandProcessor) processRDMARestartCommand(
 }
 
 func (p *CommandProcessor) processRDMARestartRsp(now sim.VTimeInSec, rsp *rdma.RestartRsp) bool {
+	if ok, blocked := p.acceptEpochACK(now, "rdma_restart", rsp, p.ToRDMA); !ok {
+		return !blocked
+	}
 	req := protocol.NewRDMARestartRspToDriver(now, p.ToDriver, p.Driver)
+	stage := "rdma_restart"
+	if p.epochParents["early_rdma_restart"] != nil {
+		stage = "early_rdma_restart"
+	}
+	p.epochReply(stage, req)
 	p.toDriverSender.Send(req)
 	p.ToRDMA.Retrieve(now)
 
@@ -559,6 +658,27 @@ func (p *CommandProcessor) processGPURestartReq(
 	now sim.VTimeInSec,
 	cmd *protocol.GPURestartReq,
 ) bool {
+	stage := "gpu_restart"
+	if cmd.BeforeCopy {
+		switch cmd.RestartPart {
+		case "receivers":
+			stage = "early_receivers"
+		case "compute":
+			stage = "early_gpu_restart"
+		default:
+			p.RejectedEpochControls++
+			p.ToDriver.Retrieve(now)
+			return true
+		}
+	}
+	if !p.beginEpochCommand(now, stage, cmd) {
+		return true
+	}
+	if cmd.BeforeCopy && cmd.RestartPart == "compute" {
+		p.restartComputeUnits(now)
+		p.ToDriver.Retrieve(now)
+		return true
+	}
 	for _, port := range p.L2Caches {
 		p.restartCache(now, port)
 	}
@@ -585,6 +705,7 @@ func (p *CommandProcessor) restartCache(now sim.VTimeInSec, port sim.Port) {
 		WithDst(port).
 		Build()
 
+	p.trackEpochControl(req)
 	p.toCachesSender.Send(req)
 
 	p.numCacheACK++
@@ -594,6 +715,9 @@ func (p *CommandProcessor) processCacheRestartRsp(
 	now sim.VTimeInSec,
 	rsp *cache.RestartRsp,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "cache_restart", rsp, p.ToCaches); !ok {
+		return !blocked
+	}
 	p.numCacheACK--
 	if p.numCacheACK == 0 {
 		for i := 0; i < len(p.TLBs); i++ {
@@ -604,6 +728,7 @@ func (p *CommandProcessor) processCacheRestartRsp(
 				WithSrc(p.ToTLBs).
 				WithDst(p.TLBs[i]).
 				Build()
+			p.trackEpochControl(req)
 			p.toTLBsSender.Send(req)
 		}
 	}
@@ -617,6 +742,9 @@ func (p *CommandProcessor) processTLBRestartRsp(
 	now sim.VTimeInSec,
 	rsp *tlb.RestartRsp,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "tlb_restart", rsp, p.ToTLBs); !ok {
+		return !blocked
+	}
 	p.numTLBAck--
 
 	if p.numTLBAck == 0 {
@@ -627,6 +755,7 @@ func (p *CommandProcessor) processTLBRestartRsp(
 				WithDst(p.AddressTranslators[i]).
 				ToRestart().
 				Build()
+			p.trackEpochControl(req)
 			p.toAddressTranslatorsSender.Send(req)
 
 			// fmt.Printf("Restarting %s\n", p.AddressTranslators[i].Name())
@@ -644,18 +773,18 @@ func (p *CommandProcessor) processAddressTranslatorRestartRsp(
 	now sim.VTimeInSec,
 	rsp *mem.ControlMsg,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "at_restart", rsp, p.ToAddressTranslators); !ok {
+		return !blocked
+	}
 	p.numAddrTranslationRestartAck--
 
 	if p.numAddrTranslationRestartAck == 0 {
-		for i := 0; i < len(p.CUs); i++ {
-			req := protocol.CUPipelineRestartReqBuilder{}.
-				WithSendTime(now).
-				WithSrc(p.ToCUs).
-				WithDst(p.CUs[i]).
-				Build()
-			p.toCUsSender.Send(req)
-
-			p.numCUAck++
+		if p.MigrationEpochs != nil && p.MigrationEpochs.EarlyRestartEnabled() {
+			rsp := protocol.NewGPURestartRsp(now, p.ToDriver, p.Driver)
+			p.epochReply("early_receivers", rsp)
+			p.toDriverSender.Send(rsp)
+		} else {
+			p.restartComputeUnits(now)
 		}
 	}
 
@@ -664,14 +793,31 @@ func (p *CommandProcessor) processAddressTranslatorRestartRsp(
 	return true
 }
 
+func (p *CommandProcessor) restartComputeUnits(now sim.VTimeInSec) {
+	for _, port := range p.CUs {
+		req := protocol.CUPipelineRestartReqBuilder{}.WithSendTime(now).WithSrc(p.ToCUs).WithDst(port).Build()
+		p.trackEpochControl(req)
+		p.toCUsSender.Send(req)
+		p.numCUAck++
+	}
+}
+
 func (p *CommandProcessor) processCUPipelineRestartRsp(
 	now sim.VTimeInSec,
 	rsp *protocol.CUPipelineRestartRsp,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "cu_restart", rsp, p.ToCUs); !ok {
+		return !blocked
+	}
 	p.numCUAck--
 
 	if p.numCUAck == 0 {
 		rsp := protocol.NewGPURestartRsp(now, p.ToDriver, p.Driver)
+		stage := "gpu_restart"
+		if p.epochParents["early_gpu_restart"] != nil {
+			stage = "early_gpu_restart"
+		}
+		p.epochReply(stage, rsp)
 		p.toDriverSender.Send(rsp)
 	}
 
@@ -684,6 +830,9 @@ func (p *CommandProcessor) processPageMigrationReq(
 	now sim.VTimeInSec,
 	cmd *protocol.PageMigrationReqToCP,
 ) bool {
+	if !p.beginEpochCommand(now, "copy", cmd) {
+		return true
+	}
 	req := pagemigrationcontroller.PageMigrationReqToPMCBuilder{}.
 		WithSendTime(now).
 		WithSrc(p.ToPMC).
@@ -693,6 +842,7 @@ func (p *CommandProcessor) processPageMigrationReq(
 		WithReadFrom(cmd.ToReadFromPhysicalAddress).
 		WithWriteTo(cmd.ToWriteToPhysicalAddress).
 		Build()
+	p.trackEpochControl(req)
 	p.toPMCSender.Send(req)
 
 	p.ToDriver.Retrieve(now)
@@ -704,8 +854,15 @@ func (p *CommandProcessor) processPageMigrationRsp(
 	now sim.VTimeInSec,
 	rsp *pagemigrationcontroller.PageMigrationRspFromPMC,
 ) bool {
+	if ok, blocked := p.acceptEpochACK(now, "copy", rsp, p.ToPMC); !ok {
+		return !blocked
+	}
 	req := protocol.NewPageMigrationRspToDriver(now, p.ToDriver, p.Driver)
 
+	if p.MigrationEpochs != nil {
+		req.Bytes = rsp.Bytes
+	}
+	p.epochReply("copy", req)
 	p.toDriverSender.Send(req)
 
 	p.ToPMC.Retrieve(now)
@@ -761,6 +918,7 @@ func (p *CommandProcessor) flushCache(now sim.VTimeInSec, port sim.Port) {
 		WithSrc(p.ToCaches).
 		WithDst(port).
 		Build()
+	p.trackEpochControl(flushReq)
 	p.toCachesSender.Send(flushReq)
 	p.numCacheACK++
 }

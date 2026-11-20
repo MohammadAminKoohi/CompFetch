@@ -1,0 +1,15 @@
+{
+  "phase": "P10K only",
+  "primary": {"profile": "four-channel-16-tap-analysis-bank", "length": 16384, "branches": 2, "GPUs": 4, "CUs_per_GPU": 64, "kernels": 12, "CPU_verified_values": 196608},
+  "placement": "unchanged P10J: each frontend unified output starts on its useful producer GPU; peer XOR1 and opposite XOR2 consume the same pages; private application buffers stationary; all metadata uploaded cold",
+  "modes": ["stock", "visibility", "global", "early", "selective"],
+  "pilots": 1,
+  "repetitions": 5,
+  "hardware": "original R9 timing,4GiB/GPU,4KiB pages,default network and DRAM",
+  "policy": "original MMP/MMAT/causal estimator/PPC,370/4648ns,threshold4,maintenance0",
+  "DMA_certificate": false,
+  "capture": "complete representative active pilot traces; compact actions, causal IDs, logical requests, timings and output evidence for repetitions",
+  "execution": "sequential processes; one frozen final executable; do not use development or historical timing samples",
+  "positive_control": "original one-tap four-GPU shared-handoff32768 global and selective correctness; original two-GPU regression; no forced action counts",
+  "claims": "correctness, native execution efficiency and visibility-relative LIBRA benefit are separate; preserve unused prefetches and all negative results"
+}

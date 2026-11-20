@@ -1,0 +1,47 @@
+{
+  "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+  "environment": {
+    "GOCACHE": "/tmp/libra-phase0-go-cache",
+    "GOTOOLCHAIN": "local"
+  },
+  "commands": [
+    {
+      "argv": [
+        "go",
+        "test",
+        "-mod=readonly",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestP8T",
+        "./research/libra",
+        "./research/libra/pipeline",
+        "./research/libra/replay"
+      ],
+      "log": "connected-focused-final.log",
+      "exit_code": 0,
+      "environment": {
+        "LIBRA_P8_OUT": "/home/ali/Desktop/mgpu/CompFetch/results/libra/p08t/controlled-final"
+      }
+    },
+    {
+      "argv": [
+        "go",
+        "test",
+        "-mod=readonly",
+        "-count=5",
+        "-race",
+        "-v",
+        "-run",
+        "^Test(P8T|Connection|Maintenance|RejectedProcess|P7CNative|DuplicateTriggerAfterMaintenance|Figure8)",
+        "./research/libra/pipeline",
+        "./research/libra/replay",
+        "./research/libra/mmp"
+      ],
+      "log": "focused-race-repeat.log",
+      "exit_code": 0
+    }
+  ],
+  "repeated_native_commands": "regressions/commands.json",
+  "known_failures": "three separately tagged lifecycle tests, expected exit1; BLOCKED capabilities"
+}

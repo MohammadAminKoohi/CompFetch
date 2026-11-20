@@ -30,8 +30,9 @@ func newDeviceRegularMemoryState(log2pagesize uint64) DeviceMemoryState {
 	}
 }
 
-//original implementation of DeviceMemoryState holding free addresses in array
+// original implementation of DeviceMemoryState holding free addresses in array
 type deviceMemoryStateImpl struct {
+	allocatableSize uint64
 	log2PageSize    uint64
 	initialAddress  uint64
 	storageSize     uint64
@@ -42,14 +43,20 @@ func (dms *deviceMemoryStateImpl) setInitialAddress(addr uint64) {
 	dms.initialAddress = addr
 
 	pageSize := uint64(1 << dms.log2PageSize)
-	endAddr := dms.initialAddress + dms.storageSize
+	size := dms.storageSize
+	if dms.allocatableSize != 0 {
+		size = dms.allocatableSize
+	}
+	endAddr := dms.initialAddress + size
 	for addr := dms.initialAddress; addr < endAddr; addr += pageSize {
 		dms.addSinglePAddr(addr)
 	}
 }
 
+func (dms *deviceMemoryStateImpl) setAllocatableSize(size uint64) { dms.allocatableSize = size }
+
 func (dms *deviceMemoryStateImpl) getInitialAddress() uint64 {
-		return dms.initialAddress
+	return dms.initialAddress
 }
 
 func (dms *deviceMemoryStateImpl) setStorageSize(size uint64) {
@@ -64,10 +71,10 @@ func (dms *deviceMemoryStateImpl) addSinglePAddr(addr uint64) {
 	dms.availablePAddrs = append(dms.availablePAddrs, addr)
 }
 
-func (dms *deviceMemoryStateImpl) popNextAvailablePAddrs() uint64  {
+func (dms *deviceMemoryStateImpl) popNextAvailablePAddrs() uint64 {
 	nextPAddr := dms.availablePAddrs[0]
 	dms.availablePAddrs = dms.availablePAddrs[1:]
-	return  nextPAddr
+	return nextPAddr
 }
 
 func (dms *deviceMemoryStateImpl) noAvailablePAddrs() bool {
@@ -77,6 +84,10 @@ func (dms *deviceMemoryStateImpl) noAvailablePAddrs() bool {
 func (dms *deviceMemoryStateImpl) allocateMultiplePages(
 	numPages int,
 ) (pAddrs []uint64) {
+	// Batch remapping must fail before consuming any frame.
+	if numPages < 0 || numPages > len(dms.availablePAddrs) {
+		panic("out of memory")
+	}
 	for i := 0; i < numPages; i++ {
 		pAddr := dms.popNextAvailablePAddrs()
 		pAddrs = append(pAddrs, pAddr)

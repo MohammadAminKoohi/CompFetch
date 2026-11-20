@@ -1,0 +1,2708 @@
+[
+  {
+    "access_coverage": {
+      "denominator": 161672,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "actual_PMC_overlap": {
+      "copies": 0,
+      "copies_with_unrelated_CU_completions": 0,
+      "unrelated_CU_completions": 0,
+      "unrelated_completions_after_close_before_isolation": 0,
+      "unrelated_completions_during_pre_copy": 0
+    },
+    "capacity": {
+      "allocatable_quota_bytes": 0,
+      "capacity_changed": false,
+      "final_available_pages": {
+        "1": 1048481,
+        "2": 1048481,
+        "3": 1048481,
+        "4": 1048481
+      },
+      "hbm_geometry_changed": false,
+      "initial_allocated_bytes_by_gpu": {
+        "1": 323584,
+        "2": 323584,
+        "3": 323584,
+        "4": 323584
+      },
+      "per_gpu_bytes": 4294967296,
+      "physical_aperture_bytes": 4294967296,
+      "source_frames_reclaimed": false,
+      "source_frames_reclaimed_count": 0,
+      "tlb_reach_changed": false
+    },
+    "case": "stock",
+    "complete_ns": 384339,
+    "completed_migrations": 0,
+    "control_metric_definition": "endpoint control commands/ACKs; cache line invalidation counts are not inferred from command counts; B retention and forced refetch causality have separate matched native/component tests",
+    "data_accuracy": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+    },
+    "decision_reasons": [],
+    "disjoint_time_delta_visibility_ns": {
+      "before_first_kernel_ns": 0,
+      "final_output_tail_ns": -607,
+      "gaps_between_kernels_ns": 0,
+      "kernel_union_ns": 299205,
+      "quiescence_after_output_ns": 0
+    },
+    "early_restart": false,
+    "instance_accuracy": {
+      "denominator": 0,
+      "lower": null,
+      "numerator": 0,
+      "unknown_order": 0,
+      "upper": null
+    },
+    "known_initiating": 0,
+    "known_requester_decisions": 0,
+    "legacy_copies": 64,
+    "logical_requests": 479293,
+    "migration_roles": {},
+    "mode": "off",
+    "name": "1-stock",
+    "native_control_records": [
+      {
+        "count": 24576,
+        "direction": "retrieve",
+        "scope": "cp_at",
+        "type": "ControlMsg"
+      },
+      {
+        "count": 24576,
+        "direction": "send",
+        "scope": "cp_at",
+        "type": "ControlMsg"
+      },
+      {
+        "count": 7168,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "FlushReq"
+      },
+      {
+        "count": 7168,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 7168,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "RestartReq"
+      },
+      {
+        "count": 7168,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "RestartRsp"
+      },
+      {
+        "count": 4096,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "CUPipelineFlushReq"
+      },
+      {
+        "count": 4096,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "CUPipelineFlushRsp"
+      },
+      {
+        "count": 4096,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "CUPipelineRestartReq"
+      },
+      {
+        "count": 4096,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "CUPipelineRestartRsp"
+      },
+      {
+        "count": 192,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "MapWGReq"
+      },
+      {
+        "count": 372,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "WGCompletionMsg"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "cp_pmc",
+        "type": "PageMigrationReqToPMC"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "cp_pmc",
+        "type": "PageMigrationRspFromPMC"
+      },
+      {
+        "count": 6208,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "FlushReq"
+      },
+      {
+        "count": 6208,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 6208,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "RestartReq"
+      },
+      {
+        "count": 6208,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "RestartRsp"
+      },
+      {
+        "count": 48,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "FlushReq"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "GPURestartReq"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GPURestartRsp"
+      },
+      {
+        "count": 556,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GeneralRsp"
+      },
+      {
+        "count": 12,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelReq"
+      },
+      {
+        "count": 12,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelRsp"
+      },
+      {
+        "count": 192,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyD2HReq"
+      },
+      {
+        "count": 316,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyH2DReq"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "PageMigrationReqToCP"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "PageMigrationRspToDriver"
+      },
+      {
+        "count": 256,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMADrainCmdFromDriver"
+      },
+      {
+        "count": 256,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMADrainRspToDriver"
+      },
+      {
+        "count": 256,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMARestartCmdFromDriver"
+      },
+      {
+        "count": 256,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMARestartRspToDriver"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "ShootDownCommand"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "ShootDownCompleteRsp"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_mmu",
+        "type": "PageMigrationReqToDriver"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_mmu",
+        "type": "PageMigrationRspFromDriver"
+      }
+    ],
+    "native_outcomes": {},
+    "output": [
+      "a7fd820d57cc67cbcb2ff9aa5e5d516a296c2a554c13ffc3877692122e621681"
+    ],
+    "page_coverage": {
+      "denominator": 128,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "page_selective": false,
+    "per_gpu_work": {
+      "1": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "2": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "3": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "4": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      }
+    },
+    "ppc": null,
+    "predictions": 0,
+    "pte": {},
+    "pte_accuracy": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+    },
+    "repeated_moves": 0,
+    "repetition": 1,
+    "source_releases": 0,
+    "stages": {},
+    "synchronization": {
+      "all_paused_union_ns": 0,
+      "copy_union_ns": 0,
+      "native_interval_union_ns": 0,
+      "overlap_copies": 0,
+      "useful_CU_completions_inside_copy": 0
+    },
+    "traffic": {
+      "CopyBytes": 262144,
+      "CopyPulls": 4096,
+      "PMCWireBytes": 786432,
+      "PerGPU": {
+        "1": {
+          "copy_payload_bytes_sent": 65536,
+          "logical_instruction_bytes": 2608640,
+          "logical_instruction_requests": 40760,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 2048,
+          "pmc_wire_bytes": 196608,
+          "rdma_packets": 4355,
+          "rdma_wire_bytes": 348288,
+          "remote_payload_bytes": 209152,
+          "remote_requests": 3268
+        },
+        "2": {
+          "copy_payload_bytes_sent": 65536,
+          "logical_instruction_bytes": 2605376,
+          "logical_instruction_requests": 40709,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 2048,
+          "pmc_wire_bytes": 196608,
+          "rdma_packets": 5313,
+          "rdma_wire_bytes": 610496,
+          "remote_payload_bytes": 69568,
+          "remote_requests": 1087
+        },
+        "3": {
+          "copy_payload_bytes_sent": 65536,
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 2048,
+          "pmc_wire_bytes": 196608,
+          "rdma_packets": 5313,
+          "rdma_wire_bytes": 409600,
+          "remote_payload_bytes": 270464,
+          "remote_requests": 4226
+        },
+        "4": {
+          "copy_payload_bytes_sent": 65536,
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 2048,
+          "pmc_wire_bytes": 196608,
+          "rdma_packets": 4355,
+          "rdma_wire_bytes": 487872,
+          "remote_payload_bytes": 69568,
+          "remote_requests": 1087
+        }
+      },
+      "RDMAWireBytes": 1856256,
+      "RemoteBytes": 618752,
+      "RemoteRequests": 9668
+    },
+    "triggers": {},
+    "unique_accuracy": {
+      "denominator": 0,
+      "lower": null,
+      "numerator": 0,
+      "unknown_order": 0,
+      "upper": null
+    }
+  },
+  {
+    "access_coverage": {
+      "denominator": 161672,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "actual_PMC_overlap": {
+      "copies": 0,
+      "copies_with_unrelated_CU_completions": 0,
+      "unrelated_CU_completions": 0,
+      "unrelated_completions_after_close_before_isolation": 0,
+      "unrelated_completions_during_pre_copy": 0
+    },
+    "capacity": {
+      "allocatable_quota_bytes": 0,
+      "capacity_changed": false,
+      "final_available_pages": {
+        "1": 1048497,
+        "2": 1048497,
+        "3": 1048497,
+        "4": 1048497
+      },
+      "hbm_geometry_changed": false,
+      "initial_allocated_bytes_by_gpu": {
+        "1": 323584,
+        "2": 323584,
+        "3": 323584,
+        "4": 323584
+      },
+      "per_gpu_bytes": 4294967296,
+      "physical_aperture_bytes": 4294967296,
+      "source_frames_reclaimed": false,
+      "source_frames_reclaimed_count": 0,
+      "tlb_reach_changed": false
+    },
+    "case": "visibility",
+    "complete_ns": 85741,
+    "completed_migrations": 0,
+    "control_metric_definition": "endpoint control commands/ACKs; cache line invalidation counts are not inferred from command counts; B retention and forced refetch causality have separate matched native/component tests",
+    "data_accuracy": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+    },
+    "decision_reasons": [],
+    "disjoint_time_delta_visibility_ns": {
+      "before_first_kernel_ns": 0,
+      "final_output_tail_ns": 0,
+      "gaps_between_kernels_ns": 0,
+      "kernel_union_ns": 0,
+      "quiescence_after_output_ns": 0
+    },
+    "early_restart": false,
+    "instance_accuracy": {
+      "denominator": 0,
+      "lower": null,
+      "numerator": 0,
+      "unknown_order": 0,
+      "upper": null
+    },
+    "known_initiating": 0,
+    "known_requester_decisions": 0,
+    "legacy_copies": 0,
+    "logical_requests": 479232,
+    "migration_roles": {},
+    "mode": "visibility",
+    "name": "1-visibility",
+    "native_control_records": [
+      {
+        "count": 48,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "FlushReq"
+      },
+      {
+        "count": 556,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GeneralRsp"
+      },
+      {
+        "count": 12,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelReq"
+      },
+      {
+        "count": 12,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelRsp"
+      },
+      {
+        "count": 192,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyD2HReq"
+      },
+      {
+        "count": 316,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyH2DReq"
+      }
+    ],
+    "native_outcomes": {},
+    "output": [
+      "a7fd820d57cc67cbcb2ff9aa5e5d516a296c2a554c13ffc3877692122e621681"
+    ],
+    "page_coverage": {
+      "denominator": 128,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "page_selective": false,
+    "per_gpu_work": {
+      "1": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "2": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "3": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "4": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      }
+    },
+    "ppc": null,
+    "predictions": 0,
+    "pte": {},
+    "pte_accuracy": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+    },
+    "repeated_moves": 0,
+    "repetition": 1,
+    "source_releases": 0,
+    "stages": {},
+    "synchronization": {
+      "all_paused_union_ns": 0,
+      "copy_union_ns": 0,
+      "native_interval_union_ns": 0,
+      "overlap_copies": 0,
+      "useful_CU_completions_inside_copy": 0
+    },
+    "traffic": {
+      "CopyBytes": 0,
+      "CopyPulls": 0,
+      "PMCWireBytes": 0,
+      "PerGPU": {
+        "1": {
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "rdma_packets": 4348,
+          "rdma_wire_bytes": 417408,
+          "remote_payload_bytes": 139136,
+          "remote_requests": 2174
+        },
+        "2": {
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "rdma_packets": 4348,
+          "rdma_wire_bytes": 417408,
+          "remote_payload_bytes": 139136,
+          "remote_requests": 2174
+        },
+        "3": {
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "rdma_packets": 4348,
+          "rdma_wire_bytes": 417408,
+          "remote_payload_bytes": 139136,
+          "remote_requests": 2174
+        },
+        "4": {
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "rdma_packets": 4348,
+          "rdma_wire_bytes": 417408,
+          "remote_payload_bytes": 139136,
+          "remote_requests": 2174
+        }
+      },
+      "RDMAWireBytes": 1669632,
+      "RemoteBytes": 556544,
+      "RemoteRequests": 8696
+    },
+    "triggers": {},
+    "unique_accuracy": {
+      "denominator": 0,
+      "lower": null,
+      "numerator": 0,
+      "unknown_order": 0,
+      "upper": null
+    }
+  },
+  {
+    "access_coverage": {
+      "denominator": 161672,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "actual_PMC_overlap": {
+      "copies": 8,
+      "copies_with_unrelated_CU_completions": 0,
+      "unrelated_CU_completions": 0,
+      "unrelated_completions_after_close_before_isolation": 0,
+      "unrelated_completions_during_pre_copy": 3977
+    },
+    "capacity": {
+      "allocatable_quota_bytes": 0,
+      "capacity_changed": false,
+      "final_available_pages": {
+        "1": 1048498,
+        "2": 1048496,
+        "3": 1048498,
+        "4": 1048496
+      },
+      "hbm_geometry_changed": false,
+      "initial_allocated_bytes_by_gpu": {
+        "1": 323584,
+        "2": 323584,
+        "3": 323584,
+        "4": 323584
+      },
+      "per_gpu_bytes": 4294967296,
+      "physical_aperture_bytes": 4294967296,
+      "source_frames_reclaimed": true,
+      "source_frames_reclaimed_count": 8,
+      "tlb_reach_changed": false
+    },
+    "case": "global",
+    "complete_ns": 139141,
+    "completed_migrations": 8,
+    "control_metric_definition": "endpoint control commands/ACKs; cache line invalidation counts are not inferred from command counts; B retention and forced refetch causality have separate matched native/component tests",
+    "data_accuracy": {
+      "denominator": 2,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "decision_reasons": [
+      {
+        "action": "defer",
+        "count": 51,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 117,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 1,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 226,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 19,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 11,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 97,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 1,
+        "reason": "already_local:recent_migration"
+      },
+      {
+        "action": "noop",
+        "count": 15,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "disjoint_time_delta_visibility_ns": {
+      "before_first_kernel_ns": 0,
+      "final_output_tail_ns": -1554,
+      "gaps_between_kernels_ns": 0,
+      "kernel_union_ns": 54954,
+      "quiescence_after_output_ns": 0
+    },
+    "early_restart": false,
+    "instance_accuracy": {
+      "denominator": 321,
+      "lower": 0.1308411214953271,
+      "numerator": 42,
+      "unknown_order": 0,
+      "upper": 0.1308411214953271
+    },
+    "known_initiating": 100,
+    "known_requester_decisions": 538,
+    "legacy_copies": 0,
+    "logical_requests": 479384,
+    "migration_roles": {
+      "initiating_demand": 6,
+      "unused": 2
+    },
+    "mode": "count-combined",
+    "name": "1-global",
+    "native_control_records": [
+      {
+        "count": 12288,
+        "direction": "retrieve",
+        "scope": "cp_at",
+        "type": "ControlMsg"
+      },
+      {
+        "count": 12288,
+        "direction": "send",
+        "scope": "cp_at",
+        "type": "ControlMsg"
+      },
+      {
+        "count": 3584,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "FlushReq"
+      },
+      {
+        "count": 3584,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 3584,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "RestartReq"
+      },
+      {
+        "count": 3584,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "RestartRsp"
+      },
+      {
+        "count": 2048,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "CUPipelineFlushReq"
+      },
+      {
+        "count": 2048,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "CUPipelineFlushRsp"
+      },
+      {
+        "count": 2048,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "CUPipelineRestartReq"
+      },
+      {
+        "count": 2048,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "CUPipelineRestartRsp"
+      },
+      {
+        "count": 3,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "WGCompletionMsg"
+      },
+      {
+        "count": 8,
+        "direction": "send",
+        "scope": "cp_pmc",
+        "type": "PageMigrationReqToPMC"
+      },
+      {
+        "count": 8,
+        "direction": "retrieve",
+        "scope": "cp_pmc",
+        "type": "PageMigrationRspFromPMC"
+      },
+      {
+        "count": 3104,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "FlushReq"
+      },
+      {
+        "count": 3104,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 3104,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "RestartReq"
+      },
+      {
+        "count": 3104,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "RestartRsp"
+      },
+      {
+        "count": 48,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "FlushReq"
+      },
+      {
+        "count": 32,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "GPURestartReq"
+      },
+      {
+        "count": 32,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GPURestartRsp"
+      },
+      {
+        "count": 556,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GeneralRsp"
+      },
+      {
+        "count": 12,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelReq"
+      },
+      {
+        "count": 12,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelRsp"
+      },
+      {
+        "count": 192,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyD2HReq"
+      },
+      {
+        "count": 316,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyH2DReq"
+      },
+      {
+        "count": 8,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "PageMigrationReqToCP"
+      },
+      {
+        "count": 8,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "PageMigrationRspToDriver"
+      },
+      {
+        "count": 32,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMADrainCmdFromDriver"
+      },
+      {
+        "count": 32,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMADrainRspToDriver"
+      },
+      {
+        "count": 32,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMARestartCmdFromDriver"
+      },
+      {
+        "count": 32,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMARestartRspToDriver"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "ShootDownCommand"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "ShootDownCompleteRsp"
+      },
+      {
+        "count": 8,
+        "direction": "retrieve",
+        "scope": "driver_mmu",
+        "type": "PageMigrationReqToDriver"
+      },
+      {
+        "count": 8,
+        "direction": "send",
+        "scope": "driver_mmu",
+        "type": "PageMigrationRspFromDriver"
+      }
+    ],
+    "native_outcomes": {
+      "confirmed": 253,
+      "rejected": 3
+    },
+    "output": [
+      "a7fd820d57cc67cbcb2ff9aa5e5d516a296c2a554c13ffc3877692122e621681"
+    ],
+    "page_coverage": {
+      "denominator": 128,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "page_selective": false,
+    "per_gpu_work": {
+      "1": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "2": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "3": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "4": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      }
+    },
+    "ppc": {
+      "Batches": 100,
+      "Cancelled": 0,
+      "Confirmed": 253,
+      "Defers": 169,
+      "DuplicateBatches": 0,
+      "DuplicateOutcomes": 0,
+      "DuplicatePages": 0,
+      "Evaluations": 538,
+      "Failed": 3,
+      "InputPages": 421,
+      "MappingProposals": 245,
+      "MigrationProposals": 11,
+      "NoOps": 113,
+      "Pending": 0,
+      "Proposals": 256,
+      "RejectedBatches": 0,
+      "Rejects": 0,
+      "Resumed": 117,
+      "StaleOutcomes": 0,
+      "SuppressedBatches": 0,
+      "TimedOut": 0,
+      "Waiting": 0
+    },
+    "predictions": 100,
+    "pte": {
+      "completed": 245,
+      "new": 151,
+      "new_total": 151,
+      "timely": 30,
+      "used": 28
+    },
+    "pte_accuracy": {
+      "denominator": 151,
+      "numerator": 28,
+      "value": 0.18543046357615894
+    },
+    "repeated_moves": 0,
+    "repetition": 1,
+    "source_releases": 8,
+    "stages": {
+      "admission_to_reserve": {
+        "max": 150.0,
+        "median": 150.0,
+        "min": 150.0,
+        "raw": [
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0
+        ]
+      },
+      "closure": {
+        "max": 2795.0,
+        "median": 2316.5,
+        "min": 854.0,
+        "raw": [
+          854.0,
+          1412.0,
+          2164.0,
+          2330.0,
+          2482.0,
+          2795.0,
+          2303.0,
+          2711.0
+        ]
+      },
+      "commit_to_release": {
+        "max": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "raw": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "copy": {
+        "max": 1758.0,
+        "median": 1181.5,
+        "min": 1181.0,
+        "raw": [
+          1758.0,
+          1758.0,
+          1182.0,
+          1181.0,
+          1181.0,
+          1182.0,
+          1181.0,
+          1181.0
+        ]
+      },
+      "copy_to_complete": {
+        "max": 1220.0,
+        "median": 1219.5,
+        "min": 1218.0,
+        "raw": [
+          1220.0,
+          1219.0,
+          1218.0,
+          1219.0,
+          1218.0,
+          1220.0,
+          1220.0,
+          1220.0
+        ]
+      },
+      "dirty_cache_flush": {
+        "max": 386.0,
+        "median": 116.0,
+        "min": 116.0,
+        "raw": [
+          386.0,
+          116.0,
+          116.0,
+          116.0,
+          116.0,
+          116.0,
+          116.0,
+          118.0
+        ]
+      },
+      "drain": {
+        "max": 2809.0,
+        "median": 599.5,
+        "min": 596.0,
+        "raw": [
+          2809.0,
+          1461.0,
+          596.0,
+          596.0,
+          601.0,
+          598.0,
+          597.0,
+          601.0
+        ]
+      },
+      "epoch": {
+        "max": 7871.0,
+        "median": 6557.5,
+        "min": 6119.0,
+        "raw": [
+          7871.0,
+          6809.0,
+          6119.0,
+          6285.0,
+          6441.0,
+          6754.0,
+          6260.0,
+          6674.0
+        ]
+      },
+      "flush": {
+        "max": 1076.0,
+        "median": 805.0,
+        "min": 805.0,
+        "raw": [
+          1076.0,
+          805.0,
+          805.0,
+          805.0,
+          805.0,
+          805.0,
+          805.0,
+          807.0
+        ]
+      },
+      "gpu_restart": {
+        "max": 1068.0,
+        "median": 1067.5,
+        "min": 1066.0,
+        "raw": [
+          1068.0,
+          1067.0,
+          1066.0,
+          1067.0,
+          1066.0,
+          1068.0,
+          1068.0,
+          1068.0
+        ]
+      },
+      "initiating_demand_completion_lead": {
+        "max": -22859.0,
+        "median": -39612.0,
+        "min": -56667.0,
+        "raw": [
+          -22859.0,
+          -29488.0,
+          -36233.0,
+          -42991.0,
+          -49949.0,
+          -56667.0
+        ]
+      },
+      "initiating_demand_prediction_lead": {
+        "max": -511.0,
+        "median": -610.0,
+        "min": -716.0,
+        "raw": [
+          -511.0,
+          -550.0,
+          -609.0,
+          -611.0,
+          -715.0,
+          -716.0
+        ]
+      },
+      "rdma_restart": {
+        "max": 601.0,
+        "median": 601.0,
+        "min": 601.0,
+        "raw": [
+          601.0,
+          601.0,
+          601.0,
+          601.0,
+          601.0,
+          601.0,
+          601.0,
+          601.0
+        ]
+      },
+      "reserve_to_copy": {
+        "max": 4743.0,
+        "median": 3813.5,
+        "min": 3569.0,
+        "raw": [
+          4743.0,
+          3682.0,
+          3569.0,
+          3735.0,
+          3892.0,
+          4202.0,
+          3709.0,
+          4123.0
+        ]
+      }
+    },
+    "synchronization": {
+      "all_paused_union_ns": 30824.0,
+      "copy_union_ns": 10604.0,
+      "native_interval_union_ns": 53213.0,
+      "overlap_copies": 0,
+      "useful_CU_completions_inside_copy": 0
+    },
+    "traffic": {
+      "CopyBytes": 32768,
+      "CopyPulls": 512,
+      "PMCWireBytes": 98304,
+      "PerGPU": {
+        "1": {
+          "copy_payload_bytes_sent": 12288,
+          "logical_instruction_bytes": 2607552,
+          "logical_instruction_requests": 40743,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 320,
+          "pmc_wire_bytes": 32768,
+          "rdma_packets": 19605,
+          "rdma_wire_bytes": 1884352,
+          "remote_payload_bytes": 625088,
+          "remote_requests": 9767
+        },
+        "2": {
+          "copy_payload_bytes_sent": 8192,
+          "logical_instruction_bytes": 2608704,
+          "logical_instruction_requests": 40761,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 320,
+          "pmc_wire_bytes": 28672,
+          "rdma_packets": 18810,
+          "rdma_wire_bytes": 1799936,
+          "remote_payload_bytes": 607744,
+          "remote_requests": 9496
+        },
+        "3": {
+          "copy_payload_bytes_sent": 8192,
+          "logical_instruction_bytes": 2605888,
+          "logical_instruction_requests": 40717,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 192,
+          "pmc_wire_bytes": 20480,
+          "rdma_packets": 20641,
+          "rdma_wire_bytes": 1993152,
+          "remote_payload_bytes": 648896,
+          "remote_requests": 10139
+        },
+        "4": {
+          "copy_payload_bytes_sent": 4096,
+          "logical_instruction_bytes": 2607808,
+          "logical_instruction_requests": 40747,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 192,
+          "pmc_wire_bytes": 16384,
+          "rdma_packets": 19846,
+          "rdma_wire_bytes": 1897152,
+          "remote_payload_bytes": 643136,
+          "remote_requests": 10049
+        }
+      },
+      "RDMAWireBytes": 7574592,
+      "RemoteBytes": 2524864,
+      "RemoteRequests": 39451
+    },
+    "triggers": {
+      "candidates": 321,
+      "event_counts": {
+        "demand_access": 510297,
+        "demand_complete": 479384,
+        "migration_epoch": 80,
+        "page_walk": 453,
+        "pte_map": 453,
+        "remote_access": 39451,
+        "tlb_hit": 309402,
+        "tlb_merge": 38903,
+        "tlb_miss": 2989,
+        "visibility_fault": 100,
+        "visibility_grant": 100
+      },
+      "l2_by_path": {
+        "instruction": 12,
+        "scalar": 36,
+        "vector": 405
+      },
+      "l2_misses": 453,
+      "learned": 405,
+      "offered_triggers": 100,
+      "prediction_requests": 100,
+      "records": 1381612,
+      "stock_trigger_events": 0,
+      "suppressed": 0,
+      "unrepresentable_strides": 192,
+      "visibility_trigger_events": 100
+    },
+    "unique_accuracy": {
+      "denominator": 301,
+      "lower": 0.12624584717607973,
+      "numerator": 38,
+      "unknown_order": 0,
+      "upper": 0.12624584717607973
+    }
+  },
+  {
+    "access_coverage": {
+      "denominator": 161672,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "actual_PMC_overlap": {
+      "copies": 8,
+      "copies_with_unrelated_CU_completions": 8,
+      "unrelated_CU_completions": 4944,
+      "unrelated_completions_after_close_before_isolation": 0,
+      "unrelated_completions_during_pre_copy": 6631
+    },
+    "capacity": {
+      "allocatable_quota_bytes": 0,
+      "capacity_changed": false,
+      "final_available_pages": {
+        "1": 1048499,
+        "2": 1048494,
+        "3": 1048499,
+        "4": 1048496
+      },
+      "hbm_geometry_changed": false,
+      "initial_allocated_bytes_by_gpu": {
+        "1": 323584,
+        "2": 323584,
+        "3": 323584,
+        "4": 323584
+      },
+      "per_gpu_bytes": 4294967296,
+      "physical_aperture_bytes": 4294967296,
+      "source_frames_reclaimed": true,
+      "source_frames_reclaimed_count": 8,
+      "tlb_reach_changed": false
+    },
+    "case": "early",
+    "complete_ns": 136261,
+    "completed_migrations": 8,
+    "control_metric_definition": "endpoint control commands/ACKs; cache line invalidation counts are not inferred from command counts; B retention and forced refetch causality have separate matched native/component tests",
+    "data_accuracy": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "decision_reasons": [
+      {
+        "action": "defer",
+        "count": 51,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 113,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 1,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 222,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 18,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 14,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 98,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 19,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "disjoint_time_delta_visibility_ns": {
+      "before_first_kernel_ns": 0,
+      "final_output_tail_ns": -1555,
+      "gaps_between_kernels_ns": 0,
+      "kernel_union_ns": 52075,
+      "quiescence_after_output_ns": 0
+    },
+    "early_restart": true,
+    "instance_accuracy": {
+      "denominator": 323,
+      "lower": 0.14241486068111456,
+      "numerator": 46,
+      "unknown_order": 0,
+      "upper": 0.14241486068111456
+    },
+    "known_initiating": 100,
+    "known_requester_decisions": 536,
+    "legacy_copies": 0,
+    "logical_requests": 479377,
+    "migration_roles": {
+      "initiating_demand": 7,
+      "unused": 1
+    },
+    "mode": "count-combined",
+    "name": "1-early",
+    "native_control_records": [
+      {
+        "count": 12288,
+        "direction": "retrieve",
+        "scope": "cp_at",
+        "type": "ControlMsg"
+      },
+      {
+        "count": 12288,
+        "direction": "send",
+        "scope": "cp_at",
+        "type": "ControlMsg"
+      },
+      {
+        "count": 3584,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "FlushReq"
+      },
+      {
+        "count": 3584,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 3584,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "RestartReq"
+      },
+      {
+        "count": 3584,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "RestartRsp"
+      },
+      {
+        "count": 2048,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "CUPipelineFlushReq"
+      },
+      {
+        "count": 2048,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "CUPipelineFlushRsp"
+      },
+      {
+        "count": 2048,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "CUPipelineRestartReq"
+      },
+      {
+        "count": 2048,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "CUPipelineRestartRsp"
+      },
+      {
+        "count": 13,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "WGCompletionMsg"
+      },
+      {
+        "count": 8,
+        "direction": "send",
+        "scope": "cp_pmc",
+        "type": "PageMigrationReqToPMC"
+      },
+      {
+        "count": 8,
+        "direction": "retrieve",
+        "scope": "cp_pmc",
+        "type": "PageMigrationRspFromPMC"
+      },
+      {
+        "count": 3104,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "FlushReq"
+      },
+      {
+        "count": 3104,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 3104,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "RestartReq"
+      },
+      {
+        "count": 3104,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "RestartRsp"
+      },
+      {
+        "count": 48,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "FlushReq"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "GPURestartReq"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GPURestartRsp"
+      },
+      {
+        "count": 556,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GeneralRsp"
+      },
+      {
+        "count": 12,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelReq"
+      },
+      {
+        "count": 12,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelRsp"
+      },
+      {
+        "count": 192,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyD2HReq"
+      },
+      {
+        "count": 316,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyH2DReq"
+      },
+      {
+        "count": 8,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "PageMigrationReqToCP"
+      },
+      {
+        "count": 8,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "PageMigrationRspToDriver"
+      },
+      {
+        "count": 32,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMADrainCmdFromDriver"
+      },
+      {
+        "count": 32,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMADrainRspToDriver"
+      },
+      {
+        "count": 32,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMARestartCmdFromDriver"
+      },
+      {
+        "count": 32,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMARestartRspToDriver"
+      },
+      {
+        "count": 64,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "ShootDownCommand"
+      },
+      {
+        "count": 64,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "ShootDownCompleteRsp"
+      },
+      {
+        "count": 8,
+        "direction": "retrieve",
+        "scope": "driver_mmu",
+        "type": "PageMigrationReqToDriver"
+      },
+      {
+        "count": 8,
+        "direction": "send",
+        "scope": "driver_mmu",
+        "type": "PageMigrationRspFromDriver"
+      }
+    ],
+    "native_outcomes": {
+      "confirmed": 248,
+      "rejected": 6
+    },
+    "output": [
+      "a7fd820d57cc67cbcb2ff9aa5e5d516a296c2a554c13ffc3877692122e621681"
+    ],
+    "page_coverage": {
+      "denominator": 128,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "page_selective": false,
+    "per_gpu_work": {
+      "1": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "2": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "3": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "4": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      }
+    },
+    "ppc": {
+      "Batches": 101,
+      "Cancelled": 0,
+      "Confirmed": 248,
+      "Defers": 165,
+      "DuplicateBatches": 0,
+      "DuplicateOutcomes": 0,
+      "DuplicatePages": 0,
+      "Evaluations": 536,
+      "Failed": 6,
+      "InputPages": 423,
+      "MappingProposals": 240,
+      "MigrationProposals": 14,
+      "NoOps": 117,
+      "Pending": 0,
+      "Proposals": 254,
+      "RejectedBatches": 0,
+      "Rejects": 0,
+      "Resumed": 113,
+      "StaleOutcomes": 0,
+      "SuppressedBatches": 1,
+      "TimedOut": 0,
+      "Waiting": 0
+    },
+    "predictions": 101,
+    "pte": {
+      "completed": 240,
+      "new": 147,
+      "new_total": 147,
+      "timely": 30,
+      "used": 28
+    },
+    "pte_accuracy": {
+      "denominator": 147,
+      "numerator": 28,
+      "value": 0.19047619047619047
+    },
+    "repeated_moves": 0,
+    "repetition": 1,
+    "source_releases": 8,
+    "stages": {
+      "admission_to_reserve": {
+        "max": 150.0,
+        "median": 150.0,
+        "min": 150.0,
+        "raw": [
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          150.0
+        ]
+      },
+      "closure": {
+        "max": 2160.0,
+        "median": 2020.0,
+        "min": 871.0,
+        "raw": [
+          871.0,
+          906.0,
+          2051.0,
+          1989.0,
+          2111.0,
+          2160.0,
+          1607.0,
+          2149.0
+        ]
+      },
+      "commit_to_release": {
+        "max": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "raw": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "compute": {
+        "max": 664.0,
+        "median": 660.0,
+        "min": 658.0,
+        "raw": [
+          660.0,
+          658.0,
+          663.0,
+          659.0,
+          660.0,
+          664.0,
+          659.0,
+          663.0
+        ]
+      },
+      "copy": {
+        "max": 2112.0,
+        "median": 1419.5,
+        "min": 1281.0,
+        "raw": [
+          2112.0,
+          1349.0,
+          1389.0,
+          1465.0,
+          1428.0,
+          1281.0,
+          1440.0,
+          1411.0
+        ]
+      },
+      "copy_to_complete": {
+        "max": 151.0,
+        "median": 151.0,
+        "min": 151.0,
+        "raw": [
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0
+        ]
+      },
+      "dirty_cache_flush": {
+        "max": 387.0,
+        "median": 119.0,
+        "min": 116.0,
+        "raw": [
+          387.0,
+          116.0,
+          116.0,
+          116.0,
+          116.0,
+          122.0,
+          123.0,
+          126.0
+        ]
+      },
+      "drain": {
+        "max": 2235.0,
+        "median": 598.0,
+        "min": 596.0,
+        "raw": [
+          2235.0,
+          916.0,
+          597.0,
+          597.0,
+          596.0,
+          599.0,
+          598.0,
+          598.0
+        ]
+      },
+      "epoch": {
+        "max": 7612.0,
+        "median": 6171.5,
+        "min": 5294.0,
+        "raw": [
+          7612.0,
+          5294.0,
+          6160.0,
+          6174.0,
+          6258.0,
+          6169.0,
+          5775.0,
+          6291.0
+        ]
+      },
+      "flush": {
+        "max": 1076.0,
+        "median": 808.0,
+        "min": 805.0,
+        "raw": [
+          1076.0,
+          805.0,
+          805.0,
+          805.0,
+          805.0,
+          811.0,
+          812.0,
+          815.0
+        ]
+      },
+      "initiating_demand_completion_lead": {
+        "max": -14998.0,
+        "median": -34242.0,
+        "min": -53263.0,
+        "raw": [
+          -14998.0,
+          -21502.0,
+          -27980.0,
+          -34242.0,
+          -40415.0,
+          -46928.0,
+          -53263.0
+        ]
+      },
+      "initiating_demand_prediction_lead": {
+        "max": -511.0,
+        "median": -611.0,
+        "min": -718.0,
+        "raw": [
+          -511.0,
+          -550.0,
+          -609.0,
+          -611.0,
+          -612.0,
+          -717.0,
+          -718.0
+        ]
+      },
+      "rdma": {
+        "max": 605.0,
+        "median": 605.0,
+        "min": 605.0,
+        "raw": [
+          605.0,
+          605.0,
+          605.0,
+          605.0,
+          605.0,
+          605.0,
+          605.0,
+          605.0
+        ]
+      },
+      "receivers": {
+        "max": 1007.0,
+        "median": 1007.0,
+        "min": 1007.0,
+        "raw": [
+          1007.0,
+          1007.0,
+          1007.0,
+          1007.0,
+          1007.0,
+          1007.0,
+          1007.0,
+          1007.0
+        ]
+      },
+      "reserve_to_copy": {
+        "max": 5199.0,
+        "median": 4499.5,
+        "min": 3644.0,
+        "raw": [
+          5199.0,
+          3644.0,
+          4470.0,
+          4408.0,
+          4529.0,
+          4587.0,
+          4034.0,
+          4579.0
+        ]
+      }
+    },
+    "synchronization": {
+      "all_paused_union_ns": 23918.0,
+      "copy_union_ns": 11875.0,
+      "native_interval_union_ns": 49733.0,
+      "overlap_copies": 8,
+      "useful_CU_completions_inside_copy": 7543
+    },
+    "traffic": {
+      "CopyBytes": 32768,
+      "CopyPulls": 512,
+      "PMCWireBytes": 98304,
+      "PerGPU": {
+        "1": {
+          "copy_payload_bytes_sent": 16384,
+          "logical_instruction_bytes": 2607744,
+          "logical_instruction_requests": 40746,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 384,
+          "pmc_wire_bytes": 40960,
+          "rdma_packets": 20165,
+          "rdma_wire_bytes": 1924928,
+          "remote_payload_bytes": 656192,
+          "remote_requests": 10253
+        },
+        "2": {
+          "copy_payload_bytes_sent": 4096,
+          "logical_instruction_bytes": 2608384,
+          "logical_instruction_requests": 40756,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 320,
+          "pmc_wire_bytes": 24576,
+          "rdma_packets": 19979,
+          "rdma_wire_bytes": 1947904,
+          "remote_payload_bytes": 609408,
+          "remote_requests": 9522
+        },
+        "3": {
+          "copy_payload_bytes_sent": 8192,
+          "logical_instruction_bytes": 2607232,
+          "logical_instruction_requests": 40738,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 128,
+          "pmc_wire_bytes": 16384,
+          "rdma_packets": 21137,
+          "rdma_wire_bytes": 2017792,
+          "remote_payload_bytes": 687744,
+          "remote_requests": 10746
+        },
+        "4": {
+          "copy_payload_bytes_sent": 4096,
+          "logical_instruction_bytes": 2606144,
+          "logical_instruction_requests": 40721,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 192,
+          "pmc_wire_bytes": 16384,
+          "rdma_packets": 20815,
+          "rdma_wire_bytes": 1990592,
+          "remote_payload_bytes": 673728,
+          "remote_requests": 10527
+        }
+      },
+      "RDMAWireBytes": 7881216,
+      "RemoteBytes": 2627072,
+      "RemoteRequests": 41048
+    },
+    "triggers": {
+      "candidates": 323,
+      "event_counts": {
+        "demand_access": 513497,
+        "demand_complete": 479377,
+        "migration_epoch": 80,
+        "page_walk": 452,
+        "pte_map": 452,
+        "remote_access": 41048,
+        "tlb_hit": 313450,
+        "tlb_merge": 38681,
+        "tlb_miss": 2987,
+        "visibility_fault": 101,
+        "visibility_grant": 101
+      },
+      "l2_by_path": {
+        "instruction": 12,
+        "scalar": 36,
+        "vector": 404
+      },
+      "l2_misses": 452,
+      "learned": 404,
+      "offered_triggers": 101,
+      "prediction_requests": 100,
+      "records": 1390226,
+      "stock_trigger_events": 0,
+      "suppressed": 1,
+      "unrepresentable_strides": 182,
+      "visibility_trigger_events": 101
+    },
+    "unique_accuracy": {
+      "denominator": 300,
+      "lower": 0.12666666666666668,
+      "numerator": 38,
+      "unknown_order": 0,
+      "upper": 0.12666666666666668
+    }
+  },
+  {
+    "access_coverage": {
+      "denominator": 161672,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "actual_PMC_overlap": {
+      "copies": 7,
+      "copies_with_unrelated_CU_completions": 6,
+      "unrelated_CU_completions": 44691,
+      "unrelated_completions_after_close_before_isolation": 119272,
+      "unrelated_completions_during_pre_copy": 181432
+    },
+    "capacity": {
+      "allocatable_quota_bytes": 0,
+      "capacity_changed": false,
+      "final_available_pages": {
+        "1": 1048494,
+        "2": 1048499,
+        "3": 1048497,
+        "4": 1048498
+      },
+      "hbm_geometry_changed": false,
+      "initial_allocated_bytes_by_gpu": {
+        "1": 323584,
+        "2": 323584,
+        "3": 323584,
+        "4": 323584
+      },
+      "per_gpu_bytes": 4294967296,
+      "physical_aperture_bytes": 4294967296,
+      "source_frames_reclaimed": true,
+      "source_frames_reclaimed_count": 7,
+      "tlb_reach_changed": false
+    },
+    "case": "selective",
+    "complete_ns": 97973,
+    "completed_migrations": 7,
+    "control_metric_definition": "endpoint control commands/ACKs; cache line invalidation counts are not inferred from command counts; B retention and forced refetch causality have separate matched native/component tests",
+    "data_accuracy": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "decision_reasons": [
+      {
+        "action": "defer",
+        "count": 60,
+        "reason": "insufficient_source_estimate"
+      },
+      {
+        "action": "defer",
+        "count": 303,
+        "reason": "pending_action"
+      },
+      {
+        "action": "defer",
+        "count": 2,
+        "reason": "unknown_owner"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 244,
+        "reason": "owner_has_highest_demand"
+      },
+      {
+        "action": "map_remote_pte_only",
+        "count": 16,
+        "reason": "recent_migration"
+      },
+      {
+        "action": "migrate",
+        "count": 14,
+        "reason": "benefit_exceeds_cost"
+      },
+      {
+        "action": "noop",
+        "count": 114,
+        "reason": "already_local:owner_has_highest_demand"
+      },
+      {
+        "action": "noop",
+        "count": 84,
+        "reason": "remote_mapping_already_confirmed"
+      }
+    ],
+    "disjoint_time_delta_visibility_ns": {
+      "before_first_kernel_ns": 0,
+      "final_output_tail_ns": 5390,
+      "gaps_between_kernels_ns": 0,
+      "kernel_union_ns": 6842,
+      "quiescence_after_output_ns": 0
+    },
+    "early_restart": false,
+    "instance_accuracy": {
+      "denominator": 411,
+      "lower": 0.11192214111922141,
+      "numerator": 46,
+      "unknown_order": 0,
+      "upper": 0.11192214111922141
+    },
+    "known_initiating": 123,
+    "known_requester_decisions": 837,
+    "legacy_copies": 0,
+    "logical_requests": 479232,
+    "migration_roles": {
+      "initiating_demand": 6,
+      "unused": 1
+    },
+    "mode": "count-combined",
+    "name": "1-selective",
+    "native_control_records": [
+      {
+        "count": 3136,
+        "direction": "send",
+        "scope": "cp_cache",
+        "type": "FlushReq"
+      },
+      {
+        "count": 3136,
+        "direction": "retrieve",
+        "scope": "cp_cache",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 203,
+        "direction": "send",
+        "scope": "cp_cu",
+        "type": "MapWGReq"
+      },
+      {
+        "count": 492,
+        "direction": "retrieve",
+        "scope": "cp_cu",
+        "type": "WGCompletionMsg"
+      },
+      {
+        "count": 7,
+        "direction": "send",
+        "scope": "cp_pmc",
+        "type": "PageMigrationReqToPMC"
+      },
+      {
+        "count": 7,
+        "direction": "retrieve",
+        "scope": "cp_pmc",
+        "type": "PageMigrationRspFromPMC"
+      },
+      {
+        "count": 2716,
+        "direction": "send",
+        "scope": "cp_tlb",
+        "type": "FlushReq"
+      },
+      {
+        "count": 2716,
+        "direction": "retrieve",
+        "scope": "cp_tlb",
+        "type": "FlushRsp"
+      },
+      {
+        "count": 48,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "FlushReq"
+      },
+      {
+        "count": 556,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "GeneralRsp"
+      },
+      {
+        "count": 12,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelReq"
+      },
+      {
+        "count": 12,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "LaunchKernelRsp"
+      },
+      {
+        "count": 192,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyD2HReq"
+      },
+      {
+        "count": 316,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "MemCopyH2DReq"
+      },
+      {
+        "count": 7,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "PageMigrationReqToCP"
+      },
+      {
+        "count": 7,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "PageMigrationRspToDriver"
+      },
+      {
+        "count": 28,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "RDMADrainCmdFromDriver"
+      },
+      {
+        "count": 28,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "RDMADrainRspToDriver"
+      },
+      {
+        "count": 56,
+        "direction": "send",
+        "scope": "driver_gpu",
+        "type": "ShootDownCommand"
+      },
+      {
+        "count": 56,
+        "direction": "retrieve",
+        "scope": "driver_gpu",
+        "type": "ShootDownCompleteRsp"
+      },
+      {
+        "count": 7,
+        "direction": "retrieve",
+        "scope": "driver_mmu",
+        "type": "PageMigrationReqToDriver"
+      },
+      {
+        "count": 7,
+        "direction": "send",
+        "scope": "driver_mmu",
+        "type": "PageMigrationRspFromDriver"
+      }
+    ],
+    "native_outcomes": {
+      "confirmed": 267,
+      "rejected": 7
+    },
+    "output": [
+      "a7fd820d57cc67cbcb2ff9aa5e5d516a296c2a554c13ffc3877692122e621681"
+    ],
+    "page_coverage": {
+      "denominator": 128,
+      "numerator": 0,
+      "value": 0.0
+    },
+    "page_selective": true,
+    "per_gpu_work": {
+      "1": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "2": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "3": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      },
+      "4": {
+        "kernels": 3,
+        "verified_output_values": 49152
+      }
+    },
+    "ppc": {
+      "Batches": 125,
+      "Cancelled": 0,
+      "Confirmed": 267,
+      "Defers": 365,
+      "DuplicateBatches": 0,
+      "DuplicateOutcomes": 0,
+      "DuplicatePages": 0,
+      "Evaluations": 837,
+      "Failed": 7,
+      "InputPages": 534,
+      "MappingProposals": 260,
+      "MigrationProposals": 14,
+      "NoOps": 198,
+      "Pending": 0,
+      "Proposals": 274,
+      "RejectedBatches": 0,
+      "Rejects": 0,
+      "Resumed": 303,
+      "StaleOutcomes": 0,
+      "SuppressedBatches": 2,
+      "TimedOut": 0,
+      "Waiting": 0
+    },
+    "predictions": 125,
+    "pte": {
+      "completed": 260,
+      "new": 143,
+      "new_initiating": 3,
+      "new_total": 146,
+      "timely": 5,
+      "used": 5
+    },
+    "pte_accuracy": {
+      "denominator": 143,
+      "numerator": 5,
+      "value": 0.03496503496503497
+    },
+    "repeated_moves": 0,
+    "repetition": 1,
+    "source_releases": 7,
+    "stages": {
+      "admission_to_reserve": {
+        "max": 150.0,
+        "median": 150.0,
+        "min": 149.0,
+        "raw": [
+          150.0,
+          150.0,
+          150.0,
+          150.0,
+          149.0,
+          150.0,
+          150.0
+        ]
+      },
+      "closure": {
+        "max": 2191.0,
+        "median": 695.0,
+        "min": 691.0,
+        "raw": [
+          693.0,
+          691.0,
+          695.0,
+          2191.0,
+          691.0,
+          2093.0,
+          701.0
+        ]
+      },
+      "commit_to_release": {
+        "max": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "raw": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "copy": {
+        "max": 3446.0,
+        "median": 1120.0,
+        "min": 1109.0,
+        "raw": [
+          1109.0,
+          1120.0,
+          3446.0,
+          1116.0,
+          1130.0,
+          1116.0,
+          1140.0
+        ]
+      },
+      "copy_to_complete": {
+        "max": 151.0,
+        "median": 151.0,
+        "min": 151.0,
+        "raw": [
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0,
+          151.0
+        ]
+      },
+      "dirty_cache_flush": {
+        "max": 2206.0,
+        "median": 719.0,
+        "min": 715.0,
+        "raw": [
+          2206.0,
+          719.0,
+          721.0,
+          720.0,
+          719.0,
+          715.0,
+          717.0
+        ]
+      },
+      "drain": {
+        "max": 602.0,
+        "median": 597.0,
+        "min": 595.0,
+        "raw": [
+          598.0,
+          597.0,
+          595.0,
+          602.0,
+          598.0,
+          597.0,
+          595.0
+        ]
+      },
+      "epoch": {
+        "max": 5762.0,
+        "median": 4826.0,
+        "min": 3432.0,
+        "raw": [
+          4911.0,
+          3432.0,
+          5762.0,
+          4934.0,
+          3442.0,
+          4826.0,
+          3458.0
+        ]
+      },
+      "flush": {
+        "max": 2206.0,
+        "median": 719.0,
+        "min": 715.0,
+        "raw": [
+          2206.0,
+          719.0,
+          721.0,
+          720.0,
+          719.0,
+          715.0,
+          717.0
+        ]
+      },
+      "initiating_demand_completion_lead": {
+        "max": -5643.0,
+        "median": -21885.0,
+        "min": -33097.0,
+        "raw": [
+          -5643.0,
+          -9223.0,
+          -20163.0,
+          -23607.0,
+          -28437.0,
+          -33097.0
+        ]
+      },
+      "initiating_demand_prediction_lead": {
+        "max": -402.0,
+        "median": -442.5,
+        "min": -610.0,
+        "raw": [
+          -402.0,
+          -404.0,
+          -443.0,
+          -442.0,
+          -444.0,
+          -610.0
+        ]
+      },
+      "reserve_to_copy": {
+        "max": 3517.0,
+        "median": 2017.0,
+        "min": 2011.0,
+        "raw": [
+          3501.0,
+          2011.0,
+          2015.0,
+          3517.0,
+          2012.0,
+          3409.0,
+          2017.0
+        ]
+      }
+    },
+    "synchronization": {
+      "all_paused_union_ns": 0,
+      "copy_union_ns": 10177.0,
+      "native_interval_union_ns": 30765.0,
+      "overlap_copies": 6,
+      "useful_CU_completions_inside_copy": 44691
+    },
+    "traffic": {
+      "CopyBytes": 28672,
+      "CopyPulls": 448,
+      "PMCWireBytes": 86016,
+      "PerGPU": {
+        "1": {
+          "copy_payload_bytes_sent": 4096,
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 320,
+          "pmc_wire_bytes": 24576,
+          "rdma_packets": 4552,
+          "rdma_wire_bytes": 447872,
+          "remote_payload_bytes": 134784,
+          "remote_requests": 2106
+        },
+        "2": {
+          "copy_payload_bytes_sent": 12288,
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 256,
+          "pmc_wire_bytes": 28672,
+          "rdma_packets": 4208,
+          "rdma_wire_bytes": 395136,
+          "remote_payload_bytes": 143488,
+          "remote_requests": 2242
+        },
+        "3": {
+          "copy_payload_bytes_sent": 4096,
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 128,
+          "pmc_wire_bytes": 12288,
+          "rdma_packets": 4416,
+          "rdma_wire_bytes": 426112,
+          "remote_payload_bytes": 139136,
+          "remote_requests": 2174
+        },
+        "4": {
+          "copy_payload_bytes_sent": 8192,
+          "logical_instruction_bytes": 2605056,
+          "logical_instruction_requests": 40704,
+          "logical_scalar_bytes": 86016,
+          "logical_scalar_requests": 15360,
+          "logical_vector_bytes": 4079616,
+          "logical_vector_requests": 63744,
+          "logical_write_requests": 3072,
+          "pmc_packets": 192,
+          "pmc_wire_bytes": 20480,
+          "rdma_packets": 4344,
+          "rdma_wire_bytes": 412800,
+          "remote_payload_bytes": 143232,
+          "remote_requests": 2238
+        }
+      },
+      "RDMAWireBytes": 1681920,
+      "RemoteBytes": 560640,
+      "RemoteRequests": 8760
+    },
+    "triggers": {
+      "candidates": 411,
+      "event_counts": {
+        "demand_access": 479232,
+        "demand_complete": 479232,
+        "migration_epoch": 63,
+        "page_walk": 448,
+        "pte_map": 448,
+        "remote_access": 8760,
+        "tlb_hit": 306318,
+        "tlb_merge": 58694,
+        "tlb_miss": 4489,
+        "visibility_fault": 125,
+        "visibility_grant": 125
+      },
+      "l2_by_path": {
+        "instruction": 12,
+        "scalar": 36,
+        "vector": 400
+      },
+      "l2_misses": 448,
+      "learned": 400,
+      "offered_triggers": 125,
+      "prediction_requests": 123,
+      "records": 1337934,
+      "stock_trigger_events": 0,
+      "suppressed": 2,
+      "unrepresentable_strides": 173,
+      "visibility_trigger_events": 125
+    },
+    "unique_accuracy": {
+      "denominator": 353,
+      "lower": 0.10764872521246459,
+      "numerator": 38,
+      "unknown_order": 0,
+      "upper": 0.10764872521246459
+    }
+  }
+]

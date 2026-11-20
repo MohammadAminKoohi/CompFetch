@@ -8,6 +8,7 @@ import (
 
 // A CUPipelineRestartReq is a message from CP to ask the CU pipeline to resume after a flush/drain
 type CUPipelineRestartReq struct {
+	Correlate bool
 	sim.MsgMeta
 }
 
@@ -54,6 +55,7 @@ func (b CUPipelineRestartReqBuilder) Build() *CUPipelineRestartReq {
 
 // A CUPipelineRestartRsp is a message from CU indicating the restart is complete
 type CUPipelineRestartRsp struct {
+	RespondTo string
 	sim.MsgMeta
 }
 
@@ -100,6 +102,7 @@ func (b CUPipelineRestartRspBuilder) Build() *CUPipelineRestartRsp {
 
 // A CUPipelineFlushReq is a message from CP to ask the CU pipeline to flush
 type CUPipelineFlushReq struct {
+	Correlate bool
 	sim.MsgMeta
 }
 
@@ -146,6 +149,7 @@ func (b CUPipelineFlushReqBuilder) Build() *CUPipelineFlushReq {
 
 // A CUPipelineFlushRsp is a message from CU to CP indicating flush is complete
 type CUPipelineFlushRsp struct {
+	RespondTo string
 	sim.MsgMeta
 }
 

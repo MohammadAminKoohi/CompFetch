@@ -1,0 +1,116 @@
+{
+  "phase": "P9E",
+  "checkpoint_parent": "8be76ae3c704fe31d7f4ba68d0998e9791a5ff76",
+  "branch": "LIBRA",
+  "gate": "Investigation complete; no production defect demonstrated; unchanged Transpose active outcome remains limited",
+  "files_sha256": {
+    "scripts/libra-phase9e-monitor-audit.py": "1da62bff9aa77aebacf5936c1503d6a6578b2d5aa99b7a1bf04ec11aa326d396",
+    "docs/libra/09E-monitoring-resolution.md": "c7861106aaf6d163e70285c3c645fa967c263c0f3f882909f4dc8512dd878d6b",
+    "docs/libra/09E-workload-results.md": "59e9fec9ab400f9bc6bac114beff5678fe3e052372b70ca018e5945268a633b7",
+    "docs/libra/09E-next-multigpu-plan.md": "e4065e1ac7b223642d06212c328bde39ba049c4103f8559e10d7db5d71d4c33e",
+    "docs/libra/STATUS.md": "6442f4e4018b922453592479374a85acee2e7f7944ff8f7b365347b27b7be435",
+    "results/libra/p09e/predeclared-monitoring.json": "d77c16771bf2cf55434b04c9cf98956b92d4cb69a6b27c2d13f7fde7d0235ef2"
+  },
+  "production_go_changes": false,
+  "go_sources_unchanged": 892,
+  "commit_time_checks": {
+    "python_syntax": "PASS",
+    "evidence_files_checked": 353,
+    "original_evidence_manifest_sha256": "a502caf89d54368e0e3573e8e3e0ca93a9ceecd2d3a44c3293449999f5fe969c",
+    "original_validation_sha256": "7ef4f2301092e6584b8cec9741a48d360633d07b3022607488fd13ac5860ee57",
+    "causal_audit": "PASS:20 authentic streams;21 outputs byte-identical to validated results",
+    "command": "python3 scripts/libra-phase9e-monitor-audit.py --cohort results/libra/p09e/workload --out /tmp/libra-p09e-commit-audit --plan results/libra/p09e/predeclared-monitoring.json",
+    "status_only_edit": "Replace uncommitted wording after explicit checkpoint authorization"
+  },
+  "previous_phase_validation": {
+    "full_suites": {
+      "akita_test_packages": 29,
+      "mgpusim_test_packages": 34,
+      "result": "PASS"
+    },
+    "same_stream_replays": {
+      "replay-count-combined-1": {
+        "audit_sha256": "763dd12a612c805adc2c13051593e24a6407dd381d56f976f779d3d764d99704",
+        "checks": {
+          "counter": true,
+          "entire_pipeline_audit": true,
+          "estimator": true,
+          "full_mmat_state": true,
+          "full_ppc_page_state": true,
+          "ppc": true,
+          "stream": true
+        }
+      },
+      "replay-count-migrate-1": {
+        "audit_sha256": "e9b2f3abb75223ea9fa00c4eee76f9c465bf500cd232fcbcd3e0b3ca59075289",
+        "checks": {
+          "counter": true,
+          "entire_pipeline_audit": true,
+          "estimator": true,
+          "full_mmat_state": true,
+          "full_ppc_page_state": true,
+          "ppc": true,
+          "stream": true
+        }
+      },
+      "replay-count-pte-1": {
+        "audit_sha256": "e9b2f3abb75223ea9fa00c4eee76f9c465bf500cd232fcbcd3e0b3ca59075289",
+        "checks": {
+          "counter": true,
+          "entire_pipeline_audit": true,
+          "estimator": true,
+          "full_mmat_state": true,
+          "full_ppc_page_state": true,
+          "ppc": true,
+          "stream": true
+        }
+      },
+      "replay-count-shadow-1": {
+        "audit_sha256": "5b90ce67c5578d7cd121e87dc59bcd38ff63b0d6f18965ae51e6e8ade2a7a7bf",
+        "checks": {
+          "counter": true,
+          "entire_pipeline_audit": true,
+          "estimator": true,
+          "full_mmat_state": true,
+          "full_ppc_page_state": true,
+          "ppc": true,
+          "stream": true
+        }
+      },
+      "replay-original-shared": {
+        "audit_sha256": "797795c851667939cdfb309f7d8adc0bad75ac7e80a746b62c7a78c32f4930f6",
+        "checks": {
+          "counter": true,
+          "entire_pipeline_audit": true,
+          "estimator": true,
+          "full_mmat_state": true,
+          "full_ppc_page_state": true,
+          "ppc": true,
+          "stream": true
+        }
+      }
+    },
+    "workload_runs": 30,
+    "output_values_verified_per_run": 65536,
+    "exactly_once_cu_requests_per_run": 9216,
+    "known_requester_estimates": 0,
+    "physical_maps": 0,
+    "physical_migrations": 0,
+    "capability_failures": [
+      "p9c-at-capability",
+      "routing-capability",
+      "TestP8FRequireRetiredPhysicalReferences",
+      "TestP8FRequireRepeatedMigration",
+      "TestP8FRequirePostControlRecovery"
+    ],
+    "note": "Previously completed P9E tests/evidence verified by hash; full Go suites were not rerun for this source-unchanged commit-only task."
+  },
+  "raw_evidence_committed": false,
+  "raw_evidence_location": "results/libra/p09e/ (local, regeneration commands in phase reports)",
+  "excluded": [
+    "bulk traces/logs/run reports/binaries/archives",
+    "unrelated user files and historical generated results",
+    "pre-existing deletion of results/libra/RAW_EVIDENCE.md"
+  ],
+  "timestamp_utc": "2026-11-08T10:15:41.947843+00:00"
+}

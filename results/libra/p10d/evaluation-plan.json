@@ -1,0 +1,24 @@
+{
+  "profile": "transpose-distributed-unified",
+  "width": 512,
+  "gpus": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "modes": [
+    "off",
+    "visibility",
+    "count-shadow",
+    "count-pte",
+    "count-migrate",
+    "count-combined"
+  ],
+  "repetitions": 5,
+  "hardware": "unchanged4GiB/GPU,4KiB page,default network",
+  "policy": "unchanged Equation2,370/4648ns,threshold4,maintenance0",
+  "reason": "native-outcome resumption changes observable PPC evaluations/mappings, requiring fresh matched samples",
+  "boundaries": "simulation start through original final output delivery / CPU reference; sequential processes",
+  "ablations": "preserve existing shadow nonexecution and migration-only unexecuted mapping mask; no fake success or forced Resume behind a still-pending withheld action"
+}

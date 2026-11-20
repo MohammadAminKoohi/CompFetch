@@ -185,3 +185,21 @@ func (p *pipelineImpl) Accept(_ sim.VTimeInSec, elem PipelineItem) {
 
 	panic("pipeline is not free. Use can push before pushing.")
 }
+
+// Empty inspects every real pipeline slot without changing execution state.
+// Unknown implementations fail closed. Status counters are not a substitute
+// for this query when proving that no physical producer remains.
+func Empty(p Pipeline) bool {
+	x, ok := p.(*pipelineImpl)
+	if !ok {
+		return false
+	}
+	for _, lane := range x.stages {
+		for _, stage := range lane {
+			if stage.elem != nil {
+				return false
+			}
+		}
+	}
+	return true
+}

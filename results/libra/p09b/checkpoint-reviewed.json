@@ -1,0 +1,107 @@
+{
+  "artifact_hashes_verified": 2768,
+  "blocked_lifecycle_failures": 3,
+  "fresh_raw_times_ns": {
+    "guarded": [
+      1932487,
+      1932485,
+      1932485,
+      1932529,
+      1930741
+    ],
+    "optimized": [
+      1914073,
+      1914051,
+      1914073,
+      1914051,
+      1912645
+    ],
+    "stock": [
+      1912883,
+      1913291,
+      1913035,
+      1912883,
+      1912645
+    ],
+    "visibility": [
+      1850423,
+      1850293,
+      1850293,
+      1850423,
+      1850293
+    ]
+  },
+  "fresh_timing_runs": 20,
+  "go_hashes_verified": 882,
+  "head_before": "637c13b138d126bc69eafadbb864ff924f3c1ee5",
+  "intended_files": [
+    {
+      "path": "akita/mem/vm/migrationepoch.go",
+      "sha256": "544286e3a067019cc743ee91743e23b391d1874a5226b5626e280fcd930d6a5a"
+    },
+    {
+      "path": "mgpusim/driver/migrationepoch.go",
+      "sha256": "1ef8966e9f047e249b0e0a6a908e6772cbdd065ec7e5228c72e1260bd8b7ce88"
+    },
+    {
+      "path": "mgpusim/driver/restart_barrier_test.go",
+      "sha256": "4f283eb5ccf0a971523361bc8a0c4869f0bf3889f34cc16b8f66bbd2cf6241c7"
+    },
+    {
+      "path": "mgpusim/timing/cp/migrationepoch.go",
+      "sha256": "76d671cd48f722d58d4878748a417c738f20235698f4cb332eb0d6145b4ee0c9"
+    },
+    {
+      "path": "mgpusim/timing/cp/restart_overlap_test.go",
+      "sha256": "eebf72ca8663789906c1458da3f7347dd98de3134cf4fc49f486955289e2db1c"
+    },
+    {
+      "path": "mgpusim/research/libra/active_test.go",
+      "sha256": "a8a5521df7b18671b4888541cde310ae1423f98c40babe657719379f619dffc6"
+    },
+    {
+      "path": "mgpusim/research/libra/restart_overlap_test.go",
+      "sha256": "1b477a891fbf86ffed5ee711c297308d2883edd207738ba13089674aead8b9b0"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/main.go",
+      "sha256": "d9065e2cd71822a8d256f2471fbdd94fc7c08e1d5b09342c37b201b18ce91608"
+    },
+    {
+      "path": "mgpusim/samples/libra-performance/causal_audit.go",
+      "sha256": "e63329ce7e0fb8b1b66c196f6251ab3e06f72d8dc3e98e2f88a43ad7d4825cac"
+    },
+    {
+      "path": "scripts/libra-phase9b-run.py",
+      "sha256": "b1a45c01283ab4eb07e9cce1b79c26720c6db13d937735a15f6b3ae615acc28c"
+    },
+    {
+      "path": "scripts/libra-phase9b-analyze.py",
+      "sha256": "ef7ee4be59f62d9a4af7bc1a329541d786040ed3d40c4ed7fe0ceeb76bc17d34"
+    },
+    {
+      "path": "docs/libra/09B-synchronization-validation.md",
+      "sha256": "dcd3131f89716b0e320dcfb0b2be5cf4a17ecd00ec72706d332960432d5afba0"
+    },
+    {
+      "path": "docs/libra/09B-performance-results.md",
+      "sha256": "4b5ceeef74d908a2201461fb0fcf64d3a1121d4832c06f0cf0ed032a8cbe289c"
+    },
+    {
+      "path": "docs/libra/STATUS.md",
+      "sha256": "c8e59560d79bc2670a620b9d4e63f2f4b0d7b08cebb5fcf6cdde6890e94d67d7"
+    }
+  ],
+  "large_results_excluded": true,
+  "normal_successes": 22,
+  "original_algorithms_and_dependencies_unchanged": true,
+  "phase": "P9B reviewed during P9C Gate0",
+  "raw_review": "results/libra/p09c/checkpoint/",
+  "reanalysis_byte_identical_files": 52,
+  "regression_commands": 25,
+  "replay_audit_sha256": {
+    "primary-guarded-1": "3c33a9426670ef7ad145b34c3b95b6540efbd11b5041fcde365a179942b76c96",
+    "primary-optimized-1": "196c288b635d4dced8082db7bb2ae797692f07bc5954896609be18b5ffdc03be"
+  },
+  "reviewer": "source review plus fresh native/race and full-suite validation"
+}

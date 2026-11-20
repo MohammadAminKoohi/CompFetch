@@ -1,0 +1,160 @@
+{
+  "branch": "LIBRA",
+  "parent": "0da609a9e06710123d1f0b69d0394a94482ffc32",
+  "gate": "P8Q reviewed; bounded PTE-only MEASURED, not stock speedup",
+  "successful_regression_groups": 22,
+  "blocked_lifecycle_tests": 3,
+  "extra_groups": [
+    {
+      "label": "counter-figure8-race-five",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "argv": [
+        "go",
+        "test",
+        "-mod=readonly",
+        "-count=5",
+        "-race",
+        "-v",
+        "-run",
+        "^TestP8Q|TestFigure8|TestDuplicateTriggerAfterMaintenance",
+        "./research/libra/pipeline",
+        "./research/libra/mmp",
+        "./research/libra/ppc",
+        "./research/libra/trace"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 1.5424050290021114,
+      "environment": {
+        "GOCACHE": "/tmp/libra-phase0-go-cache",
+        "GOTOOLCHAIN": "local"
+      }
+    },
+    {
+      "label": "source-build",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "argv": [
+        "go",
+        "build",
+        "-mod=readonly",
+        "-o",
+        "/tmp/libra-p08r-reviewed",
+        "./samples/libra-performance"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 0.9908707249851432,
+      "environment": {
+        "GOCACHE": "/tmp/libra-phase0-go-cache",
+        "GOTOOLCHAIN": "local"
+      }
+    },
+    {
+      "label": "same-stream-shadow-replay",
+      "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
+      "argv": [
+        "go",
+        "run",
+        "-mod=readonly",
+        "../results/libra/p08q/replay-shadow.go",
+        "../results/libra/p08q/validated/stream-count-shadow-1"
+      ],
+      "exit_code": 0,
+      "wall_seconds": 52.447222021990456,
+      "environment": {
+        "GOCACHE": "/tmp/libra-phase0-go-cache",
+        "GOTOOLCHAIN": "local"
+      }
+    }
+  ],
+  "source_and_binary_hashes_verified": true,
+  "complete_causal_runs": 90,
+  "matched_stream_inputs_placements_outputs": true,
+  "stream_raw_times_ns": {
+    "count-pte": [
+      1406279,
+      1406419,
+      1406419,
+      1406419,
+      1406217,
+      1406175,
+      1406419,
+      1406419,
+      1406175,
+      1406473
+    ],
+    "count-shadow": [
+      1406899,
+      1406899,
+      1407023,
+      1406899,
+      1406655,
+      1406655,
+      1406899,
+      1406899,
+      1406697,
+      1406655
+    ],
+    "counter-disabled": [
+      1406947,
+      1406949,
+      1406697,
+      1406949,
+      1406899,
+      1406899,
+      1406697,
+      1407023,
+      1406899,
+      1406899
+    ],
+    "off": [
+      1404801,
+      1404801,
+      1404801,
+      1404801,
+      1404801,
+      1404873,
+      1404801,
+      1404903,
+      1404801,
+      1404903
+    ],
+    "prediction-disabled": [
+      1406899,
+      1406899,
+      1407023,
+      1406655,
+      1406815,
+      1406899,
+      1406697,
+      1406697,
+      1406953,
+      1406873
+    ],
+    "visibility": [
+      1406899,
+      1407023,
+      1406655,
+      1406899,
+      1406655,
+      1406899,
+      1406899,
+      1406899,
+      1406899,
+      1406899
+    ]
+  },
+  "stream_median_ns": {
+    "count-pte": 1406419.0,
+    "count-shadow": 1406899.0,
+    "counter-disabled": 1406899.0,
+    "off": 1404801.0,
+    "prediction-disabled": 1406886.0,
+    "visibility": 1406899.0
+  },
+  "visibility_saving_ns": 480,
+  "stock_saving_ns": -1618,
+  "no_production_changes_during_revalidation": true,
+  "excluded": [
+    "results/libra/RAW_EVIDENCE.md pre-existing deletion",
+    "unrelated files, archives and large captures"
+  ]
+}

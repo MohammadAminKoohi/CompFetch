@@ -1,11 +1,16 @@
 package rdma
 
 import (
+	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
 // DrainReq asks the rdma to stop processing requests from L1 while allowing pending requests to L2 to complete
 type DrainReq struct {
+	PageSelective bool
+	DrainAccepted bool // producer closure already joined; keep consumers running until real physical idle.
+	Migration     *vm.MigrationToken
+	Correlate     bool
 	sim.MsgMeta
 }
 
@@ -52,6 +57,8 @@ func (b DrainReqBuilder) Build() *DrainReq {
 
 // RestartReq is a message to allow rdma to continue processing reqs from L1
 type RestartReq struct {
+	Migration *vm.MigrationToken
+	Correlate bool
 	sim.MsgMeta
 }
 
@@ -98,6 +105,9 @@ func (b RestartReqBuilder) Build() *RestartReq {
 
 // DrainRsp is a drain complete response to a RDMA Drain Req
 type DrainRsp struct {
+	PageScope *vm.MigrationToken
+	Failure   string
+	RespondTo string
 	sim.MsgMeta
 }
 
@@ -144,6 +154,7 @@ func (b DrainRspBuilder) Build() *DrainRsp {
 
 // RestartRsp is a drain complete response to a RDMA Drain Req
 type RestartRsp struct {
+	RespondTo string
 	sim.MsgMeta
 }
 

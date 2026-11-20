@@ -23,6 +23,14 @@ type directory struct {
 	buf      sim.Buffer
 }
 
+// Reset retires directory children together with their discarded parent
+// transactions. Otherwise restart can recreate an MSHR whose response no
+// longer has a live post-coalescing transaction to complete.
+func (d *directory) Reset() {
+	d.pipeline.Clear()
+	d.buf.Clear()
+}
+
 func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 	for i := 0; i < d.cache.numReqPerCycle; i++ {
 		if !d.pipeline.CanAccept() {
@@ -63,6 +71,9 @@ func (d *directory) Tick(now sim.VTimeInSec) (madeProgress bool) {
 }
 
 func (d *directory) processRead(now sim.VTimeInSec, trans *transaction) bool {
+	if d.cache.isUncacheable(trans) {
+		return d.processUncacheable(now, trans)
+	}
 	read := trans.read
 	if read.GLC {
 		return d.streamRead(now, trans)
@@ -161,6 +172,9 @@ func (d *directory) processWrite(
 	now sim.VTimeInSec,
 	trans *transaction,
 ) bool {
+	if d.cache.isUncacheable(trans) {
+		return d.processUncacheable(now, trans)
+	}
 	write := trans.write
 	addr := write.Address
 	pid := write.PID

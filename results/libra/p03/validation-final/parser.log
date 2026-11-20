@@ -1,0 +1,50 @@
+=== RUN   TestParser
+=== RUN   TestParser/gpu
+=== RUN   TestParser/align
+=== RUN   TestParser/page
+=== RUN   TestParser/null_mandatory
+=== RUN   TestParser/version
+=== RUN   TestParser/cu
+=== RUN   TestParser/timestamp
+=== RUN   TestParser/nan
+=== RUN   TestParser/vpn
+=== RUN   TestParser/type
+=== RUN   TestParser/unknown
+=== RUN   TestParser/missing
+=== RUN   TestParser/missing_cu
+=== RUN   TestParser/trailing
+=== RUN   TestParser/duplicate
+=== RUN   TestParser/malformed
+=== RUN   TestParser/truncated
+=== RUN   TestParser/no_newline
+=== RUN   TestParser/blank
+--- PASS: TestParser (0.00s)
+    --- PASS: TestParser/gpu (0.00s)
+    --- PASS: TestParser/align (0.00s)
+    --- PASS: TestParser/page (0.00s)
+    --- PASS: TestParser/null_mandatory (0.00s)
+    --- PASS: TestParser/version (0.00s)
+    --- PASS: TestParser/cu (0.00s)
+    --- PASS: TestParser/timestamp (0.00s)
+    --- PASS: TestParser/nan (0.00s)
+    --- PASS: TestParser/vpn (0.00s)
+    --- PASS: TestParser/type (0.00s)
+    --- PASS: TestParser/unknown (0.00s)
+    --- PASS: TestParser/missing (0.00s)
+    --- PASS: TestParser/missing_cu (0.00s)
+    --- PASS: TestParser/trailing (0.00s)
+    --- PASS: TestParser/duplicate (0.00s)
+    --- PASS: TestParser/malformed (0.00s)
+    --- PASS: TestParser/truncated (0.00s)
+    --- PASS: TestParser/no_newline (0.00s)
+    --- PASS: TestParser/blank (0.00s)
+=== RUN   TestCollectorBounds
+--- PASS: TestCollectorBounds (0.00s)
+=== RUN   TestCollectorDisabled
+--- PASS: TestCollectorDisabled (0.00s)
+=== RUN   TestCollectorWriterFailure
+--- PASS: TestCollectorWriterFailure (0.00s)
+=== RUN   TestParserProtocol
+--- PASS: TestParserProtocol (0.00s)
+PASS
+ok  	github.com/sarchlab/mgpusim/v3/research/libra/trace	0.006s

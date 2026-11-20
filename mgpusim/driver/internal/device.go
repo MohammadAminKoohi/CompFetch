@@ -31,6 +31,9 @@ type DeviceProperties struct {
 
 // Device is a CPU or GPU managed by the driver.
 type Device struct {
+	// AllocatableBytes optionally limits frames inside the unchanged aperture.
+	// Zero retains the original memory-state size and address layout.
+	AllocatableBytes   uint64
 	ID                 int
 	Type               DeviceType
 	UnifiedGPUIDs      []int

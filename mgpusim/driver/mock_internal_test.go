@@ -62,6 +62,19 @@ func (mr *MockMemoryAllocatorMockRecorder) AllocatePageWithGivenVAddr(arg0, arg1
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AllocatePageWithGivenVAddr", reflect.TypeOf((*MockMemoryAllocator)(nil).AllocatePageWithGivenVAddr), arg0, arg1, arg2, arg3)
 }
 
+// AllocateUnifiedOnGPU mocks base method.
+func (m *MockMemoryAllocator) AllocateUnifiedOnGPU(arg0 vm.PID, arg1 uint64, arg2 int) uint64 {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AllocateUnifiedOnGPU", arg0, arg1, arg2)
+	ret0, _ := ret[0].(uint64)
+	return ret0
+}
+
+func (mr *MockMemoryAllocatorMockRecorder) AllocateUnifiedOnGPU(arg0, arg1, arg2 interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AllocateUnifiedOnGPU", reflect.TypeOf((*MockMemoryAllocator)(nil).AllocateUnifiedOnGPU), arg0, arg1, arg2)
+}
+
 // AllocateUnified mocks base method.
 func (m *MockMemoryAllocator) AllocateUnified(arg0 vm.PID, arg1 uint64) uint64 {
 	m.ctrl.T.Helper()
@@ -86,6 +99,18 @@ func (m *MockMemoryAllocator) Free(arg0 uint64) {
 func (mr *MockMemoryAllocatorMockRecorder) Free(arg0 interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Free", reflect.TypeOf((*MockMemoryAllocator)(nil).Free), arg0)
+}
+
+func (m *MockMemoryAllocator) FreeRangeForPID(pid vm.PID, va, size uint64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FreeRangeForPID", pid, va, size)
+	err, _ := ret[0].(error)
+	return err
+}
+
+func (mr *MockMemoryAllocatorMockRecorder) FreeRangeForPID(pid, va, size interface{}) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FreeRangeForPID", reflect.TypeOf((*MockMemoryAllocator)(nil).FreeRangeForPID), pid, va, size)
 }
 
 // GetDeviceIDByPAddr mocks base method.

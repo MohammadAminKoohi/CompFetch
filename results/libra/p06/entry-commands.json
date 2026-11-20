@@ -1,0 +1,57 @@
+[
+  {
+    "label": "akita-entry",
+    "cwd": "akita",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./..."
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "wall_seconds": 4.047767467000085
+  },
+  {
+    "label": "mgpusim-entry",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "./..."
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "wall_seconds": 10.667361341998912
+  },
+  {
+    "label": "connection-entry",
+    "cwd": "mgpusim",
+    "argv": [
+      "go",
+      "test",
+      "-mod=readonly",
+      "-count=1",
+      "-v",
+      "-run",
+      "^Test(Figure8|Connection02LiveMonitorPath)$",
+      "./research/libra/mmp",
+      "./research/libra/pipeline"
+    ],
+    "environment": {
+      "GOCACHE": "/tmp/libra-phase0-go-cache",
+      "GOTOOLCHAIN": "local"
+    },
+    "exit_code": 0,
+    "wall_seconds": 0.42237051499978406
+  }
+]

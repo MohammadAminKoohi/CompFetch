@@ -1,0 +1,48 @@
+{
+  "counter_dispositions": {
+    "admitted": 510,
+    "ignored_unmonitored": 544
+  },
+  "eligible_local_lookup_completions_reconciled": 1054,
+  "evaluations": 320,
+  "first_local_lookup_minus_decision_ns": {
+    "max": 8742.0,
+    "median": 8179.0,
+    "min": 1039.0
+  },
+  "first_local_report_minus_decision_ns": {
+    "max": 9432.0,
+    "median": 8863.0,
+    "min": 4609.0
+  },
+  "interpretation": "All320 decisions precede any eligible requester-local vector lookup for their source CU. Their existing representative monitor is remote. Completion/report delay and threshold are downstream, not the first missing transition. Later reports cannot be backfilled; scalar timing is a separate population/fidelity question.",
+  "original_demand_to_trigger_ns": {
+    "max": 719.0,
+    "median": 559.0,
+    "min": 399.0
+  },
+  "predicting_CUs": 32,
+  "predictions": 64,
+  "primary_categories": {
+    "below_report_threshold": 0,
+    "correct_monitor_invalidation": 0,
+    "eligible_local_opportunity_but_no_monitor": 0,
+    "lost_observation_report_or_transition": 0,
+    "no_qualifying_local_access_after_local_monitor": 0,
+    "no_requester_local_monitoring_opportunity": 320,
+    "report_after_decision_as_first_cause": 0,
+    "valid_report_incorrectly_rejected": 0,
+    "wrong_CU_page_way_generation": 0
+  },
+  "prior_scalar_L1_lookup_counts": {
+    "40": 320
+  },
+  "secondary_nonexclusive": {
+    "historical_stride_without_known_current_way_count": 320,
+    "no_requester_local_vector_opportunity_before_decision": 320,
+    "same_CU_local_report_occurs_later": 320,
+    "selected_monitor_exists_but_is_remote": 320
+  },
+  "source_capture": "results/libra/p10i/pilots/1-legacy-global",
+  "valid_requester_reports_available_but_rejected": 0
+}

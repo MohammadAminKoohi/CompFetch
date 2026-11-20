@@ -223,7 +223,7 @@ var _ = Describe("TLB", func() {
 			bottomPort.EXPECT().Retrieve(gomock.Any())
 			mshrEntry := tlb.mshr.Add(1, 0x100)
 			mshrEntry.Requests = append(mshrEntry.Requests, req)
-			mshrEntry.reqToBottom = &vm.TranslationReq{}
+			mshrEntry.reqToBottom = fetchBottom
 
 			set.EXPECT().Evict().Return(wayID, true)
 			set.EXPECT().Update(wayID, page)

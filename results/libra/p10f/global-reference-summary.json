@@ -1,0 +1,74 @@
+{
+  "classification": "GLOBAL CORRECTNESS REFERENCE ONLY",
+  "complete": true,
+  "copied_bytes": 253952,
+  "correct": true,
+  "cu_completions_strictly_inside_copy": 0,
+  "exact_replay_checks": {
+    "counter": true,
+    "entire_pipeline_audit": true,
+    "estimator": true,
+    "full_mmat_state": true,
+    "full_ppc_page_state": true,
+    "ppc": true,
+    "stream": true
+  },
+  "initiating": 34,
+  "logical_requests": 193564,
+  "matched_p10e_work_signature": {
+    "initial": "92871172810f85faa526b289c5db6d9e46b5c270829927abb8c2d86a0557c000",
+    "output": [
+      "9d665ab6084da813b5db840df0434f5bf4d1652d323e1f1edbbd17c6c77cd7d1"
+    ],
+    "vectors": "8179d4ed3869a9e429821ae85fc05faabb522b77c9be53aa65e26b22342d2e33",
+    "work": {
+      "1": {
+        "kernels": 32,
+        "verified_output_values": 32768
+      },
+      "2": {
+        "kernels": 256,
+        "verified_output_values": 262144
+      },
+      "3": {
+        "kernels": 32,
+        "verified_output_values": 32768
+      },
+      "4": {
+        "kernels": 256,
+        "verified_output_values": 262144
+      }
+    }
+  },
+  "migration_proposals": 68,
+  "migrations": 62,
+  "no_new_performance_comparison": true,
+  "per_gpu_work": {
+    "1": {
+      "kernels": 32,
+      "verified_output_values": 32768
+    },
+    "2": {
+      "kernels": 256,
+      "verified_output_values": 262144
+    },
+    "3": {
+      "kernels": 32,
+      "verified_output_values": 32768
+    },
+    "4": {
+      "kernels": 256,
+      "verified_output_values": 262144
+    }
+  },
+  "pte_accuracy": "N/A (0/0)",
+  "rdma_requests": 512,
+  "source_releases": 62,
+  "speculative": 28,
+  "speculative_data_accuracy": {
+    "denominator": 28,
+    "numerator": 28
+  },
+  "total_end_to_end_ns": 3849967,
+  "verified_values": 589824
+}
