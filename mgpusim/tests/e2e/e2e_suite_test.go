@@ -188,7 +188,7 @@ func (p *TestPort) Send(msg sim.Msg) *sim.SendError {
 	if p.connection != nil {
 		return p.connection.Send(msg)
 	}
-	return nil
+	return p.Deliver(msg)
 }
 
 // Recv delivers a message to this port (connection -> port).

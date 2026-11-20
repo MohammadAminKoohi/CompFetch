@@ -133,7 +133,9 @@ func (p *LimitNumMsgPort) Retrieve(now VTimeInSec) Msg {
 	p.portBusyLock.Lock()
 	if p.portBusy {
 		p.portBusy = false
-		p.conn.NotifyAvailable(now, p)
+		if p.conn != nil {
+			p.conn.NotifyAvailable(now, p)
+		}
 	}
 	p.portBusyLock.Unlock()
 

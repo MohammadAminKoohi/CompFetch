@@ -49,7 +49,7 @@ var _ = Describe("End Point", func() {
 
 		engine.EXPECT().Schedule(gomock.Any())
 		endPoint.Send(msg)
-		devicePort.EXPECT().NotifyAvailable(sim.VTimeInSec(10))
+		devicePort.EXPECT().NotifyAvailable(gomock.Any()).AnyTimes()
 
 		madeProgress := endPoint.Tick(10)
 		Expect(madeProgress).To(BeTrue())

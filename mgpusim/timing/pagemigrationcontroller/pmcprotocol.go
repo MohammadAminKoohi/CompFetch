@@ -147,6 +147,7 @@ type DataPullReq struct {
 	sim.MsgMeta
 	ToReadFromPhyAddress uint64
 	DataTransferSize     uint64
+	Compressed           bool
 }
 
 // Meta returns the meta data associated with the message.
@@ -160,6 +161,7 @@ type DataPullReqBuilder struct {
 	src, dst             sim.Port
 	ToReadFromPhyAddress uint64
 	DataTransferSize     uint64
+	Compressed           bool
 }
 
 // WithSendTime sets the send time of the request to build.:w
@@ -194,6 +196,12 @@ func (b DataPullReqBuilder) WithDataTransferSize(dataTransferSize uint64) DataPu
 	return b
 }
 
+// WithCompressed sets whether compression is requested for the data pull.
+func (b DataPullReqBuilder) WithCompressed(compressed bool) DataPullReqBuilder {
+	b.Compressed = compressed
+	return b
+}
+
 // Build creats a new DataPullReq
 func (b DataPullReqBuilder) Build() *DataPullReq {
 	r := &DataPullReq{}
@@ -203,6 +211,7 @@ func (b DataPullReqBuilder) Build() *DataPullReq {
 	r.SendTime = b.sendTime
 	r.ToReadFromPhyAddress = b.ToReadFromPhyAddress
 	r.DataTransferSize = b.DataTransferSize
+	r.Compressed = b.Compressed
 	r.TrafficBytes = 12
 
 	return r
@@ -212,7 +221,11 @@ func (b DataPullReqBuilder) Build() *DataPullReq {
 type DataPullRsp struct {
 	Migration *vm.MigrationToken
 	sim.MsgMeta
-	Data []byte
+	Data         []byte
+	Compressed   bool
+	OriginalSize int
+	Codec        string
+	Checksum     uint32
 }
 
 // Meta returns the meta data associated with the message.
@@ -222,9 +235,13 @@ func (r *DataPullRsp) Meta() *sim.MsgMeta {
 
 // DataPullRspBuilder can build new Data pull rsps
 type DataPullRspBuilder struct {
-	sendTime sim.VTimeInSec
-	src, dst sim.Port
-	Data     []byte
+	sendTime     sim.VTimeInSec
+	src, dst     sim.Port
+	Data         []byte
+	Compressed   bool
+	OriginalSize int
+	Codec        string
+	Checksum     uint32
 }
 
 // WithSendTime sets the send time of the request to build
@@ -253,6 +270,30 @@ func (b DataPullRspBuilder) WithData(Data []byte) DataPullRspBuilder {
 	return b
 }
 
+// WithCompressed sets whether the response data is compressed
+func (b DataPullRspBuilder) WithCompressed(compressed bool) DataPullRspBuilder {
+	b.Compressed = compressed
+	return b
+}
+
+// WithOriginalSize sets uncompressed original size
+func (b DataPullRspBuilder) WithOriginalSize(size int) DataPullRspBuilder {
+	b.OriginalSize = size
+	return b
+}
+
+// WithCodec sets codec name used
+func (b DataPullRspBuilder) WithCodec(codec string) DataPullRspBuilder {
+	b.Codec = codec
+	return b
+}
+
+// WithChecksum sets CRC checksum
+func (b DataPullRspBuilder) WithChecksum(checksum uint32) DataPullRspBuilder {
+	b.Checksum = checksum
+	return b
+}
+
 // Build creats a new DataPullRsp
 func (b DataPullRspBuilder) Build() *DataPullRsp {
 	r := &DataPullRsp{}
@@ -261,6 +302,10 @@ func (b DataPullRspBuilder) Build() *DataPullRsp {
 	r.Dst = b.dst
 	r.SendTime = b.sendTime
 	r.Data = b.Data
+	r.Compressed = b.Compressed
+	r.OriginalSize = b.OriginalSize
+	r.Codec = b.Codec
+	r.Checksum = b.Checksum
 	r.TrafficBytes = len(r.Data) + 12
 
 	return r

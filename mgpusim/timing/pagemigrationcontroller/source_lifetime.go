@@ -12,6 +12,7 @@ type sourcePull struct {
 	address                   uint64
 	requester, memory         sim.Port
 	sent, readDone, responded bool
+	compressed                bool
 }
 
 func (e *PageMigrationController) admitSourcePull(r *DataPullReq) bool {
@@ -46,7 +47,7 @@ func (e *PageMigrationController) admitSourcePull(r *DataPullReq) bool {
 			return false
 		}
 	}
-	e.sourcePulls[r.ID] = &sourcePull{token: t, address: r.ToReadFromPhyAddress, requester: r.Src, memory: e.MemCtrlFinder.Find(r.ToReadFromPhyAddress)}
+	e.sourcePulls[r.ID] = &sourcePull{token: t, address: r.ToReadFromPhyAddress, requester: r.Src, memory: e.MemCtrlFinder.Find(r.ToReadFromPhyAddress), compressed: r.Compressed}
 	return true
 }
 

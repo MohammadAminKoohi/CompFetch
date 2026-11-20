@@ -82,6 +82,20 @@ func (p *Platform) EnableDemandVisibility(cfg vm.DemandVisibilityConfig) error {
 	return nil
 }
 
+// EnablePMCCompression enables CompFetch compression on all PMC components on the platform.
+func (p *Platform) EnablePMCCompression(codec string) {
+	for _, g := range p.GPUs {
+		if g.PMC != nil {
+			g.PMC.CompressionEnabled = true
+			if codec != "" {
+				g.PMC.CompressionCodec = codec
+			} else {
+				g.PMC.CompressionCodec = "adaptive"
+			}
+		}
+	}
+}
+
 // RunChecked is the manual serial execution boundary for enabled visibility.
 // Driver.Run uses the identical bound check after its real Engine.Run call.
 func (p *Platform) RunChecked() error {

@@ -21,7 +21,8 @@ type Builder struct {
 // parameters.
 func MakeBuilder() Builder {
 	return Builder{
-		freq: 1 * sim.GHz,
+		freq:         1 * sim.GHz,
+		log2PageSize: 12,
 	}
 }
 
@@ -69,6 +70,10 @@ func (b Builder) Build(name string) *Driver {
 		"Driver", b.engine, b.freq, driver)
 
 	driver.Log2PageSize = b.log2PageSize
+
+	if b.pageTable == nil {
+		b.pageTable = vm.NewPageTable(b.log2PageSize)
+	}
 
 	memAllocatorImpl := internal.NewMemoryAllocator(b.pageTable, b.log2PageSize)
 	driver.memAllocator = memAllocatorImpl

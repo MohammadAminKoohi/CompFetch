@@ -17,13 +17,20 @@ import (
 
 var nextPID uint64
 
+func (d *Driver) defaultDeviceID() int {
+	if len(d.devices) <= 1 {
+		return 0
+	}
+	return 1
+}
+
 // Init creates a context to be used in the following API calls.
 func (d *Driver) Init() *Context {
 	atomic.AddUint64(&nextPID, 1)
 
 	c := &Context{
 		pid:          vm.PID(nextPID),
-		currentGPUID: 1,
+		currentGPUID: d.defaultDeviceID(),
 	}
 
 	d.contextMutex.Lock()
@@ -38,7 +45,7 @@ func (d *Driver) Init() *Context {
 func (d *Driver) InitWithExistingPID(ctx *Context) *Context {
 	c := &Context{
 		pid:          ctx.pid,
-		currentGPUID: 1,
+		currentGPUID: d.defaultDeviceID(),
 	}
 
 	d.contextMutex.Lock()
@@ -115,10 +122,17 @@ func (d *Driver) CreateCommandQueue(c *Context) *CommandQueue {
 
 // DrainCommandQueue will return when there is no command to execute
 func (d *Driver) DrainCommandQueue(q *CommandQueue) {
+	if q.NumCommand() == 0 {
+		return
+	}
+
 	listener := q.Subscribe()
 	defer q.Unsubscribe(listener)
 
-	d.enqueueSignal <- true
+	select {
+	case d.enqueueSignal <- true:
+	default:
+	}
 
 	for {
 		if q.NumCommand() == 0 {

@@ -7,6 +7,7 @@ import (
 	"github.com/sarchlab/akita/v3/mem/mem"
 	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
+	"github.com/sarchlab/mgpusim/v3/compression"
 )
 
 // PageMigrationController control page migration
@@ -49,6 +50,15 @@ type PageMigrationController struct {
 	reqIDToWriteAddressMap            map[string]uint64
 
 	MemCtrlFinder mem.LowModuleFinder
+
+	// CompFetch Compression Configuration and Telemetry
+	CompressionEnabled      bool
+	CompressionCodec        string // e.g., "adaptive", "bdi", "zero", "lz4"
+	TotalCompressedBytes    uint64
+	TotalUncompressedBytes  uint64
+	TotalCompressedChunks   uint64
+	TotalUncompressedChunks uint64
+	pullReqCompressedMap    map[string]bool
 
 	DataTransferStartTime sim.VTimeInSec
 	DataTransferEndTime   sim.VTimeInSec
@@ -162,13 +172,16 @@ func (e *PageMigrationController) processPageMigrationReqFromCtrlPort(
 	currentWriteAddress := e.currentMigrationRequest.ToWriteToPhysicalAddress
 
 	for i := 0; i < int(numDataTransfersForPage); i++ {
-		req := DataPullReqBuilder{}.
+		reqBuilder := DataPullReqBuilder{}.
 			WithSendTime(now).
 			WithSrc(e.remotePort).
 			WithDst(destination).
 			WithDataTransferSize(e.onDemandPagingDataTransferSize).
-			WithReadFromPhyAddress(startingPhysicalAddress).
-			Build()
+			WithReadFromPhyAddress(startingPhysicalAddress)
+		if e.CompressionEnabled {
+			reqBuilder = reqBuilder.WithCompressed(true)
+		}
+		req := reqBuilder.Build()
 		if e.Epochs != nil {
 			token := *e.currentMigrationRequest.Migration
 			req.Migration = &token
@@ -235,8 +248,9 @@ func (e *PageMigrationController) processReadPageReqFromAnotherPMC(
 	}
 
 	for i := 0; i < len(e.currentPullReqFromAnotherPMC); i++ {
-		address := e.currentPullReqFromAnotherPMC[i].ToReadFromPhyAddress
-		dataTransferSize := e.currentPullReqFromAnotherPMC[i].DataTransferSize
+		pullReq := e.currentPullReqFromAnotherPMC[i]
+		address := pullReq.ToReadFromPhyAddress
+		dataTransferSize := pullReq.DataTransferSize
 		req := mem.ReadReqBuilder{}.
 			WithSendTime(now).
 			WithSrc(e.localMemPort).
@@ -245,7 +259,10 @@ func (e *PageMigrationController) processReadPageReqFromAnotherPMC(
 			WithByteSize(dataTransferSize).
 			Build()
 
-		req.ID = e.currentPullReqFromAnotherPMC[i].ID
+		req.ID = pullReq.ID
+		if e.pullReqCompressedMap != nil {
+			e.pullReqCompressedMap[req.ID] = pullReq.Compressed || e.CompressionEnabled
+		}
 		e.toSendLocalMemPort = append(e.toSendLocalMemPort, req)
 	}
 
@@ -326,13 +343,49 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 
 	for i := 0; i < len(e.dataReadyRspFromMemCtrl); i++ {
 		data := e.dataReadyRspFromMemCtrl[i].Data
-		rsp := DataPullRspBuilder{}.
+		reqID := e.dataReadyRspFromMemCtrl[i].RespondTo
+
+		wantCompression := e.CompressionEnabled
+		if e.pullReqCompressedMap != nil && e.pullReqCompressedMap[reqID] {
+			wantCompression = true
+			delete(e.pullReqCompressedMap, reqID)
+		}
+		if p := e.sourcePulls[reqID]; p != nil && p.compressed {
+			wantCompression = true
+		}
+
+		rspBuilder := DataPullRspBuilder{}.
 			WithSendTime(now).
 			WithSrc(e.remotePort).
 			WithDst(e.requestingPMCtrlPort).
 			WithData(data).
-			Build()
-		rsp.ID = e.dataReadyRspFromMemCtrl[i].RespondTo
+			WithOriginalSize(len(data))
+
+		if wantCompression && len(data) == int(e.onDemandPagingDataTransferSize) {
+			codecToUse := e.CompressionCodec
+			if codecToUse == "" {
+				codecToUse = "adaptive"
+			}
+			compressedData, usedCodec, isCompressed := compression.CompressDMAChunk(data, codecToUse)
+			if isCompressed {
+				rspBuilder = rspBuilder.
+					WithData(compressedData).
+					WithCompressed(true).
+					WithCodec(usedCodec).
+					WithOriginalSize(len(data)).
+					WithChecksum(compression.CRC32(data))
+
+				e.TotalCompressedChunks++
+				e.TotalCompressedBytes += uint64(len(compressedData))
+				e.TotalUncompressedBytes += uint64(len(data))
+			} else {
+				e.TotalUncompressedChunks++
+				e.TotalUncompressedBytes += uint64(len(data))
+			}
+		}
+
+		rsp := rspBuilder.Build()
+		rsp.ID = reqID
 		if p := e.sourcePulls[rsp.ID]; p != nil {
 			token := p.token
 			rsp.Migration = &token
@@ -394,14 +447,33 @@ func (e *PageMigrationController) processDataPullRsp(
 		packet := e.receivedDataFromAnothePMC[i]
 		if e.Epochs != nil {
 			_, found := e.reqIDToWriteAddressMap[packet.ID]
-			if e.currentMigrationRequest == nil || !found || !e.epochPullSent[packet.ID] || packet.Migration == nil || *packet.Migration != *e.currentMigrationRequest.Migration || uint64(len(packet.Data)) != e.onDemandPagingDataTransferSize || packet.Src != e.currentMigrationRequest.PMCPortOfRemoteGPU {
+			expectedSize := e.onDemandPagingDataTransferSize
+			receivedMatch := uint64(len(packet.Data)) == expectedSize
+			if packet.Compressed {
+				receivedMatch = uint64(packet.OriginalSize) == expectedSize
+			}
+			if e.currentMigrationRequest == nil || !found || !e.epochPullSent[packet.ID] || packet.Migration == nil || *packet.Migration != *e.currentMigrationRequest.Migration || !receivedMatch || packet.Src != e.currentMigrationRequest.PMCPortOfRemoteGPU {
 				e.RejectedEpochPackets++
 				continue
 			}
 			delete(e.epochPullSent, packet.ID)
 		}
-		data := e.receivedDataFromAnothePMC[i].Data
-		address, found := e.reqIDToWriteAddressMap[e.receivedDataFromAnothePMC[i].ID]
+		data := packet.Data
+		if packet.Compressed {
+			decompressed, err := compression.DecompressDMAChunk(data, packet.Codec, packet.OriginalSize)
+			if err != nil {
+				log.Panicf("failed to decompress DMA chunk: %v", err)
+			}
+			if packet.Checksum != 0 {
+				actualCRC := compression.CRC32(decompressed)
+				if actualCRC != packet.Checksum {
+					log.Panicf("CRC mismatch on decompressed DMA chunk: expected %08x got %08x", packet.Checksum, actualCRC)
+				}
+			}
+			data = decompressed
+		}
+
+		address, found := e.reqIDToWriteAddressMap[packet.ID]
 		if !found {
 			log.Panicf("We do not know where the mem controller should write")
 		}
@@ -417,7 +489,7 @@ func (e *PageMigrationController) processDataPullRsp(
 			e.epochWrites[req.ID] = epochWrite{uint64(len(req.Data)), req.Dst, false}
 		}
 		e.writeReqLocalMemPort = append(e.writeReqLocalMemPort, req)
-		delete(e.reqIDToWriteAddressMap, e.receivedDataFromAnothePMC[i].ID)
+		delete(e.reqIDToWriteAddressMap, packet.ID)
 	}
 
 	e.receivedDataFromAnothePMC = nil
@@ -565,6 +637,7 @@ func NewPageMigrationController(
 	e.numDataRspPendingForPageMigration = -1
 
 	e.reqIDToWriteAddressMap = make(map[string]uint64)
+	e.pullReqCompressedMap = make(map[string]bool)
 
 	return e
 }

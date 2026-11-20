@@ -273,3 +273,9 @@ func DecompressPage(encoded []byte) ([]byte, Header, error) {
 	}
 	return out, h, nil
 }
+
+// CRC32 returns the IEEE 802.3 CRC-32 checksum of data.
+func CRC32(data []byte) uint32 {
+	return crc32.ChecksumIEEE(data)
+}
+

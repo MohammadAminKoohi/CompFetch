@@ -12,23 +12,27 @@ import (
 
 // Connector can connect devices into a PCIe network.
 type Connector struct {
-	linkCycles    int
-	freq          sim.Freq
-	bandwidth     uint64
-	flitByteSize  int
-	switchLatency int
-	connector     networkconnector.Connector
+	linkCycles       int
+	rateLimitedLinks bool
+	freq             sim.Freq
+	bandwidth        uint64
+	flitByteSize     int
+	switchLatency    int
+	connector        networkconnector.Connector
 }
 
 // WithRateLimitedLinks opts into existing flit channels instead of ideal
-// connections. Each direction serves one64-byte connector flit per cycles
+// connections. Each direction serves one 64-byte connector flit per cycles
 // interface clocks. Zero preserves the original ideal links. WithBandwidth
-// alone historically does not change the connector's64-byte flit geometry.
+// alone historically does not change the connector's 64-byte flit geometry.
 func (c *Connector) WithRateLimitedLinks(cycles int) *Connector {
 	if cycles < 0 {
 		panic("negative link service cycles")
 	}
 	c.linkCycles = cycles
+	c.rateLimitedLinks = true
+	c.flitByteSize = 64
+	c.connector = c.connector.WithFlitSize(64)
 	return c
 }
 
@@ -83,7 +87,10 @@ func (c *Connector) WithBandwidth(bytePerSecond uint64) *Connector {
 	if c.flitByteSize == 0 {
 		panic("flit size is 0")
 	}
-	c.connector = c.connector.WithFlitSize(c.flitByteSize)
+
+	if !c.rateLimitedLinks {
+		c.connector = c.connector.WithFlitSize(c.flitByteSize)
+	}
 	return c
 }
 

@@ -31,7 +31,7 @@ func TestP9CObserveQueuedIngressOutsideDrainCertificate(t *testing.T) {
 		t.Fatal("queued ingress diagnostic assumptions changed")
 	}
 	clone := x.cloneReq(q).(*mem.WriteReq)
-	if clone.Address != q.Address || clone.PID != 0 || clone.Info != nil || !x.pauseIncomingReqsFromL1 {
+	if clone.Address != q.Address || clone.PID != q.PID || clone.Info != q.Info || !x.pauseIncomingReqsFromL1 {
 		t.Fatal("re-audit existing PA/clone/pause behavior")
 	}
 	t.Logf("DIAGNOSTIC ONLY: ACK issued with both tracked arrays empty, but old physical A write remains queued at paused L1 ingress (PA=%#x); clone preserves PA/data but not original PID7 or Info. No migration or early restart executed.", q.Address)

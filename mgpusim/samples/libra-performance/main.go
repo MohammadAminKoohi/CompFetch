@@ -299,9 +299,11 @@ func main() {
 	remote := flag.Uint64("remote-ns", 370, "separately calibrated raw remote service cost")
 	migration := flag.Uint64("migration-ns", 4648, "separately calibrated full migration cost")
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
+	compressionEnabled := flag.Bool("compression", false, "CompFetch compression on page migrations")
+	compressionCodec := flag.String("compression-codec", "adaptive", "CompFetch compression codec: adaptive, bdi, zero, lz4")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -348,6 +350,9 @@ func main() {
 	must(os.WriteFile(filepath.Join(*out, "INCOMPLETE"), []byte("kernel/trace/physical completion not yet verified\n"), 0644))
 	start := time.Now()
 	p := runner.MakeR9NanoBuilder().WithNumGPU(*numGPUs).WithLog2PageSize(12).WithGPUAllocatableBytes(*quota).WithPCIeLinkCycles(*linkCycles).Build()
+	if *compressionEnabled {
+		p.EnablePMCCompression(*compressionCodec)
+	}
 	if *remoteUncacheable {
 		must(p.EnableRemoteUncacheable())
 	}
@@ -1397,8 +1402,19 @@ func main() {
 		}
 		write(*out, "memory-profile.json", services)
 	}
+	var pmcCompressedChunks, pmcCompressedBytes, pmcUncompressedBytes uint64
+	for _, g := range p.GPUs {
+		if g.PMC != nil {
+			pmcCompressedChunks += g.PMC.TotalCompressedChunks
+			pmcCompressedBytes += g.PMC.TotalCompressedBytes
+			pmcUncompressedBytes += g.PMC.TotalUncompressedBytes
+		}
+	}
+	report["pmc_compressed_chunks"] = pmcCompressedChunks
+	report["pmc_compressed_bytes"] = pmcCompressedBytes
+	report["pmc_uncompressed_bytes"] = pmcUncompressedBytes
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))
-	fmt.Printf("Passed real GPU kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic)
+	fmt.Printf("Passed real GPU kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d pmc_compressed_chunks=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic, pmcCompressedChunks)
 }

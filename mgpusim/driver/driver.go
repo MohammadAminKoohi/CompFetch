@@ -701,6 +701,22 @@ func (d *Driver) processRDMADrainRsp(
 	return true
 }
 
+func (d *Driver) getMigrationShootdownGPUs() []uint64 {
+	seen := make(map[uint64]bool)
+	var gpus []uint64
+	for _, gpu := range d.currentPageMigrationReq.CurrAccessingGPUs {
+		if gpu > 0 && gpu <= uint64(len(d.GPUs)) && !seen[gpu] {
+			seen[gpu] = true
+			gpus = append(gpus, gpu)
+		}
+	}
+	if host := d.currentPageMigrationReq.CurrPageHostGPU; host > 0 && host <= uint64(len(d.GPUs)) && !seen[host] {
+		seen[host] = true
+		gpus = append(gpus, host)
+	}
+	return gpus
+}
+
 func (d *Driver) sendShootDownReqs(now sim.VTimeInSec) bool {
 	vAddr := make([]uint64, 0)
 	migrationInfo := d.currentPageMigrationReq.MigrationInfo
@@ -717,7 +733,7 @@ func (d *Driver) sendShootDownReqs(now sim.VTimeInSec) bool {
 		}
 	}
 
-	accessingGPUs := d.currentPageMigrationReq.CurrAccessingGPUs
+	accessingGPUs := d.getMigrationShootdownGPUs()
 	pid := d.currentPageMigrationReq.PID
 	d.numShootDownACK = uint64(len(accessingGPUs))
 
@@ -876,7 +892,7 @@ func (d *Driver) processPageMigrationRspFromCP(
 }
 
 func (d *Driver) prepareGPURestartReqs(now sim.VTimeInSec) {
-	accessingGPUs := d.currentPageMigrationReq.CurrAccessingGPUs
+	accessingGPUs := d.getMigrationShootdownGPUs()
 
 	for i := 0; i < len(accessingGPUs); i++ {
 		restartGPUID := accessingGPUs[i] - 1

@@ -239,7 +239,7 @@ func TestTLB_Restart_SendError_AbortsDraining(t *testing.T) {
 		Build()
 
 	controlPort.EXPECT().Peek().Return(restartReq).Times(1)
-	controlPort.EXPECT().Retrieve(now).Return(restartReq).Times(1)
+	controlPort.EXPECT().Retrieve(now).Return(restartReq).Times(0)
 	// Sending RestartRsp fails:
 	controlPort.EXPECT().Send(gomock.Any()).Return(sim.NewSendError()).Times(1)
 

@@ -125,6 +125,12 @@ func (ep *EndPoint) sendFlitOut(now sim.VTimeInSec) bool {
 			// 	ep.Engine.CurrentTime(), ep.Name(),
 			// 	flit.Meta().ID, len(ep.flitsToSend))
 
+			if len(ep.flitsToSend) == 0 {
+				for _, p := range ep.DevicePorts {
+					p.NotifyAvailable(now)
+				}
+			}
+
 			madeProgress = true
 		}
 	}
@@ -135,15 +141,7 @@ func (ep *EndPoint) sendFlitOut(now sim.VTimeInSec) bool {
 func (ep *EndPoint) prepareFlits(now sim.VTimeInSec) bool {
 	madeProgress := false
 
-	for {
-		if len(ep.msgOutBuf) == 0 {
-			return madeProgress
-		}
-
-		if len(ep.msgOutBuf) > ep.numOutputChannels {
-			return madeProgress
-		}
-
+	for len(ep.msgOutBuf) > 0 {
 		wasFull := len(ep.msgOutBuf) == ep.msgOutBufSize
 		msg := ep.msgOutBuf[0]
 		ep.msgOutBuf = ep.msgOutBuf[1:]
@@ -158,10 +156,6 @@ func (ep *EndPoint) prepareFlits(now sim.VTimeInSec) bool {
 				p.NotifyAvailable(now)
 			}
 		}
-
-		// fmt.Printf("%.10f, %s, ep send, msg-%s, %d\n",
-		// 	ep.Engine.CurrentTime(), ep.Name(), msg.Meta().ID,
-		// 	len(ep.flitsToSend))
 
 		for _, flit := range newFlits {
 			ep.logFlitE2ETask(flit, false)

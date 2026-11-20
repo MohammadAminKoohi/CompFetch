@@ -21,6 +21,8 @@ import (
 
 // R9NanoPlatformBuilder can build a platform that equips R9Nano GPU.
 type R9NanoPlatformBuilder struct {
+	pmcCompressionEnabled              bool
+	pmcCompressionCodec                string
 	physicalCompression                bool
 	pcieBandwidth                      uint64
 	memoryBanks                        int
@@ -81,6 +83,13 @@ func MakeR9NanoBuilder() R9NanoPlatformBuilder {
 		traceVisStartTime: -1,
 		traceVisEndTime:   -1,
 	}
+	return b
+}
+
+// WithPMCCompression configures CompFetch compression on the platform's PMCs.
+func (b R9NanoPlatformBuilder) WithPMCCompression(enabled bool, codec string) R9NanoPlatformBuilder {
+	b.pmcCompressionEnabled = enabled
+	b.pmcCompressionCodec = codec
 	return b
 }
 
@@ -424,6 +433,7 @@ func (b *R9NanoPlatformBuilder) createGPUBuilder(
 		WithGlobalStorage(b.globalStorage)
 
 	gpuBuilder.physicalCompression = b.physicalCompression
+	gpuBuilder.WithPMCCompression(b.pmcCompressionEnabled, b.pmcCompressionCodec)
 
 	if b.monitor != nil {
 		gpuBuilder = gpuBuilder.WithMonitor(b.monitor)

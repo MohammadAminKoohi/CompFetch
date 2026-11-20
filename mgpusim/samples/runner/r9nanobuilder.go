@@ -26,6 +26,8 @@ import (
 
 // R9NanoGPUBuilder can build R9 Nano GPUs.
 type R9NanoGPUBuilder struct {
+	pmcCompressionEnabled          bool
+	pmcCompressionCodec            string
 	physicalCompression            bool
 	engine                         sim.Engine
 	freq                           sim.Freq
@@ -773,6 +775,13 @@ func (b *R9NanoGPUBuilder) buildRDMAEngine() {
 	}
 }
 
+// WithPMCCompression configures CompFetch compression on the page migration controller.
+func (b *R9NanoGPUBuilder) WithPMCCompression(enabled bool, codec string) *R9NanoGPUBuilder {
+	b.pmcCompressionEnabled = enabled
+	b.pmcCompressionCodec = codec
+	return b
+}
+
 func (b *R9NanoGPUBuilder) buildPageMigrationController() {
 	b.pageMigrationController =
 		pagemigrationcontroller.NewPageMigrationController(
@@ -780,6 +789,8 @@ func (b *R9NanoGPUBuilder) buildPageMigrationController() {
 			b.engine,
 			b.lowModuleFinderForPMC,
 			nil)
+	b.pageMigrationController.CompressionEnabled = b.pmcCompressionEnabled
+	b.pageMigrationController.CompressionCodec = b.pmcCompressionCodec
 	b.gpu.PMC = b.pageMigrationController
 
 	if b.monitor != nil {
