@@ -25,6 +25,7 @@ type R9NanoPlatformBuilder struct {
 	pmcCompressionCodec                string
 	physicalCompression                bool
 	pcieBandwidth                      uint64
+	pcieVersion                        int
 	memoryBanks                        int
 	pcieLinkCycles                     int
 	gpuAllocatableBytes                uint64
@@ -52,13 +53,23 @@ type R9NanoPlatformBuilder struct {
 }
 
 // WithPCIeLinkCycles selects the explicitly experimental rate-limited link.
-// Zero preserves the default ideal connections;4 serves a64-byte flit every
-// four1GHz clocks. Switch latency and all GPU geometry remain unchanged.
+// Zero preserves the default ideal connections; 4 serves a 64-byte flit every
+// four 1GHz clocks (PCIe Gen 3 x16); 2 serves a 64-byte flit every two 1GHz
+// clocks (PCIe Gen 4 x16). Switch latency and all GPU geometry remain unchanged.
 func (b R9NanoPlatformBuilder) WithPCIeLinkCycles(cycles int) R9NanoPlatformBuilder {
-	if cycles != 0 && cycles != 4 {
-		panic("supported experimental link cycles are0 or4")
+	if cycles != 0 && cycles != 2 && cycles != 4 {
+		panic("supported experimental link cycles are 0, 2 or 4")
 	}
 	b.pcieLinkCycles = cycles
+	return b
+}
+
+// WithPCIeVersion sets the PCIe generation (3 for Gen 3, 4 for Gen 4).
+func (b R9NanoPlatformBuilder) WithPCIeVersion(version int) R9NanoPlatformBuilder {
+	if version != 0 && version != 3 && version != 4 {
+		panic("supported PCIe versions are 3 or 4")
+	}
+	b.pcieVersion = version
 	return b
 }
 
@@ -355,9 +366,18 @@ func (b R9NanoPlatformBuilder) createConnection(
 	//connection := sim.NewDirectConnection(engine)
 	// connection := noc.NewFixedBandwidthConnection(32, engine, 1*sim.GHz)
 	// connection.SrcBufferCapacity = 40960000
+	version := b.pcieVersion
+	if version == 0 {
+		if b.pcieLinkCycles == 2 {
+			version = 4
+		} else {
+			version = 3
+		}
+	}
+
 	pcieConnector := pcie.NewConnector().
 		WithEngine(engine).
-		WithVersion(3, 16).
+		WithVersion(version, 16).
 		WithRateLimitedLinks(b.pcieLinkCycles).
 		WithSwitchLatency(140)
 

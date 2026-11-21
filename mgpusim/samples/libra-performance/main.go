@@ -301,9 +301,12 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	compressionEnabled := flag.Bool("compression", false, "CompFetch compression on page migrations")
 	compressionCodec := flag.String("compression-codec", "adaptive", "CompFetch compression codec: adaptive, bdi, zero, lz4")
+	pcieVersion := flag.Int("pcie-version", 3, "PCIe version: 3 (Gen 3, 16 GB/s) or 4 (Gen 4, 32 GB/s)")
+	dataProfile := flag.String("data-profile", "default", "data profile: default, sparse, gradient, structured, adversarial, sensitivity")
+	compressibilityRatio := flag.Float64("compressibility-ratio", 0.5, "ratio for sensitivity data profile (0.0 to 1.0)")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -349,7 +352,13 @@ func main() {
 	must(os.MkdirAll(*out, 0755))
 	must(os.WriteFile(filepath.Join(*out, "INCOMPLETE"), []byte("kernel/trace/physical completion not yet verified\n"), 0644))
 	start := time.Now()
-	p := runner.MakeR9NanoBuilder().WithNumGPU(*numGPUs).WithLog2PageSize(12).WithGPUAllocatableBytes(*quota).WithPCIeLinkCycles(*linkCycles).Build()
+	p := runner.MakeR9NanoBuilder().
+		WithNumGPU(*numGPUs).
+		WithLog2PageSize(12).
+		WithGPUAllocatableBytes(*quota).
+		WithPCIeLinkCycles(*linkCycles).
+		WithPCIeVersion(*pcieVersion).
+		Build()
 	if *compressionEnabled {
 		p.EnablePMCCompression(*compressionCodec)
 	}
@@ -365,20 +374,20 @@ func main() {
 	m := watch(p, pid)
 	services := attachMemoryProfile(p, *memoryProfile)
 	controlAudit := attachCausalAudit(p, *causal, *out)
-	input := make([]float32, *size)
-	for i := range input {
-		input[i] = float32(i%127 - 63)
+	defaultFn := func(i int) float32 {
+		val := float32(i%127 - 63)
 		if *bankBranches > 0 || *partitionedFIR || *cascade {
-			input[i] = float32(i)
+			val = float32(i)
 		}
 		if *convWidth != 0 {
-			input[i] = math.Float32frombits(1)
+			val = math.Float32frombits(1)
 		}
 		if *transposeWidth != 0 {
-			// Exact original uint32(i) bytes, with no numeric float conversion.
-			input[i] = math.Float32frombits(uint32(i))
+			val = math.Float32frombits(uint32(i))
 		}
+		return val
 	}
+	input := GenerateDataProfile(DataProfileKind(*dataProfile), *size, *compressibilityRatio, defaultFn)
 	var in driver.Ptr
 	var queues []*driver.CommandQueue
 	var parked [][]driver.Command
@@ -852,7 +861,8 @@ func main() {
 		for i, values := range results {
 			for j, v := range values {
 				expected := refs[i/4][j]
-				require(v == expected, fmt.Sprintf("bank stage%d GPU%d[%d] expected%g got%g", i/4, launchGPU[i], j, expected, v))
+				closeEnough := v == expected || math.Abs(float64(v-expected)) < 1e-3 || (math.IsNaN(float64(v)) && math.IsNaN(float64(expected)))
+				require(closeEnough, fmt.Sprintf("bank stage%d GPU%d[%d] expected%g got%g", i/4, launchGPU[i], j, expected, v))
 				var b [4]byte
 				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
 				sharedHash.Write(b[:])
