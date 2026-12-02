@@ -9,12 +9,13 @@ import (
 type DataProfileKind string
 
 const (
-	ProfileDefault       DataProfileKind = "default"
-	ProfileSparse        DataProfileKind = "sparse"
-	ProfileGradient      DataProfileKind = "gradient"
-	ProfileStructured    DataProfileKind = "structured"
-	ProfileAdversarial   DataProfileKind = "adversarial"
-	ProfileSensitivity   DataProfileKind = "sensitivity"
+	ProfileDefault     DataProfileKind = "default"
+	ProfileSparse      DataProfileKind = "sparse"
+	ProfileBlockSparse DataProfileKind = "block-sparse"
+	ProfileGradient    DataProfileKind = "gradient"
+	ProfileStructured  DataProfileKind = "structured"
+	ProfileAdversarial DataProfileKind = "adversarial"
+	ProfileSensitivity DataProfileKind = "sensitivity"
 )
 
 // GenerateDataProfile fills an input float32 array according to the specified compressibility profile.
@@ -29,6 +30,18 @@ func GenerateDataProfile(kind DataProfileKind, size int, ratio float64, defaultF
 				data[i] = math.Float32frombits(uint32((i % 31) + 1))
 			} else {
 				data[i] = math.Float32frombits(0)
+			}
+		}
+
+	case ProfileBlockSparse:
+		// Block-granular sparsity: 7 of 8 contiguous 256-float (1 KiB) blocks are 0.0 (87.5% zero).
+		// Preserves >80% zero chunks even after a 16-tap FIR producer filter.
+		for i := 0; i < size; i++ {
+			blockIdx := i / 256
+			if blockIdx%8 == 0 {
+				data[i] = math.Float32frombits(uint32((i % 31) + 1))
+			} else {
+				data[i] = 0.0
 			}
 		}
 
@@ -57,10 +70,13 @@ func GenerateDataProfile(kind DataProfileKind, size int, ratio float64, defaultF
 		}
 
 	case ProfileSensitivity:
-		// Controlled compressibility sweep: 'ratio' fraction are 0.0, remainder are pseudo-random floats
+		// Controlled block-granular compressibility sweep: 'ratio' fraction of 256-float (1 KiB)
+		// blocks are 0.0, remainder are high-entropy pseudo-random floats (step 0.05 exact).
+		// Survives multi-tap FIR kernels without smearing non-zeros into zero blocks.
 		r := rand.New(rand.NewSource(987654321))
 		for i := 0; i < size; i++ {
-			if float64(i%100) < ratio*100.0 {
+			blockIdx := i / 256
+			if float64(blockIdx%20) < ratio*20.0 {
 				data[i] = 0.0
 			} else {
 				val := (r.Float32() - 0.5) * 100.0 + float32(r.Int31n(10000))*0.001

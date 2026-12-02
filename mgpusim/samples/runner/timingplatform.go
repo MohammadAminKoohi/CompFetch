@@ -53,12 +53,14 @@ type R9NanoPlatformBuilder struct {
 }
 
 // WithPCIeLinkCycles selects the explicitly experimental rate-limited link.
-// Zero preserves the default ideal connections; 4 serves a 64-byte flit every
-// four 1GHz clocks (PCIe Gen 3 x16); 2 serves a 64-byte flit every two 1GHz
-// clocks (PCIe Gen 4 x16). Switch latency and all GPU geometry remain unchanged.
+// Zero preserves the default ideal connections; 2 serves a 64-byte flit every
+// two 1GHz clocks (PCIe Gen 4 x16, ~32 GB/s); 4 every four clocks (PCIe Gen 3
+// x16, ~16 GB/s); 8 every eight clocks (PCIe Gen 3 x8, ~8 GB/s); 16 every
+// sixteen clocks (PCIe Gen 3 x4, ~4 GB/s). Switch latency and all GPU geometry
+// remain unchanged.
 func (b R9NanoPlatformBuilder) WithPCIeLinkCycles(cycles int) R9NanoPlatformBuilder {
-	if cycles != 0 && cycles != 2 && cycles != 4 {
-		panic("supported experimental link cycles are 0, 2 or 4")
+	if cycles != 0 && cycles != 2 && cycles != 4 && cycles != 8 && cycles != 16 {
+		panic("supported experimental link cycles are 0, 2, 4, 8 or 16")
 	}
 	b.pcieLinkCycles = cycles
 	return b

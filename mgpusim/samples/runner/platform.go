@@ -84,6 +84,12 @@ func (p *Platform) EnableDemandVisibility(cfg vm.DemandVisibilityConfig) error {
 
 // EnablePMCCompression enables CompFetch compression on all PMC components on the platform.
 func (p *Platform) EnablePMCCompression(codec string) {
+	p.EnablePMCCompressionWithConfig(codec, 15, 15, 0, false)
+}
+
+// EnablePMCCompressionWithConfig enables CompFetch compression with explicit
+// hardware codec latency (ns), sustained throughput (GB/s), and fallback delay charging.
+func (p *Platform) EnablePMCCompressionWithConfig(codec string, compLatNS, decompLatNS, throughputGBps float64, chargeFallback bool) {
 	for _, g := range p.GPUs {
 		if g.PMC != nil {
 			g.PMC.CompressionEnabled = true
@@ -92,6 +98,11 @@ func (p *Platform) EnablePMCCompression(codec string) {
 			} else {
 				g.PMC.CompressionCodec = "adaptive"
 			}
+			g.PMC.CompressionLatency = sim.VTimeInSec(compLatNS * 1e-9)
+			g.PMC.DecompressionLatency = sim.VTimeInSec(decompLatNS * 1e-9)
+			g.PMC.CompressionThroughputGBps = throughputGBps
+			g.PMC.DecompressionThroughputGBps = throughputGBps
+			g.PMC.ChargeFallbackLatency = chargeFallback
 		}
 	}
 }

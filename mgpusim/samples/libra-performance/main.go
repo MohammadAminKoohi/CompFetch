@@ -301,12 +301,15 @@ func main() {
 	unified := flag.Bool("unified", false, "separate diagnostic: unified GPU1 input; no stationary registration")
 	compressionEnabled := flag.Bool("compression", false, "CompFetch compression on page migrations")
 	compressionCodec := flag.String("compression-codec", "adaptive", "CompFetch compression codec: adaptive, bdi, zero, lz4")
+	codecLatencyNS := flag.Float64("codec-latency-ns", 15, "CompFetch hardware codec pipeline latency per chunk in ns")
+	codecThroughputGBps := flag.Float64("codec-throughput-gbps", 32, "CompFetch hardware codec sustained throughput in GB/s (0=unlimited)")
+	chargeFallback := flag.Bool("charge-fallback-latency", true, "Charge compressor pipeline latency and throughput on incompressible fallback chunks")
 	pcieVersion := flag.Int("pcie-version", 3, "PCIe version: 3 (Gen 3, 16 GB/s) or 4 (Gen 4, 32 GB/s)")
-	dataProfile := flag.String("data-profile", "default", "data profile: default, sparse, gradient, structured, adversarial, sensitivity")
+	dataProfile := flag.String("data-profile", "default", "data profile: default, sparse, block-sparse, gradient, structured, adversarial, sensitivity")
 	compressibilityRatio := flag.Float64("compressibility-ratio", 0.5, "ratio for sensitivity data profile (0.0 to 1.0)")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -360,7 +363,7 @@ func main() {
 		WithPCIeVersion(*pcieVersion).
 		Build()
 	if *compressionEnabled {
-		p.EnablePMCCompression(*compressionCodec)
+		p.EnablePMCCompressionWithConfig(*compressionCodec, *codecLatencyNS, *codecLatencyNS, *codecThroughputGBps, *chargeFallback)
 	}
 	if *remoteUncacheable {
 		must(p.EnableRemoteUncacheable())
@@ -704,7 +707,7 @@ func main() {
 			writer = tr.z
 		}
 		maxRecords := uint64(100000)
-		if countMode || *streaming || *numGPUs == 4 {
+		if countMode || visibility || *streaming || *numGPUs == 4 {
 			maxRecords = uint64(1000000 * (*numGPUs / 2))
 		}
 		if largeBank {
@@ -1005,7 +1008,7 @@ func main() {
 			for col := 0; col < *transposeWidth; col++ {
 				i := row**transposeWidth + col
 				actual := math.Float32bits(result[i])
-				expected := uint32(col**transposeWidth + row)
+				expected := math.Float32bits(input[col**transposeWidth+row])
 				require(actual == expected, fmt.Sprintf("Transpose[%d,%d] expected%d got%d", row, col, expected, actual))
 				binary.LittleEndian.PutUint32(buf[i*4:], actual)
 			}
@@ -1412,17 +1415,31 @@ func main() {
 		}
 		write(*out, "memory-profile.json", services)
 	}
-	var pmcCompressedChunks, pmcCompressedBytes, pmcUncompressedBytes uint64
+	var pmcCompressedChunks, pmcUncompressedChunks, pmcCompressedBytes, pmcUncompressedBytes, pmcWireTrafficBytes uint64
+	var pmcCodecQueueWaitNS, pmcCodecServiceNS, pmcTotalTransferNS float64
 	for _, g := range p.GPUs {
 		if g.PMC != nil {
 			pmcCompressedChunks += g.PMC.TotalCompressedChunks
+			pmcUncompressedChunks += g.PMC.TotalUncompressedChunks
 			pmcCompressedBytes += g.PMC.TotalCompressedBytes
 			pmcUncompressedBytes += g.PMC.TotalUncompressedBytes
+			pmcWireTrafficBytes += g.PMC.TotalWireTrafficBytes
+			pmcCodecQueueWaitNS += float64(g.PMC.TotalCodecQueueWaitTime) * 1e9
+			pmcCodecServiceNS += float64(g.PMC.TotalCodecServiceTime) * 1e9
+			pmcTotalTransferNS += float64(g.PMC.TotalDataTransferTime) * 1e9
 		}
 	}
 	report["pmc_compressed_chunks"] = pmcCompressedChunks
+	report["pmc_uncompressed_chunks"] = pmcUncompressedChunks
 	report["pmc_compressed_bytes"] = pmcCompressedBytes
 	report["pmc_uncompressed_bytes"] = pmcUncompressedBytes
+	report["pmc_wire_traffic_bytes"] = pmcWireTrafficBytes
+	report["pmc_codec_queue_wait_ns"] = pmcCodecQueueWaitNS
+	report["pmc_codec_service_ns"] = pmcCodecServiceNS
+	report["pmc_total_data_transfer_ns"] = pmcTotalTransferNS
+	report["codec_latency_ns"] = *codecLatencyNS
+	report["codec_throughput_gbps"] = *codecThroughputGBps
+	report["charge_fallback_latency"] = *chargeFallback
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))

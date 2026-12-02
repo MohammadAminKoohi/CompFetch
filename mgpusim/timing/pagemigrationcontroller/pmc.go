@@ -52,15 +52,23 @@ type PageMigrationController struct {
 	MemCtrlFinder mem.LowModuleFinder
 
 	// CompFetch Compression Configuration and Telemetry
-	CompressionEnabled      bool
-	CompressionCodec        string // e.g., "adaptive", "bdi", "zero", "lz4"
-	CompressionLatency      sim.VTimeInSec
-	DecompressionLatency    sim.VTimeInSec
-	TotalCompressedBytes    uint64
-	TotalUncompressedBytes  uint64
-	TotalCompressedChunks   uint64
-	TotalUncompressedChunks uint64
-	pullReqCompressedMap    map[string]bool
+	CompressionEnabled          bool
+	CompressionCodec            string // e.g., "adaptive", "bdi", "zero", "lz4"
+	CompressionLatency          sim.VTimeInSec
+	DecompressionLatency        sim.VTimeInSec
+	CompressionThroughputGBps   float64 // 0 = unlimited; >0 models finite pipelined initiation interval
+	DecompressionThroughputGBps float64
+	ChargeFallbackLatency       bool // charge source compressor pipeline latency/throughput on raw fallback chunks
+	TotalCompressedBytes        uint64
+	TotalUncompressedBytes      uint64
+	TotalCompressedChunks       uint64
+	TotalUncompressedChunks     uint64
+	TotalWireTrafficBytes       uint64
+	TotalCodecQueueWaitTime     sim.VTimeInSec
+	TotalCodecServiceTime       sim.VTimeInSec
+	pullReqCompressedMap        map[string]bool
+	compressFreeUntil           sim.VTimeInSec
+	decompressFreeUntil         sim.VTimeInSec
 
 	DataTransferStartTime sim.VTimeInSec
 	DataTransferEndTime   sim.VTimeInSec
@@ -370,24 +378,30 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 			}
 			compressedData, usedCodec, isCompressed := compression.CompressDMAChunk(data, codecToUse)
 			if isCompressed {
+				sendTime := e.scheduleCodec(now, len(data), e.CompressionLatency, e.CompressionThroughputGBps, &e.compressFreeUntil)
 				rspBuilder = rspBuilder.
 					WithData(compressedData).
 					WithCompressed(true).
 					WithCodec(usedCodec).
 					WithOriginalSize(len(data)).
 					WithChecksum(compression.CRC32(data)).
-					WithSendTime(now + e.CompressionLatency)
+					WithSendTime(sendTime)
 
 				e.TotalCompressedChunks++
 				e.TotalCompressedBytes += uint64(len(compressedData))
 				e.TotalUncompressedBytes += uint64(len(data))
 			} else {
+				if e.ChargeFallbackLatency {
+					sendTime := e.scheduleCodec(now, len(data), e.CompressionLatency, e.CompressionThroughputGBps, &e.compressFreeUntil)
+					rspBuilder = rspBuilder.WithSendTime(sendTime)
+				}
 				e.TotalUncompressedChunks++
 				e.TotalUncompressedBytes += uint64(len(data))
 			}
 		}
 
 		rsp := rspBuilder.Build()
+		e.TotalWireTrafficBytes += uint64(rsp.TrafficBytes)
 		rsp.ID = reqID
 		if p := e.sourcePulls[rsp.ID]; p != nil {
 			token := p.token
@@ -482,7 +496,7 @@ func (e *PageMigrationController) processDataPullRsp(
 				}
 			}
 			data = decompressed
-			writeSendTime = now + e.DecompressionLatency
+			writeSendTime = e.scheduleCodec(now, packet.OriginalSize, e.DecompressionLatency, e.DecompressionThroughputGBps, &e.decompressFreeUntil)
 		}
 
 		address, found := e.reqIDToWriteAddressMap[packet.ID]
@@ -624,6 +638,28 @@ func (e *PageMigrationController) sendMigrationCompleteRspToCtrlPort(
 	}
 
 	return false
+}
+
+func (e *PageMigrationController) scheduleCodec(
+	now sim.VTimeInSec,
+	chunkBytes int,
+	latency sim.VTimeInSec,
+	throughputGBps float64,
+	freeUntil *sim.VTimeInSec,
+) sim.VTimeInSec {
+	start := now
+	if throughputGBps > 0 && *freeUntil > start {
+		start = *freeUntil
+	}
+	queueWait := start - now
+	var ii sim.VTimeInSec
+	if throughputGBps > 0 && chunkBytes > 0 {
+		ii = sim.VTimeInSec(float64(chunkBytes) / (throughputGBps * 1e9))
+		*freeUntil = start + ii
+	}
+	e.TotalCodecQueueWaitTime += queueWait
+	e.TotalCodecServiceTime += ii
+	return start + latency
 }
 
 // SetFreq sets freq
