@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Compression and Decompression · MGPUSim Tutorial</title>
+<style>
+:root{color-scheme:dark;--paper:#101c29;--ink:#f1f5fa;--muted:#b2c2d0;--line:#3a5061;--teal:#73e6cb;--amber:#ffce8b;--bg:#0a131e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Avenir Next",system-ui,sans-serif}
+button,select,a{font:inherit}button,select{color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:.35rem .65rem}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}a{color:var(--teal)}:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+nav{position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:.45rem;flex-wrap:wrap;background:var(--bg);padding:.65rem;border-top:1px solid var(--line);z-index:1}select{max-width:min(38vw,460px)}output{font-variant-numeric:tabular-nums;color:var(--muted);padding:0 .4rem}
+.deck{max-width:1440px;margin:auto}.slide{min-height:calc(100svh - 75px);padding:clamp(24px,5vw,72px);display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2vw,30px);background:var(--paper);border-top:3px solid var(--teal)}[hidden]{display:none!important}
+.kicker{margin:0;color:var(--teal);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(30px,4.2vw,62px);line-height:1.08;letter-spacing:-.045em;margin:0;max-width:25ch}.cover h1{font-size:clamp(44px,7.3vw,100px);max-width:16ch}
+.content{display:grid;grid-template-columns:minmax(0, .7fr) minmax(0, 1.3fr);gap:clamp(18px,4vw,54px);align-items:center}.wide .content,.cover .content{grid-template-columns:1fr}.wide .points,.cover .points{display:flex;flex-wrap:wrap;gap:.4rem 2rem}.points{margin:0;padding-left:1.1em;font-size:clamp(17px,1.65vw,24px)}.points li{margin:.35em 0}.points li::marker{color:var(--teal)}
+.visual{min-width:0}.take{margin:0;padding-top:.75rem;border-top:1px solid var(--line);font-weight:650;color:var(--teal);font-size:clamp(17px,1.6vw,22px)}
+.source{font-size:.78em;color:var(--muted)}.notes{padding:.45em .8em;border:1px solid var(--line);color:var(--muted);font-size:.9em}.notes p{max-width:85ch}
+.tablescroll{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:left;font-size:clamp(15px,1.34vw,20px)}th,td{padding:.45em .6em;border-bottom:1px solid var(--line);overflow-wrap:anywhere}thead{color:var(--teal);background:#142737}tbody tr:nth-child(even){background:#142332}tbody th{font-weight:650}.wide table th,.wide table td{min-width:2.1em}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:.55em}.node{flex:1 1 140px;text-align:center;background:#173744;border:1px solid #508778;border-radius:2em;padding:.65em .9em;font-weight:650}.progressive .arrow{font-size:1em;margin-right:.45em}.arrow{color:var(--teal);font-size:1.4em}
+.formula{font:clamp(20px,2.9vw,39px)/1.55 Georgia,serif;color:var(--amber);background:#152635;padding:.8em;text-align:center;overflow-wrap:anywhere}.frac{display:inline-grid;vertical-align:middle;text-align:center;line-height:1.1}.frac span:first-child{border-bottom:1px solid;padding:0 .15em .1em}
+.stage{margin:.65rem 0 0;padding:.8rem;border:1px solid var(--line);border-radius:8px;background:#0d1723}.stage:first-child{margin-top:0}.stage h2{margin:0 0 .45em;font-size:1em;color:var(--teal)}.stage p{margin:.45em 0 0;font-size:.91em;color:var(--muted)}
+.cells{display:flex;flex-wrap:wrap;gap:.3rem;margin:.35em 0}.cell{display:grid;place-items:center;min-width:2em;min-height:2em;padding:.2em .42em;border:1px solid #4b6578;border-radius:4px;background:#192b3b;font:650 clamp(15px,1.4vw,21px)/1.15 ui-monospace,monospace}.hot{background:#184e47;border-color:var(--teal);color:#d4fff4}.warm{background:#553821;border-color:var(--amber);color:#fff0d9}
+.demo-sequence{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:.65rem}
+.demo-sequence>.stage{margin:0}
+.fields{display:flex;gap:2px}.fields span{min-width:0;text-align:center;background:#19473f;padding:.35em 0;border-radius:3px;font-variant-numeric:tabular-nums}.fields span:nth-child(even){background:#2e4960}
+@media (min-width:761px) and (max-height:850px){.slide{padding-block:clamp(25px,5vh,44px);gap:clamp(12px,2vh,22px)}.wide .points li{margin:.15em 0}}
+.tree{display:block;width:100%;max-height:min(27vh,340px)}.references .points{font-size:clamp(15px,1.35vw,19px)}.references th,.references td{padding:.20em .55em}.tree line{stroke:#7594a7;stroke-width:2}.tree circle{fill:#183743;stroke:var(--teal);stroke-width:2}.tree text{fill:var(--ink);font:15px system-ui;text-anchor:middle;dominant-baseline:central}.tree .branch{fill:var(--amber);font-weight:700}
+.bars{display:grid;gap:.55em}.bar-row{display:grid;grid-template-columns:minmax(8em,1fr) 2.4fr;align-items:center;gap:.5em;font-size:.9em}.bar-value{display:flex;align-items:center;gap:.45em;font-variant-numeric:tabular-nums}.bar{height:1em;width:var(--width);background:#7b9bb5;border-radius:0 5px 5px 0;transform-origin:left}.bar-row:nth-child(4) .bar{background:var(--teal)}.axis{color:var(--muted);font-size:.84em}
+.revealed{animation:appear .36s ease-out both}.active .bar{animation:grow .65s ease-out both}@keyframes appear{from{opacity:.2;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@keyframes grow{from{transform:scaleX(.05)}to{transform:scaleX(1)}}
+small{color:var(--muted)}
+@media(max-width:760px){.content{grid-template-columns:1fr}.slide{min-height:calc(100svh - 122px)}nav{font-size:14px}select{max-width:45vw}.bar-row{grid-template-columns:7em 1fr}.bar-value{gap:.25em}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{body{background:white;color:black}.slide{display:flex!important;min-height:0;break-after:page;border:0;background:white;color:black;padding:14mm}.slide .stage,.slide .take{display:block!important}.slide [data-step]{display:revert!important}nav,.notes{display:none!important}a,.kicker,.take,.formula,.stage h2,.stage p,.axis,.source,.tree text,.tree .branch{color:inherit;fill:currentColor}.tree circle{fill:white}.node,.formula,.stage,.cell,thead,tbody tr:nth-child(even){background:white;color:black}*{animation:none!important}}
+</style>
+</head>
+<body>
+<main class="deck" aria-label="Compression tutorial">
+<section id="slide-1" class="slide wide cover" data-section="Orientation" aria-labelledby="title-1">
+<p class="kicker">Orientation · 01</p>
+<h1 id="title-1">Compression and decompression</h1>
+<div class="content"><ul class="points"><li>Information theory, algorithms and GPU execution</li><li>Worked examples from the MGPUSim codec portfolio</li></ul><div class="visual"><div class="flow"><span class="node">Redundancy</span><span class="arrow" aria-hidden="true">→</span><span class="node">Representation</span><span class="arrow" aria-hidden="true">→</span><span class="node">Parallel execution</span><span class="arrow" aria-hidden="true">→</span><span class="node">System benefit</span></div></div></div>
+<p class="take">Fewer bytes are useful only when the system finishes sooner.</p>
+<div class="notes" hidden><p>Audience: engineers comfortable with binary arithmetic, new to compression. This is a two-session tutorial or a modular workshop. All toy examples are illustrative; benchmark slides are explicitly labeled simulation results.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-2" class="slide wide" data-section="Orientation" aria-labelledby="title-2">
+<p class="kicker">Orientation · 02</p>
+<h1 id="title-2">The learning route</h1>
+<div class="content"><ul class="points"><li>Explain where compressibility comes from</li><li>Trace encoders and decoders by hand</li><li>Choose a codec using data and system costs</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Part</th><th scope="col">Question</th></tr></thead><tbody><tr><td>Theory</td><td>What can be removed?</td></tr><tr><td>Families</td><td>How is it represented?</td></tr><tr><td>GPU</td><td>What can run in parallel?</td></tr><tr><td>Portfolio</td><td>What do our five codecs do?</td></tr><tr><td>Systems</td><td>When does it pay?</td></tr></tbody></table></div></div></div>
+<p class="take">Keep representation, execution and deployment separate.</p>
+<div class="notes" hidden><p>Plan 90–120 minutes including exercises, or split after the GPU foundations. First half teaches concepts; second half traces actual formats and evaluates deployment. No universal throughput hierarchy is assumed.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-3" class="slide" data-section="Theory" aria-labelledby="title-3">
+<p class="kicker">Theory · 03</p>
+<h1 id="title-3">Lossless reconstruction</h1>
+<div class="content"><ul class="points"><li>The decoder must reproduce every input bit</li><li>A format includes metadata as well as payload</li><li>Encoder and decoder must agree on byte order</li></ul><div class="visual"><div class="formula">D(E(x)) = x <small>for every supported x</small></div></div></div>
+<p class="take">Equal numerical values are not always equal bit patterns.</p>
+<div class="notes" hidden><p>Explain negative zero and NaN payloads: a numeric equality check is weaker than a byte comparison. Our page paths are lossless. Compression is not encryption, and CRC detects accidental corruption rather than providing authentication.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-4" class="slide" data-section="Theory" aria-labelledby="title-4">
+<p class="kicker">Theory · 04</p>
+<h1 id="title-4">Self-information</h1>
+<div class="content"><ul class="points"><li>A rare symbol is more surprising</li><li>Independent event probabilities multiply</li><li>Information adds when events are independent</li></ul><div class="visual"><div class="formula">I(x) = −log₂ p(x) &emsp; I(1/8) = 3 bits</div></div></div>
+<p class="take">Probability supplies a useful code-length target.</p>
+<div class="notes" hidden><p>Use a fair coin, then an event with probability one eighth. These are expected modeling quantities; an actual prefix code uses integral code lengths. Do not interpret surprise as semantic importance.</p><p class="source">Source key: Shannon · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-5" class="slide" data-section="Theory" aria-labelledby="title-5">
+<p class="kicker">Theory · 05</p>
+<h1 id="title-5">Entropy is an average</h1>
+<div class="content"><ul class="points"><li>Average surprise under a source model</li><li>Units: bits per modeled symbol</li><li>The symbol may be a bit, byte, word or token</li></ul><div class="visual"><div class="formula">H(X) = −Σ<sub>x</sub> p(x) log₂ p(x)</div></div></div>
+<p class="take">Always state the source model and symbol alphabet.</p>
+<div class="notes" hidden><p>Entropy is not a property of a file independent of modeling assumptions. Zero-order byte entropy ignores ordering; a correlated process may have a much lower entropy rate. Probability-zero terms contribute zero.</p><p class="source">Source key: MIT · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-6" class="slide" data-section="Theory" aria-labelledby="title-6">
+<p class="kicker">Theory · 06</p>
+<h1 id="title-6">A complete entropy example</h1>
+<div class="content"><ul class="points"><li>Sixteen symbols: A occurs eight times</li><li>B occurs four times; C and D twice each</li><li>Fixed two-bit symbols need 32 payload bits</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Symbol</th><th scope="col">Probability</th><th scope="col">Information</th></tr></thead><tbody><tr><td>A</td><td>1/2</td><td>1 bit</td></tr><tr><td>B</td><td>1/4</td><td>2 bits</td></tr><tr><td>C</td><td>1/8</td><td>3 bits</td></tr><tr><td>D</td><td>1/8</td><td>3 bits</td></tr></tbody></table></div></div></div>
+<p class="take">Entropy = 1.75 bits/symbol; 16 symbols suggest 28 bits.</p>
+<div class="notes" hidden><p>Compute 0.5×1 + 0.25×2 + 0.125×3 + 0.125×3 = 1.75. Counts and probabilities are an authored example, not measurements from our tensors. Later Huffman coding attains 28 payload bits; headers still cost space.</p><p class="source">Source key: MIT · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-7" class="slide" data-section="Theory" aria-labelledby="title-7">
+<p class="kicker">Theory · 07</p>
+<h1 id="title-7">The lossless source-coding bound</h1>
+<div class="content"><ul class="points"><li>For binary prefix codes, average length is at least entropy</li><li>Huffman satisfies H &lt;= L &lt; H + 1 per symbol</li><li>Long blocks reduce per-symbol rounding overhead</li></ul><div class="visual"><div class="formula">H(X) ≤ L &lt; H(X) + 1</div></div></div>
+<p class="take">This bound describes an average, not every individual file.</p>
+<div class="notes" hidden><p>State the finite discrete memoryless-source assumptions for this familiar Huffman bound. A single-symbol source needs explicit conventions for empty codewords and lengths. Practical finite blocks also pay tables and framing. Entropy rate generalizes to correlated processes.</p><p class="source">Source key: MIT · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-8" class="slide" data-section="Theory" aria-labelledby="title-8">
+<p class="kicker">Theory · 08</p>
+<h1 id="title-8">Order changes what a model can exploit</h1>
+<div class="content"><ul class="points"><li>Both strings have equal zero-order symbol frequencies</li><li>One reveals a simple repeated pattern</li><li>A conditional model uses preceding symbols</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">String</th><th scope="col">Model opportunity</th></tr></thead><tbody><tr><td>ABABABABABAB</td><td>Predict the next symbol</td></tr><tr><td>AABBABBABAAB</td><td>Same counts; different order</td></tr><tr><td>P(next | context)</td><td>Exploit conditional structure</td></tr></tbody></table></div></div></div>
+<p class="take">A histogram alone cannot describe all compressibility.</p>
+<div class="notes" hidden><p>Neither short string proves algorithmic randomness. The point is that equal marginal histograms need not imply equal compressibility under a sequence model. Conditional entropy and entropy rate capture dependencies that a byte histogram misses.</p><p class="source">Source key: Shannon · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-9" class="slide" data-section="Theory" aria-labelledby="title-9">
+<p class="kicker">Theory · 09</p>
+<h1 id="title-9">Why every file cannot shrink</h1>
+<div class="content"><ul class="points"><li>There are 2^n distinct n-bit strings</li><li>There are only 2^n - 1 shorter binary strings</li><li>An injective lossless mapping cannot fit them all</li></ul><div class="visual"><div class="formula">Σ<sub>k=0</sub><sup>n−1</sup> 2<sup>k</sup> = 2<sup>n</sup> − 1</div></div></div>
+<p class="take">Some inputs must remain raw or expand.</p>
+<div class="notes" hidden><p>This counting argument is independent of any probability model. Even a clever compressor cannot shorten every input. A bypass marker and framing can still cause bounded overhead; avoid claiming zero expansion including metadata.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-10" class="slide wide" data-section="Theory" aria-labelledby="title-10">
+<p class="kicker">Theory · 10</p>
+<h1 id="title-10">Transforms do not destroy information</h1>
+<div class="content"><ul class="points"><li>A reversible transform preserves joint information</li><li>It may expose zeros or small residuals</li><li>An inexpensive coder can then exploit that structure</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Words</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Reversible transform</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Simple symbols</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Encoding</span></div></div></div>
+<p class="take">Delta coding and transposition expose redundancy; they do not create it.</p>
+<div class="notes" hidden><p>For a bijection on a fixed-length random vector, joint entropy is unchanged. Marginal distributions can change dramatically, making a restricted coder more effective. This distinction resolves the apparent claim that a transform reduces entropy.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-11" class="slide" data-section="Theory" aria-labelledby="title-11">
+<p class="kicker">Theory · 11</p>
+<h1 id="title-11">Compression ratio has a denominator</h1>
+<div class="content"><ul class="points"><li>Original size U; stored size C</li><li>Include headers, tables, alignment and fallback tags</li><li>Wire bytes can exceed stored payload bytes</li></ul><div class="visual"><div class="formula">R = U/C &emsp; s = 1 − C/U</div></div></div>
+<p class="take">Ratio, space saved and speedup are three different quantities.</p>
+<div class="notes" hidden><p>A ratio of 4 means 75 percent fewer stored bytes, not a fourfold application speedup. Explain decimal GB/s versus binary KiB. Packet overhead and queue accesses may further reduce network savings.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-12" class="slide wide" data-section="Families" aria-labelledby="title-12">
+<p class="kicker">Families · 12</p>
+<h1 id="title-12">A map of algorithm families</h1>
+<div class="content"><ul class="points"><li>Several stages can be combined in one codec</li><li>The decoder must invert each stage</li><li>Lossy quantization is a separate design choice</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Family</th><th scope="col">Exploits</th><th scope="col">Examples</th></tr></thead><tbody><tr><td>Omission / runs</td><td>Zeros, repetitions</td><td>Bitmap, RLE</td></tr><tr><td>Prediction</td><td>Small residuals</td><td>Delta, BDI</td></tr><tr><td>Bit transforms</td><td>Similar bit structure</td><td>Bit planes</td></tr><tr><td>Dictionary</td><td>Repeated substrings</td><td>LZ77, LZ4</td></tr><tr><td>Entropy coding</td><td>Skewed tokens</td><td>Huffman, arithmetic, ANS</td></tr></tbody></table></div></div></div>
+<p class="take">A family names a mechanism, not a guaranteed ranking.</p>
+<div class="notes" hidden><p>Distinguish transforms, parsers and entropy coders. DEFLATE is a combination of LZ77 and Huffman; LZ4 generally avoids an entropy-coding stage. Our five choices overlap these families.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-13" class="slide wide" data-section="Families" aria-labelledby="title-13">
+<p class="kicker">Families · 13</p>
+<h1 id="title-13">Run-length encoding</h1>
+<div class="content"><ul class="points"><li>Input: AAAAAABBBBCC</li><li>Emit a symbol and its repetition count</li><li>Decode by writing each symbol count times</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Input symbols</h2><div class="cells"><span class="cell hot">A</span><span class="cell hot">A</span><span class="cell hot">A</span><span class="cell hot">A</span><span class="cell hot">A</span><span class="cell hot">A</span><span class="cell warm">B</span><span class="cell warm">B</span><span class="cell warm">B</span><span class="cell warm">B</span><span class="cell">C</span><span class="cell">C</span></div><p>Find boundaries where the symbol changes.</p></div><div class="stage" data-step=""><h2>Store symbol and count</h2><div class="cells"><span class="cell">(A, 6)</span><span class="cell">(B, 4)</span><span class="cell">(C, 2)</span></div><p>The pair abbreviates the run. Its actual size depends on the format.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Input run</th><th scope="col">Stored pair</th></tr></thead><tbody><tr><td>AAAAAA</td><td>(A,6)</td></tr><tr><td>BBBB</td><td>(B,4)</td></tr><tr><td>CC</td><td>(C,2)</td></tr></tbody></table></div></details></div></div>
+<p class="take">With 8-bit symbols and counts: 12 bytes become 6 bytes.</p>
+<div class="notes" hidden><p>This toy assumes one-byte counts and no external header. Alternating symbols can double the representation size. Count limits require split runs. RLE is useful for long zero-plane runs but is not the only plane encoding.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-14" class="slide wide" data-section="Families" aria-labelledby="title-14">
+<p class="kicker">Families · 14</p>
+<h1 id="title-14">Bitmap omission</h1>
+<div class="content"><ul class="points"><li>Use one flag per possible position</li><li>Store values only for flagged positions</li><li>Decode by scattering values back into their slots</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Eight input positions</h2><div class="cells"><span class="cell">0</span><span class="cell hot">7</span><span class="cell">0</span><span class="cell">0</span><span class="cell hot">9</span><span class="cell">0</span><span class="cell hot">2</span><span class="cell">0</span></div><p>Position zero is on the left. Predict the positions we need to store.</p></div><div class="stage" data-step=""><h2>Position bitmap</h2><div class="cells"><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span></div><p>Bit i describes input position i.</p></div><div class="stage" data-step=""><h2>Compact payload</h2><div class="cells"><span class="cell hot">7</span><span class="cell hot">9</span><span class="cell hot">2</span></div><p>Store these values in increasing position order.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Position</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr></thead><tbody><tr><td>Value</td><td>0</td><td>7</td><td>0</td><td>0</td><td>9</td><td>0</td><td>2</td><td>0</td></tr><tr><td>Present</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td></tr></tbody></table></div></details></div></div>
+<p class="take">The mask preserves the positions that compaction removes.</p>
+<div class="notes" hidden><p>Read positions left to right but define mask bit i as position i. The compact payload is [7,9,2]. Without the mask, the decoder cannot tell which zeros were omitted. This is a reduced eight-position example.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-15" class="slide wide" data-section="Families" aria-labelledby="title-15">
+<p class="kicker">Families · 15</p>
+<h1 id="title-15">Prediction and residuals</h1>
+<div class="content"><ul class="points"><li>Choose a base of 1000</li><li>Represent nearby values as signed differences</li><li>Reconstruct by adding the base</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Input</th><th scope="col">1000</th><th scope="col">1003</th><th scope="col">998</th><th scope="col">1001</th></tr></thead><tbody><tr><td>Delta</td><td>0</td><td>3</td><td>-2</td><td>1</td></tr><tr><td>Rebuild</td><td>1000</td><td>1003</td><td>998</td><td>1001</td></tr></tbody></table></div></div></div>
+<p class="take">A wide absolute value may need only a narrow residual.</p>
+<div class="notes" hidden><p>A predictor can use a shared base or the previous value. Shared-base residuals decode independently; adjacent differences require a prefix sum to reconstruct many values in parallel. Check overflow before choosing a narrow representation.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-16" class="slide" data-section="Families" aria-labelledby="title-16">
+<p class="kicker">Families · 16</p>
+<h1 id="title-16">The Huffman tree</h1>
+<div class="content"><ul class="points"><li>The root represents sixteen observations</li><li>Short paths go to frequent symbols</li><li>Edge labels form a prefix-free code</li></ul><div class="visual"><div class="stage" data-step=""><h2>Trace a path from the root</h2><svg class="tree" viewBox="70 0 510 299" role="img" aria-label="Huffman tree. A is 0, B is 10, C is 110 and D is 111."><line x1="300" y1="32" x2="127" y2="110"/><text class="branch" x="223" y="63">0</text><line x1="300" y1="32" x2="382" y2="110"/><text class="branch" x="351" y="63">1</text><line x1="382" y1="110" x2="250" y2="188"/><text class="branch" x="326" y="141">0</text><line x1="382" y1="110" x2="465" y2="188"/><text class="branch" x="433" y="141">1</text><line x1="465" y1="188" x2="392" y2="266"/><text class="branch" x="438" y="219">0</text><line x1="465" y1="188" x2="530" y2="266"/><text class="branch" x="507" y="219">1</text><circle cx="300" cy="32" r="28"/><text x="300" y="32">16</text><circle cx="127" cy="110" r="28"/><text x="127" y="110">A · 8</text><circle cx="382" cy="110" r="28"/><text x="382" y="110">8</text><circle cx="250" cy="188" r="28"/><text x="250" y="188">B · 4</text><circle cx="465" cy="188" r="28"/><text x="465" y="188">4</text><circle cx="392" cy="266" r="28"/><text x="392" y="266">C · 2</text><circle cx="530" cy="266" r="28"/><text x="530" y="266">D · 2</text></svg><p>Follow the right branch, then the left branch. Which symbol did you reach?</p></div><div class="stage" data-step=""><h2>Read the edge labels in order</h2><div class="cells"><span class="cell">A → 0</span><span class="cell">B → 10</span><span class="cell">C → 110</span><span class="cell">D → 111</span></div><p>B takes 1 and then 0. Landing on a leaf ends the codeword.</p></div></div></div>
+<p class="take">A codeword ends at a leaf, so the decoder knows when to restart.</p>
+<div class="notes" hidden><p>Trace A along edge 0; B along 10; C along 110; D along 111. The counts are the same authored 8/4/2/2 example used on the following code-table slide. A different tie-break can produce another equally good code.</p><p class="source">Source key: MIT · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-17" class="slide" data-section="Families" aria-labelledby="title-17">
+<p class="kicker">Families · 17</p>
+<h1 id="title-17">Huffman coding by hand</h1>
+<div class="content"><ul class="points"><li>Merge the two least frequent symbols repeatedly</li><li>Assign 0/1 to tree edges</li><li>Decode by walking from root to leaf</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Symbol</th><th scope="col">Count</th><th scope="col">Code</th><th scope="col">Bits used</th></tr></thead><tbody><tr><td>A</td><td>8</td><td>0</td><td>8</td></tr><tr><td>B</td><td>4</td><td>10</td><td>8</td></tr><tr><td>C</td><td>2</td><td>110</td><td>6</td></tr><tr><td>D</td><td>2</td><td>111</td><td>6</td></tr></tbody></table></div></div></div>
+<p class="take">Total = 28 payload bits; a codebook still has a cost.</p>
+<div class="notes" hidden><p>Merge C and D (2+2), merge their node with B (4+4), then merge with A (8+8). Codes are prefix-free: no complete code is another code prefix. Show decoding 010110111 as A B C D.</p><p class="source">Source key: MIT · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-18" class="slide wide" data-section="Families" aria-labelledby="title-18">
+<p class="kicker">Families · 18</p>
+<h1 id="title-18">Arithmetic coding and ANS</h1>
+<div class="content"><ul class="points"><li>Arithmetic coding refines a probability interval</li><li>ANS evolves an integer coding state</li><li>Both can approach fractional average bit costs</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Probability model</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>State update</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Renormalization bits</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Inverse state update</span></div></div></div>
+<p class="take">These are entropy-coding mechanisms, not dictionary match finders.</p>
+<div class="notes" hidden><p>For an illustrative arithmetic step with P(A)=0.75, P(B)=0.25: A selects [0,.75), then B selects [.5625,.75). Finite precision and termination are necessary. ANS often decodes in stack order; practical parallel designs use multiple states. No ANS implementation is used in our GDeflate path.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-19" class="slide wide" data-section="Families" aria-labelledby="title-19">
+<p class="kicker">Families · 19</p>
+<h1 id="title-19">LZ77 dictionary references</h1>
+<div class="content"><ul class="points"><li>Previously decoded output acts as a dictionary</li><li>A token specifies distance and match length</li><li>The decoder copies from its own history</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Decoded history</h2><div class="cells"><span class="cell hot">A</span><span class="cell hot">B</span><span class="cell hot">C</span></div><p>Three literal bytes are already available.</p></div><div class="stage" data-step=""><h2>Copy the first period</h2><div class="cells"><span class="cell">A</span><span class="cell">B</span><span class="cell">C</span><span class="cell hot">A</span><span class="cell hot">B</span><span class="cell hot">C</span></div><p>Distance 3, length 6. The first three copied bytes become history.</p></div><div class="stage" data-step=""><h2>Finish the overlap and emit X</h2><div class="cells"><span class="cell">A</span><span class="cell">B</span><span class="cell">C</span><span class="cell">A</span><span class="cell">B</span><span class="cell">C</span><span class="cell hot">A</span><span class="cell hot">B</span><span class="cell hot">C</span><span class="cell warm">X</span></div><p>The match copies two periods. X is a separate literal.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Input</th><th scope="col">Literal prefix</th><th scope="col">Reference</th></tr></thead><tbody><tr><td>ABCABCABCX</td><td>ABC</td><td>distance 3, length 6</td></tr><tr><td>Decoded history</td><td>ABC</td><td>ABCABC</td></tr><tr><td>Final literal</td><td>X</td><td>ABCABCABCX</td></tr></tbody></table></div></details></div></div>
+<p class="take">Repeated byte sequences become references to earlier output.</p>
+<div class="notes" hidden><p>This is a conceptual LZ77 parse, not an exact LZ4 byte stream. Match copies can overlap: distance three and length six generate two repeated copies. A parallel decoder must preserve those dependencies.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-20" class="slide" data-section="Families" aria-labelledby="title-20">
+<p class="kicker">Families · 20</p>
+<h1 id="title-20">LZ4 sequence format</h1>
+<div class="content"><ul class="points"><li>Token: literal-length nibble and match-length nibble</li><li>Literal bytes precede a 16-bit little-endian distance</li><li>Match length stores length minus four</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Field</th><th scope="col">Conceptual example</th></tr></thead><tbody><tr><td>Token</td><td>0x32: 3 literals, match length 6</td></tr><tr><td>Literals</td><td>A B C</td></tr><tr><td>Offset</td><td>0x03 0x00</td></tr><tr><td>Tail</td><td>Final literals in a later sequence</td></tr></tbody></table></div></div></div>
+<p class="take">A sequence description is not automatically a valid complete block.</p>
+<div class="notes" hidden><p>Nibble value 15 introduces extension bytes. The LZ4 end-of-block constraints require a final literal sequence and restrictions on the last match; do not ship this short toy as a standard-valid block. Our GPU container also adds its own mini-block directory.</p><p class="source">Source key: LZ4 · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-21" class="slide wide" data-section="Families" aria-labelledby="title-21">
+<p class="kicker">Families · 21</p>
+<h1 id="title-21">DEFLATE combines two mechanisms</h1>
+<div class="content"><ul class="points"><li>LZ77 creates literal and match tokens</li><li>Huffman coding encodes those tokens</li><li>Blocks may be stored, fixed-tree or dynamic-tree</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Bytes</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Literals + matches</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Huffman codes</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Bitstream</span></div></div></div>
+<p class="take">A better token histogram can help even when long matches are scarce.</p>
+<div class="notes" hidden><p>Explain that dynamic blocks describe code lengths; decoding therefore needs table setup. More complex entropy coding can save bytes while increasing GPU instruction, scratch and synchronization costs. DEFLATE is not identical to gzip or zlib wrappers.</p><p class="source">Source key: RFC · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-22" class="slide" data-section="GPU foundations" aria-labelledby="title-22">
+<p class="kicker">GPU foundations · 22</p>
+<h1 id="title-22">Address locality and value locality</h1>
+<div class="content"><ul class="points"><li>Address locality: where accesses occur</li><li>Value locality: how the accessed bits relate</li><li>Coalesced addresses can still contain random values</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Property</th><th scope="col">Example</th><th scope="col">What benefits</th></tr></thead><tbody><tr><td>Spatial address</td><td>Adjacent words</td><td>Coalescing / cache lines</td></tr><tr><td>Temporal address</td><td>Same address again</td><td>Caching</td></tr><tr><td>Spatial value</td><td>1000,1001,1002</td><td>Delta coding</td></tr><tr><td>Temporal value</td><td>Similar next snapshot</td><td>Predictive reuse</td></tr></tbody></table></div></div></div>
+<p class="take">A cache hit and a compressible value are different observations.</p>
+<div class="notes" hidden><p>Temporal value locality here means recurrence or predictability of data values over time, not merely reusing an address. A buffer overwritten with unrelated random values can have high temporal address locality but little temporal value similarity.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-23" class="slide" data-section="GPU foundations" aria-labelledby="title-23">
+<p class="kicker">GPU foundations · 23</p>
+<h1 id="title-23">Temporal value similarity</h1>
+<div class="content"><ul class="points"><li>Values at the same positions can change only slightly</li><li>A previous snapshot could predict the next snapshot</li><li>The decoder must possess exactly the same reference</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Time</th><th scope="col">Illustrative values</th></tr></thead><tbody><tr><td>t</td><td>1000, 2000, 3000</td></tr><tr><td>t+1</td><td>1001, 1999, 3000</td></tr><tr><td>Difference</td><td>+1, -1, 0</td></tr></tbody></table></div></div></div>
+<p class="take">Our five page codecs do not maintain a cross-snapshot temporal reference.</p>
+<div class="notes" hidden><p>This is a potential temporal prediction design, not an implemented feature. Keeping a reference costs storage, coherence and version tracking. Our current portfolio mainly exploits structure within a block or sub-chunk; page reuse and stride prefetching concern addresses, not temporal delta coding.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-24" class="slide" data-section="GPU foundations" aria-labelledby="title-24">
+<p class="kicker">GPU foundations · 24</p>
+<h1 id="title-24">Value locality depends on layout</h1>
+<div class="content"><ul class="points"><li>Structure-of-arrays groups comparable fields</li><li>Array-of-structures interleaves unrelated fields</li><li>Choose the block boundary before measuring locality</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Layout</th><th scope="col">Illustrative words</th></tr></thead><tbody><tr><td>AoS</td><td>x0, id0, flag0, x1, id1, flag1</td></tr><tr><td>SoA</td><td>x0, x1, x2, ...</td></tr><tr><td>Effect</td><td>Shared bases and planes see different data</td></tr></tbody></table></div></div></div>
+<p class="take">The same application can expose different redundancy under a different layout.</p>
+<div class="notes" hidden><p>Do not assume reordering is free. Layout changes require all consumers to agree and can alter coalescing and cache behavior. Our codecs preserve byte order and do not silently reorder application structures.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-25" class="slide wide" data-section="GPU foundations" aria-labelledby="title-25">
+<p class="kicker">GPU foundations · 25</p>
+<h1 id="title-25">SIMT execution on gfx803</h1>
+<div class="content"><ul class="points"><li>One wavefront contains 64 lanes</li><li>Lanes execute a common instruction with an active mask</li><li>A workgroup resides on one CU</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Workgroup</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Wavefronts</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>64 lanes per wave</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>VGPRs + shared LDS</span></div></div></div>
+<p class="take">Four wavefronts in one workgroup do not occupy four CUs.</p>
+<div class="notes" hidden><p>The standalone portfolio can use one four-wave workgroup. The persistent measured backend uses four independent one-wave workgroups on four actual CUs. Be precise about that distinction when presenting per-CU scaling or team geometry.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-26" class="slide" data-section="GPU foundations" aria-labelledby="title-26">
+<p class="kicker">GPU foundations · 26</p>
+<h1 id="title-26">The page-to-lane mapping</h1>
+<div class="content"><ul class="points"><li>A 64-KiB page contains four 16-KiB sub-chunks</li><li>A wave loads 64 words = 256 bytes per iteration</li><li>64 iterations cover one 16-KiB sub-chunk</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Owner</th><th scope="col">Page byte interval</th></tr></thead><tbody><tr><td>W0</td><td>0 ... 16,383</td></tr><tr><td>W1</td><td>16,384 ... 32,767</td></tr><tr><td>W2</td><td>32,768 ... 49,151</td></tr><tr><td>W3</td><td>49,152 ... 65,535</td></tr></tbody></table></div></div></div>
+<p class="take">A full vector iteration spans four 64-byte cache lines.</p>
+<div class="notes" hidden><p>The Tier-2 sampler is smaller: only 16 lanes / 64 bytes per owner, or 256 bytes total. Never confuse the sample with a full 64-lane iteration. Use KiB for powers of 1024.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-27" class="slide wide" data-section="GPU foundations" aria-labelledby="title-27">
+<p class="kicker">GPU foundations · 27</p>
+<h1 id="title-27">Ballot and population count</h1>
+<div class="content"><ul class="points"><li>Ballot produces one bit per participating lane</li><li>Population count gives the packed length</li><li>The mask travels with the compressed data</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Lane predicates, indexed 0 to 7</h2><div class="cells"><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span></div><p>Each participating lane contributes one bit.</p></div><div class="stage" data-step=""><h2>Ballot and population count</h2><div class="cells"><span class="cell">0x52</span><span class="cell">popcount = 3</span></div><p>Lanes 1, 4 and 6 contribute. Lane 0 is the least significant bit.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Lane</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr></thead><tbody><tr><td>Nonzero?</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td></tr><tr><td>Mask</td><td>bit 0</td><td>bit 1</td><td>bit 2</td><td>bit 3</td><td>bit 4</td><td>bit 5</td><td>bit 6</td><td>bit 7</td></tr></tbody></table></div></details></div></div>
+<p class="take">For the toy mask 0x52, population count is three.</p>
+<div class="notes" hidden><p>The real ballot is 64 bits. Inactive lanes must not contribute stale predicate bits. The simulator emulates scalar population counts and vector prefix operations; actual wave issue time is not simply one scalar operation per byte.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-28" class="slide wide" data-section="GPU foundations" aria-labelledby="title-28">
+<p class="kicker">GPU foundations · 28</p>
+<h1 id="title-28">Prefix rank enables compaction</h1>
+<div class="content"><ul class="points"><li>Count set bits strictly before each lane</li><li>Active lanes obtain consecutive output indices</li><li>The decoder uses the same ranks to gather</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Ballot bits, indexed 0 to 7</h2><div class="cells"><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span><span class="cell hot">1</span><span class="cell">0</span></div><p>Only the highlighted lanes can write.</p></div><div class="stage" data-step=""><h2>Exclusive rank at each lane</h2><div class="cells"><span class="cell">0</span><span class="cell hot">0</span><span class="cell">1</span><span class="cell">1</span><span class="cell hot">1</span><span class="cell">2</span><span class="cell hot">2</span><span class="cell">3</span></div><p>Count set bits strictly before the lane.</p></div><div class="stage" data-step=""><h2>Packed indices for lanes 1, 4 and 6</h2><div class="cells"><span class="cell hot">1 → 0</span><span class="cell hot">4 → 1</span><span class="cell hot">6 → 2</span></div><p>Ranks at clear bits are valid counts but those lanes do not write.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Lane</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr></thead><tbody><tr><td>Mask bit</td><td>0</td><td>1</td><td>0</td><td>0</td><td>1</td><td>0</td><td>1</td><td>0</td></tr><tr><td>Exclusive rank</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td></tr><tr><td>Write index</td><td>-</td><td>0</td><td>-</td><td>-</td><td>1</td><td>-</td><td>2</td><td>-</td></tr></tbody></table></div></details></div></div>
+<p class="take">Exclusive rank avoids a serial output-pointer update per value.</p>
+<div class="notes" hidden><p>GCN uses the low/high masked-bit-count operations as a chained prefix computation. The high-half operation includes the low-half count through its input accumulator. Count inactive positions carefully; only selected lanes write.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-29" class="slide" data-section="GPU foundations" aria-labelledby="title-29">
+<p class="kicker">GPU foundations · 29</p>
+<h1 id="title-29">Registers, LDS and occupancy</h1>
+<div class="content"><ul class="points"><li>VGPRs hold lane-private intermediate values</li><li>LDS holds tables and cooperative scratch</li><li>Higher resource use can reduce resident waves</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Resource</th><th scope="col">Codec use</th><th scope="col">Failure mode</th></tr></thead><tbody><tr><td>VGPR</td><td>Words, deltas, planes</td><td>Spills / lower occupancy</td></tr><tr><td>LDS</td><td>Hash and Huffman tables</td><td>Capacity / bank conflicts</td></tr><tr><td>Global scratch</td><td>History, staging</td><td>Extra traffic and latency</td></tr></tbody></table></div></div></div>
+<p class="take">Saving bytes is not free when the working state consumes GPU resources.</p>
+<div class="notes" hidden><p>An algorithm name does not determine occupancy. Compiler output, workgroup size and register allocation matter. Our measured code rejects private-memory spills instead of modeling them as free registers. Resource usage must be read from the actual code object.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-30" class="slide wide" data-section="GPU foundations" aria-labelledby="title-30">
+<p class="kicker">GPU foundations · 30</p>
+<h1 id="title-30">Variable-length output needs coordination</h1>
+<div class="content"><ul class="points"><li>Each block produces a different byte count</li><li>Prefixes or running wave pointers locate output</li><li>Independent sub-chunks need lengths for decoding</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Local encoding</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Per-block size</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Offset calculation</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Coalesced stores</span></div></div></div>
+<p class="take">Output allocation is part of the codec cost.</p>
+<div class="notes" hidden><p>A single wave can maintain a uniform pointer across iterations. Many workgroups may need a size pass and scan, reserved slots, or explicit allocation. Our finite buffers and metadata are real allocations; no unbounded host vector serves GPU output.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-31" class="slide" data-section="Sampler" aria-labelledby="title-31">
+<p class="kicker">Sampler · 31</p>
+<h1 id="title-31">A 256-byte micro-sample</h1>
+<div class="content"><ul class="points"><li>Each owner loads the first 64-byte line only</li><li>16 words per owner; 64 words per page</li><li>Keep the sampled first values for the codec loop</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Metric</th><th scope="col">Question</th></tr></thead><tbody><tr><td>Z</td><td>How many sampled words are exactly zero?</td></tr><tr><td>D</td><td>How often do adjacent words have narrow signed deltas?</td></tr><tr><td>E</td><td>How similar are nonzero FP32 exponent prefixes?</td></tr></tbody></table></div></div></div>
+<p class="take">The sample is 0.390625% of a 64-KiB page.</p>
+<div class="notes" hidden><p>Adjacent comparisons reset at each sub-chunk sample. A word-zero metric has 64 observations; pair metrics exclude the first word of each line. The current persistent kernel computes these features even when a benchmark fixes the codec offline.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-32" class="slide" data-section="Sampler" aria-labelledby="title-32">
+<p class="kicker">Sampler · 32</p>
+<h1 id="title-32">The floating-point sign-bit trap</h1>
+<div class="content"><ul class="points"><li>Adjacent small floats can alternate signs</li><li>Raw XOR then has its top bit set</li><li>Shift XOR left once before counting matching prefix bits</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Operation</th><th scope="col">Result for +a and -a</th></tr></thead><tbody><tr><td>word XOR neighbor</td><td>0x80000000</td></tr><tr><td>Unshifted leading zeros</td><td>0</td></tr><tr><td>(word XOR neighbor) &lt;&lt; 1</td><td>0x00000000</td></tr><tr><td>Normalized leading zeros</td><td>32</td></tr></tbody></table></div></div></div>
+<p class="take">Discard the sign bit before interpreting the exponent prefix.</p>
+<div class="notes" hidden><p>IEEE-754 FP32 uses sign bit 31, exponent bits 30..23 and fraction bits 22..0. The shift moves exponent bits to the top. Normalize the hardware zero-input sentinel before using a leading-bit count. Exclude zero words; same exponent alone does not imply low mantissa entropy. This feature assumes FP32: packed FP16 values need different exponent extraction.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-33" class="slide wide" data-section="Sampler" aria-labelledby="title-33">
+<p class="kicker">Sampler · 33</p>
+<h1 id="title-33">A feature score is not a compression guarantee</h1>
+<div class="content"><ul class="points"><li>Sparse samples can miss a dense page tail</li><li>Adjacent-delta similarity differs from base-delta width</li><li>Similar exponents can coexist with random mantissas</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Sample features</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Candidate codec</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Full encoding</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Size guard</span></div></div></div>
+<p class="take">Use the sample to propose a codec; validate the actual output size.</p>
+<div class="notes" hidden><p>An E threshold of six matching exponent-prefix bits is a heuristic. D may suggest BDI but a drifting ramp can exceed the block base range. The current experiments use fixed codec choices and therefore do not establish adaptive selector accuracy.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-34" class="slide wide" data-section="Zero-Mask" aria-labelledby="title-34">
+<p class="kicker">Zero-Mask · 34</p>
+<h1 id="title-34">Zero-Mask encoding</h1>
+<div class="content"><ul class="points"><li>For each 256-byte block, emit a 64-bit nonzero bitmap</li><li>Append selected words in increasing lane order</li><li>No numerical approximation is performed</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Input words</h2><div class="cells"><span class="cell">0</span><span class="cell hot">7</span><span class="cell">0</span><span class="cell">0</span><span class="cell hot">9</span><span class="cell">0</span><span class="cell hot">2</span><span class="cell">0</span></div><p>Real blocks use 64 words, with one bitmap bit per word.</p></div><div class="stage" data-step=""><h2>Write mask, then values</h2><div class="cells"><span class="cell warm">0x52</span><span class="cell hot">7</span><span class="cell hot">9</span><span class="cell hot">2</span></div><p>The real block costs eight mask bytes plus four bytes per stored word.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Toy input</th><th scope="col">0, 7, 0, 0, 9, 0, 2, 0</th></tr></thead><tbody><tr><td>Mask</td><td>0x52 (bit i corresponds to word i)</td></tr><tr><td>Packed values</td><td>7, 9, 2</td></tr><tr><td>Real block size</td><td>8 + 4k bytes for k nonzeros</td></tr></tbody></table></div></details></div></div>
+<p class="take">The format exploits exact word sparsity, not small magnitudes.</p>
+<div class="notes" hidden><p>An FP32 negative-zero word has a nonzero sign bit and must be stored to preserve bits. A tiny nonzero floating-point value is also stored. Explain bitmap endianness separately from diagram reading direction.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-35" class="slide wide" data-section="Zero-Mask" aria-labelledby="title-35">
+<p class="kicker">Zero-Mask · 35</p>
+<h1 id="title-35">Zero-Mask reconstruction</h1>
+<div class="content"><ul class="points"><li>Load the bitmap and compute each lane rank</li><li>A clear bit reconstructs a literal zero word</li><li>A set bit reads its ranked packed word</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Read mask and packed array</h2><div class="cells"><span class="cell warm">0x52</span><span class="cell hot">7</span><span class="cell hot">9</span><span class="cell hot">2</span></div><p>Predict the outputs of lanes 5 and 6.</p></div><div class="stage" data-step=""><h2>Scatter by rank</h2><div class="cells"><span class="cell">0</span><span class="cell hot">7</span><span class="cell">0</span><span class="cell">0</span><span class="cell hot">9</span><span class="cell">0</span><span class="cell hot">2</span><span class="cell">0</span></div><p>Lane 6 reads packed[2]. Lane 5 has the same rank but reconstructs zero because its bit is clear.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Lane</th><th scope="col">0</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th></tr></thead><tbody><tr><td>Rank</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>2</td><td>2</td><td>3</td></tr><tr><td>Decoded</td><td>0</td><td>7</td><td>0</td><td>0</td><td>9</td><td>0</td><td>2</td><td>0</td></tr></tbody></table></div></details></div></div>
+<p class="take">Both directions use the same mask and rank relation.</p>
+<div class="notes" hidden><p>Trace lane 6: its rank is two, so it reads packed[2]=2. Lane 5 has rank two too, but its bit is clear and it writes zero. This distinguishes a position calculation from permission to access the compact payload.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-36" class="slide" data-section="Zero-Mask" aria-labelledby="title-36">
+<p class="kicker">Zero-Mask · 36</p>
+<h1 id="title-36">Zero-Mask size economics</h1>
+<div class="content"><ul class="points"><li>16 nonzeros: 8 + 64 = 72 bytes</li><li>All zeros: only the 8-byte mask</li><li>All nonzeros: 264 bytes, so raw fallback is necessary</li></ul><div class="visual"><div class="formula">C<sub>block</sub> = 8 + 4k &emsp; C<sub>block</sub> &lt; 256 ⇔ k &lt; 62</div></div></div>
+<p class="take">Exactly 62 nonzeros break even before page framing.</p>
+<div class="notes" hidden><p>At least three zero words are needed for strict block shrinkage. Our safety guard works on the entire 16-KiB candidate, not necessarily every block: one expanded block may be offset by other compact blocks. Final framing still adds a 64-byte page header.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-37" class="slide" data-section="SIMT-BDI" aria-labelledby="title-37">
+<p class="kicker">SIMT-BDI · 37</p>
+<h1 id="title-37">The original Base-Delta-Immediate idea</h1>
+<div class="content"><ul class="points"><li>One base describes clustered large values</li><li>An implicit zero base describes small immediate values</li><li>An encoding selector chooses a supported base/width combination</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Value type</th><th scope="col">Representation</th></tr></thead><tbody><tr><td>Pointer-like cluster</td><td>base + narrow delta</td></tr><tr><td>Small integer field</td><td>zero + immediate</td></tr><tr><td>Our GPU simplification</td><td>one base + literal-zero omission</td></tr></tbody></table></div></div></div>
+<p class="take">Our SIMT-BDI is inspired by BDI, not a complete reproduction.</p>
+<div class="notes" hidden><p>The PACT 2012 design explicitly handles mixtures of low-dynamic-range values around a nonzero base and small values near zero. Its evaluated cache-line encoding choices differ from our 256-byte, 32-bit-word GPU block.</p><p class="source">Source key: BDI · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-38" class="slide" data-section="SIMT-BDI" aria-labelledby="title-38">
+<p class="kicker">SIMT-BDI · 38</p>
+<h1 id="title-38">Our SIMT-BDI block format</h1>
+<div class="content"><ul class="points"><li>Use the first nonzero word as a shared base</li><li>Choose one signed-delta width for the block</li><li>A nonzero mask preserves literal zeros</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Field</th><th scope="col">GPU persistent format</th></tr></thead><tbody><tr><td>Base</td><td>4 bytes</td></tr><tr><td>Nonzero mask</td><td>8 bytes</td></tr><tr><td>Width</td><td>4 bytes</td></tr><tr><td>Payload</td><td>k deltas, padded to 4 bytes</td></tr></tbody></table></div></div></div>
+<p class="take">The GPU aligned header is 16 bytes, not 8 bytes.</p>
+<div class="notes" hidden><p>The original BDI paper evaluates several base/width encodings and immediate values. Our GPU variant is a specific shared-base, 32-bit word scheme. The Go reference also has a different 13-byte header and can choose implicit-base versus implicit-zero mode.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-39" class="slide wide" data-section="SIMT-BDI" aria-labelledby="title-39">
+<p class="kicker">SIMT-BDI · 39</p>
+<h1 id="title-39">BDI encoding example</h1>
+<div class="content"><ul class="points"><li>Input words: 0, 1000, 1003, 998, 0, 1001</li><li>Base = 1000; nonzero positions = 1,2,3,5</li><li>Every emitted delta fits a signed byte</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Input words</h2><div class="cells"><span class="cell">0</span><span class="cell hot">1000</span><span class="cell hot">1003</span><span class="cell hot">998</span><span class="cell">0</span><span class="cell hot">1001</span></div><p>Choose the first nonzero as the shared base.</p></div><div class="stage" data-step=""><h2>Subtract the base from nonzero words</h2><div class="cells"><span class="cell">0</span><span class="cell">+3</span><span class="cell">−2</span><span class="cell">+1</span></div><p>A zero delta represents the base, which was itself a nonzero input.</p></div><div class="stage" data-step=""><h2>Store mask and signed bytes</h2><div class="cells"><span class="cell warm">0x2E</span><span class="cell hot">00</span><span class="cell hot">03</span><span class="cell hot">FE</span><span class="cell hot">01</span></div><p>FE interpreted as signed 8-bit is −2.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Field</th><th scope="col">Value</th></tr></thead><tbody><tr><td>Base</td><td>1000</td></tr><tr><td>Mask (toy positions)</td><td>0x2E</td></tr><tr><td>Deltas</td><td>0, +3, -2, +1</td></tr><tr><td>Payload bytes</td><td>00 03 FE 01</td></tr></tbody></table></div></details></div></div>
+<p class="take">Zero words are omitted; a zero delta can still be explicitly stored.</p>
+<div class="notes" hidden><p>Bit two is set because 1003 is nonzero, while a stored delta zero represents the base 1000. This is a six-word reduced example, not a complete 64-word encoded block. GPU format size is 16 plus padded delta bytes.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-40" class="slide" data-section="SIMT-BDI" aria-labelledby="title-40">
+<p class="kicker">SIMT-BDI · 40</p>
+<h1 id="title-40">BDI reconstruction and width choice</h1>
+<div class="content"><ul class="points"><li>Gather the delta using the nonzero-mask rank</li><li>Sign-extend the stored 8- or 16-bit value</li><li>Add the base using the agreed 32-bit arithmetic</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Stored delta</th><th scope="col">Signed meaning</th><th scope="col">Base + delta</th></tr></thead><tbody><tr><td>0x00</td><td>0</td><td>1000</td></tr><tr><td>0x03</td><td>3</td><td>1003</td></tr><tr><td>0xFE</td><td>-2</td><td>998</td></tr><tr><td>0x01</td><td>1</td><td>1001</td></tr></tbody></table></div></div></div>
+<p class="take">Zero extension of 0xFE would reconstruct the wrong value.</p>
+<div class="notes" hidden><p>One outlier can widen the whole block to 16 or 32 bits. Select width using widened signed subtraction and overflow checks; encode/decode 32-bit wrap consistently where applicable. Leading-sign-bit hardware results must be interpreted against the ISA semantics.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-41" class="slide" data-section="SIMT-BDI" aria-labelledby="title-41">
+<p class="kicker">SIMT-BDI · 41</p>
+<h1 id="title-41">Adjacent deltas versus base deltas</h1>
+<div class="content"><ul class="points"><li>A ramp can have tiny neighbor differences</li><li>The distance from its first value grows across the block</li><li>A width vote must inspect actual base deltas</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Sequence</th><th scope="col">Neighbor delta</th><th scope="col">Last base delta</th></tr></thead><tbody><tr><td>1000 ... 7300</td><td>100</td><td>6300</td></tr><tr><td>Neighbor sampler</td><td>8-bit-like</td><td>Suggests locality</td></tr><tr><td>Shared-base encoding</td><td>Needs 16 bits</td><td>Use real width vote</td></tr></tbody></table></div></div></div>
+<p class="take">A good D score is a candidate hint, not proof of byte deltas.</p>
+<div class="notes" hidden><p>This 64-word ramp begins at 1000 and increments by 100, ending at 7300. All adjacent differences fit eight bits; the final base delta does not. Distinguish our SIMT variant from the richer original BDI candidate set.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-42" class="slide" data-section="Wavefront-BPC" aria-labelledby="title-42">
+<p class="kicker">Wavefront-BPC · 42</p>
+<h1 id="title-42">Original BPC and Wavefront-BPC</h1>
+<div class="content"><ul class="points"><li>Original: neighboring deltas, then bit planes and plane XOR</li><li>Original: zero-plane runs and frequent-pattern codes</li><li>Our variant: sign rotation and zero-plane masks</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Design</th><th scope="col">Transformation / coding</th></tr></thead><tbody><tr><td>Original BPC</td><td>33-bit adjacent deltas; DBP / DBX</td></tr><tr><td>Original patterns</td><td>Zero runs, ones, sparse patterns</td></tr><tr><td>Our Wavefront-BPC</td><td>Rotate; 32-bit planes; XOR; mask</td></tr></tbody></table></div></div></div>
+<p class="take">The algorithm label does not imply byte-format compatibility.</p>
+<div class="notes" hidden><p>Original 32-bit adjacent differences can require 33 bits and preserve an initial base for reconstruction. Our implementation does not apply that neighboring-delta stage and does not reproduce the original frequent-pattern token set. It targets an inexpensive SIMT transform.</p><p class="source">Source key: BPC · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-43" class="slide wide" data-section="Wavefront-BPC" aria-labelledby="title-43">
+<p class="kicker">Wavefront-BPC · 43</p>
+<h1 id="title-43">Bit planes transpose the representation</h1>
+<div class="content"><ul class="points"><li>Rows initially represent words</li><li>A plane collects the same bit from every word</li><li>Repeated high-order patterns become simple planes</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Word-major order</h2><div class="cells"><span class="cell">1000</span><span class="cell">1001</span><span class="cell">1010</span><span class="cell">1011</span></div><p>Each tile cell holds one four-bit input word.</p></div><div class="stage" data-step=""><h2>Plane-major order, b3 through b0</h2><div class="cells"><span class="cell hot">1111</span><span class="cell hot">0000</span><span class="cell">0011</span><span class="cell">0101</span></div><p>Read one bit position across all four words. The transpose moves bits without changing them.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">4-bit word</th><th scope="col">b3</th><th scope="col">b2</th><th scope="col">b1</th><th scope="col">b0</th></tr></thead><tbody><tr><td>8</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr><td>9</td><td>1</td><td>0</td><td>0</td><td>1</td></tr><tr><td>10</td><td>1</td><td>0</td><td>1</td><td>0</td></tr><tr><td>11</td><td>1</td><td>0</td><td>1</td><td>1</td></tr></tbody></table></div></details></div></div>
+<p class="take">The four planes are 1111, 0000, 0011 and 0101.</p>
+<div class="notes" hidden><p>Read plane strings in word order, not as a claim about machine byte order. The production transform handles two independent 32-by-32 tiles per 64-lane iteration. This toy omits sign rotation to make transposition visible.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-44" class="slide" data-section="Wavefront-BPC" aria-labelledby="title-44">
+<p class="kicker">Wavefront-BPC · 44</p>
+<h1 id="title-44">Rotate the FP32 sign into bit zero</h1>
+<div class="content"><ul class="points"><li>Original order: sign, exponent, fraction</li><li>Rotate left by one before transposition</li><li>Keep the sign plane separate from exponent differencing</li></ul><div class="visual"><div class="formula">r = (w ≪ 1) | (w ≫ 31)<br>w = (r ≫ 1) | (r ≪ 31)</div></div></div>
+<p class="take">This is a bit permutation and is exactly reversible.</p>
+<div class="notes" hidden><p>After rotation, exponent bits occupy 31..24, fraction 23..1 and sign bit zero. No conversion to floating-point numbers occurs, so signed zero and NaN payloads survive. This FP-oriented variant differs from the original BPC paper transformation.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-45" class="slide wide" data-section="Wavefront-BPC" aria-labelledby="title-45">
+<p class="kicker">Wavefront-BPC · 45</p>
+<h1 id="title-45">Adjacent-plane XOR</h1>
+<div class="content"><ul class="points"><li>Keep plane 31 unchanged</li><li>For b = 1..30, emit Q[b] = P[b] XOR P[b+1]</li><li>Keep sign plane zero unchanged</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Upper planes and the separate sign plane</h2><div class="cells"><span class="cell hot">1111</span><span class="cell hot">1111</span><span class="cell hot">1111</span><span class="cell warm">0101</span></div><p>Predict the XOR of identical neighboring planes.</p></div><div class="stage" data-step=""><h2>XOR the eligible planes</h2><div class="cells"><span class="cell">1111</span><span class="cell hot">0000</span><span class="cell hot">0000</span><span class="cell warm">0101</span></div><p>The highest plane and sign plane retain their original values.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Plane</th><th scope="col">Before</th><th scope="col">Encoded</th></tr></thead><tbody><tr><td>P31</td><td>1111</td><td>1111</td></tr><tr><td>P30</td><td>1111</td><td>0000</td></tr><tr><td>P29</td><td>1111</td><td>0000</td></tr><tr><td>P0 (sign)</td><td>0101</td><td>0101</td></tr></tbody></table></div></details></div></div>
+<p class="take">Similar adjacent planes become zeros without coupling the sign plane.</p>
+<div class="notes" hidden><p>The figure is a reduced-width conceptual example. Our encoder stores zero-plane masks and nonzero planes. It does not claim every random mantissa compresses, nor that this is the exact token scheme in the original BPC publication.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-46" class="slide" data-section="Wavefront-BPC" aria-labelledby="title-46">
+<p class="kicker">Wavefront-BPC · 46</p>
+<h1 id="title-46">Reverse the XOR with a suffix scan</h1>
+<div class="content"><ul class="points"><li>Recover planes from the most significant plane downward</li><li>Use strides 1, 2, 4, 8 and 16 in parallel</li><li>Undo the transpose and rotate the sign back</li></ul><div class="visual"><div class="formula">P<sub>b</sub> = ⨁<sub>j=b</sub><sup>31</sup> Q<sub>j</sub> &ensp; (1 ≤ b ≤ 31)<br>P<sub>0</sub> = Q<sub>0</sub></div></div></div>
+<p class="take">The sign plane is excluded from the scan.</p>
+<div class="notes" hidden><p>Each butterfly stage reads the previous-stage values through cross-lane operations. Predicate b+stride&lt;32 prevents crossing into the other tile; sign lane zero never participates. Transposition is reversible and the final right rotation restores original words.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-47" class="slide" data-section="Wavefront-BPC" aria-labelledby="title-47">
+<p class="kicker">Wavefront-BPC · 47</p>
+<h1 id="title-47">BPC size and data sensitivity</h1>
+<div class="content"><ul class="points"><li>A 32-word tile uses a 4-byte zero-plane mask</li><li>Each nonzero encoded plane adds four bytes</li><li>Random lower planes can dominate the output</li></ul><div class="visual"><div class="formula">C<sub>tile</sub> = 4 + 4q &emsp; 0 ≤ q ≤ 32</div></div></div>
+<p class="take">Shared exponents help only if enough transformed planes become zero.</p>
+<div class="notes" hidden><p>At q=32, a 128-byte tile expands to 132 bytes. q=31 breaks even; strict shrinkage needs q&lt;=30. The 256-byte iteration has two masks and up to 64 payload planes. Whole-sub-chunk fallback bounds expansion.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-48" class="slide wide" data-section="Warp-LZ4" aria-labelledby="title-48">
+<p class="kicker">Warp-LZ4 · 48</p>
+<h1 id="title-48">Cooperative dictionary search</h1>
+<div class="content"><ul class="points"><li>Hash four-byte prefixes in parallel</li><li>Use a 2-KiB table: 1024 two-byte entries per owner</li><li>Elect one writer when lanes collide</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>64 candidate prefixes</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Hash / writer election</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Match extension</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Choose a match</span></div></div></div>
+<p class="take">Dictionary size and search policy are explicit GPU design choices.</p>
+<div class="notes" hidden><p>The persistent implementation sorts hash/lane keys with bitonic shuffles for unique writers. It selects a bounded match per 256-byte mini-block rather than reproducing a production CPU LZ4 parser. The 2-KiB table differs from the earlier 4-KiB planning target.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-49" class="slide" data-section="Warp-LZ4" aria-labelledby="title-49">
+<p class="kicker">Warp-LZ4 · 49</p>
+<h1 id="title-49">Our GPU mini-block container</h1>
+<div class="content"><ul class="points"><li>Each 16-KiB owner contains 64 mini-blocks</li><li>A 128-byte directory stores 64 two-byte lengths</li><li>Each mini-block has a bounded LZ4-like parse</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Sub-chunk region</th><th scope="col">Contents</th></tr></thead><tbody><tr><td>Bytes 0..127</td><td>64 mini-block byte lengths</td></tr><tr><td>Following payload</td><td>Mini-block 0 encoding</td></tr><tr><td>Then</td><td>Mini-block 1 ... 63 encodings</td></tr></tbody></table></div></div></div>
+<p class="take">The GPU payload is not one generic raw LZ4 block.</p>
+<div class="notes" hidden><p>The envelope provides independent boundaries and helps parallel decoding. Go reference LZ4 and this GPU mini-block format are separate contracts; their compressed byte slices need not match. Validate the decoded bytes and dispatch with the correct container magic.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-50" class="slide wide" data-section="Warp-LZ4" aria-labelledby="title-50">
+<p class="kicker">Warp-LZ4 · 50</p>
+<h1 id="title-50">Parallel match copying</h1>
+<div class="content"><ul class="points"><li>Literal output positions are independent</li><li>A match may read bytes being generated by the match itself</li><li>A decoder needs dependency-safe history handling</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Known period and match</h2><div class="cells"><span class="cell hot">A</span><span class="cell hot">B</span><span class="cell">distance 2</span><span class="cell">length 6</span></div><p>The match can reference output bytes that are still being generated.</p></div><div class="stage" data-step=""><h2>Repeat the known period three times</h2><div class="cells"><span class="cell">A</span><span class="cell">B</span><span class="cell hot">A</span><span class="cell hot">B</span><span class="cell hot">A</span><span class="cell hot">B</span><span class="cell hot">A</span><span class="cell hot">B</span></div><p>This simplified case has a known two-byte period. General copying still needs validated history and ordering.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">History</th><th scope="col">Match</th><th scope="col">Result</th></tr></thead><tbody><tr><td>AB</td><td>distance 2, length 6</td><td>ABABABAB</td></tr><tr><td>Parallel idea</td><td>repeat the known period</td><td>AB copied three times</td></tr><tr><td>General case</td><td>validate history and ordering</td><td>Not arbitrary racing stores</td></tr></tbody></table></div></details></div></div>
+<p class="take">Parallel back-reference copies require more than a prefix sum.</p>
+<div class="notes" hidden><p>Our bounded GPU mini-block decoder uses LDS history and word-aligned matches. A general LZ4 decoder must handle arbitrary byte offsets and valid overlap. Do not generalize the simplified match-copy example to every dictionary stream.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-51" class="slide wide" data-section="GDeflate" aria-labelledby="title-51">
+<p class="kicker">GDeflate · 51</p>
+<h1 id="title-51">GDeflate is parallelized DEFLATE</h1>
+<div class="content"><ul class="points"><li>Keep LZ77 and Huffman token semantics</li><li>Reorganize packet consumption for 32 logical bit streams</li><li>Expose decode parallelism within a tile</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>LZ77 + Huffman tokens</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>32 stream schedule</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Packed words</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Parallel decode</span></div></div></div>
+<p class="take">GDeflate in this project uses Huffman coding, not ANS.</p>
+<div class="notes" hidden><p>The official format reformats DEFLATE bit consumption for 32-way decoding. Raw pages are distinct from the DirectStorage tile-stream wrapper. The implementation here emits genuine raw GDeflate pages, not the earlier independent-DEFLATE-tile surrogate.</p><p class="source">Source key: GDeflate · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-52" class="slide wide" data-section="GDeflate" aria-labelledby="title-52">
+<p class="kicker">GDeflate · 52</p>
+<h1 id="title-52">Mapping 32 streams onto a wave64</h1>
+<div class="content"><ul class="points"><li>All 64 lanes cooperate on loads and match work</li><li>The lower 32 lanes own the logical packet streams</li><li>Decoder history and table accesses are charged</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>One 64-lane wave cooperates</h2><div class="cells"><span class="cell hot">Lanes 0–31</span><span class="cell hot">Lanes 32–63</span></div><p>Both halves take part in cooperative loads and match work.</p></div><div class="stage" data-step=""><h2>Only the lower half owns streams</h2><div class="cells"><span class="cell hot">32 stream owners</span><span class="cell">32 cooperating lanes</span></div><p>Stream ownership is a scheduling role within the wave.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Resource</th><th scope="col">Owner / purpose</th></tr></thead><tbody><tr><td>64 lanes</td><td>Load 256 bytes and cooperate</td></tr><tr><td>32 logical streams</td><td>Consume scheduled code bits</td></tr><tr><td>LDS</td><td>Hash / codebook state</td></tr><tr><td>Global scratch</td><td>History and decoder status</td></tr></tbody></table></div></details></div></div>
+<p class="take">32 logical bit streams do not imply a 32-lane AMD wavefront.</p>
+<div class="notes" hidden><p>The persistent backend still uses wave64. Raw bitstream ordering, packet reservation and deferred distance turns must follow the decoder schedule. More scratch and table work are genuine resource costs even when the wire format is interoperable.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-53" class="slide" data-section="GDeflate" aria-labelledby="title-53">
+<p class="kicker">GDeflate · 53</p>
+<h1 id="title-53">Our bounded dynamic Huffman profile</h1>
+<div class="content"><ul class="points"><li>Histogram the literal bytes</li><li>Assign the two most frequent literals two-bit codes</li><li>Use a complete bounded tree for other symbols</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Symbols</th><th scope="col">Code lengths</th></tr></thead><tbody><tr><td>Two frequent literals</td><td>2 bits each</td></tr><tr><td>228 other literal/length symbols</td><td>9 bits each</td></tr><tr><td>56 remaining symbols</td><td>10 bits each</td></tr><tr><td>Distance alphabet used by profile</td><td>5-bit codes</td></tr></tbody></table></div></div></div>
+<p class="take">This is a frequency-selected profile, not an optimal general tree builder.</p>
+<div class="notes" hidden><p>Check Kraft: 2/4 + 228/512 + 56/1024 = 1. The remaining 284 literal/length symbols include unused symbols and the end marker. Additional histogram/source passes and code-length headers can outweigh entropy savings on small or random data.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-54" class="slide wide" data-section="GDeflate" aria-labelledby="title-54">
+<p class="kicker">GDeflate · 54</p>
+<h1 id="title-54">Decoder stages and dependencies</h1>
+<div class="content"><ul class="points"><li>Construct canonical Huffman tables</li><li>Consume stream packets in the specified order</li><li>Resolve matches before publishing final output</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Header / tables</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Decode tokens</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Literal / match history</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Final output + CRC</span></div></div></div>
+<p class="take">Parallel bit parsing does not remove all LZ77 history dependencies.</p>
+<div class="notes" hidden><p>Our Go decoder accepts stored, fixed and dynamic blocks. The optimized GPU encoder uses the bounded two-tier profile. The GPU decoder uses explicit history scratch and status checks; CRC and independent upstream fixtures test correctness. No nvCOMP-throughput equivalence is claimed.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-55" class="slide wide" data-section="Comparison" aria-labelledby="title-55">
+<p class="kicker">Comparison · 55</p>
+<h1 id="title-55">Which redundancy fits which codec?</h1>
+<div class="content"><ul class="points"><li>Choose from observed value structure</li><li>A family match is a hypothesis to test</li><li>Mixed pages may need different sub-chunk decisions</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Codec</th><th scope="col">Good candidate</th><th scope="col">Poor candidate</th></tr></thead><tbody><tr><td>Zero-Mask</td><td>Exact word zeros</td><td>Dense nonzero data</td></tr><tr><td>SIMT-BDI</td><td>Tight integer base range</td><td>Outlier-heavy blocks</td></tr><tr><td>Wavefront-BPC</td><td>Few nonzero planes</td><td>Noisy mantissas</td></tr><tr><td>Warp-LZ4</td><td>Repeated byte records</td><td>Short random strings</td></tr><tr><td>GDeflate</td><td>Matches + symbol skew</td><td>Small / random tiles</td></tr></tbody></table></div></div></div>
+<p class="take">There is no universal best codec.</p>
+<div class="notes" hidden><p>This table is qualitative guidance from mechanisms, not a measured universal ranking. Our fixed-codec benchmark favors representative sparse and stencil inputs. Always include a bypass option and a measured selection cost.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-56" class="slide wide" data-section="Comparison" aria-labelledby="title-56">
+<p class="kicker">Comparison · 56</p>
+<h1 id="title-56">Execution tradeoffs on a GPU</h1>
+<div class="content"><ul class="points"><li>A stronger parser often saves bytes but costs work</li><li>Encode and decode bottlenecks can differ</li><li>Scratch and output packing affect occupancy</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Codec</th><th scope="col">Main collective work</th><th scope="col">Primary sensitivity</th></tr></thead><tbody><tr><td>Zero-Mask</td><td>Ballot + rank</td><td>Nonzero gather/scatter</td></tr><tr><td>SIMT-BDI</td><td>Base shuffle + width vote</td><td>Outlier width / packing</td></tr><tr><td>Wavefront-BPC</td><td>Transpose + XOR scan</td><td>Nonzero plane count</td></tr><tr><td>Warp-LZ4</td><td>Hash election + match copy</td><td>Divergence / dependencies</td></tr><tr><td>GDeflate</td><td>Histogram + tables + bit decode</td><td>Scratch / token dependencies</td></tr></tbody></table></div></div></div>
+<p class="take">Use measured instructions and traffic, not algorithm names as timing weights.</p>
+<div class="notes" hidden><p>Avoid presenting qualitative complexity as a promised throughput order. A particular decoder may be fast while its encoder is slow. The earlier GB/s targets are not measurements; compiled-kernel results are required for this backend.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-57" class="slide wide" data-section="Formats" aria-labelledby="title-57">
+<p class="kicker">Formats · 57</p>
+<h1 id="title-57">A 64-byte page header</h1>
+<div class="content"><ul class="points"><li>Identify the codec and original virtual page</li><li>Record four stored sub-chunk lengths and raw/compressed flags</li><li>Protect each original sub-chunk with CRC32</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>Header layout · byte widths</h2><div class="fields"><span style="flex:8" title="Magic + codec + mask + reserved">8</span><span style="flex:12" title="Original VA + total size">12</span><span style="flex:8" title="Four sub-chunk sizes">8</span><span style="flex:16" title="Four CRC32 values">16</span><span style="flex:20" title="Metrics and padding">20</span></div><p>The widths sum to 64 bytes. Use the field table to decode the five groups.</p></div><div class="stage" data-step=""><h2>Payload follows the header</h2><div class="flow"><span class="node">64-byte header</span><span class="arrow" aria-hidden="true">→</span><span class="node">Sub-chunks 0–3</span></div><p>Each stored sub-chunk can use the selected codec or be stored raw.</p></div></div><details class="stage"><summary>Reference data</summary><div class="tablescroll"><table><thead><tr><th scope="col">Field group</th><th scope="col">Bytes</th></tr></thead><tbody><tr><td>Magic + codec + mask + reserved</td><td>8</td></tr><tr><td>Original VA + total size</td><td>12</td></tr><tr><td>Four sub-chunk sizes</td><td>8</td></tr><tr><td>Four CRC32 values</td><td>16</td></tr><tr><td>Metrics and padding</td><td>20</td></tr></tbody></table></div></details></div></div>
+<p class="take">The sums equal 64 bytes; lengths enable bounded stream parsing.</p>
+<div class="notes" hidden><p>CMP1 and SMP1 distinguish CPU/reference and GPU-format contracts. The physical DMA backend assembles a finalized header from GPU results after sub-chunks finish; this is not a claim that all future sizes were known before cut-through began.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-58" class="slide" data-section="Formats" aria-labelledby="title-58">
+<p class="kicker">Formats · 58</p>
+<h1 id="title-58">Fallback bounds space expansion</h1>
+<div class="content"><ul class="points"><li>Encode a 16-KiB candidate into bounded staging</li><li>If candidate size is at least 16 KiB, store raw</li><li>Clear that sub-chunk bit in the page mask</li></ul><div class="visual"><div class="formula">C<sub>page</sub> ≤ 65,536 + 64 = 65,600 bytes</div></div></div>
+<p class="take">Fallback bounds stored space; it does not refund encoding work.</p>
+<div class="notes" hidden><p>A failed attempt still consumed loads, instructions, and possibly copies or CRC. Wire envelopes, queue traffic and reserved buffers are outside this stored-page bound. Random-data bypass policy can avoid wasted work only if its decision is accurate and charged.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-59" class="slide" data-section="Systems" aria-labelledby="title-59">
+<p class="kicker">Systems · 59</p>
+<h1 id="title-59">When does compression save time?</h1>
+<div class="content"><ul class="points"><li>Let U be raw bytes and C be stored payload bytes</li><li>Bandwidth B determines only the transfer term</li><li>Codec, framing and contention costs must also fit</li></ul><div class="visual"><div class="formula">T<sub>c</sub> + T<sub>d</sub> + T<sub>o</sub> &lt; <span class="frac"><span>U − C</span><span>B</span></span></div></div></div>
+<p class="take">This inequality is a simplified serial-path test, not our simulator timing model.</p>
+<div class="notes" hidden><p>Assume transfer and codec stages do not overlap and B is effective payload bandwidth. Tc and Td must include their actual traffic effects; To includes other overheads. Real packet overhead, overlap and shared resources require measurement rather than blindly adding isolated latencies.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-60" class="slide wide" data-section="Systems" aria-labelledby="title-60">
+<p class="kicker">Systems · 60</p>
+<h1 id="title-60">A break-even example</h1>
+<div class="content"><ul class="points"><li>Illustrative U = 64 KiB and C = 16 KiB</li><li>Saved bytes = 49,152</li><li>The same byte saving buys very different time budgets</li></ul><div class="visual"><div class="demo-sequence"><div class="stage" data-step=""><h2>49,152 fewer bytes to transfer</h2><div class="cells"><span class="cell">64 KiB raw</span><span class="cell">16 KiB stored</span></div><p>Assume decimal link bandwidth. Would a 100 μs codec budget pay at each rate?</p></div><div class="stage" data-step=""><h2>Time budget available for codec work</h2><div class="tablescroll"><table><thead><tr><th scope="col">Effective bandwidth</th><th scope="col">Ideal transfer time saved</th></tr></thead><tbody><tr><td>16 GB/s</td><td>3.072 microseconds</td></tr><tr><td>0.25 GB/s</td><td>196.608 microseconds</td></tr><tr><td>0.025 GB/s</td><td>1,966.080 microseconds</td></tr></tbody></table></div><p>At a 100 μs budget only the two slower illustrative links break even, before any additional overhead.</p></div></div></div></div>
+<p class="take">Fast links leave little time to pay for software codecs.</p>
+<div class="notes" hidden><p>These are arithmetic examples using decimal bandwidth, with no packet, queue or contention model. They are not measured page latencies. Ask the audience whether a codec taking 100 microseconds can pay at each rate before introducing the real results.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-61" class="slide wide" data-section="Systems" aria-labelledby="title-61">
+<p class="kicker">Systems · 61</p>
+<h1 id="title-61">Compression traffic amplification</h1>
+<div class="content"><ul class="points"><li>Read the original and write an encoded candidate</li><li>Read encoded bytes and write reconstructed output</li><li>Add tables, scratch, CRC and queue requests</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Source HBM / L2</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Encode staging</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Peer link</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Decode scratch / output</span></div></div></div>
+<p class="take">Fewer link bytes can coexist with more memory-system work.</p>
+<div class="notes" hidden><p>Some requests hit cache, so L2 request bytes cannot be called HBM traffic. Our counters distinguish DRAM-admitted bytes during the ROI from queue requests. Deferred dirty writebacks after the ROI are excluded from those DRAM counters.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-62" class="slide wide" data-section="Systems" aria-labelledby="title-62">
+<p class="kicker">Systems · 62</p>
+<h1 id="title-62">Coherence and cache allocation</h1>
+<div class="content"><ul class="points"><li>A streaming read must see the latest dirty data</li><li>Cache bypass policy and coherence are distinct</li><li>The measured path uses coherent GLC accesses</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>GPU load</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>L1 bypass request</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Coherent L2 lookup</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>HBM on miss</span></div></div></div>
+<p class="take">Our measured backend does not promise pollution-free L2 behavior.</p>
+<div class="notes" hidden><p>The previous blanket no-allocation policy was removed from physical-performance claims. Dirty L2 data must be observed. GLC flags and routing are modeled; the current persistent kernel is not evidence that arbitrary SLC behavior is stock gfx803 hardware.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-63" class="slide" data-section="Systems" aria-labelledby="title-63">
+<p class="kicker">Systems · 63</p>
+<h1 id="title-63">Cut-through and prefetch are different</h1>
+<div class="content"><ul class="points"><li>Cut-through overlaps sub-chunks within a transfer</li><li>Prefetch starts a future page before it is demanded</li><li>Both need real buffers and dependency tracking</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Mechanism</th><th scope="col">What overlaps</th></tr></thead><tbody><tr><td>Four-way cut-through</td><td>Encode / link / decode of sub-chunks</td></tr><tr><td>Page prefetch</td><td>Current page work / future page preparation</td></tr><tr><td>Capacity constraint</td><td>Protect current data and bound staging</td></tr></tbody></table></div></div></div>
+<p class="take">Earlier work is useful only if resources and frame lifetimes permit it.</p>
+<div class="notes" hidden><p>A four-wave workgroup cannot span CUs; our physical backend uses separate workgroups. Ideal pipeline equations are useful intuition but cannot replace measured kernel/cache/network execution. Prefetch cannot increase codec service capacity indefinitely.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-64" class="slide" data-section="Systems" aria-labelledby="title-64">
+<p class="kicker">Systems · 64</p>
+<h1 id="title-64">The executable stride baseline</h1>
+<div class="content"><ul class="points"><li>Learn two equal nonzero page deltas</li><li>Predict one page ahead without reading future addresses</li><li>Use the other frame; wait without duplicating a request</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Observed pages</th><th scope="col">Predictor state</th><th scope="col">Action</th></tr></thead><tbody><tr><td>0</td><td>No delta</td><td>Demand</td></tr><tr><td>0,1</td><td>One delta +1</td><td>Demand</td></tr><tr><td>0,1,2</td><td>Two deltas +1</td><td>Prefetch 3</td></tr><tr><td>Next demand 3</td><td>Already in flight</td><td>Wait or consume</td></tr></tbody></table></div></div></div>
+<p class="take">A wrong prediction still pays its full transfer and decode cost.</p>
+<div class="notes" hidden><p>Only one speculative request is allowed. The simple mechanism drains it before the next lookup, including after a wrong prediction. It stores 80 bytes of history/counters/tags/flags in an existing VRAM allocation and uses two real frames. This is software paging, not native UVM.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-65" class="slide wide" data-section="Measured evidence" aria-labelledby="title-65">
+<p class="kicker">Measured evidence · 65</p>
+<h1 id="title-65">The experiment contract</h1>
+<div class="content"><ul class="points"><li>Two discrete simulated GPUs, 16 CUs each</li><li>Twenty fresh configurations: five matched four-way comparisons</li><li>All outputs, final frames and counters were checked</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Property</th><th scope="col">Configuration</th></tr></thead><tbody><tr><td>Page / frames</td><td>64 KiB / two resident frames</td></tr><tr><td>Codec compute</td><td>Four helper CUs per GPU</td></tr><tr><td>Predictor</td><td>One-page GPU stride policy</td></tr><tr><td>Work per page</td><td>8192 arithmetic rounds, or zero</td></tr><tr><td>Evidence</td><td>Source-sealed simulation snapshots</td></tr></tbody></table></div></div></div>
+<p class="take">Raw demand, raw prefetch, codec demand and codec prefetch must all be compared.</p>
+<div class="notes" hidden><p>Snapshot measured 30 October 2026; deck assembled 1 November 2026. Codec paths include GPU CRC; raw DMA has no software CRC. A custom finite DMA frontend is modeled hardware, not stock AMD SDMA. These are microbenchmarks, not native-UVM or silicon results.</p><p class="source">Source key: Results · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-66" class="slide" data-section="Measured evidence" aria-labelledby="title-66">
+<p class="kicker">Measured evidence · 66</p>
+<h1 id="title-66">Sparse data: prefetch hides codec delay</h1>
+<div class="content"><ul class="points"><li>Codec path time falls by 27.5 percent</li><li>Codec-prefetch / raw-prefetch speedup: 0.761x</li><li>Useful compressed prefetches: 5; all still late</li></ul><div class="visual"><div class="bars"><div class="bar-row"><span>Raw demand</span><div class="bar-value"><span class="bar" style="--width:12.4331%" aria-hidden="true"></span><span>5.844</span></div></div><div class="bar-row"><span>Raw prefetch</span><div class="bar-value"><span class="bar" style="--width:12.4132%" aria-hidden="true"></span><span>5.834</span></div></div><div class="bar-row"><span>Codec demand</span><div class="bar-value"><span class="bar" style="--width:22.5182%" aria-hidden="true"></span><span>10.584</span></div></div><div class="bar-row"><span>Codec prefetch</span><div class="bar-value"><span class="bar" style="--width:16.3170%" aria-hidden="true"></span><span>7.669</span></div></div></div><p class="axis">Consumer completion time in ms · common zero baseline · lower is faster<br>MGPUSim simulation snapshot · 30 October 2026</p></div></div>
+<p class="take">Compare elapsed time, not the count of demand-initiated fetches.</p>
+<div class="notes" hidden><p>Measured simulation row: stride-sparse-16. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.</p><p class="source">Source key: Results · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-67" class="slide" data-section="Measured evidence" aria-labelledby="title-67">
+<p class="kicker">Measured evidence · 67</p>
+<h1 id="title-67">Stencil data: BDI still pays execution costs</h1>
+<div class="content"><ul class="points"><li>Codec path time falls by 26.1 percent</li><li>Codec-prefetch / raw-prefetch speedup: 0.708x</li><li>Useful compressed prefetches: 5; all still late</li></ul><div class="visual"><div class="bars"><div class="bar-row"><span>Raw demand</span><div class="bar-value"><span class="bar" style="--width:12.4331%" aria-hidden="true"></span><span>5.844</span></div></div><div class="bar-row"><span>Raw prefetch</span><div class="bar-value"><span class="bar" style="--width:12.4132%" aria-hidden="true"></span><span>5.834</span></div></div><div class="bar-row"><span>Codec demand</span><div class="bar-value"><span class="bar" style="--width:23.7366%" aria-hidden="true"></span><span>11.156</span></div></div><div class="bar-row"><span>Codec prefetch</span><div class="bar-value"><span class="bar" style="--width:17.5333%" aria-hidden="true"></span><span>8.241</span></div></div></div><p class="axis">Consumer completion time in ms · common zero baseline · lower is faster<br>MGPUSim simulation snapshot · 30 October 2026</p></div></div>
+<p class="take">Compare elapsed time, not the count of demand-initiated fetches.</p>
+<div class="notes" hidden><p>Measured simulation row: stride-stencil-16. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.</p><p class="source">Source key: Results · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-68" class="slide" data-section="Measured evidence" aria-labelledby="title-68">
+<p class="kicker">Measured evidence · 68</p>
+<h1 id="title-68">A severely throttled peer link</h1>
+<div class="content"><ul class="points"><li>Codec path time falls by 11.2 percent</li><li>Codec-prefetch / raw-prefetch speedup: 1.661x</li><li>Useful compressed prefetches: 5; all still late</li></ul><div class="visual"><div class="bars"><div class="bar-row"><span>Raw demand</span><div class="bar-value"><span class="bar" style="--width:88.2973%" aria-hidden="true"></span><span>41.500</span></div></div><div class="bar-row"><span>Raw prefetch</span><div class="bar-value"><span class="bar" style="--width:82.0915%" aria-hidden="true"></span><span>38.583</span></div></div><div class="bar-row"><span>Codec demand</span><div class="bar-value"><span class="bar" style="--width:55.6282%" aria-hidden="true"></span><span>26.145</span></div></div><div class="bar-row"><span>Codec prefetch</span><div class="bar-value"><span class="bar" style="--width:49.4197%" aria-hidden="true"></span><span>23.227</span></div></div></div><p class="axis">Consumer completion time in ms · common zero baseline · lower is faster<br>MGPUSim simulation snapshot · 30 October 2026</p></div></div>
+<p class="take">Compare elapsed time, not the count of demand-initiated fetches.</p>
+<div class="notes" hidden><p>Measured simulation row: stride-sparse-0.025. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.</p><p class="source">Source key: Results · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-69" class="slide" data-section="Measured evidence" aria-labelledby="title-69">
+<p class="kicker">Measured evidence · 69</p>
+<h1 id="title-69">Oversubscription does not gain resident capacity</h1>
+<div class="content"><ul class="points"><li>Codec path time falls by 33.1 percent</li><li>Codec-prefetch / raw-prefetch speedup: 0.823x</li><li>Useful compressed prefetches: 18; all still late</li></ul><div class="visual"><div class="bars"><div class="bar-row"><span>Raw demand</span><div class="bar-value"><span class="bar" style="--width:37.2458%" aria-hidden="true"></span><span>17.506</span></div></div><div class="bar-row"><span>Raw prefetch</span><div class="bar-value"><span class="bar" style="--width:37.1637%" aria-hidden="true"></span><span>17.467</span></div></div><div class="bar-row"><span>Codec demand</span><div class="bar-value"><span class="bar" style="--width:67.4769%" aria-hidden="true"></span><span>31.714</span></div></div><div class="bar-row"><span>Codec prefetch</span><div class="bar-value"><span class="bar" style="--width:45.1387%" aria-hidden="true"></span><span>21.215</span></div></div></div><p class="axis">Consumer completion time in ms · common zero baseline · lower is faster<br>MGPUSim simulation snapshot · 30 October 2026</p></div></div>
+<p class="take">Compare elapsed time, not the count of demand-initiated fetches.</p>
+<div class="notes" hidden><p>Measured simulation row: stride-oversub. Total transfers remain 24 with 22 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.</p><p class="source">Source key: Results · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-70" class="slide" data-section="Measured evidence" aria-labelledby="title-70">
+<p class="kicker">Measured evidence · 70</p>
+<h1 id="title-70">Little independent work means little hiding</h1>
+<div class="content"><ul class="points"><li>Sparse memory-only consumer at 16 GB/s</li><li>Codec demand: 6.259 ms; codec prefetch: 6.046 ms</li><li>Raw prefetch: 1.508 ms</li></ul><div class="visual"><div class="formula">Codec time reduction = 3.4%</div></div></div>
+<p class="take">Prefetching does not make an expensive codec disappear.</p>
+<div class="notes" hidden><p>The same eight-page sparse input now has zero extra arithmetic rounds. It still reads every word. Contrast with 27.5 percent codec time reduction when there is independent arithmetic to overlap. Single realizations do not establish significance for tiny raw differences.</p><p class="source">Source key: Results · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-71" class="slide wide" data-section="Decision" aria-labelledby="title-71">
+<p class="kicker">Decision · 71</p>
+<h1 id="title-71">A practical codec decision sequence</h1>
+<div class="content"><ul class="points"><li>Check exact sparsity, base range, plane structure and repetition</li><li>Estimate benefit using measured stage and traffic costs</li><li>Retain bypass and validate against raw-prefetch</li></ul><div class="visual"><div class="flow progressive"><span class="node" data-step>Observe data</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Choose candidate</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Check size + cost</span><span class="node" data-step><span class="arrow" aria-hidden="true">→</span>Measure complete path</span></div></div></div>
+<p class="take">Choose the cheapest complete path that satisfies correctness.</p>
+<div class="notes" hidden><p>A deployment selector needs charged sampling and decision costs. Our fixed-codec comparisons demonstrate opportunities, not selector accuracy. Under HBM saturation or unpredictable demand, additional compression and prefetch traffic may be harmful.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-72" class="slide wide" data-section="Decision" aria-labelledby="title-72">
+<p class="kicker">Decision · 72</p>
+<h1 id="title-72">Correctness is part of the format</h1>
+<div class="content"><ul class="points"><li>Round-trip bytes, not just floating-point equality</li><li>Reject bad lengths, widths, offsets and truncated streams</li><li>Test signed deltas, masks, overflow and wrong predictions</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Test</th><th scope="col">Failure it exposes</th></tr></thead><tbody><tr><td>Alternating signs</td><td>Exponent-prefix sign bug</td></tr><tr><td>Large outlier</td><td>Wrong delta width</td></tr><tr><td>All nonzeros / random</td><td>Expansion / fallback</td></tr><tr><td>Overlapping match</td><td>Incorrect parallel copy</td></tr><tr><td>Wrong stride / wrap</td><td>Overwrite or duplicate transfer</td></tr></tbody></table></div></div></div>
+<p class="take">CRC is useful error detection, not a substitute for decoder validation.</p>
+<div class="notes" hidden><p>Our two emulator fixes most relevant to the new consumer preserve explicit EXEC writes and correctly handle VCC half-register aliases. Both are existing ISA semantics, not free timing shortcuts. Independent GDeflate fixtures strengthen format interoperability checks.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-73" class="slide" data-section="Decision" aria-labelledby="title-73">
+<p class="kicker">Decision · 73</p>
+<h1 id="title-73">Evidence and open questions</h1>
+<div class="content"><ul class="points"><li>Five codecs have functional implementations</li><li>The latest stride timing sweep measures Zero-Mask and SIMT-BDI</li><li>No general application speedup follows from these toy streams</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">Established here</th><th scope="col">Not established</th></tr></thead><tbody><tr><td>Bit-exact examples / tests</td><td>Universal codec ranking</td></tr><tr><td>Explicit GPU and VRAM mapping</td><td>Stock SDMA implementation</td></tr><tr><td>Fresh matched microbenchmarks</td><td>Native UVM / full application gains</td></tr><tr><td>Partial latency hiding</td><td>Perfect or general prediction</td></tr></tbody></table></div></div></div>
+<p class="take">Keep algorithm correctness, format compatibility and performance claims separate.</p>
+<div class="notes" hidden><p>The installed ROCm compiler requires an optional-machine-pass workaround; no private spills are accepted. The absolute timings describe the current prototype. Historical all-five-codec transfer-only snapshots are separate from the latest two-codec prefetch sweep.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-74" class="slide" data-section="Discussion" aria-labelledby="title-74">
+<p class="kicker">Discussion · 74</p>
+<h1 id="title-74">Exercises for the audience</h1>
+<div class="content"><ul class="points"><li>Encode and reconstruct a sparse eight-word block</li><li>Choose the BDI width after adding one outlier</li><li>Explain why matching exponents may still compress poorly</li></ul><div class="visual"><div class="stage" data-step=""><h2>Discuss before revealing the answers</h2></div><div class="tablescroll"><table><thead><tr><th scope="col">Prompt</th><th scope="col">Check your reasoning</th></tr></thead><tbody><tr data-step=""><td>Zero-Mask payload [5,9]</td><td>Need the position mask</td></tr><tr data-step=""><td>1000,1001,1002,1000000</td><td>Width can jump to 4 bytes</td></tr><tr data-step=""><td>All exponent bits equal</td><td>Mantissa planes may stay nonzero</td></tr><tr data-step=""><td>Compressed-prefetch faster than demand</td><td>Still compare against raw-prefetch</td></tr></tbody></table></div></div></div>
+<p class="take">Use the decoder to test whether your encoder explanation is complete.</p>
+<div class="notes" hidden><p>Answers: bitmap positions are essential; the large base residual does not fit signed 16 bits; random mantissa planes can dominate; raw-prefetch is the appropriate control. Ask participants to explain their bit ordering and metadata assumptions.</p><p class="source">Source key: Repo · See presenter guide for provenance.</p></div>
+</section>
+<section id="slide-75" class="slide wide references" data-section="References" aria-labelledby="title-75">
+<p class="kicker">References · 75</p>
+<h1 id="title-75">Primary sources and code</h1>
+<div class="content"><ul class="points"><li>Information theory: Shannon and MIT lecture notes</li><li>Formats and original research: LZ4, DEFLATE, BDI, BPC, GDeflate</li><li>Implementation and evidence: local source and sealed result files</li></ul><div class="visual"><div class="tablescroll"><table><thead><tr><th scope="col">ID</th><th scope="col">Reference</th></tr></thead><tbody><tr><td>Shannon</td><td><a href="https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x">A Mathematical Theory of Communication, 1948</a></td></tr><tr><td>MIT</td><td><a href="https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/">6.441: entropy, source coding, Huffman</a></td></tr><tr><td>BDI</td><td><a href="https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf">PACT 2012: Base-Delta-Immediate</a></td></tr><tr><td>BPC</td><td><a href="https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf">ISCA 2016: Bit-Plane Compression</a></td></tr><tr><td>LZ4</td><td><a href="https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md">Official LZ4 block specification</a></td></tr><tr><td>RFC</td><td><a href="https://www.rfc-editor.org/rfc/rfc1951">RFC 1951: DEFLATE</a></td></tr><tr><td>GDeflate</td><td><a href="https://github.com/microsoft/DirectStorage/tree/main/GDeflate">Microsoft DirectStorage reference</a></td></tr><tr><td>Results</td><td><a href="measurements.json">prefetch-results/summary.json</a></td></tr></tbody></table></div></div></div>
+<p class="take">The presenter guide contains direct links and per-slide source pointers.</p>
+<div class="notes" hidden><p>The source list distinguishes conceptual algorithm background from repository-specific variants. All toy diagrams and examples are authored anew rather than copied from paper figures. No target throughput is presented as an experimental result.</p><p class="source">Source key: References · See presenter guide for provenance.</p></div>
+</section>
+</main>
+<nav aria-label="Presentation controls">
+<button type="button" id="prev" title="Left arrow">← Slide</button>
+<button type="button" id="back" title="Backspace">− Step</button>
+<button type="button" id="next" title="Right arrow or Space">Next →</button>
+<output id="counter" aria-live="polite"></output>
+<label><select id="jump" aria-label="Jump to slide"></select></label>
+<button type="button" id="notes" aria-pressed="false" title="N">Notes</button>
+<button type="button" id="full" title="F">Full screen</button>
+</nav>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const el = id => document.getElementById(id);
+const jump = el('jump');
+slides.forEach((slide,i) => jump.add(new Option(`${i+1}. ${slide.dataset.section} · ${slide.querySelector('h1').textContent}`,i)));
+let current = 0, step = 0, notes = false;
+function stages(){return [...slides[current].querySelectorAll('[data-step]')]}
+function render(){
+  slides.forEach((slide,i) => {
+    slide.hidden = i !== current;
+    slide.classList.toggle('active', i === current);
+    slide.querySelector('.notes').hidden = !notes;
+  });
+  const list = stages();
+  list.forEach((item,i) => {
+    item.hidden = i > step;
+    item.classList.toggle('revealed',i === step && step > 0);
+  });
+  slides[current].querySelector('.take').hidden = step < list.length - 1;
+  el('counter').textContent = `${current+1} / ${slides.length}${list.length>1 ? ` · Step ${step+1}/${list.length}` : ''}`;
+  el('prev').disabled = current === 0;
+  el('back').disabled = step === 0;
+  el('next').disabled = current === slides.length-1 && step >= list.length-1;
+  el('next').textContent = step < list.length-1 ? 'Reveal →' : 'Next slide →';
+  jump.value = current;
+}
+function go(index, updateHash=true){
+  current = Math.min(slides.length-1,Math.max(0,index));
+  step = 0;
+  render();
+  if(updateHash) history.replaceState(null,'',`#slide-${current+1}`);
+  window.scrollTo(0,0);
+}
+function next(){
+  const list=stages();
+  if(step < list.length-1){step++;render();list[step].scrollIntoView({block:'nearest'});}
+  else if(current < slides.length-1) go(current+1);
+}
+function back(){if(step>0){step--;render();}}
+function toggleNotes(){notes=!notes;el('notes').setAttribute('aria-pressed',notes);render();}
+async function fullscreen(){
+  try{if(document.fullscreenElement) await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+  catch{el('counter').textContent += ' · Full screen unavailable';}
+}
+el('prev').onclick=()=>go(current-1);
+el('next').onclick=next;
+el('back').onclick=back;
+el('notes').onclick=toggleNotes;
+el('full').onclick=fullscreen;
+jump.onchange=()=>go(Number(jump.value));
+window.addEventListener('hashchange',fromHash);
+function fromHash(){
+  const match=location.hash.match(/^#slide-(\d+)$/);
+  if(match) go(Number(match[1])-1,false);
+}
+document.addEventListener('keydown',event=>{
+  if(event.altKey||event.ctrlKey||event.metaKey||event.target.matches?.('select,input,textarea')||
+      (event.key===' ' && event.target.closest?.('button,a,summary'))) return;
+  const action={'ArrowRight':next,' ':next,'ArrowLeft':()=>go(current-1),
+      'Backspace':back,'Home':()=>go(0),'End':()=>go(slides.length-1),n:toggleNotes,f:fullscreen}[event.key];
+  if(action){event.preventDefault();action();}
+});
+go(0,false);
+fromHash();
+</script>
+</body>
+</html>

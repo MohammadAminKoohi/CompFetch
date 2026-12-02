@@ -1,12 +1,12 @@
 from pathlib import Path
-import json,math,struct,csv,hashlib
+import json,math,struct,csv,hashlib,re
 P=Path(__file__).resolve().parent
 slides=[]
 def add(section,title,points,visual,take,notes,src='Repo',kind='table'):
  slides.append(dict(section=section,title=title,points=points,visual=visual,take=take,notes=notes,src=src,kind=kind))
 def table(head,rows):return (head,rows)
 def flow(*steps):return list(steps)
-# Map and content are one source: slide IDs, guide and coverage cannot drift.
+# Slide data generates the deck; the separately authored study guide is checked by title.
 add('Orientation','Compression and decompression',['Information theory, algorithms and GPU execution','Worked examples from the MGPUSim codec portfolio'],flow('Redundancy','Representation','Parallel execution','System benefit'),'Fewer bytes are useful only when the system finishes sooner.','Audience: engineers comfortable with binary arithmetic, new to compression. This is a two-session tutorial or a modular workshop. All toy examples are illustrative; benchmark slides are explicitly labeled simulation results.',kind='flow')
 add('Orientation','The learning route',['Explain where compressibility comes from','Trace encoders and decoders by hand','Choose a codec using data and system costs'],table(['Part','Question'],[['Theory','What can be removed?'],['Families','How is it represented?'],['GPU','What can run in parallel?'],['Portfolio','What do our five codecs do?'],['Systems','When does it pay?']]),'Keep representation, execution and deployment separate.','Plan 90–120 minutes including exercises, or split after the GPU foundations. First half teaches concepts; second half traces actual formats and evaluates deployment. No universal throughput hierarchy is assumed.')
 add('Theory','Lossless reconstruction',['The decoder must reproduce every input bit','A format includes metadata as well as payload','Encoder and decoder must agree on byte order'],r'D(E(x))=x\quad\text{for every supported }x','Equal numerical values are not always equal bit patterns.','Explain negative zero and NaN payloads: a numeric equality check is weaker than a byte comparison. Our page paths are lossless. Compression is not encryption, and CRC detects accidental corruption rather than providing authentication.','Repo', 'math')
@@ -96,6 +96,15 @@ a=slides.pop();slides.insert(next(i for i,x in enumerate(slides) if x['section']
 add('GPU foundations','Temporal value similarity',['Values at the same positions can change only slightly','A previous snapshot could predict the next snapshot','The decoder must possess exactly the same reference'],table(['Time','Illustrative values'],[['t','1000, 2000, 3000'],['t+1','1001, 1999, 3000'],['Difference','+1, -1, 0']]),'Our five page codecs do not maintain a cross-snapshot temporal reference.','This is a potential temporal prediction design, not an implemented feature. Keeping a reference costs storage, coherence and version tracking. Our current portfolio mainly exploits structure within a block or sub-chunk; page reuse and stride prefetching concern addresses, not temporal delta coding.', 'Repo')
 a=slides.pop();slides.insert(next(i for i,x in enumerate(slides) if x['title']=='Value locality depends on layout'),a)
 
+# Fail before writing outputs if the hand-written guide no longer matches the deck.
+guide_path=P/'presenter_guide.md'
+if not guide_path.is_file():
+ raise ValueError('Missing presenter_guide.md: include the authored study guide with the source bundle.')
+guide_headings=re.findall(r'^## Slide (\d+) — (.+)$',guide_path.read_text(),re.M)
+expected_headings=[(f'{i:02d}',s['title']) for i,s in enumerate(slides,1)]
+if guide_headings!=expected_headings:
+ raise ValueError('Study-guide headings differ from the slides; update presenter_guide.md before rebuilding.')
+
 # Outputs: first the map, before generating the deck.
 P.mkdir(parents=True,exist_ok=True)
 (P/'slide_map.md').write_text('# Compression tutorial: slide map\n\nAudience: GPU/software architects; basic binary arithmetic assumed. Suggested delivery: two 60-minute sessions, plus optional exercises. All diagrams remain editable in LaTeX.\n\n'+ '\n'.join(f"{i:02d}. **{s['section']} / {s['title']}** — Visual: {s['kind']}. Teaching point: {s['take']}" for i,s in enumerate(slides,1))+'\n')
@@ -169,23 +178,7 @@ for i,s in enumerate(slides,1):
  tex += [r'\par' if wide else r'\end{column}\end{columns}',r'\vfill{\color{Teal}\rule{\linewidth}{0.3pt}}\par\vspace{1mm}{\fontsize{11}{14}\selectfont\bfseries '+esc(s['take'])+'}',r'\end{frame}']
 tex += [r'\end{document}']
 (P/'compression_tutorial.tex').write_text('\n'.join(tex))
-refs={
- 'Shannon':'Shannon (1948), A Mathematical Theory of Communication: https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x',
- 'MIT':'MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/',
- 'BDI':'Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf',
- 'BPC':'Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf',
- 'LZ4':'Official LZ4 block specification: https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md',
- 'RFC':'RFC 1951, DEFLATE: https://www.rfc-editor.org/rfc/rfc1951',
- 'GDeflate':'Microsoft DirectStorage GDeflate reference: https://github.com/microsoft/DirectStorage/tree/main/GDeflate ; detailed format: https://github.com/microsoft/DirectStorage/blob/main/GDeflate/GDeflate/README.md',
- 'Repo':'Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md',
- 'Results':'Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.'}
-guide=['# Presenter guide: compression and decompression\n',f'{len(slides)} slides. Deck date: 1 November 2026. Suggested audience: graduate students, GPU software engineers and architects. Assumed knowledge: bits, integer arithmetic and basic memory hierarchy.\n',
-'## Delivery routes\n\n- Full workshop: all slides over two sessions (roughly 90–120 minutes plus discussion).\n- Theory session: orientation, theory and families; then address/value locality.\n- GPU implementation session: GPU foundations through GDeflate, plus formats and correctness.\n- Architecture briefing: mapping, sampler, comparison, systems and measured evidence.\n\nUse toy examples as whiteboard exercises. Toy sizes exclude unspecified framing; production sizes are labeled. Measured bars are simulator microbenchmarks, not hardware throughput.\n']
-for i,s in enumerate(slides,1):
- guide += [f"## Slide {i:02d} — {s['title']}\n",f"**Purpose:** {s['take']}\n",f"**Key messages:** {'; '.join(s['points'])}.\n",f"**Visual walkthrough:** {'Read the table from the first column across; trace positions or fields in the displayed order.' if s['kind']=='table' else 'Follow the arrows in order.' if s['kind']=='flow' else 'Follow each 0/1 edge from the root to a leaf; restart at the root after each symbol.' if s['kind']=='tree' else 'Read all four bar labels, then compare codec demand to codec prefetch and raw prefetch to codec prefetch.' if s['kind']=='bars' else 'Define each variable and its units before evaluating the equation.'}\n",f"**Explain:** {s['notes']}\n",f"**Audience checkpoint:** {s['take'].rstrip('.')} — ask a participant to justify this using the example.\n",f"**Sources / provenance:** {refs.get(s['src'], refs['Repo'])}\n"]
- if s['section']=='SIMT-BDI':guide.append('**Related original algorithm:** '+refs['BDI']+'\n')
- if s['section']=='Wavefront-BPC':guide.append('**Related original algorithm:** '+refs['BPC']+'\n')
-(P/'presenter_guide.md').write_text('\n'.join(guide)+'\n\n## Source index\n\n'+'\n\n'.join(f'**{k}:** {v}' for k,v in refs.items()))
+# The study guide is authored prose; deck rebuilds must preserve it.
 coverage=['# Coverage and scope\n',f'The deck contains {len(slides)} slides. Slide numbering matches the PDF and presenter guide.\n','## Covered\n']
 for sec in dict.fromkeys(s['section'] for s in slides):
  ids=[i for i,s in enumerate(slides,1) if s['section']==sec]
@@ -231,7 +224,8 @@ coverage += ['''
 (P/'coverage.md').write_text('\n'.join(coverage))
 (P/'README.md').write_text('''# Compression tutorial
 
-Deliverables: `compression_tutorial.pdf`, `presenter_guide.md`, `coverage.md`.
+Deliverables: `compression_tutorial.pdf`, `compression_tutorial.html`, `presenter_guide.md`, `coverage.md`.
+Rebuild the browser presentation after changing slide data with `python3 build_html.py`.
 Editable source: `compression_tutorial.tex`; rebuild generator: `build_deck.py`.
 The slide map is in `slide_map.md` and the structured source is `slides.json`.
 
@@ -246,6 +240,7 @@ pdflatex compression_tutorial.tex
 ```
 
 The generator reads the bundled `measurements.json`, derived from the source-sealed prefetch snapshot in `mgpusim/benchmarks/phase2/prefetch-results/summary.json`. The original snapshot SHA-256 is retained. Install a TeX Live distribution with Beamer, TikZ, booktabs, tabularx, adjustbox, AMS math and Helvetica support. Run `python3 examples.py` to verify the toy examples. Compilation works directly from this folder; running the generator from the bundle also works.
+The presenter guide is authored concept-first study notes. The generator checks its 75 slide headings and preserves its prose; edit presenter_guide.md directly.
 Tables, math, charts and technical diagrams are native LaTeX/TikZ, not raster screenshots.
 ''')
 # Arithmetic and format self-checks independent of layout.
@@ -254,4 +249,4 @@ assert 8+4*62==256 and 8+4*61<256
 assert abs(2/4+228/512+56/1024-1)<1e-12
 assert 8+12+8+16+20==64
 assert all(len(row)==len(s['visual'][0]) for s in slides if s['kind']=='table' for row in s['visual'][1])
-print('Generated editable TeX, guide and coverage; arithmetic checks passed.')
+print('Generated editable TeX and coverage; authored study guide preserved; alignment and arithmetic checks passed.')

@@ -1,1105 +1,335 @@
-# Presenter guide: compression and decompression
+# Compression and decompression: study guide
 
-75 slides. Deck date: 1 November 2026. Suggested audience: graduate students, GPU software engineers and architects. Assumed knowledge: bits, integer arithmetic and basic memory hierarchy.
+A concise explanation of the concepts in the 75-slide tutorial. The opening summary connects the ideas; the numbered notes follow the slides and explain the mechanisms behind their examples.
 
-## Delivery routes
+## The whole subject in a few minutes
 
-- Full workshop: all slides over two sessions (roughly 90–120 minutes plus discussion).
-- Theory session: orientation, theory and families; then address/value locality.
-- GPU implementation session: GPU foundations through GDeflate, plus formats and correctness.
-- Architecture briefing: mapping, sampler, comparison, systems and measured evidence.
+**Compression replaces a long description with a shorter description that a decoder can reverse.** A page full of zeros does not need every zero stored explicitly. A sequence of nearby integers can share one base. Repeated text can refer to earlier text. The decoder reconstructs the omitted detail from rules, metadata, and the information that remains.
 
-Use toy examples as whiteboard exercises. Toy sizes exclude unspecified framing; production sizes are labeled. Measured bars are simulator microbenchmarks, not hardware throughput.
+**Entropy describes an average information cost under a probability model.** If a symbol appears half the time, its self-information is one bit; a symbol appearing one eighth of the time carries three bits. Frequent outcomes can receive short descriptions because they are easy to predict. The model matters: a byte histogram misses the order in `ABABABAB`, while a model of neighboring symbols can exploit its repetition. Low byte entropy is one source of compressibility; predictable relationships between values are another.
+
+**A transform and a code solve different parts of the problem.** Subtracting a base turns `1000, 1003, 998` into `0, 3, -2`, but storing those residuals as full 32-bit words saves nothing. Narrow packing produces the saving. Transposing words into bit planes also preserves every bit; it becomes useful when the resulting planes can be represented cheaply. A reversible transform exposes structure rather than deleting information.
+
+**The five codecs look for different structures.** Zero-Mask removes all-bit-zero words and stores their positions in a bitmap. SIMT-BDI stores a shared base and narrow signed deltas. Wavefront-BPC groups matching bit positions into planes and omits zero planes after a reversible XOR transform. Warp-LZ4 replaces repeated byte sequences with backward references. GDeflate combines dictionary references with Huffman coding and arranges bit consumption for parallel decoding. A strong compression ratio for one data pattern says little about another.
+
+**GPU compression needs coordinated parallel work.** A gfx803 wavefront has 64 lanes. A ballot collects one Boolean decision from each lane; a population count tells how many values survive; an exclusive prefix count gives each surviving lane a unique packed position. These operations make sparse packing parallel. Dictionary and entropy codecs are harder because variable-length tokens, shared tables, and history dependencies create more coordination.
+
+**The page geometry keeps work bounded.** A 64-KiB page contains four contiguous 16-KiB sub-chunks. Each owner processes 64 words, or 256 bytes, per iteration, so 64 iterations cover its sub-chunk. Profiling initially reads only one 64-byte line per owner: 256 bytes across the page, about 0.39%. Those samples suggest candidates but cannot guarantee the compressibility of the unexamined data.
+
+**Fewer bytes do not automatically mean less time.** Compression reads input, computes, writes encoded data, transfers it, then decodes and writes the result. Headers, CRC, queues, scratch, and competition for CUs or memory also cost something. Prefetch starts future work early enough to overlap current work; it does not make that work free. The correct performance comparison includes raw transfers with prefetch enabled too.
+
+The useful distinction throughout is between **reconstructing the data correctly**, **storing or moving fewer bytes**, and **finishing the application sooner**. These are three separate results.
+
+## Slide-by-slide explanations
 
 ## Slide 01 — Compression and decompression
 
-**Purpose:** Fewer bytes are useful only when the system finishes sooner.
-
-**Key messages:** Information theory, algorithms and GPU execution; Worked examples from the MGPUSim codec portfolio.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** Audience: engineers comfortable with binary arithmetic, new to compression. This is a two-session tutorial or a modular workshop. All toy examples are illustrative; benchmark slides are explicitly labeled simulation results.
-
-**Audience checkpoint:** Fewer bytes are useful only when the system finishes sooner — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Compression stores a description of the original data; decompression expands that description back into the original bytes. The central question is which information can be represented implicitly. For zeros, the implicit rule is “write zero here.” For repeated text, it is “copy these earlier bytes.” For clustered values, it is “add this small difference to a shared base.” Every omission requires an unambiguous reconstruction rule. On a GPU, the additional question is whether applying those rules costs less than moving the bytes they eliminate.
 
 ## Slide 02 — The learning route
 
-**Purpose:** Keep representation, execution and deployment separate.
-
-**Key messages:** Explain where compressibility comes from; Trace encoders and decoders by hand; Choose a codec using data and system costs.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Plan 90–120 minutes including exercises, or split after the GPU foundations. First half teaches concepts; second half traces actual formats and evaluates deployment. No universal throughput hierarchy is assumed.
-
-**Audience checkpoint:** Keep representation, execution and deployment separate — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+There are three connected layers. Information theory explains why a source may admit shorter descriptions. Algorithms turn specific patterns into a reversible representation. The machine determines how much work, memory, and synchronization that representation requires. A codec can be mathematically sound and compress extremely well while being a poor choice for a particular GPU workload. Understanding all three layers explains why the smallest compressed output is not necessarily the fastest system.
 
 ## Slide 03 — Lossless reconstruction
 
-**Purpose:** Equal numerical values are not always equal bit patterns.
-
-**Key messages:** The decoder must reproduce every input bit; A format includes metadata as well as payload; Encoder and decoder must agree on byte order.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** Explain negative zero and NaN payloads: a numeric equality check is weaker than a byte comparison. Our page paths are lossless. Compression is not encryption, and CRC detects accidental corruption rather than providing authentication.
-
-**Audience checkpoint:** Equal numerical values are not always equal bit patterns — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Lossless means `decode(encode(input))` reproduces the same bytes. Numerical equality is weaker: FP32 positive zero and negative zero compare equal but have different sign bits. NaNs can also carry distinct bit patterns. A lossless codec preserves those distinctions, often by treating floating-point values as raw integers. The representation includes the metadata needed to decode it, such as lengths, masks, and byte order. A CRC helps detect accidental corruption; it neither reconstructs missing data nor provides cryptographic authentication.
 
 ## Slide 04 — Self-information
 
-**Purpose:** Probability supplies a useful code-length target.
-
-**Key messages:** A rare symbol is more surprising; Independent event probabilities multiply; Information adds when events are independent.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** Use a fair coin, then an event with probability one eighth. These are expected modeling quantities; an actual prefix code uses integral code lengths. Do not interpret surprise as semantic importance.
-
-**Audience checkpoint:** Probability supplies a useful code-length target — ask a participant to justify this using the example.
-
-**Sources / provenance:** Shannon (1948), A Mathematical Theory of Communication: https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x
+The self-information of an outcome with probability `p` is `I = -log2(p)` bits. An outcome with probability `1/2` gives one bit; one with probability `1/8` gives three. The logarithm makes independent information additive: probabilities multiply, so their negative logarithms add. Two independent fair coin outcomes have probability `1/4` and carry two bits together. This is a measure of surprise under a model, not of semantic importance. Actual binary codewords still have whole-number lengths.
 
 ## Slide 05 — Entropy is an average
 
-**Purpose:** Always state the source model and symbol alphabet.
-
-**Key messages:** Average surprise under a source model; Units: bits per modeled symbol; The symbol may be a bit, byte, word or token.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** Entropy is not a property of a file independent of modeling assumptions. Zero-order byte entropy ignores ordering; a correlated process may have a much lower entropy rate. Probability-zero terms contribute zero.
-
-**Audience checkpoint:** Always state the source model and symbol alphabet — ask a participant to justify this using the example.
-
-**Sources / provenance:** MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/
+Entropy is the expected self-information: `H = Σ p(x) × [-log2 p(x)]`. Its unit is bits per modeled symbol. A source with one certain outcome has zero entropy because knowing the model already identifies that outcome. A uniform source over 256 byte values has eight bits of zero-order entropy per byte. “Zero-order” means that the model uses individual frequencies and ignores context. An ordered sequence can be highly predictable even if its individual byte frequencies look uniform over the symbols it uses.
 
 ## Slide 06 — A complete entropy example
 
-**Purpose:** Entropy = 1.75 bits/symbol; 16 symbols suggest 28 bits.
-
-**Key messages:** Sixteen symbols: A occurs eight times; B occurs four times; C and D twice each; Fixed two-bit symbols need 32 payload bits.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Compute 0.5×1 + 0.25×2 + 0.125×3 + 0.125×3 = 1.75. Counts and probabilities are an authored example, not measurements from our tensors. Later Huffman coding attains 28 payload bits; headers still cost space.
-
-**Audience checkpoint:** Entropy = 1.75 bits/symbol; 16 symbols suggest 28 bits — ask a participant to justify this using the example.
-
-**Sources / provenance:** MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/
+For probabilities `A: 1/2`, `B: 1/4`, `C: 1/8`, and `D: 1/8`, the information costs are 1, 2, 3, and 3 bits. Their weighted average is `0.5×1 + 0.25×2 + 0.125×3 + 0.125×3 = 1.75` bits per symbol. Sixteen observations with counts 8, 4, 2, and 2 therefore correspond to 28 bits under this model. Fixed two-bit symbols would take 32 bits. The four-bit difference concerns payload only; describing a coding table may consume more than that saving on such a small message.
 
 ## Slide 07 — The lossless source-coding bound
 
-**Purpose:** This bound describes an average, not every individual file.
-
-**Key messages:** For binary prefix codes, average length is at least entropy; Huffman satisfies H <= L < H + 1 per symbol; Long blocks reduce per-symbol rounding overhead.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** State the finite discrete memoryless-source assumptions for this familiar Huffman bound. A single-symbol source needs explicit conventions for empty codewords and lengths. Practical finite blocks also pay tables and framing. Entropy rate generalizes to correlated processes.
-
-**Audience checkpoint:** This bound describes an average, not every individual file — ask a participant to justify this using the example.
-
-**Sources / provenance:** MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/
+For a discrete source encoded with a binary prefix code, the average codeword length cannot be below its entropy. Huffman coding achieves `H ≤ L < H + 1` bits per symbol under the usual source model. The possible extra bit comes from rounding codeword lengths to integers. Coding longer blocks can reduce rounding overhead per original symbol. This is an average bound under assumptions about the source and coding scheme. It does not promise that every finite file shrinks, and it does not include all practical framing or model-description costs.
 
 ## Slide 08 — Order changes what a model can exploit
 
-**Purpose:** A histogram alone cannot describe all compressibility.
-
-**Key messages:** Both strings have equal zero-order symbol frequencies; One reveals a simple repeated pattern; A conditional model uses preceding symbols.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Neither short string proves algorithmic randomness. The point is that equal marginal histograms need not imply equal compressibility under a sequence model. Conditional entropy and entropy rate capture dependencies that a byte histogram misses.
-
-**Audience checkpoint:** A histogram alone cannot describe all compressibility — ask a participant to justify this using the example.
-
-**Sources / provenance:** Shannon (1948), A Mathematical Theory of Communication: https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x
+`ABABABABABAB` and another six-A/six-B string have the same individual symbol frequencies. A frequency-only model assigns both one bit per symbol. However, after the first symbol of the alternating string, the next symbol is predictable from the previous one. A conditional model can exploit this, as can a dictionary reference to the repeated `AB` pattern. The complete finite description must still identify the starting pattern and its length. The distinction is between symbol entropy and the information remaining after useful context is known.
 
 ## Slide 09 — Why every file cannot shrink
 
-**Purpose:** Some inputs must remain raw or expand.
-
-**Key messages:** There are 2^n distinct n-bit strings; There are only 2^n - 1 shorter binary strings; An injective lossless mapping cannot fit them all.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** This counting argument is independent of any probability model. Even a clever compressor cannot shorten every input. A bypass marker and framing can still cause bounded overhead; avoid claiming zero expansion including metadata.
-
-**Audience checkpoint:** Some inputs must remain raw or expand — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+There are `2^n` possible strings of exactly `n` bits. Counting all shorter strings, including the empty string, gives only `1 + 2 + ... + 2^(n-1) = 2^n - 1` possibilities. A lossless encoder must assign distinct representations to distinct inputs; otherwise decoding would be ambiguous. There are therefore too few shorter descriptions for all inputs. A compressor must leave some inputs unchanged or expand them. Raw fallback is a practical response to this counting limit, although attempting compression before falling back can still waste execution time.
 
 ## Slide 10 — Transforms do not destroy information
 
-**Purpose:** Delta coding and transposition expose redundancy; they do not create it.
-
-**Key messages:** A reversible transform preserves joint information; It may expose zeros or small residuals; An inexpensive coder can then exploit that structure.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** For a bijection on a fixed-length random vector, joint entropy is unchanged. Marginal distributions can change dramatically, making a restricted coder more effective. This distinction resolves the apparent claim that a transform reduces entropy.
-
-**Audience checkpoint:** Delta coding and transposition expose redundancy; they do not create it — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A reversible transform preserves the information in the complete input. For example, replacing values with a base and residuals changes their appearance without making reconstruction ambiguous. The residuals may then fit in fewer bits, or produce many zeros that a simple code handles cheaply. The transform itself is not the source of lossless information destruction: nothing is destroyed. It exposes relationships that the next encoding stage can represent more efficiently. The base and any other information needed for inversion must be stored or otherwise available to the decoder.
 
 ## Slide 11 — Compression ratio has a denominator
 
-**Purpose:** Ratio, space saved and speedup are three different quantities.
-
-**Key messages:** Original size U; stored size C; Include headers, tables, alignment and fallback tags; Wire bytes can exceed stored payload bytes.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** A ratio of 4 means 75 percent fewer stored bytes, not a fourfold application speedup. Explain decimal GB/s versus binary KiB. Packet overhead and queue accesses may further reduce network savings.
-
-**Audience checkpoint:** Ratio, space saved and speedup are three different quantities — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+With original size `U` and stored size `C`, the ratio is `R = U/C`; the fraction of bytes saved is `1 - C/U`. A 64-KiB page stored in 16 KiB has ratio 4× and saves 75% of the original size. Headers, tables, and padding belong in `C` when discussing stored size. Network envelopes and request traffic can make actual wire bytes larger still. A compression ratio is not a speedup: even a 4× reduction in bytes can lose time if encoding and decoding dominate.
 
 ## Slide 12 — A map of algorithm families
 
-**Purpose:** A family names a mechanism, not a guaranteed ranking.
-
-**Key messages:** Several stages can be combined in one codec; The decoder must invert each stage; Lossy quantization is a separate design choice.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Distinguish transforms, parsers and entropy coders. DEFLATE is a combination of LZ77 and Huffman; LZ4 generally avoids an entropy-coding stage. Our five choices overlap these families.
-
-**Audience checkpoint:** A family names a mechanism, not a guaranteed ranking — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Several mechanisms can contribute to one codec. Run-length encoding describes repeated adjacent symbols. Bitmap omission describes where default values occur. Prediction describes values through residuals. Dictionary coding describes repeated substrings through references. Entropy coding gives short descriptions to common symbols or tokens. These mechanisms can be composed: a dictionary parser creates tokens, and a Huffman coder compresses their distribution. The decoder reverses the composition in the opposite order. Lossy quantization changes the allowed reconstruction and is outside this lossless portfolio.
 
 ## Slide 13 — Run-length encoding
 
-**Purpose:** With 8-bit symbols and counts: 12 bytes become 6 bytes.
-
-**Key messages:** Input: AAAAAABBBBCC; Emit a symbol and its repetition count; Decode by writing each symbol count times.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** This toy assumes one-byte counts and no external header. Alternating symbols can double the representation size. Count limits require split runs. RLE is useful for long zero-plane runs but is not the only plane encoding.
-
-**Audience checkpoint:** With 8-bit symbols and counts: 12 bytes become 6 bytes — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Run-length encoding turns an adjacent run into a value and a count. `AAAAAABBBBCC` becomes `(A,6), (B,4), (C,2)`. Decoding writes six As, four Bs, and two Cs. If each symbol and count takes one byte, those three pairs occupy six bytes instead of twelve. Short runs can be unfavorable: twelve different symbols would need twelve pairs, or twenty-four bytes in this simple format. The count representation and maximum run length are therefore part of the format, and real implementations often include a literal mode.
 
 ## Slide 14 — Bitmap omission
 
-**Purpose:** The mask preserves the positions that compaction removes.
-
-**Key messages:** Use one flag per possible position; Store values only for flagged positions; Decode by scattering values back into their slots.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Read positions left to right but define mask bit i as position i. The compact payload is [7,9,2]. Without the mask, the decoder cannot tell which zeros were omitted. This is a reduced eight-position example.
-
-**Audience checkpoint:** The mask preserves the positions that compaction removes — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A bitmap preserves positions while the payload preserves selected values. For `[0,7,0,0,9,0,2,0]`, the nonzero positions are 1, 4, and 6. Setting those bits gives mask `0x52`, with packed values `[7,9,2]`. Reading only the packed values cannot reveal where the zeros belonged. Decoding walks the original positions: a clear bit produces zero; a set bit consumes the next packed value. The compressed size is the bitmap plus selected values, so the technique pays only when enough values can be omitted.
 
 ## Slide 15 — Prediction and residuals
 
-**Purpose:** A wide absolute value may need only a narrow residual.
-
-**Key messages:** Choose a base of 1000; Represent nearby values as signed differences; Reconstruct by adding the base.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** A predictor can use a shared base or the previous value. Shared-base residuals decode independently; adjacent differences require a prefix sum to reconstruct many values in parallel. Check overflow before choosing a narrow representation.
-
-**Audience checkpoint:** A wide absolute value may need only a narrow residual — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A predictor supplies an approximate value, and the residual records the exact difference. Using base 1000, the values `[1000,1003,998,1001]` become `[0,3,-2,1]`. All residuals fit in signed bytes, so a simple format needs four bytes for the base and four for the residuals, instead of sixteen bytes for four full words. Decoding adds each signed residual to the base. This remains exact. If residuals are stored at their original width, however, the transform has not reduced space.
 
 ## Slide 16 — The Huffman tree
 
-**Purpose:** A codeword ends at a leaf, so the decoder knows when to restart.
-
-**Key messages:** The root represents sixteen observations; Short paths go to frequent symbols; Edge labels form a prefix-free code.
-
-**Visual walkthrough:** Follow each 0/1 edge from the root to a leaf; restart at the root after each symbol.
-
-**Explain:** Trace A along edge 0; B along 10; C along 110; D along 111. The counts are the same authored 8/4/2/2 example used on the following code-table slide. A different tie-break can produce another equally good code.
-
-**Audience checkpoint:** A codeword ends at a leaf, so the decoder knows when to restart — ask a participant to justify this using the example.
-
-**Sources / provenance:** MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/
+Huffman coding builds a binary tree whose leaves are symbols. Common symbols tend to have short root-to-leaf paths; rare symbols can have longer paths. Assigning 0 and 1 to the edges turns each path into a codeword. A leaf cannot be the ancestor of another leaf, so no complete codeword is the prefix of another. The decoder knows that reaching a leaf finishes one symbol and restarts at the root. This prefix-free structure makes variable-length codewords decodable without separators between symbols.
 
 ## Slide 17 — Huffman coding by hand
 
-**Purpose:** Total = 28 payload bits; a codebook still has a cost.
-
-**Key messages:** Merge the two least frequent symbols repeatedly; Assign 0/1 to tree edges; Decode by walking from root to leaf.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Merge C and D (2+2), merge their node with B (4+4), then merge with A (8+8). Codes are prefix-free: no complete code is another code prefix. Show decoding 010110111 as A B C D.
-
-**Audience checkpoint:** Total = 28 payload bits; a codebook still has a cost — ask a participant to justify this using the example.
-
-**Sources / provenance:** MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/
+Starting with counts 8, 4, 2, and 2, merge the two smallest counts: C and D make a node of weight 4. Merge that node with B to make weight 8, then merge with A. One resulting code is `A=0`, `B=10`, `C=110`, `D=111`. The total payload is `8×1 + 4×2 + 2×3 + 2×3 = 28` bits. The bit string `010110111` decodes as A, B, C, D. Different tie choices can produce different codewords with the same optimal weighted length.
 
 ## Slide 18 — Arithmetic coding and ANS
 
-**Purpose:** These are entropy-coding mechanisms, not dictionary match finders.
-
-**Key messages:** Arithmetic coding refines a probability interval; ANS evolves an integer coding state; Both can approach fractional average bit costs.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** For an illustrative arithmetic step with P(A)=0.75, P(B)=0.25: A selects [0,.75), then B selects [.5625,.75). Finite precision and termination are necessary. ANS often decodes in stack order; practical parallel designs use multiple states. No ANS implementation is used in our GDeflate path.
-
-**Audience checkpoint:** These are entropy-coding mechanisms, not dictionary match finders — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Huffman assigns an integer-length codeword to each symbol. Arithmetic coding instead narrows an interval according to successive symbol probabilities; the completed sequence is represented by a value inside the final interval. ANS, or Asymmetric Numeral Systems, uses a reversible integer state and emitted bits to represent successive symbols. Both can approach fractional average bit costs by coding across a sequence rather than insisting on a separate integer-length word for every symbol. Their practical implementations need probability models, finite-precision state, and renormalization. This project's GDeflate implementation uses Huffman coding, not ANS.
 
 ## Slide 19 — LZ77 dictionary references
 
-**Purpose:** Repeated byte sequences become references to earlier output.
-
-**Key messages:** Previously decoded output acts as a dictionary; A token specifies distance and match length; The decoder copies from its own history.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** This is a conceptual LZ77 parse, not an exact LZ4 byte stream. Match copies can overlap: distance three and length six generate two repeated copies. A parallel decoder must preserve those dependencies.
-
-**Audience checkpoint:** Repeated byte sequences become references to earlier output — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+LZ77 uses already produced output as a dictionary. `ABCABCABCX` can begin with literal `ABC`, followed by a reference with distance 3 and length 6, then literal `X`. A distance of 3 means each copied byte comes from three positions behind the current output position. The match generates `ABCABC`, including bytes generated earlier in that same match. Decoding therefore needs only the encoded tokens and its output history. A match is useful when the reference costs fewer bytes than storing the repeated substring literally.
 
 ## Slide 20 — LZ4 sequence format
 
-**Purpose:** A sequence description is not automatically a valid complete block.
-
-**Key messages:** Token: literal-length nibble and match-length nibble; Literal bytes precede a 16-bit little-endian distance; Match length stores length minus four.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Nibble value 15 introduces extension bytes. The LZ4 end-of-block constraints require a final literal sequence and restrictions on the last match; do not ship this short toy as a standard-valid block. Our GPU container also adds its own mini-block directory.
-
-**Audience checkpoint:** A sequence description is not automatically a valid complete block — ask a participant to justify this using the example.
-
-**Sources / provenance:** Official LZ4 block specification: https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md
+An LZ4 token has two four-bit fields. The high nibble gives the literal length, and the low nibble gives match length minus four. Thus `0x32` describes three literals followed by a six-byte match. After literal bytes `ABC`, an offset encoded as `03 00` means distance 3 in little-endian order. Length nibbles equal to 15 require extension bytes, and the final sequence can contain only literals. This describes the token structure; complete raw-LZ4 blocks also have termination constraints. The reduced teaching example is not, by itself, a complete interoperable block.
 
 ## Slide 21 — DEFLATE combines two mechanisms
 
-**Purpose:** A better token histogram can help even when long matches are scarce.
-
-**Key messages:** LZ77 creates literal and match tokens; Huffman coding encodes those tokens; Blocks may be stored, fixed-tree or dynamic-tree.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** Explain that dynamic blocks describe code lengths; decoding therefore needs table setup. More complex entropy coding can save bytes while increasing GPU instruction, scratch and synchronization costs. DEFLATE is not identical to gzip or zlib wrappers.
-
-**Audience checkpoint:** A better token histogram can help even when long matches are scarce — ask a participant to justify this using the example.
-
-**Sources / provenance:** RFC 1951, DEFLATE: https://www.rfc-editor.org/rfc/rfc1951
+DEFLATE first represents data with literal bytes and LZ77 length/distance references. Huffman coding then gives compact bit representations to those tokens. These are different opportunities: a dictionary exploits repeated sequences, while the entropy coder exploits a skewed token distribution. Fixed-Huffman blocks use predefined trees; dynamic blocks describe their own code lengths, paying a header cost for a potentially better fit. Stored blocks carry uncompressed bytes. DEFLATE is the compression format underneath familiar wrappers such as gzip and zlib; those wrappers add their own headers and checksums.
 
 ## Slide 22 — Address locality and value locality
 
-**Purpose:** A cache hit and a compressible value are different observations.
-
-**Key messages:** Address locality: where accesses occur; Value locality: how the accessed bits relate; Coalesced addresses can still contain random values.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Temporal value locality here means recurrence or predictability of data values over time, not merely reusing an address. A buffer overwritten with unrelated random values can have high temporal address locality but little temporal value similarity.
-
-**Audience checkpoint:** A cache hit and a compressible value are different observations — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Address locality describes where accesses occur. Spatial address locality means nearby locations are used; temporal address locality means a location is reused soon. Spatial value locality means nearby values tend to be equal or related; temporal value locality concerns their similarity across time. A coalesced load can read contiguous addresses containing cryptographically random words: excellent address locality, little useful value redundancy. Conversely, widely separated locations may contain identical values. Coalescing helps transfer addresses efficiently; compression helps describe contents compactly. Neither property guarantees the other, and they affect different parts of memory-system performance.
 
 ## Slide 23 — Temporal value similarity
 
-**Purpose:** Our five page codecs do not maintain a cross-snapshot temporal reference.
-
-**Key messages:** Values at the same positions can change only slightly; A previous snapshot could predict the next snapshot; The decoder must possess exactly the same reference.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** This is a potential temporal prediction design, not an implemented feature. Keeping a reference costs storage, coherence and version tracking. Our current portfolio mainly exploits structure within a block or sub-chunk; page reuse and stride prefetching concern addresses, not temporal delta coding.
-
-**Audience checkpoint:** Our five page codecs do not maintain a cross-snapshot temporal reference — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Values can remain similar across time even when their exact bits change. If one snapshot is `[1000,2000,3000]` and the next is `[1001,1999,3000]`, their differences are `[1,-1,0]`. A temporal predictor could encode the new snapshot using these small residuals. The decoder would need the exact earlier snapshot, its identity, and its version. Keeping and synchronizing that reference has a cost. The current five codecs mainly exploit structure within the current block or sub-chunk; reusing page addresses and predicting a stride are not temporal value-delta compression.
 
 ## Slide 24 — Value locality depends on layout
 
-**Purpose:** The same application can expose different redundancy under a different layout.
-
-**Key messages:** Structure-of-arrays groups comparable fields; Array-of-structures interleaves unrelated fields; Choose the block boundary before measuring locality.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Do not assume reordering is free. Layout changes require all consumers to agree and can alter coalescing and cache behavior. Our codecs preserve byte order and do not silently reorder application structures.
-
-**Audience checkpoint:** The same application can expose different redundancy under a different layout — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+In an array of structures, bytes for unrelated fields sit next to each other: an index, a floating-point value, a flag, then the next record. A structure of arrays places comparable indices together, comparable values together, and flags together. A shared-base codec may benefit from the grouped indices; bitmap encoding may benefit from grouped flags. A byte dictionary might instead exploit repeated complete records in the original arrangement. Compressibility therefore depends on layout, block boundaries, and codec. Reorganizing data also changes application accesses and can incur conversion costs.
 
 ## Slide 25 — SIMT execution on gfx803
 
-**Purpose:** Four wavefronts in one workgroup do not occupy four CUs.
-
-**Key messages:** One wavefront contains 64 lanes; Lanes execute a common instruction with an active mask; A workgroup resides on one CU.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** The standalone portfolio can use one four-wave workgroup. The persistent measured backend uses four independent one-wave workgroups on four actual CUs. Be precise about that distinction when presenting per-CU scaling or team geometry.
-
-**Audience checkpoint:** Four wavefronts in one workgroup do not occupy four CUs — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A gfx803 wavefront contains 64 lanes executing a common instruction. Each lane has its own register values, and an execution mask determines which lanes participate. When paths diverge, masked execution handles the paths rather than turning the lanes into unrelated independent processors. A workgroup can contain several wavefronts and share LDS memory and barriers, but the workgroup is placed on one CU. Multiple independent workgroups can occupy different CUs. This distinction matters when interpreting whether four page owners provide parallel work on one CU or across four CUs.
 
 ## Slide 26 — The page-to-lane mapping
 
-**Purpose:** A full vector iteration spans four 64-byte cache lines.
-
-**Key messages:** A 64-KiB page contains four 16-KiB sub-chunks; A wave loads 64 words = 256 bytes per iteration; 64 iterations cover one 16-KiB sub-chunk.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The Tier-2 sampler is smaller: only 16 lanes / 64 bytes per owner, or 256 bytes total. Never confuse the sample with a full 64-lane iteration. Use KiB for powers of 1024.
-
-**Audience checkpoint:** A full vector iteration spans four 64-byte cache lines — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A 64-KiB page has 65,536 bytes and is divided into four contiguous 16,384-byte regions. Each owning wavefront loads one 32-bit word per lane: `64×4 = 256` bytes. With aligned contiguous addresses, that load spans four 64-byte cache lines. Repeating it 64 times covers `64×256 = 16,384` bytes. The four owners can encode their regions independently, which gives separate lengths and transfer boundaries. The persistent four-CU backend uses four independent wave64 workgroups; a single four-wavefront workgroup would remain on one CU.
 
 ## Slide 27 — Ballot and population count
 
-**Purpose:** For the toy mask 0x52, population count is three.
-
-**Key messages:** Ballot produces one bit per participating lane; Population count gives the packed length; The mask travels with the compressed data.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The real ballot is 64 bits. Inactive lanes must not contribute stale predicate bits. The simulator emulates scalar population counts and vector prefix operations; actual wave issue time is not simply one scalar operation per byte.
-
-**Audience checkpoint:** For the toy mask 0x52, population count is three — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A ballot converts one Boolean result per lane into a bit mask. Testing `word != 0` for the eight-lane example sets bits 1, 4, and 6, producing `0x52`. For a real wave64, the mask has 64 bits. A population count counts its set bits; here the answer is three. The encoder now knows how many words to store, and the mask tells the decoder which original positions need them. These collective operations avoid having one thread serially inspect every lane's value.
 
 ## Slide 28 — Prefix rank enables compaction
 
-**Purpose:** Exclusive rank avoids a serial output-pointer update per value.
-
-**Key messages:** Count set bits strictly before each lane; Active lanes obtain consecutive output indices; The decoder uses the same ranks to gather.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** GCN uses the low/high masked-bit-count operations as a chained prefix computation. The high-half operation includes the low-half count through its input accumulator. Count inactive positions carefully; only selected lanes write.
-
-**Audience checkpoint:** Exclusive rank avoids a serial output-pointer update per value — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+For lane `i`, exclusive rank counts set mask bits in positions strictly less than `i`: `popcount(mask & ((1<<i)-1))`. The active lanes 1, 4, and 6 obtain ranks 0, 1, and 2, so each writes to a unique packed position. Inactive lanes can have the same rank as an active lane; they simply do not write. On gfx803, the low and high masked-bit-count operations combine to cover all 64 lanes. The decoder applies the same rank to gather a packed value back into its original lane.
 
 ## Slide 29 — Registers, LDS and occupancy
 
-**Purpose:** Saving bytes is not free when the working state consumes GPU resources.
-
-**Key messages:** VGPRs hold lane-private intermediate values; LDS holds tables and cooperative scratch; Higher resource use can reduce resident waves.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** An algorithm name does not determine occupancy. Compiler output, workgroup size and register allocation matter. Our measured code rejects private-memory spills instead of modeling them as free registers. Resource usage must be read from the actual code object.
-
-**Audience checkpoint:** Saving bytes is not free when the working state consumes GPU resources — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+VGPRs hold lane-private values, such as each lane's current word or residual. LDS is CU-local memory shared within a workgroup, useful for hash tables and decoder scratch. Both are finite. A workgroup that consumes more registers or LDS can leave room for fewer other workgroups, reducing occupancy and the ability to hide waits. A sleeping persistent helper still holds its allocated resources. Avoiding unnecessary live values is therefore important, but minimizing resource use is not sufficient by itself: the remaining instructions and memory operations must also be efficient.
 
 ## Slide 30 — Variable-length output needs coordination
 
-**Purpose:** Output allocation is part of the codec cost.
-
-**Key messages:** Each block produces a different byte count; Prefixes or running wave pointers locate output; Independent sub-chunks need lengths for decoding.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** A single wave can maintain a uniform pointer across iterations. Many workgroups may need a size pass and scan, reserved slots, or explicit allocation. Our finite buffers and metadata are real allocations; no unbounded host vector serves GPU output.
-
-**Audience checkpoint:** Output allocation is part of the codec cost — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Compressed blocks have different lengths, so their output addresses cannot always be computed from their input indices. If consecutive blocks produce 12, 20, and 8 bytes, their starting offsets are 0, 12, and 32. A prefix sum computes those offsets; a single wave processing blocks sequentially can maintain a running write pointer instead. Within a block, lane ranks assign packed positions. Across independent sub-chunks, a directory records lengths so the decoder can find each region. Without this coordination, parallel writers can overlap or leave undecodable gaps.
 
 ## Slide 31 — A 256-byte micro-sample
 
-**Purpose:** The sample is 0.390625% of a 64-KiB page.
-
-**Key messages:** Each owner loads the first 64-byte line only; 16 words per owner; 64 words per page; Keep the sampled first values for the codec loop.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Adjacent comparisons reset at each sub-chunk sample. A word-zero metric has 64 observations; pair metrics exclude the first word of each line. The current persistent kernel computes these features even when a benchmark fixes the codec offline.
-
-**Audience checkpoint:** The sample is 0.390625% of a 64-KiB page — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Each sub-chunk owner samples its first 64-byte cache line, containing sixteen words. Four owners therefore examine 64 words, or 256 bytes: `256/65536 ≈ 0.39%` of a page. `Z` counts all-bit-zero words; `D` counts narrow signed differences between neighbors; `E` counts matching nonzero FP32 exponent prefixes. These are inexpensive clues about which transform might help. The sampled words can be reused for the first codec iteration. In the reference metric, all scores divide by 64; four first words have no predecessor, so D and E cannot exceed `60/64 = 0.9375`.
 
 ## Slide 32 — The floating-point sign-bit trap
 
-**Purpose:** Discard the sign bit before interpreting the exponent prefix.
-
-**Key messages:** Adjacent small floats can alternate signs; Raw XOR then has its top bit set; Shift XOR left once before counting matching prefix bits.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** IEEE-754 FP32 uses sign bit 31, exponent bits 30..23 and fraction bits 22..0. The shift moves exponent bits to the top. Normalize the hardware zero-input sentinel before using a leading-bit count. Exclude zero words; same exponent alone does not imply low mantissa entropy. This feature assumes FP32: packed FP16 values need different exponent extraction.
-
-**Audience checkpoint:** Discard the sign bit before interpreting the exponent prefix — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+FP32 stores sign in bit 31, exponent in bits 30–23, and fraction in bits 22–0. Equal-magnitude `+a` and `-a` differ only at bit 31, so their XOR is `0x80000000`. Its leading-zero count is zero even though every exponent bit matches. Shifting the XOR left by one discards sign and moves exponent differences to the top: `(word ^ neighbor) << 1`. At least six leading zeros then means the top six exponent bits agree. The implementation also handles the zero-input sentinel of the leading-bit instruction and excludes all-bit-zero current words from E.
 
 ## Slide 33 — A feature score is not a compression guarantee
 
-**Purpose:** Use the sample to propose a codec; validate the actual output size.
-
-**Key messages:** Sparse samples can miss a dense page tail; Adjacent-delta similarity differs from base-delta width; Similar exponents can coexist with random mantissas.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** An E threshold of six matching exponent-prefix bits is a heuristic. D may suggest BDI but a drifting ramp can exceed the block base range. The current experiments use fixed codec choices and therefore do not establish adaptive selector accuracy.
-
-**Audience checkpoint:** Use the sample to propose a codec; validate the actual output size — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A small sample can miss a dense tail or a different pattern later in the page. Narrow neighbor differences do not prove that all values are close to a single block base. Matching exponent prefixes do not imply predictable mantissas. The D metric operates on signed integer interpretations of word bits; it is not subtraction of the represented floating-point numbers. A sample should therefore nominate a candidate, followed by actual size checks and a cost decision. Fixed-codec benchmark results do not establish the accuracy or overhead of an adaptive selector.
 
 ## Slide 34 — Zero-Mask encoding
 
-**Purpose:** The format exploits exact word sparsity, not small magnitudes.
-
-**Key messages:** For each 256-byte block, emit a 64-bit nonzero bitmap; Append selected words in increasing lane order; No numerical approximation is performed.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** An FP32 negative-zero word has a nonzero sign bit and must be stored to preserve bits. A tiny nonzero floating-point value is also stored. Explain bitmap endianness separately from diagram reading direction.
-
-**Audience checkpoint:** The format exploits exact word sparsity, not small magnitudes — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Zero-Mask processes sixty-four 32-bit words at a time. It emits an eight-byte mask with a set bit for each nonzero word, then stores those words in lane order. The toy input `[0,7,0,0,9,0,2,0]` gives mask `0x52` and payload `[7,9,2]`. A real block with `k` nonzeros occupies `8 + 4k` bytes. The zero test is bitwise: FP32 negative zero has a sign bit and must be stored, as must a tiny nonzero value. Replacing either with all-bit-zero would violate losslessness.
 
 ## Slide 35 — Zero-Mask reconstruction
 
-**Purpose:** Both directions use the same mask and rank relation.
-
-**Key messages:** Load the bitmap and compute each lane rank; A clear bit reconstructs a literal zero word; A set bit reads its ranked packed word.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Trace lane 6: its rank is two, so it reads packed[2]=2. Lane 5 has rank two too, but its bit is clear and it writes zero. This distinguishes a position calculation from permission to access the compact payload.
-
-**Audience checkpoint:** Both directions use the same mask and rank relation — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The decoder reads the bitmap and calculates the same exclusive ranks as the encoder. A clear bit produces word `0x00000000`; a set bit reads the packed word at that lane's rank. In the example, lane 6 has rank 2 and a set bit, so it reads `packed[2] = 2`. Lane 5 also has rank 2, but its bit is clear, so it writes zero and reads no payload word. Rank identifies a possible location; the bitmap decides whether that location should be used.
 
 ## Slide 36 — Zero-Mask size economics
 
-**Purpose:** Exactly 62 nonzeros break even before page framing.
-
-**Key messages:** 16 nonzeros: 8 + 64 = 72 bytes; All zeros: only the 8-byte mask; All nonzeros: 264 bytes, so raw fallback is necessary.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** At least three zero words are needed for strict block shrinkage. Our safety guard works on the entire 16-KiB candidate, not necessarily every block: one expanded block may be offset by other compact blocks. Final framing still adds a 64-byte page header.
-
-**Audience checkpoint:** Exactly 62 nonzeros break even before page framing — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The original block is 256 bytes. With sixteen nonzeros, its encoded size is `8 + 16×4 = 72` bytes. An all-zero block needs only its eight-byte mask. An all-nonzero block needs 264 bytes and expands. Strict block shrinkage requires `8 + 4k < 256`, so at most 61 words may be nonzero: at least three zeros are needed. The implementation's fallback decision applies to the complete 16-KiB candidate, so an expanded block can be offset by smaller neighboring blocks. Page framing adds another cost beyond these block sizes.
 
 ## Slide 37 — The original Base-Delta-Immediate idea
 
-**Purpose:** Our SIMT-BDI is inspired by BDI, not a complete reproduction.
-
-**Key messages:** One base describes clustered large values; An implicit zero base describes small immediate values; An encoding selector chooses a supported base/width combination.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The PACT 2012 design explicitly handles mixtures of low-dynamic-range values around a nonzero base and small values near zero. Its evaluated cache-line encoding choices differ from our 256-byte, 32-bit-word GPU block.
-
-**Audience checkpoint:** Our SIMT-BDI is inspired by BDI, not a complete reproduction — ask a participant to justify this using the example.
-
-**Sources / provenance:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
-
-**Related original algorithm:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
+BDI starts from the observation that values in a cache line often cluster around a common base. Large pointer-like values may differ only slightly, while small integers mixed into the same line are better described relative to an implicit zero base. The original design supports encoding choices for such mixtures, using compact deltas and immediate values. A selector describes which representation applies. Our SIMT-BDI adapts the shared-base idea to GPU blocks but does not reproduce all original candidate encodings or their byte layout.
 
 ## Slide 38 — Our SIMT-BDI block format
 
-**Purpose:** The GPU aligned header is 16 bytes, not 8 bytes.
-
-**Key messages:** Use the first nonzero word as a shared base; Choose one signed-delta width for the block; A nonzero mask preserves literal zeros.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The original BDI paper evaluates several base/width encodings and immediate values. Our GPU variant is a specific shared-base, 32-bit word scheme. The Go reference also has a different 13-byte header and can choose implicit-base versus implicit-zero mode.
-
-**Audience checkpoint:** The GPU aligned header is 16 bytes, not 8 bytes — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
+The persistent GPU variant chooses the first nonzero word as its base. Its aligned header contains a four-byte base, an eight-byte nonzero mask, and a four-byte width field: sixteen bytes altogether. Each set mask bit contributes a signed delta of one, two, or four bytes; the payload is padded to a four-byte boundary. Clear bits reconstruct literal zeros. The separate Go reference has a thirteen-byte header and an additional choice of implicit-value mode. Both can reconstruct the same input without producing interchangeable compressed byte streams.
 
 ## Slide 39 — BDI encoding example
 
-**Purpose:** Zero words are omitted; a zero delta can still be explicitly stored.
-
-**Key messages:** Input words: 0, 1000, 1003, 998, 0, 1001; Base = 1000; nonzero positions = 1,2,3,5; Every emitted delta fits a signed byte.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Bit two is set because 1003 is nonzero, while a stored delta zero represents the base 1000. This is a six-word reduced example, not a complete 64-word encoded block. GPU format size is 16 plus padded delta bytes.
-
-**Audience checkpoint:** Zero words are omitted; a zero delta can still be explicitly stored — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
+For `[0,1000,1003,998,0,1001]`, choose base 1000. Positions 1, 2, 3, and 5 are nonzero, giving toy mask `0x2E`. Their deltas are `[0,+3,-2,+1]`, encoded as signed bytes `00 03 FE 01`. A delta of zero here means “the value equals the base,” not “the original value was zero.” The mask distinguishes those meanings. In the aligned GPU format this reduced example uses a sixteen-byte header and four payload bytes; it illustrates the fields rather than a full sixty-four-word production block.
 
 ## Slide 40 — BDI reconstruction and width choice
 
-**Purpose:** Zero extension of 0xFE would reconstruct the wrong value.
-
-**Key messages:** Gather the delta using the nonzero-mask rank; Sign-extend the stored 8- or 16-bit value; Add the base using the agreed 32-bit arithmetic.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** One outlier can widen the whole block to 16 or 32 bits. Select width using widened signed subtraction and overflow checks; encode/decode 32-bit wrap consistently where applicable. Leading-sign-bit hardware results must be interpreted against the ISA semantics.
-
-**Audience checkpoint:** Zero extension of 0xFE would reconstruct the wrong value — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
+The decoder uses mask rank to locate a delta, interprets it at the stored signed width, and adds it to the base. The byte `FE` is 254 if unsigned but −2 as an eight-bit two's-complement integer; sign extension is what reconstructs 998 rather than 1254. Every represented delta must fit the chosen block-wide width. One outlier can widen the entire payload. Width selection must use widened subtraction or explicit overflow checks: a wrapped 32-bit difference can otherwise appear misleadingly small.
 
 ## Slide 41 — Adjacent deltas versus base deltas
 
-**Purpose:** A good D score is a candidate hint, not proof of byte deltas.
-
-**Key messages:** A ramp can have tiny neighbor differences; The distance from its first value grows across the block; A width vote must inspect actual base deltas.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** This 64-word ramp begins at 1000 and increments by 100, ending at 7300. All adjacent differences fit eight bits; the final base delta does not. Distinguish our SIMT variant from the richer original BDI candidate set.
-
-**Audience checkpoint:** A good D score is a candidate hint, not proof of byte deltas — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
+Consider sixty-four values beginning at 1000 and increasing by 100. Every neighbor difference is +100, which fits a signed byte. However, the final value is 7300, whose delta from the first base is 6300. A single-base encoder therefore needs signed sixteen-bit deltas, not eight-bit deltas. This explains why a sampler measuring adjacent differences can indicate smooth data without determining the eventual BDI width. The compressor must inspect the actual residuals from its chosen base, rather than trusting the neighbor-based score.
 
 ## Slide 42 — Original BPC and Wavefront-BPC
 
-**Purpose:** The algorithm label does not imply byte-format compatibility.
-
-**Key messages:** Original: neighboring deltas, then bit planes and plane XOR; Original: zero-plane runs and frequent-pattern codes; Our variant: sign rotation and zero-plane masks.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Original 32-bit adjacent differences can require 33 bits and preserve an initial base for reconstruction. Our implementation does not apply that neighboring-delta stage and does not reproduce the original frequent-pattern token set. It targets an inexpensive SIMT transform.
-
-**Audience checkpoint:** The algorithm label does not imply byte-format compatibility — ask a participant to justify this using the example.
-
-**Sources / provenance:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
-
-**Related original algorithm:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
+Original Bit-Plane Compression first forms adjacent-value differences, which can need 33 bits for 32-bit inputs. It then transposes delta bits into planes, applies plane differencing, and codes zero runs and frequent patterns. Our Wavefront-BPC variant instead rotates raw words, transposes 32-bit tiles, XORs selected neighboring planes, and stores masks plus nonzero planes. It omits the original adjacent-value delta stage and original pattern-token set. These designs share the idea of exposing structure across bit positions, but they are different transforms and formats.
 
 ## Slide 43 — Bit planes transpose the representation
 
-**Purpose:** The four planes are 1111, 0000, 0011 and 0101.
-
-**Key messages:** Rows initially represent words; A plane collects the same bit from every word; Repeated high-order patterns become simple planes.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Read plane strings in word order, not as a claim about machine byte order. The production transform handles two independent 32-by-32 tiles per 64-lane iteration. This toy omits sign rotation to make transposition visible.
-
-**Audience checkpoint:** The four planes are 1111, 0000, 0011 and 0101 — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
+Normally, one word groups all bits belonging to one value. A bit-plane transpose instead groups one bit position across many values. For four-bit values 8, 9, 10, and 11, the highest plane is `1111`; the next is `0000`; the lower planes are `0011` and `0101`, written in value order. The same sixteen input bits still exist, just reorganized. In a real 32×32 tile, each plane is a 32-bit word. Constant or correlated planes can now receive short representations that were harder to see in the original word layout.
 
 ## Slide 44 — Rotate the FP32 sign into bit zero
 
-**Purpose:** This is a bit permutation and is exactly reversible.
-
-**Key messages:** Original order: sign, exponent, fraction; Rotate left by one before transposition; Keep the sign plane separate from exponent differencing.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** After rotation, exponent bits occupy 31..24, fraction 23..1 and sign bit zero. No conversion to floating-point numbers occurs, so signed zero and NaN payloads survive. This FP-oriented variant differs from the original BPC paper transformation.
-
-**Audience checkpoint:** This is a bit permutation and is exactly reversible — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
+A one-bit left rotation, `(word << 1) | (word >> 31)`, moves the FP32 sign to bit 0, exponent to bits 31–24, and fraction to bits 23–1. This places the exponent at the high end while isolating alternating signs in one plane. It is an integer permutation of bits, not a floating-point conversion. Unlike the sampler's left shift, the rotation retains the sign bit. The decoder reverses it with a one-bit right rotation, preserving signed zeros, NaN payloads, and all other original bit patterns.
 
 ## Slide 45 — Adjacent-plane XOR
 
-**Purpose:** Similar adjacent planes become zeros without coupling the sign plane.
-
-**Key messages:** Keep plane 31 unchanged; For b = 1..30, emit Q[b] = P[b] XOR P[b+1]; Keep sign plane zero unchanged.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The figure is a reduced-width conceptual example. Our encoder stores zero-plane masks and nonzero planes. It does not claim every random mantissa compresses, nor that this is the exact token scheme in the original BPC publication.
-
-**Audience checkpoint:** Similar adjacent planes become zeros without coupling the sign plane — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
+Let `P[b]` be the original plane. Store `Q[31] = P[31]`, then `Q[b] = P[b] XOR P[b+1]` for bits 1 through 30; keep the sign plane `Q[0] = P[0]`. Equal adjacent planes become zero. For example, two neighboring `1111` planes produce `0000` for their difference. This remains reversible because the most significant plane is kept as an anchor. Keeping the sign plane separate prevents its pattern from being mixed into this chain. A mask records which transformed planes have nonzero payloads.
 
 ## Slide 46 — Reverse the XOR with a suffix scan
 
-**Purpose:** The sign plane is excluded from the scan.
-
-**Key messages:** Recover planes from the most significant plane downward; Use strides 1, 2, 4, 8 and 16 in parallel; Undo the transpose and rotate the sign back.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** Each butterfly stage reads the previous-stage values through cross-lane operations. Predicate b+stride<32 prevents crossing into the other tile; sign lane zero never participates. Transposition is reversible and the final right rotation restores original words.
-
-**Audience checkpoint:** The sign plane is excluded from the scan — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
+Reconstruction begins with `P[31] = Q[31]`, then `P[30] = Q[30] XOR P[31]`, continuing downward. Equivalently, `P[b]` is the XOR of `Q[b]` through `Q[31]` for bits 1–31. A parallel suffix scan computes that result in five doubling stages with strides 1, 2, 4, 8, and 16. Each stage reads the previous stage's values; shuffles stay inside their 32-lane tile. Bit 0 remains independent. Finally, the decoder reverses the transpose and sign rotation to recover words.
 
 ## Slide 47 — BPC size and data sensitivity
 
-**Purpose:** Shared exponents help only if enough transformed planes become zero.
-
-**Key messages:** A 32-word tile uses a 4-byte zero-plane mask; Each nonzero encoded plane adds four bytes; Random lower planes can dominate the output.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** At q=32, a 128-byte tile expands to 132 bytes. q=31 breaks even; strict shrinkage needs q<=30. The 256-byte iteration has two masks and up to 64 payload planes. Whole-sub-chunk fallback bounds expansion.
-
-**Audience checkpoint:** Shared exponents help only if enough transformed planes become zero — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Related original algorithm:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
+A 32-word tile contains 128 input bytes. Its encoded representation uses a four-byte plane mask plus four bytes per nonzero transformed plane: `C = 4 + 4q`. With all 32 planes nonzero, that is 132 bytes and expands. Thirty-one nonzero planes break even; thirty or fewer shrink. Shared exponents can remove some high planes, but random mantissas can keep many lower planes nonzero. Alternating signs may cost only one sign plane after rotation, yet that alone does not guarantee a good compression ratio.
 
 ## Slide 48 — Cooperative dictionary search
 
-**Purpose:** Dictionary size and search policy are explicit GPU design choices.
-
-**Key messages:** Hash four-byte prefixes in parallel; Use a 2-KiB table: 1024 two-byte entries per owner; Elect one writer when lanes collide.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** The persistent implementation sorts hash/lane keys with bitonic shuffles for unique writers. It selects a bounded match per 256-byte mini-block rather than reproducing a production CPU LZ4 parser. The 2-KiB table differs from the earlier 4-KiB planning target.
-
-**Audience checkpoint:** Dictionary size and search policy are explicit GPU design choices — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The GPU Warp-LZ4 variant hashes four-byte prefixes and uses a 2-KiB LDS table with 1024 two-byte entries per owner. Hash entries suggest earlier matching positions; they do not prove equality, so candidate bytes must be compared. Lanes can collide on the same hash bucket. The implementation elects unique writers using cooperative sorting and shuffles, avoiding ambiguous updates. Its bounded parser chooses a match within each 256-byte mini-block. This limits search work and dependencies, but may miss matches that a more expensive full-sub-chunk parser would exploit.
 
 ## Slide 49 — Our GPU mini-block container
 
-**Purpose:** The GPU payload is not one generic raw LZ4 block.
-
-**Key messages:** Each 16-KiB owner contains 64 mini-blocks; A 128-byte directory stores 64 two-byte lengths; Each mini-block has a bounded LZ4-like parse.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The envelope provides independent boundaries and helps parallel decoding. Go reference LZ4 and this GPU mini-block format are separate contracts; their compressed byte slices need not match. Validate the decoded bytes and dispatch with the correct container magic.
-
-**Audience checkpoint:** The GPU payload is not one generic raw LZ4 block — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Each 16-KiB sub-chunk contains sixty-four 256-byte mini-blocks. Their encoded lengths are stored as sixty-four two-byte entries: a 128-byte directory. These boundaries make it possible to locate separate pieces and constrain reconstruction dependencies. The mini-block contents use LZ4-like literal/match sequences, but the directory and bounded parser make this a custom GPU container. A generic raw-LZ4 decoder cannot simply treat the whole byte slice as an ordinary block. Original-byte equality after decoding is required; equality with a different valid encoder's compressed output is not.
 
 ## Slide 50 — Parallel match copying
 
-**Purpose:** Parallel back-reference copies require more than a prefix sum.
-
-**Key messages:** Literal output positions are independent; A match may read bytes being generated by the match itself; A decoder needs dependency-safe history handling.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Our bounded GPU mini-block decoder uses LDS history and word-aligned matches. A general LZ4 decoder must handle arbitrary byte offsets and valid overlap. Do not generalize the simplified match-copy example to every dictionary stream.
-
-**Audience checkpoint:** Parallel back-reference copies require more than a prefix sum — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A dictionary match can overlap the output it is generating. With existing history `AB`, a distance-2, length-6 match appends `ABABAB`, producing `ABABABAB` in total. A naive parallel copy might read positions before another lane has written them. This periodic example can instead copy each output byte from the already known two-byte period. More general streams still require validated offsets, known history, and dependency-safe ordering. Parallelizing output addresses with a prefix sum does not automatically solve the separate problem of when each source byte becomes available.
 
 ## Slide 51 — GDeflate is parallelized DEFLATE
 
-**Purpose:** GDeflate in this project uses Huffman coding, not ANS.
-
-**Key messages:** Keep LZ77 and Huffman token semantics; Reorganize packet consumption for 32 logical bit streams; Expose decode parallelism within a tile.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** The official format reformats DEFLATE bit consumption for 32-way decoding. Raw pages are distinct from the DirectStorage tile-stream wrapper. The implementation here emits genuine raw GDeflate pages, not the earlier independent-DEFLATE-tile surrogate.
-
-**Audience checkpoint:** GDeflate in this project uses Huffman coding, not ANS — ask a participant to justify this using the example.
-
-**Sources / provenance:** Microsoft DirectStorage GDeflate reference: https://github.com/microsoft/DirectStorage/tree/main/GDeflate ; detailed format: https://github.com/microsoft/DirectStorage/blob/main/GDeflate/GDeflate/README.md
+GDeflate retains the main DEFLATE concepts—literal bytes, length/distance matches, and Huffman coding—but reorganizes bit consumption into 32 logical streams with a defined packet schedule. The purpose is to expose decoding work that a conventional single serial bitstream restricts. It does not mean creating 32 unrelated ordinary-DEFLATE files. Packet ordering and match semantics must still agree with the format. The project implements genuine raw GDeflate pages; DirectStorage's outer tile-stream container is a separate layer. GDeflate here uses Huffman coding rather than ANS.
 
 ## Slide 52 — Mapping 32 streams onto a wave64
 
-**Purpose:** 32 logical bit streams do not imply a 32-lane AMD wavefront.
-
-**Key messages:** All 64 lanes cooperate on loads and match work; The lower 32 lanes own the logical packet streams; Decoder history and table accesses are charged.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The persistent backend still uses wave64. Raw bitstream ordering, packet reservation and deferred distance turns must follow the decoder schedule. More scratch and table work are genuine resource costs even when the wire format is interoperable.
-
-**Audience checkpoint:** 32 logical bit streams do not imply a 32-lane AMD wavefront — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The hardware wavefront has 64 lanes, while the GDeflate format has 32 logical streams. These counts describe different things. In this implementation, all lanes cooperate on source loads, matching, histogram work, and copies; the lower 32 own the logical packet streams. The upper half therefore still performs useful work. The format's parallelism does not remove history dependencies or table accesses. Decoder scratch, bit-state registers, synchronization, and memory traffic remain real execution costs even when the final compressed format is interoperable.
 
 ## Slide 53 — Our bounded dynamic Huffman profile
 
-**Purpose:** This is a frequency-selected profile, not an optimal general tree builder.
-
-**Key messages:** Histogram the literal bytes; Assign the two most frequent literals two-bit codes; Use a complete bounded tree for other symbols.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Check Kraft: 2/4 + 228/512 + 56/1024 = 1. The remaining 284 literal/length symbols include unused symbols and the end marker. Additional histogram/source passes and code-length headers can outweigh entropy savings on small or random data.
-
-**Audience checkpoint:** This is a frequency-selected profile, not an optimal general tree builder — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The optimized encoder builds a byte histogram and chooses two frequent literals for two-bit codes. Of the remaining literal/length symbols, 228 receive nine-bit codes and 56 receive ten-bit codes. The lengths form a complete prefix tree because `2/2^2 + 228/2^9 + 56/2^10 = 1`. That equality describes code-space occupancy, not how often symbols occur. Frequent short-coded literals can save substantial space; rare long-coded symbols cost more. Histogram passes, code-length headers, and table setup can outweigh those savings on small or poorly matched data. This bounded tree is not a claim of globally optimal Huffman lengths.
 
 ## Slide 54 — Decoder stages and dependencies
 
-**Purpose:** Parallel bit parsing does not remove all LZ77 history dependencies.
-
-**Key messages:** Construct canonical Huffman tables; Consume stream packets in the specified order; Resolve matches before publishing final output.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** Our Go decoder accepts stored, fixed and dynamic blocks. The optimized GPU encoder uses the bounded two-tier profile. The GPU decoder uses explicit history scratch and status checks; CRC and independent upstream fixtures test correctness. No nvCOMP-throughput equivalence is claimed.
-
-**Audience checkpoint:** Parallel bit parsing does not remove all LZ77 history dependencies — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A canonical Huffman decoder reconstructs codewords from their lengths using a specified ordering, rather than storing an explicit pointer tree. It decodes symbols from the packet streams, writes literals, and expands length/distance matches from history. Packet consumption and output production must follow compatible orders; a decoded match cannot read history that has not been produced yet. The GPU implementation uses actual scratch storage and status checks. Format interoperability proves that bytes are understood correctly; it does not imply the performance of a separately optimized library such as nvCOMP.
 
 ## Slide 55 — Which redundancy fits which codec?
 
-**Purpose:** There is no universal best codec.
-
-**Key messages:** Choose from observed value structure; A family match is a hypothesis to test; Mixed pages may need different sub-chunk decisions.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** This table is qualitative guidance from mechanisms, not a measured universal ranking. Our fixed-codec benchmark favors representative sparse and stencil inputs. Always include a bypass option and a measured selection cost.
-
-**Audience checkpoint:** There is no universal best codec — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Many exact zero words suggest Zero-Mask. Values clustered tightly around a base suggest SIMT-BDI. Repeated or correlated bit planes suggest Wavefront-BPC. Repeated byte strings or records suggest Warp-LZ4. Repetition combined with skewed token frequencies may justify GDeflate's entropy coding. These are mechanism-based hypotheses, not a universal ranking. A page can mix structures, and a more expensive codec can save additional bytes without saving time. Actual candidate sizes, execution costs, and transfer conditions determine whether the suggested match is useful.
 
 ## Slide 56 — Execution tradeoffs on a GPU
 
-**Purpose:** Use measured instructions and traffic, not algorithm names as timing weights.
-
-**Key messages:** A stronger parser often saves bytes but costs work; Encode and decode bottlenecks can differ; Scratch and output packing affect occupancy.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Avoid presenting qualitative complexity as a promised throughput order. A particular decoder may be fast while its encoder is slow. The earlier GB/s targets are not measurements; compiled-kernel results are required for this backend.
-
-**Audience checkpoint:** Use measured instructions and traffic, not algorithm names as timing weights — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Zero-Mask primarily needs comparisons, ballots, ranks, and compact stores. BDI adds base discovery, a broadcast, width selection, and packed signed values. BPC adds transposition and reversible plane scans. LZ4 introduces search and history-copy dependencies. GDeflate adds histogram or table work and variable-length bit decoding. More stages can exploit more structure but can consume additional registers, LDS, and memory operations. Encoding and decoding also have different bottlenecks, so a fast decoder does not imply a fast encoder. The relevant cost is the measured path required by the workload.
 
 ## Slide 57 — A 64-byte page header
 
-**Purpose:** The sums equal 64 bytes; lengths enable bounded stream parsing.
-
-**Key messages:** Identify the codec and original virtual page; Record four stored sub-chunk lengths and raw/compressed flags; Protect each original sub-chunk with CRC32.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** CMP1 and SMP1 distinguish CPU/reference and GPU-format contracts. The physical DMA backend assembles a finalized header from GPU results after sub-chunks finish; this is not a claim that all future sizes were known before cut-through began.
-
-**Audience checkpoint:** The sums equal 64 bytes; lengths enable bounded stream parsing — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The header tells the receiver how to interpret the following bytes. Its groups are eight bytes for magic/codec/mask/reserved fields, twelve for original address and total size, eight for four sub-chunk lengths, sixteen for four CRC32 values, and twenty for profile metrics and padding. Together they total 64 bytes. The mask distinguishes raw and compressed sub-chunks; sizes identify their boundaries; checksums cover reconstructed original data. Different container magic values distinguish reference and GPU format contracts. Final sizes are known only after encoding; streaming control can carry sub-chunk information before the finalized whole-page header exists.
 
 ## Slide 58 — Fallback bounds space expansion
 
-**Purpose:** Fallback bounds stored space; it does not refund encoding work.
-
-**Key messages:** Encode a 16-KiB candidate into bounded staging; If candidate size is at least 16 KiB, store raw; Clear that sub-chunk bit in the page mask.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** A failed attempt still consumed loads, instructions, and possibly copies or CRC. Wire envelopes, queue traffic and reserved buffers are outside this stored-page bound. Random-data bypass policy can avoid wasted work only if its decision is accurate and charged.
-
-**Audience checkpoint:** Fallback bounds stored space; it does not refund encoding work — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+The encoder creates a bounded candidate for each 16-KiB sub-chunk. If its size is at least 16,384 bytes, the stored form becomes the original 16,384 raw bytes and the page mask bit is cleared. Thus four sub-chunks contribute at most 65,536 payload bytes, plus the 64-byte page header. This is a bound on stored representation, not on network packet overhead, scratch allocation, or work performed. The unsuccessful encoding attempt may already have consumed reads and instructions, and copying the raw fallback can add more work.
 
 ## Slide 59 — When does compression save time?
 
-**Purpose:** This inequality is a simplified serial-path test, not our simulator timing model.
-
-**Key messages:** Let U be raw bytes and C be stored payload bytes; Bandwidth B determines only the transfer term; Codec, framing and contention costs must also fit.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** Assume transfer and codec stages do not overlap and B is effective payload bandwidth. Tc and Td must include their actual traffic effects; To includes other overheads. Real packet overhead, overlap and shared resources require measurement rather than blindly adding isolated latencies.
-
-**Audience checkpoint:** This inequality is a simplified serial-path test, not our simulator timing model — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+In a simple serial model, raw transfer time is `U/B`, while compression takes `Tc + C/B + Td + To`. Here U is raw bytes, C is encoded bytes, B is effective bandwidth, Tc and Td are encode/decode times, and To is additional overhead. Compression wins only if `Tc + Td + To < (U-C)/B`. The right side is the available time budget purchased by avoiding bytes. Real stages can overlap and contend for resources, so a complete execution measurement must establish the actual critical path.
 
 ## Slide 60 — A break-even example
 
-**Purpose:** Fast links leave little time to pay for software codecs.
-
-**Key messages:** Illustrative U = 64 KiB and C = 16 KiB; Saved bytes = 49,152; The same byte saving buys very different time budgets.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** These are arithmetic examples using decimal bandwidth, with no packet, queue or contention model. They are not measured page latencies. Ask the audience whether a codec taking 100 microseconds can pay at each rate before introducing the real results.
-
-**Audience checkpoint:** Fast links leave little time to pay for software codecs — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Compressing 64 KiB to 16 KiB avoids 49,152 bytes. At 16 GB/s, that saves only `49152/(16×10^9) = 3.072` microseconds of ideal transfer time. At 250 MB/s it saves 196.608 microseconds; at 25 MB/s it saves 1,966.080 microseconds. A codec path costing 100 microseconds cannot pay at the first rate under this serial model, but could pay at the latter two. These are illustrative byte/bandwidth calculations, not measured simulator latencies, and exclude headers, packets, contention, and overlap.
 
 ## Slide 61 — Compression traffic amplification
 
-**Purpose:** Fewer link bytes can coexist with more memory-system work.
-
-**Key messages:** Read the original and write an encoded candidate; Read encoded bytes and write reconstructed output; Add tables, scratch, CRC and queue requests.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** Some requests hit cache, so L2 request bytes cannot be called HBM traffic. Our counters distinguish DRAM-admitted bytes during the ROI from queue requests. Deferred dirty writebacks after the ROI are excluded from those DRAM counters.
-
-**Audience checkpoint:** Fewer link bytes can coexist with more memory-system work — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A software path may read original data, write encoded data, read it for DMA, write it at the receiver, read it for decoding, and write reconstructed output. Tables, scratch, checksums, and queue accesses add further traffic. Saving inter-GPU link bytes therefore does not prove that local HBM traffic falls. Some accesses hit cache, so counting issued loads or L2 requests is not the same as counting DRAM transfers. The recorded DRAM counters describe requests admitted during the measured interval; deferred dirty writebacks can occur afterward.
 
 ## Slide 62 — Coherence and cache allocation
 
-**Purpose:** Our measured backend does not promise pollution-free L2 behavior.
-
-**Key messages:** A streaming read must see the latest dirty data; Cache bypass policy and coherence are distinct; The measured path uses coherent GLC accesses.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** The previous blanket no-allocation policy was removed from physical-performance claims. Dirty L2 data must be observed. GLC flags and routing are modeled; the current persistent kernel is not evidence that arbitrary SLC behavior is stock gfx803 hardware.
-
-**Audience checkpoint:** Our measured backend does not promise pollution-free L2 behavior — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Suppose HBM contains an old zero value, while a dirty L2 line contains a newer application write. A compression read that blindly bypasses that L2 line would encode stale data. Coherence requires observing the latest permitted value regardless of whether the access allocates a new cache line. Allocation and replacement determine cache pollution; coherence determines correctness. In the measured persistent path, GLC accesses bypass L1 allocation and use coherent L2 routing. This does not establish a pollution-free L2 policy or a general claim that an SLC flag gives free streaming behavior on stock hardware.
 
 ## Slide 63 — Cut-through and prefetch are different
 
-**Purpose:** Earlier work is useful only if resources and frame lifetimes permit it.
-
-**Key messages:** Cut-through overlaps sub-chunks within a transfer; Prefetch starts a future page before it is demanded; Both need real buffers and dependency tracking.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** A four-wave workgroup cannot span CUs; our physical backend uses separate workgroups. Ideal pipeline equations are useful intuition but cannot replace measured kernel/cache/network execution. Prefetch cannot increase codec service capacity indefinitely.
-
-**Audience checkpoint:** Earlier work is useful only if resources and frame lifetimes permit it — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Cut-through starts a later stage of a transfer before the entire page has completed the earlier stage: one finished sub-chunk can begin DMA while other work continues. Prefetch instead starts a future page before the application demands it. Both require safe buffer lifetimes and enough real resources. Ideal stage-overlap formulas assume a particular scheduling and resource arrangement; assigning one sub-chunk per CU does not automatically create evenly staggered completions. Prefetch can hide latency behind independent work, but cannot permanently compensate if the codec pipeline supplies pages more slowly than the application consumes them.
 
 ## Slide 64 — The executable stride baseline
 
-**Purpose:** A wrong prediction still pays its full transfer and decode cost.
-
-**Key messages:** Learn two equal nonzero page deltas; Predict one page ahead without reading future addresses; Use the other frame; wait without duplicating a request.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Only one speculative request is allowed. The simple mechanism drains it before the next lookup, including after a wrong prediction. It stores 80 bytes of history/counters/tags/flags in an existing VRAM allocation and uses two real frames. This is software paging, not native UVM.
-
-**Audience checkpoint:** A wrong prediction still pays its full transfer and decode cost — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+For observed page IDs `0,1,2`, the predictor sees two equal differences of +1 and predicts page 3. It uses past observations, not the next entry in the trace. The current page remains protected while the next uses the other frame. If demand reaches a page still arriving, it waits for that request instead of issuing a duplicate. The deck's simple policy allows one speculative page and drains it before the next lookup, even after a wrong prediction. Its 80-byte history/tag/counter state occupies actual VRAM. It is explicit software paging rather than native UVM.
 
 ## Slide 65 — The experiment contract
 
-**Purpose:** Raw demand, raw prefetch, codec demand and codec prefetch must all be compared.
-
-**Key messages:** Two discrete simulated GPUs, 16 CUs each; Twenty fresh configurations: five matched four-way comparisons; All outputs, final frames and counters were checked.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Snapshot measured 30 October 2026; deck assembled 1 November 2026. Codec paths include GPU CRC; raw DMA has no software CRC. A custom finite DMA frontend is modeled hardware, not stock AMD SDMA. These are microbenchmarks, not native-UVM or silicon results.
-
-**Audience checkpoint:** Raw demand, raw prefetch, codec demand and codec prefetch must all be compared — ask a participant to justify this using the example.
-
-**Sources / provenance:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+The plotted results belong to the deck's saved October 2026 snapshot: two discrete simulated GPUs, sixteen CUs each, four helper CUs per GPU, and two resident destination frames. The five scenarios compare raw demand, raw-prefetch, codec demand, and codec-prefetch under matched work. Codec execution includes GPU CRC, while raw DMA has no software CRC. The transfer frontend is explicitly modeled additional hardware. These observations support conclusions about that prototype and those inputs; later simulator revisions and larger experiments are separate datasets, not replacements for the bars on these slides.
 
 ## Slide 66 — Sparse data: prefetch hides codec delay
 
-**Purpose:** Compare elapsed time, not the count of demand-initiated fetches.
-
-**Key messages:** Codec path time falls by 27.5 percent; Codec-prefetch / raw-prefetch speedup: 0.761x; Useful compressed prefetches: 5; all still late.
-
-**Visual walkthrough:** Read all four bar labels, then compare codec demand to codec prefetch and raw prefetch to codec prefetch.
-
-**Explain:** Measured simulation row: stride-sparse-16. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.
-
-**Audience checkpoint:** Compare elapsed time, not the count of demand-initiated fetches — ask a participant to justify this using the example.
-
-**Sources / provenance:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+The sparse case takes 10.584 ms with compressed demand transfers and 7.669 ms with compressed prefetch. Starting work earlier therefore removes 27.5% of the compressed path's elapsed time. However, raw-prefetch takes 5.834 ms, so adding compression still loses to the relevant alternative. The reported speedup is `5.834/7.669 ≈ 0.761×`, below one. All five useful codec prefetches are late, but late does not mean useless: each began before demand and hid part of its latency. Total page transfers remain eight.
 
 ## Slide 67 — Stencil data: BDI still pays execution costs
 
-**Purpose:** Compare elapsed time, not the count of demand-initiated fetches.
-
-**Key messages:** Codec path time falls by 26.1 percent; Codec-prefetch / raw-prefetch speedup: 0.708x; Useful compressed prefetches: 5; all still late.
-
-**Visual walkthrough:** Read all four bar labels, then compare codec demand to codec prefetch and raw prefetch to codec prefetch.
-
-**Explain:** Measured simulation row: stride-stencil-16. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.
-
-**Audience checkpoint:** Compare elapsed time, not the count of demand-initiated fetches — ask a participant to justify this using the example.
-
-**Sources / provenance:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+For the stencil case, BDI demand execution takes 11.156 ms and BDI-prefetch takes 8.241 ms, a 26.1% time reduction within the codec path. Raw-prefetch finishes in 5.834 ms, giving a compression speedup of only `5.834/8.241 ≈ 0.708×`. Narrow integer deltas can reduce stored bytes without overcoming encoding, decoding, control, and memory costs. The example separates two conclusions: prefetch helps this BDI path, while deploying that BDI path still does not beat raw-prefetch under these conditions.
 
 ## Slide 68 — A severely throttled peer link
 
-**Purpose:** Compare elapsed time, not the count of demand-initiated fetches.
-
-**Key messages:** Codec path time falls by 11.2 percent; Codec-prefetch / raw-prefetch speedup: 1.661x; Useful compressed prefetches: 5; all still late.
-
-**Visual walkthrough:** Read all four bar labels, then compare codec demand to codec prefetch and raw prefetch to codec prefetch.
-
-**Explain:** Measured simulation row: stride-sparse-0.025. Total transfers remain 8 with 6 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.
-
-**Audience checkpoint:** Compare elapsed time, not the count of demand-initiated fetches — ask a participant to justify this using the example.
-
-**Sources / provenance:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+At the imposed 25-MB/s link limit, raw demand takes 41.500 ms and raw-prefetch takes 38.583 ms. Compression reduces those times to 26.145 ms without prefetch and 23.227 ms with it. The combined method is `38.583/23.227 ≈ 1.661×` faster than raw-prefetch. Here the time saved by moving fewer bytes is large enough to pay for codec work. This is a positive result under a severe configured bottleneck, not evidence that 25 MB/s represents normal PCIe bandwidth or that the same improvement applies to fast links.
 
 ## Slide 69 — Oversubscription does not gain resident capacity
 
-**Purpose:** Compare elapsed time, not the count of demand-initiated fetches.
-
-**Key messages:** Codec path time falls by 33.1 percent; Codec-prefetch / raw-prefetch speedup: 0.823x; Useful compressed prefetches: 18; all still late.
-
-**Visual walkthrough:** Read all four bar labels, then compare codec demand to codec prefetch and raw prefetch to codec prefetch.
-
-**Explain:** Measured simulation row: stride-oversub. Total transfers remain 24 with 22 evictions; prefetch changes scheduling, not bytes moved. Speedup is raw-prefetch time divided by codec-prefetch time. At 25 MB/s the limit is imposed and extreme; do not call it normal PCIe bandwidth. Oversubscription uses 1.25 MiB of backing, 1 MiB available VRAM and two frames.
-
-**Audience checkpoint:** Compare elapsed time, not the count of demand-initiated fetches — ask a participant to justify this using the example.
-
-**Sources / provenance:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+Compression reduces the oversubscribed codec path from 31.714 ms to 21.215 ms when prefetch is added. Raw-prefetch is still faster at 17.467 ms. The destination stores decompressed full-size pages, so transfer compression does not increase the number of resident pages. All methods still perform 24 page transfers and 22 evictions in this snapshot. Reducing demand-issued requests through prediction is different from reducing total migration work. A genuine local capacity benefit would require retaining data compressed and accounting for the storage, metadata, and decompression needed to access it.
 
 ## Slide 70 — Little independent work means little hiding
 
-**Purpose:** Prefetching does not make an expensive codec disappear.
-
-**Key messages:** Sparse memory-only consumer at 16 GB/s; Codec demand: 6.259 ms; codec prefetch: 6.046 ms; Raw prefetch: 1.508 ms.
-
-**Visual walkthrough:** Define each variable and its units before evaluating the equation.
-
-**Explain:** The same eight-page sparse input now has zero extra arithmetic rounds. It still reads every word. Contrast with 27.5 percent codec time reduction when there is independent arithmetic to overlap. Single realizations do not establish significance for tiny raw differences.
-
-**Audience checkpoint:** Prefetching does not make an expensive codec disappear — ask a participant to justify this using the example.
-
-**Sources / provenance:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+In the memory-only sparse case, codec demand takes 6.259 ms and codec-prefetch takes 6.046 ms: just a 3.4% reduction. Raw-prefetch takes 1.508 ms. Without the extra arithmetic present in other scenarios, the consumer reaches the next page quickly and has little independent work behind which to hide compression and migration. Predicting a page correctly does not make it arrive soon enough. Increasing lookahead might help some latency, but also requires storage and sufficient sustained service throughput; it cannot erase an overloaded codec stage.
 
 ## Slide 71 — A practical codec decision sequence
 
-**Purpose:** Choose the cheapest complete path that satisfies correctness.
-
-**Key messages:** Check exact sparsity, base range, plane structure and repetition; Estimate benefit using measured stage and traffic costs; Retain bypass and validate against raw-prefetch.
-
-**Visual walkthrough:** Follow the arrows in order.
-
-**Explain:** A deployment selector needs charged sampling and decision costs. Our fixed-codec comparisons demonstrate opportunities, not selector accuracy. Under HBM saturation or unpredictable demand, additional compression and prefetch traffic may be harmful.
-
-**Audience checkpoint:** Choose the cheapest complete path that satisfies correctness — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A useful decision considers both data structure and system cost. Sparsity, base range, plane correlation, and repetition suggest candidate encodings. Actual candidate size and measured stage costs determine whether their byte savings are valuable at the available bandwidth. Sampling, selection, and failed attempts also consume resources. A low-cost raw path remains essential for incompressible or unprofitable inputs. For a prefetching system, the relevant objective is earlier application completion compared with raw-prefetch, including effects on other work sharing the CUs, caches, memory, and link.
 
 ## Slide 72 — Correctness is part of the format
 
-**Purpose:** CRC is useful error detection, not a substitute for decoder validation.
-
-**Key messages:** Round-trip bytes, not just floating-point equality; Reject bad lengths, widths, offsets and truncated streams; Test signed deltas, masks, overflow and wrong predictions.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Our two emulator fixes most relevant to the new consumer preserve explicit EXEC writes and correctly handle VCC half-register aliases. Both are existing ISA semantics, not free timing shortcuts. Independent GDeflate fixtures strengthen format interoperability checks.
-
-**Audience checkpoint:** CRC is useful error detection, not a substitute for decoder validation — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+A decoder's interpretation is defined by masks, lengths, signed widths, offsets, bit order, and container identity. Checking only a numerical answer can miss representation errors; byte comparisons preserve the stronger lossless contract. A signed residual must be extended correctly, a match offset must refer to valid history, and a truncated stream must not silently produce zeros. Queue wrap and incorrect predictions can expose buffer-lifetime bugs even when individual codecs are correct. CRC is useful additional error detection, but it does not replace structural validation of the encoded stream.
 
 ## Slide 73 — Evidence and open questions
 
-**Purpose:** Keep algorithm correctness, format compatibility and performance claims separate.
-
-**Key messages:** Five codecs have functional implementations; The latest stride timing sweep measures Zero-Mask and SIMT-BDI; No general application speedup follows from these toy streams.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** The installed ROCm compiler requires an optional-machine-pass workaround; no private spills are accepted. The absolute timings describe the current prototype. Historical all-five-codec transfer-only snapshots are separate from the latest two-codec prefetch sweep.
-
-**Audience checkpoint:** Keep algorithm correctness, format compatibility and performance claims separate — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Three kinds of evidence answer different questions. Round-trip tests establish reconstruction for their tested inputs. Interoperability tests establish agreement with an independent format implementation. Timed GPU execution measures costs on the modeled machine. None alone establishes general application performance. The deck's stride timing snapshot evaluates Zero-Mask and SIMT-BDI, although all five codecs have functional implementations. Its compiler workaround and modeled DMA extension also matter when interpreting absolute times. Larger workloads, irregular predictions, writable pages, and native UVM require their own implementations and experiments.
 
 ## Slide 74 — Exercises for the audience
 
-**Purpose:** Use the decoder to test whether your encoder explanation is complete.
-
-**Key messages:** Encode and reconstruct a sparse eight-word block; Choose the BDI width after adding one outlier; Explain why matching exponents may still compress poorly.
-
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
-
-**Explain:** Answers: bitmap positions are essential; the large base residual does not fit signed 16 bits; random mantissa planes can dominate; raw-prefetch is the appropriate control. Ask participants to explain their bit ordering and metadata assumptions.
-
-**Audience checkpoint:** Use the decoder to test whether your encoder explanation is complete — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
+Packed values `[5,9]` do not uniquely identify a sparse input: a bitmap must specify their original positions. For base 1000 and values `[1000,1001,1002,1000000]`, the last delta is 999,000, so a uniform signed sixteen-bit delta width is insufficient and the block may need four-byte deltas. Matching FP32 exponent bits can still leave random fraction planes that cost substantial space. Finally, compressed-prefetch beating compressed demand establishes a prefetch benefit within that path; it does not establish that compression beats an equally prefetched raw baseline.
 
 ## Slide 75 — Primary sources and code
 
-**Purpose:** The presenter guide contains direct links and per-slide source pointers.
+Information theory explains the attainable average description length under a model. Original codec papers explain particular transforms, encoding choices, and architectural assumptions. Format specifications define which bytes a decoder must accept and how to interpret them. Repository code defines the variants actually implemented here, and saved measurements define the tested performance. These sources complement each other. An algorithm name alone does not establish byte compatibility, and a throughput number without its workload, hardware model, and included costs is incomplete.
 
-**Key messages:** Information theory: Shannon and MIT lecture notes; Formats and original research: LZ4, DEFLATE, BDI, BPC, GDeflate; Implementation and evidence: local source and sealed result files.
+## Further reading
 
-**Visual walkthrough:** Read the table from the first column across; trace positions or fields in the displayed order.
+- [Shannon: A Mathematical Theory of Communication](https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x) — the information-theory foundation.
+- [MIT 6.441 lecture notes](https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/) — entropy, source coding, and Huffman coding.
+- [Original Base-Delta-Immediate paper](https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf) — the richer original design behind the local SIMT variant.
+- [Original Bit-Plane Compression paper](https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf) — delta planes, XOR planes, and pattern coding.
+- [Official LZ4 block specification](https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md) — sequence layout, length extensions, and block constraints.
+- [RFC 1951: DEFLATE](https://www.rfc-editor.org/rfc/rfc1951) — dictionary tokens and Huffman-coded blocks.
+- [Microsoft DirectStorage GDeflate reference](https://github.com/microsoft/DirectStorage/tree/main/GDeflate) — parallel bitstream format and reference implementation.
 
-**Explain:** The source list distinguishes conceptual algorithm background from repository-specific variants. All toy diagrams and examples are authored anew rather than copied from paper figures. No target throughput is presented as an experimental result.
-
-**Audience checkpoint:** The presenter guide contains direct links and per-slide source pointers — ask a participant to justify this using the example.
-
-**Sources / provenance:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-
-## Source index
-
-**Shannon:** Shannon (1948), A Mathematical Theory of Communication: https://onlinelibrary.wiley.com/doi/10.1002/j.1538-7305.1948.tb01338.x
-
-**MIT:** MIT 6.441 (2010), lectures 1, 4, 5 and 6: https://ocw.mit.edu/courses/6-441-information-theory-spring-2010/pages/lecture-notes/
-
-**BDI:** Pekhimenko et al. (PACT 2012), original Base-Delta-Immediate: https://www.cs.toronto.edu/~pekhimenko/Papers/pact12_pekhimenko.pdf
-
-**BPC:** Kim et al. (ISCA 2016), original Bit-Plane Compression: https://www.mbsullivan.info/attachments/papers/kim2016bpc.pdf
-
-**LZ4:** Official LZ4 block specification: https://github.com/lz4/lz4/blob/dev/doc/lz4_Block_format.md
-
-**RFC:** RFC 1951, DEFLATE: https://www.rfc-editor.org/rfc/rfc1951
-
-**GDeflate:** Microsoft DirectStorage GDeflate reference: https://github.com/microsoft/DirectStorage/tree/main/GDeflate ; detailed format: https://github.com/microsoft/DirectStorage/blob/main/GDeflate/GDeflate/README.md
-
-**Repo:** Local implementation: mgpusim/compression/blocks.go; kernels/persistent_lib.clh; kernels/persistent.cl; GDEFLATE.md; benchmarks/phase2/gpu/scenarios.cl; docs/PHYSICAL_EXECUTION_AUDIT.md
-
-**Results:** Measured snapshot: mgpusim/benchmarks/phase2/prefetch-results/summary.json and comparisons.csv (30 October 2026). Source-sealed snapshot, not a claim about future revisions.
+The numerical explanations for slides 65–70 use the presentation's bundled `measurements.json`. They intentionally follow that historical snapshot so the guide and displayed bars describe the same experiment.
