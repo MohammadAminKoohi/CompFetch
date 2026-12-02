@@ -11,6 +11,8 @@ const (
 	DMAChunkTagZeroAll  byte = 0x20
 	DMAChunkTagZeroMask byte = 0x21
 	DMAChunkTagLZ4      byte = 0x30
+	DMABlockTagPacked   byte = 0x40
+	DMABlockTagAllZero  byte = 0x41
 )
 
 // CompressDMAChunk compresses a 64-byte DMA chunk using the requested codec
@@ -284,4 +286,143 @@ func decompressLZ4DMA(src []byte, size int) ([]byte, error) {
 		return nil, fmt.Errorf("truncated LZ4 DMA chunk")
 	}
 	return decompressLZ4(src[1:], size)
+}
+
+// CompressDMABlock compresses a 64B-aligned transfer block (64B..4096B).
+// For 64B blocks it delegates directly to CompressDMAChunk. For multi-chunk
+// blocks it packs compressed 64B sub-chunks tightly under a single TLP header,
+// and also evaluates whole-block all-zero and whole-block LZ4 encodings.
+func CompressDMABlock(src []byte, codec string) ([]byte, string, bool) {
+	if len(src) == 64 {
+		return CompressDMAChunk(src, codec)
+	}
+	if len(src) == 0 || len(src)%64 != 0 || len(src)/64 > 255 {
+		return src, "raw", false
+	}
+
+	// Fast whole-block all-zero check (valid for zero, bdi, adaptive)
+	if codec == "" || codec == "adaptive" || codec == "zero" || codec == "zeromask" || codec == "bdi" || codec == "delta" {
+		allZero := true
+		for _, b := range src {
+			if b != 0 {
+				allZero = false
+				break
+			}
+		}
+		if allZero {
+			return []byte{DMABlockTagAllZero}, "zero-block", true
+		}
+	}
+
+	best := src
+	bestCodec := "raw"
+	bestLen := len(src)
+
+	// Candidate 1: packed 64B sub-chunks
+	numChunks := len(src) / 64
+	packed := make([]byte, 0, len(src))
+	packed = append(packed, DMABlockTagPacked, byte(numChunks))
+	anySubCompressed := false
+	for i := 0; i < numChunks; i++ {
+		sub := src[i*64 : (i+1)*64]
+		csub, _, ok := CompressDMAChunk(sub, codec)
+		if ok && len(csub) < 64 {
+			packed = append(packed, byte(len(csub)))
+			packed = append(packed, csub...)
+			anySubCompressed = true
+		} else {
+			packed = append(packed, 64)
+			packed = append(packed, sub...)
+		}
+	}
+	if anySubCompressed && len(packed) < bestLen {
+		best = packed
+		bestCodec = codec
+		if bestCodec == "" {
+			bestCodec = "adaptive"
+		}
+		bestLen = len(packed)
+	}
+
+	// Candidate 2: whole-block LZ4 across sub-chunk boundaries
+	if codec == "" || codec == "adaptive" || codec == "lz4" {
+		lz := compressLZ4DMA(src)
+		if len(lz) < bestLen {
+			best = lz
+			bestCodec = "lz4"
+			bestLen = len(lz)
+		}
+	}
+
+	if bestLen < len(src) {
+		return best, bestCodec, true
+	}
+	return src, "raw", false
+}
+
+// DecompressDMABlock reverses CompressDMABlock for 64B..4096B blocks.
+func DecompressDMABlock(src []byte, codec string, originalSize int) ([]byte, error) {
+	if originalSize == 64 {
+		return DecompressDMAChunk(src, codec, originalSize)
+	}
+	if originalSize == 0 || originalSize%64 != 0 {
+		return nil, fmt.Errorf("DecompressDMABlock requires 64B-aligned size, got %d", originalSize)
+	}
+	if len(src) == 0 {
+		return nil, fmt.Errorf("cannot decompress empty block")
+	}
+	switch src[0] {
+	case DMABlockTagAllZero:
+		if len(src) != 1 {
+			return nil, fmt.Errorf("invalid all-zero block length %d", len(src))
+		}
+		return make([]byte, originalSize), nil
+
+	case DMAChunkTagLZ4:
+		return decompressLZ4DMA(src, originalSize)
+
+	case DMABlockTagPacked:
+		if len(src) < 2 {
+			return nil, fmt.Errorf("truncated packed DMA block")
+		}
+		numChunks := int(src[1])
+		if numChunks*64 != originalSize {
+			return nil, fmt.Errorf("packed DMA block chunk count mismatch: %d*64 != %d", numChunks, originalSize)
+		}
+		out := make([]byte, originalSize)
+		idx := 2
+		for i := 0; i < numChunks; i++ {
+			if idx >= len(src) {
+				return nil, fmt.Errorf("truncated packed DMA block at chunk %d", i)
+			}
+			subLen := int(src[idx])
+			idx++
+			if subLen == 0 || idx+subLen > len(src) {
+				return nil, fmt.Errorf("invalid sub-chunk length %d at chunk %d", subLen, i)
+			}
+			subData := src[idx : idx+subLen]
+			idx += subLen
+			if subLen == 64 {
+				copy(out[i*64:(i+1)*64], subData)
+			} else {
+				dec, err := DecompressDMAChunk(subData, codec, 64)
+				if err != nil {
+					return nil, fmt.Errorf("sub-chunk %d decode failed: %w", i, err)
+				}
+				copy(out[i*64:(i+1)*64], dec)
+			}
+		}
+		if idx != len(src) {
+			return nil, fmt.Errorf("trailing bytes in packed DMA block: %d", len(src)-idx)
+		}
+		return out, nil
+
+	default:
+		if len(src) == originalSize {
+			out := make([]byte, originalSize)
+			copy(out, src)
+			return out, nil
+		}
+		return nil, fmt.Errorf("unknown DMA block tag 0x%02x", src[0])
+	}
 }

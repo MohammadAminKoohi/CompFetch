@@ -304,12 +304,18 @@ func main() {
 	codecLatencyNS := flag.Float64("codec-latency-ns", 15, "CompFetch hardware codec pipeline latency per chunk in ns")
 	codecThroughputGBps := flag.Float64("codec-throughput-gbps", 32, "CompFetch hardware codec sustained throughput in GB/s (0=unlimited)")
 	chargeFallback := flag.Bool("charge-fallback-latency", true, "Charge compressor pipeline latency and throughput on incompressible fallback chunks")
+	transferBlockBytes := flag.Uint64("transfer-block-bytes", 64, "PMC compression/transfer block granularity in bytes (64, 128, 256, 512, 1024, 4096)")
+	flitAwareGate := flag.Bool("flit-aware-gate", false, "Bypass compression unless compressed packet strictly saves >= 1 64B PCIe flit")
+	admissionPolicy := flag.String("admission-policy", "always", "PMC compression admission policy: always or congestion-gated")
+	congestionMinPages := flag.Int("congestion-min-pages", 4, "Sliding-window page threshold for congestion-gated compression")
+	consumerPasses := flag.Int("consumer-passes", 4, "Number of consumer passes over shared unified region (1=light, 4=default, 16-32=heavy reuse)")
+	crossRC := flag.Bool("cross-rc", false, "Map 4-GPU shared pairs across the PCIe Root Complex (GPU1->GPU3, GPU2->GPU4)")
 	pcieVersion := flag.Int("pcie-version", 3, "PCIe version: 3 (Gen 3, 16 GB/s) or 4 (Gen 4, 32 GB/s)")
 	dataProfile := flag.String("data-profile", "default", "data profile: default, sparse, block-sparse, gradient, structured, adversarial, sensitivity")
 	compressibilityRatio := flag.Float64("compressibility-ratio", 0.5, "ratio for sensitivity data profile (0.0 to 1.0)")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "transfer-block-bytes" || f.Name == "flit-aware-gate" || f.Name == "admission-policy" || f.Name == "congestion-min-pages" || f.Name == "consumer-passes" || f.Name == "cross-rc" || f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
@@ -336,6 +342,10 @@ func main() {
 	largeBank := *bankBranches == 2 && *size == 65536
 	if largeBank {
 		counterLimit *= 4 // host recording only; four times useful work
+	}
+	if *consumerPasses > 4 {
+		scale := (*consumerPasses + 3) / 4
+		counterLimit *= scale
 	}
 	require(!*stageSubmit || *shared, "stage submission is only the separately labeled shared-kernel control")
 	if *convWidth != 0 {
@@ -365,6 +375,7 @@ func main() {
 	if *compressionEnabled {
 		p.EnablePMCCompressionWithConfig(*compressionCodec, *codecLatencyNS, *codecLatencyNS, *codecThroughputGBps, *chargeFallback)
 	}
+	p.ConfigurePMCAdvanced(*transferBlockBytes, *flitAwareGate, *admissionPolicy, *congestionMinPages)
 	if *remoteUncacheable {
 		must(p.EnableRemoteUncacheable())
 	}
@@ -426,9 +437,9 @@ func main() {
 		if *coordination {
 			sharedPlan = prepareSharedCoordination(d, c, input, *changing)
 		} else if *numGPUs == 2 {
-			sharedPlan = prepareShared(d, c, input, *ownerContinues)
+			sharedPlan = prepareShared(d, c, input, *ownerContinues, *consumerPasses)
 		} else {
-			sharedPlan = prepareSharedFour(d, c, input, *ownerContinues)
+			sharedPlan = prepareSharedFour(d, c, input, *ownerContinues, *consumerPasses, *crossRC)
 		}
 		in, queues, parked, launchGPU, launchOffset, maxVA = sharedPlan.Shared, sharedPlan.Queues, sharedPlan.Parked, sharedPlan.GPU, sharedPlan.Offset, sharedPlan.MaxVA
 		tileSize = 1024
@@ -649,6 +660,9 @@ func main() {
 		if largeBank {
 			cfg.MaxRecords *= 4
 		}
+		if *consumerPasses > 4 {
+			cfg.MaxRecords *= uint64((*consumerPasses + 3) / 4)
+		}
 		if *mode == "prediction-disabled" {
 			cfg.TriggerMode = traceadapter.NoTriggers
 		}
@@ -713,6 +727,9 @@ func main() {
 		if largeBank {
 			maxRecords *= 4
 		}
+		if *consumerPasses > 4 {
+			maxRecords *= uint64((*consumerPasses + 3) / 4)
+		}
 		liveValidator := lt.NewValidator()
 		maxLinks := uint64(3000000)
 		if *numGPUs == 4 {
@@ -720,6 +737,9 @@ func main() {
 		} // finite ancestry budget for the declared64-page/two-pair input.
 		if largeBank {
 			maxLinks *= 4
+		}
+		if *consumerPasses > 4 {
+			maxLinks *= uint64((*consumerPasses + 3) / 4)
 		}
 		collector, e = lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: countMode, PolicyEpochs: *epochVisibility, MaxRecords: maxRecords, MaxLinks: maxLinks, Writer: writer, OnRecord: func(r lt.Record) error {
 			if err := liveValidator.Process(r); err != nil {
@@ -1416,6 +1436,7 @@ func main() {
 		write(*out, "memory-profile.json", services)
 	}
 	var pmcCompressedChunks, pmcUncompressedChunks, pmcCompressedBytes, pmcUncompressedBytes, pmcWireTrafficBytes uint64
+	var pmcWireFlits, pmcGatedBypass, pmcFlitBypass, pmcRemoteStalls uint64
 	var pmcCodecQueueWaitNS, pmcCodecServiceNS, pmcTotalTransferNS float64
 	for _, g := range p.GPUs {
 		if g.PMC != nil {
@@ -1424,6 +1445,10 @@ func main() {
 			pmcCompressedBytes += g.PMC.TotalCompressedBytes
 			pmcUncompressedBytes += g.PMC.TotalUncompressedBytes
 			pmcWireTrafficBytes += g.PMC.TotalWireTrafficBytes
+			pmcWireFlits += g.PMC.TotalWireFlitsSent
+			pmcGatedBypass += g.PMC.TotalGatedBypassBlocks
+			pmcFlitBypass += g.PMC.TotalFlitBypassBlocks
+			pmcRemoteStalls += g.PMC.TotalRemotePortStalls
 			pmcCodecQueueWaitNS += float64(g.PMC.TotalCodecQueueWaitTime) * 1e9
 			pmcCodecServiceNS += float64(g.PMC.TotalCodecServiceTime) * 1e9
 			pmcTotalTransferNS += float64(g.PMC.TotalDataTransferTime) * 1e9
@@ -1434,12 +1459,22 @@ func main() {
 	report["pmc_compressed_bytes"] = pmcCompressedBytes
 	report["pmc_uncompressed_bytes"] = pmcUncompressedBytes
 	report["pmc_wire_traffic_bytes"] = pmcWireTrafficBytes
+	report["pmc_wire_flits_sent"] = pmcWireFlits
+	report["pmc_gated_bypass_blocks"] = pmcGatedBypass
+	report["pmc_flit_bypass_blocks"] = pmcFlitBypass
+	report["pmc_remote_port_stalls"] = pmcRemoteStalls
 	report["pmc_codec_queue_wait_ns"] = pmcCodecQueueWaitNS
 	report["pmc_codec_service_ns"] = pmcCodecServiceNS
 	report["pmc_total_data_transfer_ns"] = pmcTotalTransferNS
 	report["codec_latency_ns"] = *codecLatencyNS
 	report["codec_throughput_gbps"] = *codecThroughputGBps
 	report["charge_fallback_latency"] = *chargeFallback
+	report["transfer_block_bytes"] = *transferBlockBytes
+	report["flit_aware_gate"] = *flitAwareGate
+	report["admission_policy"] = *admissionPolicy
+	report["congestion_min_pages"] = *congestionMinPages
+	report["consumer_passes"] = *consumerPasses
+	report["cross_rc"] = *crossRC
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))

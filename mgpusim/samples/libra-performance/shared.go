@@ -40,18 +40,35 @@ func (r sharedRegion) allowsOwner(gpu uint64) bool {
 	return false
 }
 
-func prepareShared(d *driver.Driver, c *driver.Context, input []float32, ownerContinues bool) sharedCommands {
+func prepareShared(d *driver.Driver, c *driver.Context, input []float32, ownerContinues bool, consumerPasses int) sharedCommands {
 	require(len(input) == 32768, "shared experiment has fixed32 pages")
-	return prepareSharedPair(d, c, input, ownerContinues, 1, 2)
+	return prepareSharedPair(d, c, input, ownerContinues, 1, 2, consumerPasses)
 }
 
 // prepareSharedFour appends two independent existing producer/training/consumer
 // sequences. Host admission remains serial, exactly as in the original pilot;
 // this is four useful GPUs, not concurrent four-way sharing of one allocation.
-func prepareSharedFour(d *driver.Driver, c *driver.Context, input []float32, ownerContinues bool) sharedCommands {
+func prepareSharedFour(d *driver.Driver, c *driver.Context, input []float32, ownerContinues bool, consumerPasses int, crossRC bool) sharedCommands {
 	require(len(input) == 32768 || len(input) == 65536, "fixed four-GPU footprint")
-	p := prepareSharedPair(d, c, input, ownerContinues, 1, 2)
-	other := prepareSharedPair(d, c, input, ownerContinues, 3, 4)
+	if crossRC {
+		// Cross-Root-Complex pairs: GPU1->GPU3 and GPU2->GPU4 contend on the shared Root Complex switch.
+		p := prepareSharedPair(d, c, input, ownerContinues, 1, 3, consumerPasses)
+		other := prepareSharedPair(d, c, input, ownerContinues, 2, 4, consumerPasses)
+		p.Regions = append(p.Regions, other.Regions...)
+		// Reorder Queues so p.Queues[gpu-1] matches GPU ID 1..4 cleanly.
+		p.Queues = []*driver.CommandQueue{p.Queues[0], other.Queues[0], p.Queues[1], other.Queues[1]}
+		p.Parked = append(p.Parked, other.Parked...)
+		p.GPU = append(p.GPU, other.GPU...)
+		p.Offset = append(p.Offset, other.Offset...)
+		p.Output = append(p.Output, other.Output...)
+		p.Phase = append(p.Phase, other.Phase...)
+		if other.MaxVA > p.MaxVA {
+			p.MaxVA = other.MaxVA
+		}
+		return p
+	}
+	p := prepareSharedPair(d, c, input, ownerContinues, 1, 2, consumerPasses)
+	other := prepareSharedPair(d, c, input, ownerContinues, 3, 4, consumerPasses)
 	p.Regions = append(p.Regions, other.Regions...)
 	p.Queues = append(p.Queues, other.Queues...)
 	p.Parked = append(p.Parked, other.Parked...)
@@ -65,7 +82,10 @@ func prepareSharedFour(d *driver.Driver, c *driver.Context, input []float32, own
 	return p
 }
 
-func prepareSharedPair(d *driver.Driver, c *driver.Context, input []float32, ownerContinues bool, producer, consumer int) sharedCommands {
+func prepareSharedPair(d *driver.Driver, c *driver.Context, input []float32, ownerContinues bool, producer, consumer, consumerPasses int) sharedCommands {
+	if consumerPasses <= 0 {
+		consumerPasses = 4
+	}
 	var p sharedCommands
 	d.SelectGPU(c, producer)
 	seed := d.AllocateMemory(c, uint64(len(input)*4))
@@ -85,36 +105,38 @@ func prepareSharedPair(d *driver.Driver, c *driver.Context, input []float32, own
 	d.EnqueueMemCopyH2D(init, training, input)
 	filters := make([]driver.Ptr, 2)
 	scratch := make([]driver.Ptr, 2)
-	for gpu := producer; gpu <= consumer; gpu++ {
+	pairGPUs := [2]int{producer, consumer}
+	for slot, gpu := range pairGPUs {
 		d.SelectGPU(c, gpu)
-		filters[gpu-producer] = d.AllocateMemory(c, 64)
-		scratch[gpu-producer] = d.AllocateMemory(c, 4096)
-		d.EnqueueMemCopyH2D(init, filters[gpu-producer], []float32{1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
-		d.EnqueueMemCopyH2D(init, scratch[gpu-producer], make([]float32, 1024))
+		filters[slot] = d.AllocateMemory(c, 64)
+		scratch[slot] = d.AllocateMemory(c, 4096)
+		d.EnqueueMemCopyH2D(init, filters[slot], []float32{1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+		d.EnqueueMemCopyH2D(init, scratch[slot], make([]float32, 1024))
 		p.Queues = append(p.Queues, d.CreateCommandQueue(c))
 	}
 	co := kernels.LoadProgram("benchmarks/heteromark/fir/kernels.hsaco", "FIR")
 	require(co != nil, "missing original FIR kernel")
-	stage := func(gpu, repetitions int, phase string, src driver.Ptr, produce bool) {
+	stage := func(slot, repetitions int, phase string, src driver.Ptr, produce bool) {
+		gpu := pairGPUs[slot]
 		d.SelectGPU(c, gpu)
-		q := p.Queues[gpu-producer]
+		q := p.Queues[slot]
 		for pass := 0; pass < repetitions; pass++ {
 			for tile := 0; tile < len(input)/1024; tile++ {
-				dest := scratch[gpu-producer]
+				dest := scratch[slot]
 				if produce {
 					dest = p.Shared + driver.Ptr(tile*4096)
 				}
-				args := fir.KernelArgs{Output: dest, Filter: filters[gpu-producer], Input: src + driver.Ptr(tile*4096), History: history, NumTaps: 1}
+				args := fir.KernelArgs{Output: dest, Filter: filters[slot], Input: src + driver.Ptr(tile*4096), History: history, NumTaps: 1}
 				parkSharedKernel(&p, d, q, co, args, gpu, tile, phase)
 			}
 		}
 	}
-	stage(producer, 1, "producer", seed, true)
-	stage(consumer, 4, "local_training", training, false)
+	stage(0, 1, "producer", seed, true)
+	stage(1, 4, "local_training", training, false)
 	if ownerContinues {
-		stage(producer, 8, "owner_continues", seed, true)
+		stage(0, 8, "owner_continues", seed, true)
 	}
-	stage(consumer, 4, "consumer", p.Shared, false)
+	stage(1, consumerPasses, "consumer", p.Shared, false)
 	return p
 }
 

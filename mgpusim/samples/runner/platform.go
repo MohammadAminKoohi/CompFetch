@@ -107,6 +107,23 @@ func (p *Platform) EnablePMCCompressionWithConfig(codec string, compLatNS, decom
 	}
 }
 
+// ConfigurePMCAdvanced configures transfer block granularity (64..4096 B),
+// flit-aware bypass gate, and congestion-aware admission policy on all PMCs.
+func (p *Platform) ConfigurePMCAdvanced(transferBlockBytes uint64, flitAwareGate bool, admissionPolicy string, congestionMinPages int) {
+	for _, g := range p.GPUs {
+		if g.PMC != nil {
+			if transferBlockBytes > 0 {
+				g.PMC.SetTransferBlockBytes(transferBlockBytes)
+			}
+			g.PMC.FlitAwareGate = flitAwareGate
+			g.PMC.AdmissionPolicy = admissionPolicy
+			if congestionMinPages > 0 {
+				g.PMC.CongestionMinPages = congestionMinPages
+			}
+		}
+	}
+}
+
 // RunChecked is the manual serial execution boundary for enabled visibility.
 // Driver.Run uses the identical bound check after its real Engine.Run call.
 func (p *Platform) RunChecked() error {

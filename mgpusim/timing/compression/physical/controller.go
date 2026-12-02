@@ -141,7 +141,7 @@ type Controller struct {
 	jobs                                     [MaxJobs]job
 	operations                               map[string]memoryOp
 	packets                                  []*Packet
-	workerTail                               [8]uint32
+	workerTail                               [32]uint32
 	pageMask                                 [16]uint8
 	pageHeaders                              [16]codec.Header
 	pageLast                                 [16]int
@@ -167,7 +167,7 @@ func (c *Controller) Configure(cfg Config) error {
 	if cfg.Streaming && (cfg.Workers != 4 || cfg.Jobs != 4 || cfg.Depth != 16) {
 		return fmt.Errorf("streaming requires four owning wavefronts and four job slots")
 	}
-	if c.configured || cfg.RootPA%64 != 0 || cfg.Workers < 1 || cfg.Workers > 8 || cfg.Depth < 1 || cfg.Depth > 16 || cfg.Depth&(cfg.Depth-1) != 0 || cfg.Jobs < 4 || cfg.Jobs > MaxJobs || cfg.Jobs%4 != 0 || cfg.Jobs > cfg.Workers*cfg.Depth || cfg.Jobs%cfg.Workers != 0 || cfg.RootPA > ^uint64(0)-65536 || cfg.PollCycles == 0 || c.Finder == nil || c.Peer == nil {
+	if c.configured || cfg.RootPA%64 != 0 || cfg.Workers < 1 || cfg.Workers > 32 || cfg.Depth < 1 || cfg.Depth > 16 || cfg.Depth&(cfg.Depth-1) != 0 || cfg.Jobs < 4 || cfg.Jobs > MaxJobs || cfg.Jobs%4 != 0 || cfg.Jobs > cfg.Workers*cfg.Depth || cfg.Jobs%cfg.Workers != 0 || cfg.RootPA > ^uint64(0)-65536 || cfg.PollCycles == 0 || c.Finder == nil || c.Peer == nil {
 		return fmt.Errorf("invalid DMA queue context")
 	}
 	c.Config = cfg

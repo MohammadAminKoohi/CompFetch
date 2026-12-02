@@ -10,6 +10,21 @@ import (
 	"github.com/sarchlab/mgpusim/v3/compression"
 )
 
+type sourceBlockState struct {
+	pullReqID       string
+	totalSize       int
+	wantCompression bool
+	collected       []byte
+	remainingLines  int
+	dst             sim.Port
+}
+
+type subReadInfo struct {
+	block  *sourceBlockState
+	offset int
+	memory sim.Port
+}
+
 // PageMigrationController control page migration
 type PageMigrationController struct {
 	// LegacyUnvalidatedPulls exists only to reproduce the retained-source legacy
@@ -58,15 +73,25 @@ type PageMigrationController struct {
 	DecompressionLatency        sim.VTimeInSec
 	CompressionThroughputGBps   float64 // 0 = unlimited; >0 models finite pipelined initiation interval
 	DecompressionThroughputGBps float64
-	ChargeFallbackLatency       bool // charge source compressor pipeline latency/throughput on raw fallback chunks
+	ChargeFallbackLatency       bool   // charge source compressor pipeline latency/throughput on raw fallback chunks
+	FlitAwareGate               bool   // bypass compression unless compressed packet strictly saves >= 1 64B PCIe flit
+	AdmissionPolicy             string // "always" (default) or "congestion-gated"
+	CongestionWindowNS          float64
+	CongestionMinPages          int
 	TotalCompressedBytes        uint64
 	TotalUncompressedBytes      uint64
 	TotalCompressedChunks       uint64
 	TotalUncompressedChunks     uint64
+	TotalGatedBypassBlocks      uint64
+	TotalFlitBypassBlocks       uint64
+	TotalRemotePortStalls       uint64
 	TotalWireTrafficBytes       uint64
+	TotalWireFlitsSent          uint64
 	TotalCodecQueueWaitTime     sim.VTimeInSec
 	TotalCodecServiceTime       sim.VTimeInSec
 	pullReqCompressedMap        map[string]bool
+	subReadMap                  map[string]subReadInfo
+	recentMigrationTimes        []sim.VTimeInSec
 	compressFreeUntil           sim.VTimeInSec
 	decompressFreeUntil         sim.VTimeInSec
 
@@ -178,8 +203,14 @@ func (e *PageMigrationController) processPageMigrationReqFromCtrlPort(
 	numDataTransfersForPage := pageSize / e.onDemandPagingDataTransferSize
 	startingPhysicalAddress := e.currentMigrationRequest.ToReadFromPhysicalAddress
 
-	e.numDataRspPendingForPageMigration = int(numDataTransfersForPage)
+	// Each 64B DRAM write generates one WriteDoneRsp when super-blocks are enabled.
+	if e.onDemandPagingDataTransferSize > 64 {
+		e.numDataRspPendingForPageMigration = int(pageSize / 64)
+	} else {
+		e.numDataRspPendingForPageMigration = int(numDataTransfersForPage)
+	}
 	currentWriteAddress := e.currentMigrationRequest.ToWriteToPhysicalAddress
+	e.recordMigrationTime(now)
 
 	for i := 0; i < int(numDataTransfersForPage); i++ {
 		reqBuilder := DataPullReqBuilder{}.
@@ -227,6 +258,7 @@ func (e *PageMigrationController) sendMigrationReqToAnotherPMC(
 				e.epochPullSent[sendPacket.ID] = true
 			}
 		} else {
+			e.TotalRemotePortStalls++
 			newInPullFromAnotherPMC = append(
 				newInPullFromAnotherPMC, sendPacket)
 		}
@@ -261,19 +293,54 @@ func (e *PageMigrationController) processReadPageReqFromAnotherPMC(
 		pullReq := e.currentPullReqFromAnotherPMC[i]
 		address := pullReq.ToReadFromPhyAddress
 		dataTransferSize := pullReq.DataTransferSize
-		req := mem.ReadReqBuilder{}.
-			WithSendTime(now).
-			WithSrc(e.localMemPort).
-			WithDst(e.MemCtrlFinder.Find(address)).
-			WithAddress(address).
-			WithByteSize(dataTransferSize).
-			Build()
+		wantComp := pullReq.Compressed || e.CompressionEnabled
+		if e.onDemandPagingDataTransferSize <= 64 || dataTransferSize <= 64 {
+			req := mem.ReadReqBuilder{}.
+				WithSendTime(now).
+				WithSrc(e.localMemPort).
+				WithDst(e.MemCtrlFinder.Find(address)).
+				WithAddress(address).
+				WithByteSize(dataTransferSize).
+				Build()
 
-		req.ID = pullReq.ID
-		if e.pullReqCompressedMap != nil {
-			e.pullReqCompressedMap[req.ID] = pullReq.Compressed || e.CompressionEnabled
+			req.ID = pullReq.ID
+			if e.pullReqCompressedMap != nil {
+				e.pullReqCompressedMap[req.ID] = wantComp
+			}
+			e.toSendLocalMemPort = append(e.toSendLocalMemPort, req)
+			continue
 		}
-		e.toSendLocalMemPort = append(e.toSendLocalMemPort, req)
+
+		// Multi-cache-line super-block: issue 64B DRAM reads and coalesce at source PMC.
+		numLines := int(dataTransferSize / 64)
+		blk := &sourceBlockState{
+			pullReqID:       pullReq.ID,
+			totalSize:       int(dataTransferSize),
+			wantCompression: wantComp,
+			collected:       make([]byte, dataTransferSize),
+			remainingLines:  numLines,
+			dst:             pullReq.Src,
+		}
+		if e.subReadMap == nil {
+			e.subReadMap = make(map[string]subReadInfo)
+		}
+		for line := 0; line < numLines; line++ {
+			lineAddr := address + uint64(line*64)
+			memPort := e.MemCtrlFinder.Find(lineAddr)
+			req := mem.ReadReqBuilder{}.
+				WithSendTime(now).
+				WithSrc(e.localMemPort).
+				WithDst(memPort).
+				WithAddress(lineAddr).
+				WithByteSize(64).
+				Build()
+			e.subReadMap[req.ID] = subReadInfo{
+				block:  blk,
+				offset: line * 64,
+				memory: memPort,
+			}
+			e.toSendLocalMemPort = append(e.toSendLocalMemPort, req)
+		}
 	}
 
 	e.currentPullReqFromAnotherPMC = nil
@@ -298,6 +365,10 @@ func (e *PageMigrationController) sendReadReqLocalMemPort(
 			madeProgress = true
 			if p := e.sourcePulls[sendPacket.ID]; p != nil {
 				p.sent = true
+			} else if info, ok := e.subReadMap[sendPacket.ID]; ok {
+				if p := e.sourcePulls[info.block.pullReqID]; p != nil {
+					p.sent = true
+				}
 			}
 		} else {
 			newInToSendLocalMemPort = append(
@@ -333,12 +404,20 @@ func (e *PageMigrationController) handleDataReadyRspFromMemCtrl(
 	rsp *mem.DataReadyRsp,
 ) bool {
 	if e.Epochs != nil && (!e.LegacyUnvalidatedPulls || e.Epochs.LifecycleEnabled()) {
-		p := e.sourcePulls[rsp.RespondTo]
-		if p == nil || !p.sent || p.readDone || rsp.Src != p.memory || uint64(len(rsp.Data)) != e.onDemandPagingDataTransferSize {
-			e.RejectedEpochPackets++
-			return true
+		if info, ok := e.subReadMap[rsp.RespondTo]; ok {
+			p := e.sourcePulls[info.block.pullReqID]
+			if p == nil || !p.sent || p.readDone || rsp.Src != info.memory || len(rsp.Data) != 64 {
+				e.RejectedEpochPackets++
+				return true
+			}
+		} else {
+			p := e.sourcePulls[rsp.RespondTo]
+			if p == nil || !p.sent || p.readDone || rsp.Src != p.memory || uint64(len(rsp.Data)) != e.onDemandPagingDataTransferSize {
+				e.RejectedEpochPackets++
+				return true
+			}
+			p.readDone = true
 		}
-		p.readDone = true
 	}
 	e.dataReadyRspFromMemCtrl = append(e.dataReadyRspFromMemCtrl, rsp)
 	return true
@@ -352,31 +431,71 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 	}
 
 	for i := 0; i < len(e.dataReadyRspFromMemCtrl); i++ {
-		data := e.dataReadyRspFromMemCtrl[i].Data
-		reqID := e.dataReadyRspFromMemCtrl[i].RespondTo
+		rspItem := e.dataReadyRspFromMemCtrl[i]
+		data := rspItem.Data
+		reqID := rspItem.RespondTo
+		dstPort := e.requestingPMCtrlPort
 
 		wantCompression := e.CompressionEnabled
-		if e.pullReqCompressedMap != nil && e.pullReqCompressedMap[reqID] {
-			wantCompression = true
-			delete(e.pullReqCompressedMap, reqID)
+		if info, ok := e.subReadMap[reqID]; ok {
+			copy(info.block.collected[info.offset:info.offset+len(data)], data)
+			info.block.remainingLines--
+			delete(e.subReadMap, reqID)
+			if info.block.remainingLines > 0 {
+				continue
+			}
+			data = info.block.collected
+			reqID = info.block.pullReqID
+			dstPort = info.block.dst
+			wantCompression = info.block.wantCompression
+			if p := e.sourcePulls[reqID]; p != nil {
+				p.readDone = true
+				if p.compressed {
+					wantCompression = true
+				}
+			}
+		} else {
+			if e.pullReqCompressedMap != nil && e.pullReqCompressedMap[reqID] {
+				wantCompression = true
+				delete(e.pullReqCompressedMap, reqID)
+			}
+			if p := e.sourcePulls[reqID]; p != nil && p.compressed {
+				wantCompression = true
+			}
 		}
-		if p := e.sourcePulls[reqID]; p != nil && p.compressed {
-			wantCompression = true
+
+		// Record source pull activity for congestion window tracking.
+		if uint64(len(data)) == e.onDemandPagingDataTransferSize {
+			e.recordSourceBlockTime(now)
+		}
+
+		// Congestion-aware admission gate: bypass compression on light/uncongested workloads.
+		if wantCompression && e.AdmissionPolicy == "congestion-gated" && !e.isCongested(now) {
+			wantCompression = false
+			e.TotalGatedBypassBlocks++
 		}
 
 		rspBuilder := DataPullRspBuilder{}.
 			WithSendTime(now).
 			WithSrc(e.remotePort).
-			WithDst(e.requestingPMCtrlPort).
+			WithDst(dstPort).
 			WithData(data).
 			WithOriginalSize(len(data))
 
-		if wantCompression && len(data) == int(e.onDemandPagingDataTransferSize) {
+		if wantCompression && uint64(len(data)) == e.onDemandPagingDataTransferSize {
 			codecToUse := e.CompressionCodec
 			if codecToUse == "" {
 				codecToUse = "adaptive"
 			}
-			compressedData, usedCodec, isCompressed := compression.CompressDMAChunk(data, codecToUse)
+			compressedData, usedCodec, isCompressed := compression.CompressDMABlock(data, codecToUse)
+			if isCompressed && e.FlitAwareGate {
+				rawFlits := (len(data) + 16 + 63) / 64
+				compFlits := (len(compressedData) + 20 + 63) / 64
+				if compFlits >= rawFlits {
+					isCompressed = false
+					e.TotalFlitBypassBlocks++
+				}
+			}
 			if isCompressed {
 				sendTime := e.scheduleCodec(now, len(data), e.CompressionLatency, e.CompressionThroughputGBps, &e.compressFreeUntil)
 				rspBuilder = rspBuilder.
@@ -402,6 +521,7 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 
 		rsp := rspBuilder.Build()
 		e.TotalWireTrafficBytes += uint64(rsp.TrafficBytes)
+		e.TotalWireFlitsSent += uint64((rsp.TrafficBytes + 63) / 64)
 		rsp.ID = reqID
 		if p := e.sourcePulls[rsp.ID]; p != nil {
 			token := p.token
@@ -440,6 +560,7 @@ func (e *PageMigrationController) sendDataReadyRspToRequestingPMC(
 				p.responded = true
 			}
 		} else {
+			e.TotalRemotePortStalls++
 			newInToSendRspToAnotherPMC = append(newInToSendRspToAnotherPMC, sendPacket)
 		}
 	}
@@ -485,14 +606,14 @@ func (e *PageMigrationController) processDataPullRsp(
 		data := packet.Data
 		writeSendTime := now
 		if packet.Compressed {
-			decompressed, err := compression.DecompressDMAChunk(data, packet.Codec, packet.OriginalSize)
+			decompressed, err := compression.DecompressDMABlock(data, packet.Codec, packet.OriginalSize)
 			if err != nil {
-				log.Panicf("failed to decompress DMA chunk: %v", err)
+				log.Panicf("failed to decompress DMA block: %v", err)
 			}
 			if packet.Checksum != 0 {
 				actualCRC := compression.CRC32(decompressed)
 				if actualCRC != packet.Checksum {
-					log.Panicf("CRC mismatch on decompressed DMA chunk: expected %08x got %08x", packet.Checksum, actualCRC)
+					log.Panicf("CRC mismatch on decompressed DMA block: expected %08x got %08x", packet.Checksum, actualCRC)
 				}
 			}
 			data = decompressed
@@ -503,18 +624,27 @@ func (e *PageMigrationController) processDataPullRsp(
 		if !found {
 			log.Panicf("We do not know where the mem controller should write")
 		}
-		req := mem.WriteReqBuilder{}.
-			WithSendTime(writeSendTime).
-			WithSrc(e.localMemPort).
-			WithDst(e.MemCtrlFinder.Find(address)).
-			WithData(data).
-			WithAddress(address).
-			Build()
+		for off := 0; off < len(data); off += 64 {
+			end := off + 64
+			if end > len(data) {
+				end = len(data)
+			}
+			lineAddr := address + uint64(off)
+			lineData := make([]byte, end-off)
+			copy(lineData, data[off:end])
+			req := mem.WriteReqBuilder{}.
+				WithSendTime(writeSendTime).
+				WithSrc(e.localMemPort).
+				WithDst(e.MemCtrlFinder.Find(lineAddr)).
+				WithData(lineData).
+				WithAddress(lineAddr).
+				Build()
 
-		if e.Epochs != nil {
-			e.epochWrites[req.ID] = epochWrite{uint64(len(req.Data)), req.Dst, false}
+			if e.Epochs != nil {
+				e.epochWrites[req.ID] = epochWrite{uint64(len(req.Data)), req.Dst, false}
+			}
+			e.writeReqLocalMemPort = append(e.writeReqLocalMemPort, req)
 		}
-		e.writeReqLocalMemPort = append(e.writeReqLocalMemPort, req)
 		delete(e.reqIDToWriteAddressMap, packet.ID)
 	}
 
@@ -640,6 +770,58 @@ func (e *PageMigrationController) sendMigrationCompleteRspToCtrlPort(
 	return false
 }
 
+// SetTransferBlockBytes sets the PMC transfer/compression block granularity
+// (64, 128, 256, 512, 1024, or 4096 bytes). Local DRAM reads/writes remain 64B.
+func (e *PageMigrationController) SetTransferBlockBytes(n uint64) {
+	if n < 64 || n > 4096 || n%64 != 0 || 4096%n != 0 {
+		log.Panicf("invalid PMC transfer block bytes %d (must divide 4096 and be multiple of 64)", n)
+	}
+	e.onDemandPagingDataTransferSize = n
+}
+
+func (e *PageMigrationController) recordMigrationTime(now sim.VTimeInSec) {
+	e.recentMigrationTimes = append(e.recentMigrationTimes, now)
+}
+
+func (e *PageMigrationController) recordSourceBlockTime(now sim.VTimeInSec) {
+	// Track source transfer volume in 4KB-page equivalents by counting blocks.
+	blocksPerPage := int(4096 / e.onDemandPagingDataTransferSize)
+	if blocksPerPage <= 0 {
+		blocksPerPage = 1
+	}
+	e.recentMigrationTimes = append(e.recentMigrationTimes, now)
+	// Prune stale timestamps outside the sliding window.
+	winNS := e.CongestionWindowNS
+	if winNS <= 0 {
+		winNS = 100000 // 100 us default sliding window
+	}
+	cutoff := now - sim.VTimeInSec(winNS*1e-9)
+	keep := 0
+	for keep < len(e.recentMigrationTimes) && e.recentMigrationTimes[keep] < cutoff {
+		keep++
+	}
+	if keep > 0 {
+		e.recentMigrationTimes = e.recentMigrationTimes[keep:]
+	}
+}
+
+func (e *PageMigrationController) isCongested(now sim.VTimeInSec) bool {
+	minPages := e.CongestionMinPages
+	if minPages <= 0 {
+		minPages = 4
+	}
+	blocksPerPage := int(4096 / e.onDemandPagingDataTransferSize)
+	if blocksPerPage <= 0 {
+		blocksPerPage = 1
+	}
+	// Engage compression if remote port has active backpressure stalls OR
+	// sustained migration burst reaches >= minPages within the sliding window.
+	if e.TotalRemotePortStalls >= uint64(minPages) {
+		return true
+	}
+	return len(e.recentMigrationTimes) >= minPages*blocksPerPage
+}
+
 func (e *PageMigrationController) scheduleCodec(
 	now sim.VTimeInSec,
 	chunkBytes int,
@@ -694,6 +876,9 @@ func NewPageMigrationController(
 
 	e.reqIDToWriteAddressMap = make(map[string]uint64)
 	e.pullReqCompressedMap = make(map[string]bool)
+	e.subReadMap = make(map[string]subReadInfo)
+	e.CongestionWindowNS = 100000
+	e.CongestionMinPages = 4
 
 	e.CompressionLatency = 15 * sim.GHz.Period()
 	e.DecompressionLatency = 15 * sim.GHz.Period()

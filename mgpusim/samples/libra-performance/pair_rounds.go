@@ -9,13 +9,19 @@ import "github.com/sarchlab/mgpusim/v3/driver"
 func pairRounds(p sharedCommands) [][]int {
 	require(len(p.Regions) == 2 && len(p.Parked)%2 == 0, "pair rounds require two independent pairs")
 	a, b := p.Regions[0], p.Regions[1]
-	require(a.Producer == 1 && a.Consumer == 2 && b.Producer == 3 && b.Consumer == 4 &&
+	adjacent := a.Producer == 1 && a.Consumer == 2 && b.Producer == 3 && b.Consumer == 4
+	crossRC := a.Producer == 1 && a.Consumer == 3 && b.Producer == 2 && b.Consumer == 4
+	require((adjacent || crossRC) &&
 		(uint64(a.Address)+a.Bytes <= uint64(b.Address) || uint64(b.Address)+b.Bytes <= uint64(a.Address)), "overlapping or incompatible pair regions")
 	half := len(p.Parked) / 2
+	delta := 2
+	if crossRC {
+		delta = 1
+	}
 	var rounds [][]int
 	for i := 0; i < half; i++ {
 		j := half + i
-		require(p.GPU[i]+2 == p.GPU[j] && p.Phase[i] == p.Phase[j] && p.Offset[i] == p.Offset[j], "incompatible pair dependencies")
+		require(p.GPU[i]+delta == p.GPU[j] && p.Phase[i] == p.Phase[j] && p.Offset[i] == p.Offset[j], "incompatible pair dependencies")
 		rounds = append(rounds, []int{i, j})
 	}
 	return rounds

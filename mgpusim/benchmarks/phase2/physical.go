@@ -37,15 +37,71 @@ type PhysicalResult struct {
 	Verified                                                   bool
 }
 
+// PhysicalConfig configures an instruction-executed physical peer transfer sweep.
+type PhysicalConfig struct {
+	Pages      int
+	Workers    int    // Persistent wave64 helper workgroups per GPU (4, 8, 16, 32)
+	HelperCUs  int    // Number of CUs allocated to helper waves (must be <= TotalCUs)
+	TotalCUs   int    // Total CUs per GPU (4, 8, 16, 32, 64)
+	Depth      int    // SPSC ring depth per worker (power of 2: 4, 8, 16)
+	PollCycles uint64 // DMA controller poll interval in cycles (4, 16, 64)
+}
+
 // PhysicalTransfer is an explicit-buffer peer copy, not implicit UVM migration.
 // Setup uses the normal driver/DMA path. The measured data path has actual
 // persistent HSA workers, VRAM rings, finite DMA buffers and serialized packets.
 func PhysicalTransfer(profile codec.DataProfile, id codec.CodecID, link float64, pages int) (PhysicalResult, error) {
-	return physicalTransfer(profile, id, link, pages, false)
+	return physicalTransferConfigured(profile, id, link, PhysicalConfig{
+		Pages: pages, Workers: 4, HelperCUs: 4, TotalCUs: 16, Depth: 16, PollCycles: 64,
+	}, false)
 }
+
+// PhysicalTransferConfigured runs an instruction-executed peer transfer with custom
+// helper wave count, CU geometry, batch size, and polling interval.
+func PhysicalTransferConfigured(profile codec.DataProfile, id codec.CodecID, link float64, cfg PhysicalConfig) (PhysicalResult, error) {
+	return physicalTransferConfigured(profile, id, link, cfg, false)
+}
+
 func physicalTransfer(profile codec.DataProfile, id codec.CodecID, link float64, pages int, corrupt bool) (PhysicalResult, error) {
+	return physicalTransferConfigured(profile, id, link, PhysicalConfig{
+		Pages: pages, Workers: 4, HelperCUs: 4, TotalCUs: 16, Depth: 16, PollCycles: 64,
+	}, corrupt)
+}
+
+func physicalTransferConfigured(profile codec.DataProfile, id codec.CodecID, link float64, cfg PhysicalConfig, corrupt bool) (PhysicalResult, error) {
+	pages := cfg.Pages
+	workers := cfg.Workers
+	if workers <= 0 {
+		workers = 4
+	}
+	helperCUs := cfg.HelperCUs
+	if helperCUs <= 0 {
+		helperCUs = workers
+	}
+	totalCUs := cfg.TotalCUs
+	if totalCUs <= 0 {
+		totalCUs = 16
+	}
+	if helperCUs > totalCUs {
+		helperCUs = totalCUs
+	}
+	depth := cfg.Depth
+	if depth <= 0 {
+		switch {
+		case workers <= 8:
+			depth = 16
+		case workers <= 16:
+			depth = 8
+		default:
+			depth = 4
+		}
+	}
+	pollCycles := cfg.PollCycles
+	if pollCycles == 0 {
+		pollCycles = 64
+	}
 	r := PhysicalResult{Profile: profile.Name, Codec: id, Pages: pages, LinkGBps: link, Execution: "instruction-executed-persistent-v1", CodeSHA256: codec.PersistentCodeSHA256(), ProfileSHA256: fmt.Sprintf("%x", sha256.Sum256(profile.Page))}
-	if len(profile.Page) != codec.PageSize || id > codec.CodecGDeflate || link <= 0 || math.IsNaN(link) || math.IsInf(link, 0) || pages < 1 || pages > 16 {
+	if len(profile.Page) != codec.PageSize || id > codec.CodecGDeflate || link <= 0 || math.IsNaN(link) || math.IsInf(link, 0) || pages < 1 || pages > 16 || workers < 1 || workers > 32 {
 		return r, fmt.Errorf("invalid physical transfer")
 	}
 	k, err := codec.PersistentKernel()
@@ -55,17 +111,31 @@ func physicalTransfer(profile codec.DataProfile, id codec.CodecID, link float64,
 	if id != codec.CodecBypass {
 		r.LDSBytes, r.VGPRs, r.SGPRs = k.WGGroupSegmentByteSize, uint32(k.WIVgprCount), uint32(k.WFSgprCount)
 	}
+	numSA, cuPerSA := 4, 4
+	switch totalCUs {
+	case 4:
+		numSA, cuPerSA = 1, 4
+	case 8:
+		numSA, cuPerSA = 2, 4
+	case 16:
+		numSA, cuPerSA = 4, 4
+	case 32:
+		numSA, cuPerSA = 8, 4
+	case 64:
+		numSA, cuPerSA = 16, 4
+	default:
+		return r, fmt.Errorf("unsupported TotalCUs %d (use 4, 8, 16, 32, 64)", totalCUs)
+	}
 	storage := mem.NewStorage(12 * mem.GB)
-	p := runner.MakeR9NanoBuilder().WithNumGPU(2).WithComputeUnitsPerGPU(4, 4).WithGlobalStorage(storage).WithPCIeBandwidth(uint64(link * 1e9)).WithPhysicalCompression().Build()
+	p := runner.MakeR9NanoBuilder().WithNumGPU(2).WithComputeUnitsPerGPU(numSA, cuPerSA).WithGlobalStorage(storage).WithPCIeBandwidth(uint64(link * 1e9)).WithPhysicalCompression().Build()
 	ctx := p.Driver.Init()
 	p.Driver.Run()
 	defer p.Driver.Terminate()
 	defer p.Engine.Finished()
 	startSetup := p.Engine.CurrentTime()
-	const workers = 4
 	jobs := pages * 4
 	raw := id == codec.CodecBypass
-	scfg := physical.Config{Workers: workers, Depth: 16, Jobs: jobs, Source: true, Raw: raw, PollCycles: 64}
+	scfg := physical.Config{Workers: workers, Depth: depth, Jobs: jobs, Source: true, Raw: raw, PollCycles: pollCycles}
 	dcfg := scfg
 	dcfg.Source = false
 	type allocation struct{ root, input, encoded, scratch, crc driver.Ptr }
@@ -139,15 +209,15 @@ func physicalTransfer(profile codec.DataProfile, id codec.CodecID, link float64,
 	p.Driver.MemCopyH2D(ctx, b.crc, codec.PersistentCRCTable())
 	var sourceKernel, destinationKernel *driver.PreparedKernel
 	if !raw {
-		x := codec.PersistentArgs{OCQ: a.root, IDQ: a.root + driver.Ptr(scfg.RingBytes()), CRCTable: a.crc, Depth: 16}
-		y := codec.PersistentArgs{OCQ: b.root, IDQ: b.root + driver.Ptr(dcfg.RingBytes()), CRCTable: b.crc, Depth: 16}
+		x := codec.PersistentArgs{OCQ: a.root, IDQ: a.root + driver.Ptr(scfg.RingBytes()), CRCTable: a.crc, Depth: uint32(depth)}
+		y := codec.PersistentArgs{OCQ: b.root, IDQ: b.root + driver.Ptr(dcfg.RingBytes()), CRCTable: b.crc, Depth: uint32(depth)}
 		p.Driver.SelectGPU(ctx, 1)
-		sourceKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{workers * 64, 1, 1}, [3]uint16{64, 1, 1}, &x)
+		sourceKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{uint32(workers * 64), 1, 1}, [3]uint16{64, 1, 1}, &x)
 		if err != nil {
 			return r, err
 		}
 		p.Driver.SelectGPU(ctx, 2)
-		destinationKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{workers * 64, 1, 1}, [3]uint16{64, 1, 1}, &y)
+		destinationKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{uint32(workers * 64), 1, 1}, [3]uint16{64, 1, 1}, &y)
 		if err != nil {
 			return r, err
 		}
@@ -166,7 +236,7 @@ func physicalTransfer(profile codec.DataProfile, id codec.CodecID, link float64,
 	for _, g := range p.GPUs {
 		for i, c := range g.CUs {
 			c.AcceptHook(observer)
-			if !raw && i < workers {
+			if !raw && i < helperCUs {
 				c.(*cu.ComputeUnit).SetHelperReserved(true)
 			}
 		}
@@ -175,14 +245,20 @@ func physicalTransfer(profile codec.DataProfile, id codec.CodecID, link float64,
 	sa.Start(start)
 	da.Start(start)
 	if !raw {
+		var mask uint64
+		if helperCUs >= 64 {
+			mask = ^uint64(0)
+		} else {
+			mask = (uint64(1) << uint(helperCUs)) - 1
+		}
 		p.Driver.SelectGPU(ctx, 1)
 		sq := p.Driver.CreateCommandQueue(ctx)
 		sq.Helper = true
-		sq.CUMask = (1 << workers) - 1
+		sq.CUMask = mask
 		p.Driver.SelectGPU(ctx, 2)
 		dq := p.Driver.CreateCommandQueue(ctx)
 		dq.Helper = true
-		dq.CUMask = (1 << workers) - 1
+		dq.CUMask = mask
 		if err = p.Driver.EnqueuePreparedKernel(sq, sourceKernel); err != nil {
 			return r, err
 		}
