@@ -1,7 +1,0 @@
-{
-  "command": "python3 scripts/libra-phase8.py --out results/libra/p08/checkpoint-recheck --final --lifecycle",
-  "unexpected_group": "driver-race",
-  "raw_log": "results/libra/p08/checkpoint-recheck/driver-race.log",
-  "failure": "TestP8AConcurrentRealCopiesAndDisjointFree: quiescent free failed cannot free while engine is active",
-  "cause": "DrainCommandQueue observes queue removal before asynchronous engine.Run has released engineMutex. wg.Wait waits for copy API completion, not engine quiescence. FreeMemory correctly rejects active engine."
-}

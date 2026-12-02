@@ -1,7 +1,0 @@
-{
-  "cwd": "/home/ali/Desktop/mgpu/CompFetch/mgpusim",
-  "command": "gofmt -w mgpusim/driver/memoryinspection.go mgpusim/research/libra/memory_test.go\nGOCACHE=/tmp/libra-phase0-go-cache GOTOOLCHAIN=local LIBRA_P2_OUT=/home/ali/Desktop/mgpu/CompFetch/results/libra/p02/development/a01 go test -mod=readonly -count=1 -run '^TestP2A$' -v ./research/libra",
-  "exit_code": 1,
-  "raw_stdout_stderr": "stat mgpusim/driver/memoryinspection.go: no such file or directory\nstat mgpusim/research/libra/memory_test.go: no such file or directory\nFAIL\tgithub.com/sarchlab/mgpusim/v3/research/libra [setup failed]\nFAIL\n# github.com/sarchlab/mgpusim/v3/research/libra\nresearch/libra/memory_test.go:15:2: cannot find module providing package github.com/sarchlab/akita/v3/mem/rob: import lookup disabled by -mod=readonly\n",
-  "note": "Transcribed verbatim from original tool result; fixture did not build or execute."
-}

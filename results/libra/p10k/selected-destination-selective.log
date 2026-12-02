@@ -1,8 +1,0 @@
---- FAIL: TestP9GOriginalPPCNonRequesterDestination (10.45s)
-    --- FAIL: TestP9GOriginalPPCNonRequesterDestination/page-selective/lifecycle/physical-quiescence/dirty=false (5.20s)
-        coordination_test.go:182: GPU[1] cache/TLB order: 33133 31730
-    --- FAIL: TestP9GOriginalPPCNonRequesterDestination/page-selective/lifecycle/physical-quiescence/dirty=true (5.26s)
-        coordination_test.go:182: GPU[1] cache/TLB order: 35070 33654
-FAIL
-FAIL	github.com/sarchlab/mgpusim/v3/research/libra	10.517s
-FAIL

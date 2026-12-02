@@ -1,7 +1,0 @@
---- FAIL: TestP10NReportBackpressureDoesNotConsumeLookup (0.00s)
-    gpupage_test.go:187: backpressure consumed a genuine lookup {<nil> <nil> ignored_duplicate 0 <nil>} <nil>
---- FAIL: TestP10NWorkloadResetClearsNativeCounterState (0.00s)
-    gpupage_test.go:194: workload state leaked &{{2 0 2 0} 1 []}
-FAIL
-FAIL	github.com/sarchlab/mgpusim/v3/research/libra/estimator	0.002s
-FAIL
