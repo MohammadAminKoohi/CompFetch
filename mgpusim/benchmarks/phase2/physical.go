@@ -212,12 +212,12 @@ func physicalTransferConfigured(profile codec.DataProfile, id codec.CodecID, lin
 		x := codec.PersistentArgs{OCQ: a.root, IDQ: a.root + driver.Ptr(scfg.RingBytes()), CRCTable: a.crc, Depth: uint32(depth)}
 		y := codec.PersistentArgs{OCQ: b.root, IDQ: b.root + driver.Ptr(dcfg.RingBytes()), CRCTable: b.crc, Depth: uint32(depth)}
 		p.Driver.SelectGPU(ctx, 1)
-		sourceKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{uint32(workers * 64), 1, 1}, [3]uint16{64, 1, 1}, &x)
+		sourceKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{uint32(workers * 256), 1, 1}, [3]uint16{256, 1, 1}, &x)
 		if err != nil {
 			return r, err
 		}
 		p.Driver.SelectGPU(ctx, 2)
-		destinationKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{uint32(workers * 64), 1, 1}, [3]uint16{64, 1, 1}, &y)
+		destinationKernel, err = p.Driver.PrepareKernel(ctx, k, [3]uint32{uint32(workers * 256), 1, 1}, [3]uint16{256, 1, 1}, &y)
 		if err != nil {
 			return r, err
 		}
@@ -302,6 +302,7 @@ func physicalTransferConfigured(profile codec.DataProfile, id codec.CodecID, lin
 			}
 		}
 	}
+	r.ActualHelperWaves /= 4
 	if !raw && r.Instructions == 0 {
 		return r, fmt.Errorf("codec execution produced no CU instructions")
 	}

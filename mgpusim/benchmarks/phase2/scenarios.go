@@ -36,10 +36,13 @@ var scenarioManifest string
 const ScenarioProtocol = "gpu-demand-paging-v3"
 
 type ScenarioOptions struct {
-	Name, Mode, Pressure                         string // raw, raw-reserved, zero, bdi; none, stream, compute
+	Name, Mode, Pressure                         string // raw, raw-reserved, zero, bdi, fpshuffle, adaptive; none, stream, compute
 	WorkingPages, Frames, ConsumerRounds         int
+	StreamWindow                                 int  // 1..4 in-flight pages (0 defaults to 1).
+	CompressedPoolExtents                        int  // Number of 4 KiB extents in GPU2 compressed victim pool (0 disables).
+	VerifyCRC                                    bool // Default false passes FLAG_SKIP_CRC (8); true checks CRC32.
 	DedicatedHelperCUs                           bool // Exclusive reservation ablation; default shares normal CU resources.
-	StridePrefetch                               bool // One-page lookahead after two equal nonzero demand strides.
+	StridePrefetch                               bool // Feedback-directed 2-way stride lookahead.
 	Trace                                        []uint32
 	LinkGBps                                     float64
 	HBMBanks                                     int
@@ -55,6 +58,7 @@ type ScenarioResult struct {
 	HostSeconds                                                                                       float64
 	Misses, Hits, Evictions, SourcePages, DestinationPages                                            uint32
 	PrefetchIssued, PrefetchUseful, PrefetchLate, PrefetchUnused                                      uint32
+	CompressedPoolHits, CompressedPoolMisses, CompressedPoolEvictions, LocalDecodes                   uint32
 	PagingStateBytes                                                                                  int
 	PageTimings                                                                                       []PageTiming
 	AcquireCycles, PrefetchPublishCycles, ConsumeCycles                                               uint64
@@ -81,7 +85,7 @@ type HelperTiming struct {
 
 type consumerArgs struct {
 	SourceRoot, DestinationRoot, Backing, Frames, Results, Profile driver.Ptr
-	Accesses, Slots, Rounds, Helpers, Pages, Prefetch              uint32
+	Accesses, Slots, Rounds, Config, Pages, PoolExtents            uint32
 	OffsetX, OffsetY, OffsetZ                                      int64
 }
 type pressureArgs struct {
@@ -105,14 +109,27 @@ func ScenarioKernel(name string) (*insts.HsaCo, error) {
 }
 
 func validateScenario(o ScenarioOptions, profile codec.DataProfile) error {
-	if len(profile.Page) != codec.PageSize || o.WorkingPages < 1 || o.WorkingPages > 256 || o.Frames < 1 || o.Frames > 12 || len(o.Trace) < 1 || len(o.Trace) > 256 || o.ConsumerRounds < 0 || o.ConsumerRounds > 65536 || o.LinkGBps <= 0 || math.IsNaN(o.LinkGBps) || math.IsInf(o.LinkGBps, 0) || o.HBMBanks < 1 || o.HBMBanks > 16 {
+	if len(profile.Page) != codec.PageSize || o.WorkingPages < 1 || o.WorkingPages > 256 || o.Frames < 1 || o.Frames > 64 || len(o.Trace) < 1 || len(o.Trace) > 256 || o.ConsumerRounds < 0 || o.ConsumerRounds > 65536 || o.LinkGBps <= 0 || math.IsNaN(o.LinkGBps) || math.IsInf(o.LinkGBps, 0) || o.HBMBanks < 1 || o.HBMBanks > 16 {
 		return fmt.Errorf("invalid scenario geometry")
+	}
+	win := o.StreamWindow
+	if win == 0 {
+		win = 1
+	}
+	if win < 1 || win > physical.MaxStreamWindow {
+		return fmt.Errorf("invalid stream window")
+	}
+	if o.CompressedPoolExtents < 0 || o.CompressedPoolExtents > 4096 {
+		return fmt.Errorf("invalid compressed pool extents")
 	}
 	if o.StridePrefetch && o.Frames < 2 {
 		return fmt.Errorf("stride prefetch requires at least two resident frames")
 	}
-	if o.Mode != "raw" && o.Mode != "raw-reserved" && o.Mode != "zero" && o.Mode != "bdi" {
+	if o.Mode != "raw" && o.Mode != "raw-reserved" && o.Mode != "zero" && o.Mode != "bdi" && o.Mode != "fpshuffle" && o.Mode != "adaptive" {
 		return fmt.Errorf("invalid scenario mode")
+	}
+	if o.CompressedPoolExtents > 0 && (o.Mode == "raw" || o.Mode == "raw-reserved") {
+		return fmt.Errorf("compressed pool requires compression mode")
 	}
 	if o.AvailableVRAM != 0 && (o.AvailableVRAM%65536 != 0 || o.AvailableVRAM > 4*mem.GB) {
 		return fmt.Errorf("invalid available VRAM")
@@ -148,12 +165,22 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	if err != nil {
 		return r, err
 	}
-	helpers := o.Mode == "zero" || o.Mode == "bdi"
-	id := codec.CodecZeroMask
-	if o.Mode == "bdi" {
-		id = codec.CodecSIMTBDI
+	win := o.StreamWindow
+	if win == 0 {
+		win = 1
 	}
-	if !helpers {
+	helpers := o.Mode == "zero" || o.Mode == "bdi" || o.Mode == "fpshuffle" || o.Mode == "adaptive"
+	id := codec.CodecZeroMask
+	var adaptive uint32
+	switch o.Mode {
+	case "bdi":
+		id = codec.CodecSIMTBDI
+	case "fpshuffle":
+		id = codec.CodecFPShuffle
+	case "adaptive":
+		id = codec.CodecZeroMask
+		adaptive = 1
+	case "raw", "raw-reserved":
 		id = codec.CodecBypass
 	}
 	var bgKernel *insts.HsaCo
@@ -169,7 +196,10 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	}
 	required := uint64(o.Frames+3)*65536 + preparedVRAM(consumer)
 	if helpers {
-		required += 5*65536 + preparedVRAM(helper)
+		required += uint64(4*win+1)*65536 + preparedVRAM(helper)
+	}
+	if o.CompressedPoolExtents > 0 {
+		required += roundPage(uint64(o.CompressedPoolExtents) * 4096)
 	}
 	if bgKernel != nil {
 		inputBytes := uint64(o.PressureWaves * o.PressureSteps * 256)
@@ -230,9 +260,13 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	b.input = alloc(2, uint64(o.Frames)*65536)
 	resultBuffer := alloc(2, 65536)
 	profileBuffer := alloc(2, 65536)
+	var poolBuffer driver.Ptr
 	if helpers {
-		a.encoded, a.scratch, a.crc = alloc(1, 4*32768), alloc(1, 4*32768), alloc(1, 65536)
-		b.encoded, b.scratch, b.crc = alloc(2, 4*32768), alloc(2, 4*32768), alloc(2, 65536)
+		a.encoded, a.scratch, a.crc = alloc(1, uint64(win)*4*32768), alloc(1, uint64(win)*4*32768), alloc(1, 65536)
+		b.encoded, b.scratch, b.crc = alloc(2, uint64(win)*4*32768), alloc(2, uint64(win)*4*32768), alloc(2, 65536)
+	}
+	if o.CompressedPoolExtents > 0 {
+		poolBuffer = alloc(2, uint64(o.CompressedPoolExtents)*4096)
 	}
 	input := bytes.Repeat(profile.Page, o.WorkingPages)
 	for page := 0; page < o.WorkingPages; page++ {
@@ -241,7 +275,7 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 		}
 	}
 	r.WorkingSetBytes = uint64(len(input))
-	scfg := physical.Config{RootPA: pa(a.root), Workers: 4, Depth: 16, Jobs: 4, Source: true, Raw: !helpers, Streaming: true, PollCycles: 64}
+	scfg := physical.Config{RootPA: pa(a.root), Workers: 4, Depth: 16, Jobs: 4 * win, StreamWindow: win, Source: true, Raw: !helpers, Streaming: true, PollCycles: 64}
 	dcfg := scfg
 	dcfg.RootPA = pa(b.root)
 	dcfg.Source = false
@@ -263,6 +297,8 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	for i, v := range o.Trace {
 		binary.LittleEndian.PutUint32(destRoot[0xd000+i*4:], v)
 	}
+	binary.LittleEndian.PutUint64(destRoot[0xe020:], uint64(b.encoded))
+	binary.LittleEndian.PutUint64(destRoot[0xe028:], uint64(poolBuffer))
 	for w := 0; w < 4; w++ {
 		var d physical.Descriptor
 		d.Set32(4, 1)
@@ -278,6 +314,7 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 			d.Set64(120, uint64(b.encoded)+uint64(w*32768))
 		}
 		copy(sourceRoot[0x9000+w*128:], d[:])
+		copy(destRoot[0x9000+w*128:], d[:])
 	}
 	p.Driver.SelectGPU(ctx, 1)
 	p.Driver.MemCopyH2D(ctx, a.root, sourceRoot)
@@ -321,11 +358,11 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	if helpers {
 		x := codec.PersistentArgs{OCQ: a.root, IDQ: a.root + driver.Ptr(scfg.RingBytes()), CRCTable: a.crc, Depth: 16}
 		y := codec.PersistentArgs{OCQ: b.root, IDQ: b.root + driver.Ptr(dcfg.RingBytes()), CRCTable: b.crc, Depth: 16}
-		sk, err = prepare(1, helper, [3]uint32{256, 1, 1}, [3]uint16{64, 1, 1}, &x)
+		sk, err = prepare(1, helper, [3]uint32{1024, 1, 1}, [3]uint16{256, 1, 1}, &x)
 		if err != nil {
 			return r, err
 		}
-		dk, err = prepare(2, helper, [3]uint32{256, 1, 1}, [3]uint16{64, 1, 1}, &y)
+		dk, err = prepare(2, helper, [3]uint32{1024, 1, 1}, [3]uint16{256, 1, 1}, &y)
 		if err != nil {
 			return r, err
 		}
@@ -338,12 +375,26 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 			return r, err
 		}
 	}
-	x := consumerArgs{SourceRoot: a.root, DestinationRoot: b.root, Backing: a.input, Frames: b.input, Results: resultBuffer, Profile: profileBuffer, Accesses: uint32(len(o.Trace)), Slots: uint32(o.Frames), Rounds: uint32(o.ConsumerRounds), Pages: uint32(o.WorkingPages)}
+	flagsMask := uint32(8)
+	if o.VerifyCRC {
+		flagsMask = 0
+	}
+	var config uint32
 	if helpers {
-		x.Helpers = 1
+		config |= 1
 	}
 	if o.StridePrefetch {
-		x.Prefetch = 1
+		config |= 1 << 1
+	}
+	config |= uint32(win&7) << 2
+	config |= (flagsMask & 15) << 5
+	config |= (uint32(id) & 15) << 9
+	config |= (adaptive & 1) << 13
+	x := consumerArgs{
+		SourceRoot: a.root, DestinationRoot: b.root, Backing: a.input, Frames: b.input,
+		Results: resultBuffer, Profile: profileBuffer,
+		Accesses: uint32(len(o.Trace)), Slots: uint32(o.Frames), Rounds: uint32(o.ConsumerRounds),
+		Config: config, Pages: uint32(o.WorkingPages), PoolExtents: uint32(o.CompressedPoolExtents),
 	}
 	ck, err := prepare(2, consumer, [3]uint32{64, 1, 1}, [3]uint16{64, 1, 1}, &x)
 	if err != nil {
@@ -501,14 +552,21 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 			}
 		}
 	}
-	var counters [16]uint32
+	var counters [20]uint32
 	p.Driver.MemCopyD2H(ctx, &counters, b.root+0xe300)
 	r.Misses, r.Hits, r.Evictions = counters[0], counters[1], counters[2]
 	r.PrefetchIssued, r.PrefetchUseful, r.PrefetchLate, r.PrefetchUnused = counters[4], counters[5], counters[6], counters[7]
-	want := referenceStridePaging(o.Trace, o.Frames, o.WorkingPages, o.StridePrefetch)
-	gotCounts := pagingCounts{r.Misses, r.Hits, r.Evictions, counters[3], r.PrefetchIssued, r.PrefetchUseful, r.PrefetchUnused}
-	if gotCounts != want || r.SourcePages != want.Transfers || r.DestinationPages != want.Transfers || r.PrefetchLate > r.PrefetchUseful || counters[8] != 0 {
-		return r, fmt.Errorf("paging counts differ: got%+v transfers%d/%d late%d want%+v", gotCounts, r.SourcePages, r.DestinationPages, r.PrefetchLate, want)
+	r.CompressedPoolHits, r.CompressedPoolMisses, r.CompressedPoolEvictions, r.LocalDecodes = counters[9], counters[14], counters[15], counters[16]
+	if win == 1 && o.CompressedPoolExtents == 0 && o.Mode != "adaptive" {
+		want := referenceStridePaging(o.Trace, o.Frames, o.WorkingPages, o.StridePrefetch)
+		gotCounts := pagingCounts{r.Misses, r.Hits, r.Evictions, counters[3], r.PrefetchIssued, r.PrefetchUseful, r.PrefetchUnused}
+		if gotCounts != want || r.SourcePages != want.Transfers || r.DestinationPages != want.Transfers || r.PrefetchLate > r.PrefetchUseful || counters[8] != 0 {
+			return r, fmt.Errorf("paging counts differ: got%+v transfers%d/%d late%d want%+v", gotCounts, r.SourcePages, r.DestinationPages, r.PrefetchLate, want)
+		}
+	} else {
+		if r.SourcePages != counters[3] || r.DestinationPages != counters[3] || r.PrefetchLate > r.PrefetchUseful {
+			return r, fmt.Errorf("paging counts mismatch: transfers %d/%d state %d late %d useful %d", r.SourcePages, r.DestinationPages, counters[3], r.PrefetchLate, r.PrefetchUseful)
+		}
 	}
 	tags := make([]uint32, o.Frames)
 	resident := make([]byte, o.Frames*65536)
@@ -562,6 +620,67 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 func roundPage(n uint64) uint64 { return (n + 65535) &^ uint64(65535) }
 func preparedVRAM(k *insts.HsaCo) uint64 {
 	return roundPage(uint64(len(k.Data))) + roundPage(k.KernargSegmentByteSize) + 65536
+}
+
+func estimateDestinationVRAM(o ScenarioOptions) (uint64, error) {
+	consumer, err := ScenarioKernel("paged_consumer")
+	if err != nil {
+		return 0, err
+	}
+	win := o.StreamWindow
+	if win == 0 {
+		win = 1
+	}
+	total := uint64(o.Frames+3)*65536 + preparedVRAM(consumer)
+	helpers := o.Mode == "zero" || o.Mode == "bdi" || o.Mode == "fpshuffle" || o.Mode == "adaptive"
+	if helpers {
+		helper, err := codec.PersistentKernel()
+		if err != nil {
+			return 0, err
+		}
+		total += uint64(4*win+1)*65536 + preparedVRAM(helper)
+	}
+	if o.CompressedPoolExtents > 0 {
+		total += roundPage(uint64(o.CompressedPoolExtents) * 4096)
+	}
+	if o.Pressure != "none" && o.Pressure != "" {
+		bgKernel, err := ScenarioKernel("pressure_" + o.Pressure)
+		if err != nil {
+			return 0, err
+		}
+		inputBytes := uint64(o.PressureWaves * o.PressureSteps * 256)
+		outputBytes := inputBytes
+		if o.Pressure == "compute" {
+			outputBytes = uint64(o.PressureWaves * 256)
+		}
+		total += roundPage(inputBytes) + roundPage(outputBytes) + preparedVRAM(bgKernel)
+	}
+	return total, nil
+}
+
+// EqualBudgetRawFrames computes the exact DestinationAllocatedVRAM of compOpts
+// and returns the number of uncompressed frames a Raw / Raw+Prefetch run can
+// fit in the same GPU2 VRAM budget.
+func EqualBudgetRawFrames(compOpts ScenarioOptions, profile codec.DataProfile) (int, uint64, error) {
+	if err := validateScenario(compOpts, profile); err != nil {
+		return 0, 0, err
+	}
+	compVRAM, err := estimateDestinationVRAM(compOpts)
+	if err != nil {
+		return 0, 0, err
+	}
+	rawOpts := compOpts
+	rawOpts.Mode = "raw"
+	rawOpts.CompressedPoolExtents = 0
+	rawOpts.Frames = 0
+	rawBase, err := estimateDestinationVRAM(rawOpts)
+	if err != nil {
+		return 0, 0, err
+	}
+	if compVRAM <= rawBase+65536 {
+		return 1, compVRAM + 65536, nil
+	}
+	return int((compVRAM - rawBase) / 65536), compVRAM + 65536, nil
 }
 
 func span(first, last, a, b sim.VTimeInSec) (sim.VTimeInSec, sim.VTimeInSec) {

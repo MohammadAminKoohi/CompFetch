@@ -24,6 +24,7 @@ const (
 	CodecWavefrontBPC
 	CodecWarpLZ4
 	CodecGDeflate
+	CodecFPShuffle
 )
 
 // Codec operates on one 16 KiB sub-chunk or one 64 KiB page. Page containers
@@ -40,7 +41,7 @@ type Codec interface {
 type codec struct{ id CodecID }
 
 func NewCodec(id CodecID) (Codec, error) {
-	if id > CodecGDeflate {
+	if id > CodecFPShuffle {
 		return nil, fmt.Errorf("unknown codec %d", id)
 	}
 	return codec{id}, nil
@@ -56,7 +57,7 @@ func Portfolio() []Codec {
 
 func (c codec) ID() CodecID { return c.id }
 func (c codec) Name() string {
-	return [...]string{"Bypass", "Zero-Mask", "SIMT-BDI", "Wavefront-BPC", "Warp-LZ4", "GDeflate"}[c.id]
+	return [...]string{"Bypass", "Zero-Mask", "SIMT-BDI", "Wavefront-BPC", "Warp-LZ4", "GDeflate", "FP-Shuffle"}[c.id]
 }
 
 func validSize(n int) bool { return n == SubChunkSize || n == PageSize }
@@ -87,6 +88,8 @@ func (c codec) Compress(src []byte) ([]byte, error) {
 		return compressLZ4(src), nil
 	case CodecGDeflate:
 		return compressGDeflate(src)
+	case CodecFPShuffle:
+		return compressFPShuffle(src), nil
 	}
 	return nil, fmt.Errorf("unknown codec %d", c.id)
 }
@@ -135,6 +138,8 @@ func (c codec) Decompress(src []byte, originalSize int) ([]byte, error) {
 		return decompressLZ4(src, originalSize)
 	case CodecGDeflate:
 		return decompressGDeflate(src, originalSize)
+	case CodecFPShuffle:
+		return decompressFPShuffle(src, originalSize)
 	}
 	return nil, fmt.Errorf("unknown codec %d", c.id)
 }

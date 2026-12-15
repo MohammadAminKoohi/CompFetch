@@ -164,3 +164,106 @@ func TestScenarioLargeAddressTableBounds(t *testing.T) {
 		t.Fatal("oversized page table admitted")
 	}
 }
+
+func TestCompFetchSWStreamWindow4(t *testing.T) {
+	p := codec.DataProfile{Name: "sparse-win4", Page: make([]byte, 65536)}
+	o := ScenarioOptions{
+		Name: "win4-zero", Mode: "zero", Pressure: "none",
+		WorkingPages: 8, Frames: 4, StreamWindow: 4,
+		StridePrefetch: true, ConsumerRounds: 1024,
+		Trace:    []uint32{0, 1, 2, 3, 4, 5, 6, 7},
+		LinkGBps: 16, HBMBanks: 16,
+	}
+	r, err := RunScenario(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Verified || r.PrefetchIssued == 0 || r.PrefetchUseful == 0 || r.SourcePages != r.DestinationPages {
+		t.Fatalf("StreamWindow=4 pipelining failed: %+v", r)
+	}
+	t.Logf("StreamWindow=4 app%.3fus transfers%d issued%d useful%d late%d", r.ApplicationUS, r.SourcePages, r.PrefetchIssued, r.PrefetchUseful, r.PrefetchLate)
+}
+
+func TestCompFetchSWCompressedPoolLocalDecode(t *testing.T) {
+	p := codec.DataProfile{Name: "sparse-pool", Page: make([]byte, 65536)}
+	o := ScenarioOptions{
+		Name: "pool-local-decode", Mode: "zero", Pressure: "none",
+		WorkingPages: 4, Frames: 1, CompressedPoolExtents: 16,
+		Trace:    []uint32{0, 1, 0, 1},
+		LinkGBps: 16, HBMBanks: 16,
+	}
+	r, err := RunScenario(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Verified || r.CompressedPoolHits != 2 || r.LocalDecodes != 2 || r.SourcePages != 2 || r.DestinationPages != 2 {
+		t.Fatalf("CompressedPool local decode failed: %+v", r)
+	}
+	t.Logf("CompressedPool app%.3fus poolHits%d localDecodes%d pcieTransfers%d pcieBytes%d", r.ApplicationUS, r.CompressedPoolHits, r.LocalDecodes, r.SourcePages, r.PCIeDeclaredBytes)
+}
+
+func TestCompFetchSWAdaptiveBypass(t *testing.T) {
+	page := make([]byte, 65536)
+	x := uint32(0x12345678)
+	for i := 0; i < len(page); i += 4 {
+		x = x*1664525 + 1013904223
+		page[i] = byte(x)
+		page[i+1] = byte(x >> 8)
+		page[i+2] = byte(x >> 16)
+		page[i+3] = byte(x >> 24)
+	}
+	p := codec.DataProfile{Name: "random-incompressible", Page: page}
+	o := ScenarioOptions{
+		Name: "adaptive-random", Mode: "adaptive", Pressure: "none",
+		WorkingPages: 8, Frames: 2, StreamWindow: 2,
+		Trace:    []uint32{0, 1, 2, 3, 4, 5, 6, 7},
+		LinkGBps: 16, HBMBanks: 16,
+	}
+	r, err := RunScenario(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Verified || r.SourcePages != 8 || r.DestinationPages != 8 {
+		t.Fatalf("Adaptive bypass failed: %+v", r)
+	}
+	// Raw 8 pages = ~660,608 declared PCIe bytes (64B payload + 16B CDM1 header per packet).
+	// Adaptive bypass should match raw within packet/header overhead (~690-710 KB), with 0% wire expansion.
+	if r.PCIeDeclaredBytes > 720000 {
+		t.Fatalf("Adaptive mode expanded incompressible data: PCIeDeclaredBytes=%d", r.PCIeDeclaredBytes)
+	}
+	t.Logf("Adaptive random app%.3fus pcieBytes%d", r.ApplicationUS, r.PCIeDeclaredBytes)
+}
+
+func TestCompFetchSWEqualVRAMComparison(t *testing.T) {
+	p := codec.DataProfile{Name: "sparse-equal-vram", Page: make([]byte, 65536)}
+	compOpts := ScenarioOptions{
+		Name: "compfetch-sw", Mode: "adaptive", Pressure: "none",
+		WorkingPages: 8, Frames: 2, StreamWindow: 4, CompressedPoolExtents: 16,
+		StridePrefetch: true,
+		Trace:          []uint32{0, 1, 2, 3, 0, 1, 2, 3},
+		LinkGBps:       16, HBMBanks: 16,
+	}
+	rawFrames, budget, err := EqualBudgetRawFrames(compOpts, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	compOpts.AvailableVRAM = budget
+	rComp, err := RunScenario(compOpts, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawOpts := compOpts
+	rawOpts.Name = "raw-prefetch"
+	rawOpts.Mode = "raw"
+	rawOpts.Frames = rawFrames
+	rawOpts.CompressedPoolExtents = 0
+	rRaw, err := RunScenario(rawOpts, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rComp.Verified || !rRaw.Verified || rComp.DestinationAllocatedVRAM > budget || rRaw.DestinationAllocatedVRAM > budget {
+		t.Fatalf("Equal-VRAM comparison failed: comp=%+v raw=%+v budget=%d", rComp, rRaw, budget)
+	}
+	t.Logf("Equal-VRAM budget=%d CompFetch(frames=2,pool=16): app%.3fus pcie%d poolHits%d | Raw(frames=%d): app%.3fus pcie%d",
+		budget, rComp.ApplicationUS, rComp.PCIeDeclaredBytes, rComp.CompressedPoolHits, rawFrames, rRaw.ApplicationUS, rRaw.PCIeDeclaredBytes)
+}

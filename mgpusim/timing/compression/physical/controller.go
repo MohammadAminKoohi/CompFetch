@@ -22,6 +22,7 @@ const (
 	LinkReceiveEntries    = 16
 	LinkReceiveSlotBytes  = 160
 	ControlRegisterBytes  = 16*64 + 16*8 + 8*4 + 128
+	CodecFPShuffle        = 6
 )
 
 var le = binary.LittleEndian
@@ -36,8 +37,9 @@ func (d *Descriptor) Set64(offset int, v uint64) { le.PutUint64(d[offset:], v) }
 type Config struct {
 	RootPA               uint64
 	Workers, Depth, Jobs int
+	StreamWindow         int
 	Source, Raw          bool
-	Streaming            bool // GPU demand doorbell; recycle four job slots after acknowledgement.
+	Streaming            bool // GPU demand doorbell; recycle four job slots per page slot after acknowledgement.
 	PollCycles           uint64
 }
 
@@ -103,11 +105,14 @@ const (
 	bootTail        = 11
 	demandRead      = 12
 	pageReady       = 13
+	congestionWrite = 14
+	slotReady       = 15
 )
 
 type Packet struct {
 	sim.MsgMeta
-	Wire []byte
+	Wire     []byte
+	HighPrio bool
 }
 
 func (p *Packet) Meta() *sim.MsgMeta { return &p.MsgMeta }
@@ -119,7 +124,11 @@ func message(kind byte, id, offset int, payload []byte) *Packet {
 	le.PutUint32(b[8:], uint32(id))
 	le.PutUint32(b[12:], uint32(offset))
 	copy(b[16:], payload)
-	return &Packet{MsgMeta: sim.MsgMeta{ID: sim.GetIDGenerator().Generate(), TrafficBytes: len(b)}, Wire: b}
+	return &Packet{
+		MsgMeta:  sim.MsgMeta{ID: sim.GetIDGenerator().Generate(), TrafficBytes: len(b)},
+		Wire:     b,
+		HighPrio: kind == 3 || kind == 4,
+	}
 }
 
 // Controller storage includes finite job, transaction, return and receive arrays
@@ -164,8 +173,13 @@ func New(name string, e sim.Engine) *Controller {
 	return c
 }
 func (c *Controller) Configure(cfg Config) error {
-	if cfg.Streaming && (cfg.Workers != 4 || cfg.Jobs != 4 || cfg.Depth != 16) {
-		return fmt.Errorf("streaming requires four owning wavefronts and four job slots")
+	if cfg.Streaming {
+		if cfg.StreamWindow == 0 {
+			cfg.StreamWindow = 1
+		}
+		if cfg.StreamWindow < 1 || cfg.StreamWindow > MaxStreamWindow || cfg.Workers != 4 || cfg.Depth != 16 || cfg.Jobs != cfg.Workers*cfg.StreamWindow {
+			return fmt.Errorf("streaming requires four owning wavefronts, depth 16, and StreamWindow 1..4")
+		}
 	}
 	if c.configured || cfg.RootPA%64 != 0 || cfg.Workers < 1 || cfg.Workers > 32 || cfg.Depth < 1 || cfg.Depth > 16 || cfg.Depth&(cfg.Depth-1) != 0 || cfg.Jobs < 4 || cfg.Jobs > MaxJobs || cfg.Jobs%4 != 0 || cfg.Jobs > cfg.Workers*cfg.Depth || cfg.Jobs%cfg.Workers != 0 || cfg.RootPA > ^uint64(0)-65536 || cfg.PollCycles == 0 || c.Finder == nil || c.Peer == nil {
 		return fmt.Errorf("invalid DMA queue context")
@@ -174,6 +188,14 @@ func (c *Controller) Configure(cfg Config) error {
 	c.configured = true
 	for i := 0; i < cfg.Jobs; i++ {
 		c.jobs[i].state = waiting
+	}
+	for s := 0; s < len(c.pageLast); s++ {
+		c.pageLast[s] = -1
+	}
+	if cfg.Streaming {
+		for s := 0; s < cfg.StreamWindow; s++ {
+			c.stream.pageSeq[s] = uint32(s)
+		}
 	}
 	return nil
 }
@@ -269,7 +291,15 @@ func (c *Controller) receiveMemory(now sim.VTimeInSec) {
 		return
 	}
 	if op.kind == pageReady {
-		c.stream.readyDone = true
+		c.stream.readyDone[op.job] = true
+		return
+	}
+	if op.kind == slotReady {
+		c.stream.slotReadyDone[op.job] = true
+		return
+	}
+	if op.kind == congestionWrite {
+		c.stream.congestionPending = false
 		return
 	}
 	j := &c.jobs[op.job]
@@ -300,7 +330,7 @@ func (c *Controller) receiveMemory(now sim.VTimeInSec) {
 			j.d.Set32(44, 0)
 			j.d.Set32(32, 0)
 		}
-		if j.d.U32(0) != uint32(c.wireID(op.job)) || j.d.U32(32) > 5 || j.d.U32(48) == 0 || j.d.U32(48) > 16384 {
+		if j.d.U32(0) != uint32(c.wireID(op.job)) || j.d.U32(32) > CodecFPShuffle || j.d.U32(48) == 0 || j.d.U32(48) > 16384 {
 			c.fail(fmt.Errorf("invalid GPU completion descriptor %d", op.job))
 			return
 		}
@@ -310,6 +340,7 @@ func (c *Controller) receiveMemory(now sim.VTimeInSec) {
 		j.state = sendHeader
 	case readPayload:
 		p := message(2, c.wireID(op.job), int(j.d.U32(36)), m.(*mem.DataReadyRsp).Data)
+		p.HighPrio = j.d.U32(44)&2 != 0
 		// read offset is carried in the transaction slot, never inferred from
 		// completion order. Reuse memoryOp.data for its four-byte offset tag.
 		if len(op.data) == 4 {
@@ -339,7 +370,8 @@ func (c *Controller) receiveMemory(now sim.VTimeInSec) {
 		c.queueAck(c.pageLast[op.job])
 		c.pageLast[op.job] = -1
 		if c.Config.Streaming {
-			c.stream.headerDone = true
+			c.stream.headerDone[op.job] = true
+			c.stream.congestionDirty = true
 		}
 	}
 }
@@ -352,15 +384,19 @@ func (c *Controller) finishGPU(now sim.VTimeInSec, id int) {
 	if j.d.U32(60) != 0 {
 		c.fail(fmt.Errorf("destination GPU CRC/decode error %d", j.d.U32(60)))
 	}
+	flags := j.d.U32(44)
 	// The source's command fields survive separately in the second cache line.
 	// GPU results occupy the first line; expected length/CRC are in 36/40.
-	if !c.Config.Raw && j.d.U32(52) != j.d.U32(40) {
+	if !c.Config.Raw && (flags&8) == 0 && j.d.U32(52) != j.d.U32(40) {
 		c.fail(fmt.Errorf("GPU CRC result mismatch"))
 	}
 	j.state = finished
 	j.clearPending = !c.Config.Raw
 	c.completed++
 	page, chunk := id/4, id%4
+	if c.Config.Streaming {
+		c.stream.slotCompleted[page]++
+	}
 	h := &c.pageHeaders[page]
 	if c.pageMask[page] == 0 {
 		*h = codec.Header{Magic: codec.SIMTHeaderMagic, CodecID: codec.CodecID(j.d.U32(32)), OriginalVA: j.d.U64(112), TotalCompressedSize: 64}
@@ -375,7 +411,7 @@ func (c *Controller) finishGPU(now sim.VTimeInSec, id int) {
 	h.SubChunkSizes[chunk] = uint16(size)
 	h.CRC32Checksums[chunk] = j.d.U32(40)
 	h.TotalCompressedSize += size
-	if j.d.U32(44)&1 != 0 {
+	if flags&1 != 0 {
 		h.SubChunkMask |= 1 << uint(chunk)
 	}
 	c.pageMask[page] |= 1 << uint(chunk)
@@ -405,14 +441,21 @@ func (c *Controller) receivePacket(now sim.VTimeInSec) {
 		return
 	}
 	if c.Config.Streaming {
-		generation := uint32(id / 4)
-		if generation > c.stream.generation {
+		w := c.streamWindow()
+		pageSeq := uint32(id / 4)
+		chunk := id % 4
+		slot := int(pageSeq) % w
+		expectedSeq := c.stream.pageSeq[slot]
+		if w == 1 {
+			expectedSeq = c.stream.generation
+		}
+		if pageSeq > expectedSeq {
 			return
-		} // Backpressure until the old generation drains.
-		if generation != c.stream.generation {
+		} // Backpressure until the old generation on this slot drains.
+		if pageSeq != expectedSeq {
 			panic("stale DMA generation")
 		}
-		id %= 4
+		id = slot*4 + chunk
 	}
 	if id >= c.Config.Jobs || len(b) != 16+n {
 		panic("DMA packet range")
@@ -435,7 +478,7 @@ func (c *Controller) receivePacket(now sim.VTimeInSec) {
 		j.d.Set32(52, 0)
 		j.d.Set32(56, 1)
 		j.d.Set32(60, 0)
-		if j.d.U32(32) > 5 || j.d.U32(36) == 0 || j.d.U32(36) > 16384 {
+		if j.d.U32(32) > CodecFPShuffle || j.d.U32(36) == 0 || j.d.U32(36) > 16384 {
 			panic("invalid wire codec/length")
 		}
 		// Keep wire length in a fixed register while the GPU overwrites results.
@@ -459,6 +502,9 @@ func (c *Controller) receivePacket(now sim.VTimeInSec) {
 		}
 		j.ackPending = true
 		c.acked++
+		if c.Config.Streaming {
+			c.stream.slotAcked[id/4]++
+		}
 		if le.Uint32(b[16:]) != 0 {
 			c.fail(fmt.Errorf("peer GPU reported error"))
 		}
@@ -471,13 +517,20 @@ func (c *Controller) sendPacket(now sim.VTimeInSec) {
 	if len(c.packets) == 0 {
 		return
 	}
-	p := c.packets[0]
+	idx := 0
+	for i, p := range c.packets {
+		if p.HighPrio {
+			idx = i
+			break
+		}
+	}
+	p := c.packets[idx]
 	p.Src, p.Dst, p.SendTime = c.Link, c.Peer, now
 	if c.Link.Send(p) != nil {
 		return
 	}
 	c.Stats.LinkBytes += uint64(len(p.Wire))
-	c.packets = c.packets[1:]
+	c.packets = append(c.packets[:idx], c.packets[idx+1:]...)
 }
 func (c *Controller) Tick(now sim.VTimeInSec) bool {
 	if !c.configured || !c.enabled || c.Done {
@@ -525,15 +578,20 @@ func (c *Controller) tickSource(now sim.VTimeInSec) {
 		}
 		return
 	}
-	if c.Config.Streaming && !c.streamSource(now) {
-		return
-	}
-	if c.acked == c.Config.Jobs {
+	if c.Config.Streaming {
+		if !c.streamSource(now) {
+			c.maybeWriteCongestion(now, c.inflightSourcePages())
+			return
+		}
+	} else if c.acked == c.Config.Jobs {
 		c.shutdown(now)
 		return
 	}
 	for k := 0; k < c.Config.Jobs; k++ {
 		id := (c.cursor + k) % c.Config.Jobs
+		if c.Config.Streaming && !c.stream.slotActive[id/4] {
+			continue
+		}
 		j := &c.jobs[id]
 		addr := c.Config.QueueAddress(false, c.wireID(id))
 		if j.pending {
@@ -555,7 +613,9 @@ func (c *Controller) tickSource(now sim.VTimeInSec) {
 				return
 			}
 		case sendHeader:
-			c.packets = append(c.packets, message(1, c.wireID(id), 0, j.d[:]))
+			p := message(1, c.wireID(id), 0, j.d[:])
+			p.HighPrio = j.d.U32(44)&2 != 0
+			c.packets = append(c.packets, p)
 			j.state = sending
 			if !c.Config.Raw {
 				j.clearPending = true
@@ -596,12 +656,36 @@ func (c *Controller) tickSource(now sim.VTimeInSec) {
 			}
 		}
 	}
+	if c.Config.Streaming {
+		c.maybeWriteCongestion(now, c.inflightSourcePages())
+	}
+}
+func marshalHeader(h codec.Header) ([]byte, error) {
+	if b, err := h.MarshalBinary(); err == nil {
+		return b, nil
+	} else if h.CodecID != CodecFPShuffle {
+		return nil, err
+	}
+	b := make([]byte, codec.HeaderSize)
+	le.PutUint32(b, h.Magic)
+	b[4], b[5] = byte(h.CodecID), h.SubChunkMask
+	le.PutUint16(b[6:], h.Reserved)
+	le.PutUint64(b[8:], h.OriginalVA)
+	le.PutUint32(b[16:], h.TotalCompressedSize)
+	for i := 0; i < 4; i++ {
+		le.PutUint16(b[20+2*i:], h.SubChunkSizes[i])
+		le.PutUint32(b[28+4*i:], h.CRC32Checksums[i])
+	}
+	copy(b[44:], h.ProfileMetrics[:])
+	return b, nil
 }
 func (c *Controller) tickDestination(now sim.VTimeInSec) {
-	if c.Config.Streaming && !c.streamDestination(now) {
-		return
-	}
-	if c.completed == c.Config.Jobs && c.allAckSent() {
+	if c.Config.Streaming {
+		if !c.streamDestination(now) {
+			c.maybeWriteCongestion(now, c.inflightDestPages())
+			return
+		}
+	} else if c.completed == c.Config.Jobs && c.allAckSent() {
 		c.shutdown(now)
 		return
 	}
@@ -614,7 +698,7 @@ func (c *Controller) tickDestination(now sim.VTimeInSec) {
 		if j.pending {
 			continue
 		}
-		b, err := c.pageHeaders[page].MarshalBinary()
+		b, err := marshalHeader(c.pageHeaders[page])
 		if err != nil {
 			panic(err)
 		}
@@ -668,6 +752,9 @@ func (c *Controller) tickDestination(now sim.VTimeInSec) {
 				return
 			}
 		}
+	}
+	if c.Config.Streaming {
+		c.maybeWriteCongestion(now, c.inflightDestPages())
 	}
 }
 func (c *Controller) allAckSent() bool {

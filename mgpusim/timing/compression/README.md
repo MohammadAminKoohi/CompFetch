@@ -60,9 +60,14 @@ See the [execution audit](../../docs/PHYSICAL_EXECUTION_AUDIT.md) and
 
 `physical/stream.go` optionally adds 64 bytes of finite control registers per
 GPU (33,120 bytes total SRAM per frontend) for an explicit GPU-written demand
-counter, destination-ready publication, generation checks and four-slot reuse.
-VRAM rings wrap at depth 16. All policy and command publication execute in the
-GPU consumer; the DMA frontend only fetches commands and moves bytes. See
+counter (`0xe000`), destination-ready publication (`0xe004`), link congestion
+telemetry (`0xe008`, `len(packets) | (inflightPages << 8)`), per-slot ready
+counters (`0xe010 + slot*4`), generation checks, and `StreamWindow` (`1..4`
+concurrent pages, up to 16 sub-chunk jobs) slot reuse. `Packet.HighPrio`
+(`FLAG_HIGH_PRIO` or control/ack packets) arbitrates ahead of speculative
+prefetch packets in `sendPacket`. VRAM rings wrap at depth 16. All policy and
+command publication execute in the GPU consumer; the DMA frontend only fetches
+commands and moves bytes. See
 [scenario mapping and results](../../benchmarks/phase2/scenario-results/README.md).
 This is software-managed read-only paging, not native MMU/UVM migration.
 

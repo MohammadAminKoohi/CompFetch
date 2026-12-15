@@ -1,0 +1,114 @@
+package phase2
+
+import (
+	"bytes"
+	"testing"
+
+	codec "github.com/sarchlab/mgpusim/v3/compression"
+)
+
+func TestWorkloadProfiles(t *testing.T) {
+	profiles := []struct {
+		name      string
+		fn        func() codec.DataProfile
+		codecID   codec.CodecID
+		maxExtent int // 0 means expect incompressible
+	}{
+		{"ProfileCSRSparse", ProfileCSRSparse, codec.CodecZeroMask, 2},
+		{"ProfileStencil2D", ProfileStencil2D, codec.CodecSIMTBDI, 3},
+		{"ProfileLLMKVCache", ProfileLLMKVCache, codec.CodecFPShuffle, 4},
+		{"ProfileCryptoRandom", ProfileCryptoRandom, codec.CodecZeroMask, 0},
+	}
+
+	for _, tc := range profiles {
+		p1 := tc.fn()
+		p2 := tc.fn()
+		if len(p1.Page) != codec.PageSize {
+			t.Fatalf("%s: expected page size %d, got %d", tc.name, codec.PageSize, len(p1.Page))
+		}
+		if !bytes.Equal(p1.Page, p2.Page) {
+			t.Fatalf("%s: profile is not deterministic", tc.name)
+		}
+		c, err := codec.NewCodec(tc.codecID)
+		if err != nil {
+			t.Fatalf("%s: NewCodec error: %v", tc.name, err)
+		}
+		res, err := c.Compress(p1.Page)
+		if err != nil {
+			t.Fatalf("%s: compress error: %v", tc.name, err)
+		}
+		extents := (len(res) + 4095) / 4096
+		ratio := float64(codec.PageSize) / float64(len(res))
+		t.Logf("%s (%s): compressed=%d bytes (extents=%d, ratio=%.2fx)",
+			tc.name, c.Name(), len(res), extents, ratio)
+		if tc.maxExtent > 0 && extents > tc.maxExtent {
+			t.Fatalf("%s: expected <= %d 4KiB extents for pool fit, got %d (%d bytes)",
+				tc.name, tc.maxExtent, extents, len(res))
+		}
+		if tc.maxExtent == 0 && len(res) < codec.PageSize {
+			t.Fatalf("%s: expected incompressible, got %d bytes", tc.name, len(res))
+		}
+	}
+}
+
+func TestWorkloadsConfig(t *testing.T) {
+	cases := WorkloadCases()
+	if len(cases) != 8 {
+		t.Fatalf("expected 8 workload cases, got %d", len(cases))
+	}
+
+	regimes := map[string]int{}
+	for _, wc := range cases {
+		regimes[wc.Regime]++
+		rawOpts, _, rawInfo, err := BuildWorkloadVariant(wc, VariantRawDemand)
+		if err != nil {
+			t.Fatalf("%s/%s: %v", wc.Name, VariantRawDemand, err)
+		}
+		compOpts, _, compInfo, err := BuildWorkloadVariant(wc, VariantCompFetchSW)
+		if err != nil {
+			t.Fatalf("%s/%s: %v", wc.Name, VariantCompFetchSW, err)
+		}
+		if rawOpts.AvailableVRAM != compOpts.AvailableVRAM {
+			t.Fatalf("%s: unequal AvailableVRAM raw=%d comp=%d",
+				wc.Name, rawOpts.AvailableVRAM, compOpts.AvailableVRAM)
+		}
+		if rawInfo != compInfo {
+			t.Fatalf("%s: mismatched budget info raw=%+v comp=%+v", wc.Name, rawInfo, compInfo)
+		}
+
+		if wc.Regime == "oversubscription" || wc.Regime == "compute-overlap" || wc.Regime == "contended" {
+			if rawInfo.RawFrames >= wc.Base.WorkingPages {
+				t.Fatalf("%s: expected rawFrames (%d) < WorkingPages (%d) for oversubscription",
+					wc.Name, rawInfo.RawFrames, wc.Base.WorkingPages)
+			}
+		}
+
+		for _, variant := range AllVariants {
+			opts, _, _, err := BuildWorkloadVariant(wc, variant)
+			if err != nil {
+				t.Fatalf("%s/%s: %v", wc.Name, variant, err)
+			}
+			if opts.AvailableVRAM != compInfo.EqualVRAMBudget {
+				t.Fatalf("%s/%s: AvailableVRAM=%d != budget=%d",
+					wc.Name, variant, opts.AvailableVRAM, compInfo.EqualVRAMBudget)
+			}
+			est, err := estimateDestinationVRAM(opts)
+			if err != nil {
+				t.Fatalf("%s/%s: estimateDestinationVRAM: %v", wc.Name, variant, err)
+			}
+			if est+65536 > opts.AvailableVRAM {
+				t.Fatalf("%s/%s: estimated VRAM (%d + 65536) exceeds budget (%d)",
+					wc.Name, variant, est, opts.AvailableVRAM)
+			}
+		}
+
+		t.Logf("%-22s regime=%-16s workingPages=%2d rawFrames=%2d compFrames=%d poolExtents=%3d budget=%d",
+			wc.Name, wc.Regime, wc.Base.WorkingPages, rawInfo.RawFrames, compInfo.CompFrames, compInfo.PoolExtents, compInfo.EqualVRAMBudget)
+	}
+
+	for _, r := range []string{"oversubscription", "contended", "compute-overlap", "negative-control"} {
+		if regimes[r] == 0 {
+			t.Fatalf("missing regime %q", r)
+		}
+	}
+}
