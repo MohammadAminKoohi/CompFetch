@@ -62,6 +62,7 @@ func prepareLLMKV(
 	crossRC bool,
 	trainPasses int,
 	consumerPasses int,
+	kvTaps int,
 ) micro27Plan {
 	require(len(input) >= 4096 && len(input)%1024 == 0, "llm-kv length must be multiple of 1024 floats (>=4096)")
 	if consumerPasses <= 0 {
@@ -70,6 +71,10 @@ func prepareLLMKV(
 	if trainPasses < 0 {
 		trainPasses = 2
 	}
+	if kvTaps <= 0 {
+		kvTaps = 1
+	}
+	require(kvTaps <= 16, "kv-taps must be in 1..16")
 
 	type pair struct{ prod, cons int }
 	var pairs []pair
@@ -173,7 +178,7 @@ func prepareLLMKV(
 				Filter:  consFilter,
 				Input:   shared,
 				History: consHist,
-				NumTaps: 1,
+				NumTaps: uint32(kvTaps),
 			}
 			d.EnqueueLaunchKernel(plan.Queues[pr.cons-1], co, [3]uint32{uint32(len(input)), 1, 1}, [3]uint16{256, 1, 1}, &cArgs)
 			plan.StageCmds[1+pass] = append(plan.StageCmds[1+pass], separateH2DAndKernel(plan.Queues[pr.cons-1], initQ, &plan.MaxVA))
@@ -275,14 +280,23 @@ func prepareCSRSpMV(
 
 	co := kernels.LoadProgram("benchmarks/shoc/spmv/spmv.hsaco", "spmv_csr_scalar_kernel")
 	require(co != nil, "missing SHOC spmv.hsaco")
+	firCo := kernels.LoadProgram("benchmarks/heteromark/fir/kernels.hsaco", "FIR")
+	require(firCo != nil, "missing FIR hsaco for csr-spmv producer prefill")
+	unitFilter := []float32{1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
 
 	totalStages := 1 + consumerPasses
 	plan.StageCmds = make([][][]driver.Command, totalStages)
 	plan.StageGPUs = make([][]int, totalStages)
 
+	// Pad rowOffsets to a 1024-element (4 KiB page) boundary so coalesced producer
+	// touch covers every unified CSR page cleanly.
+	rowAllocElems := ((dim + 1 + 1023) / 1024) * 1024
+	rowOffsetsPadded := make([]uint32, rowAllocElems)
+	copy(rowOffsetsPadded, rowOffsets)
+
 	valBytes := uint64(nItems * 4)
 	colBytes := uint64(nItems * 4)
-	rowBytes := uint64((dim + 1) * 4)
+	rowBytes := uint64(rowAllocElems * 4)
 	vecBytes := uint64(dim * 4)
 
 	for pi, pr := range pairs {
@@ -316,21 +330,33 @@ func prepareCSRSpMV(
 				Consumer: pr.cons,
 			})
 		}
-		prodOut := d.AllocateMemory(c, vecBytes)
+		prodScratch := d.AllocateMemory(c, valBytes)
+		prodFilter := d.AllocateMemory(c, 64)
+		prodHist := d.AllocateMemory(c, 64)
 		d.EnqueueMemCopyH2D(initQ, dVal, values)
 		d.EnqueueMemCopyH2D(initQ, dCols, colIndices)
-		d.EnqueueMemCopyH2D(initQ, dRows, rowOffsets)
+		d.EnqueueMemCopyH2D(initQ, dRows, rowOffsetsPadded)
 		d.EnqueueMemCopyH2D(initQ, dVec, vec)
-		d.EnqueueMemCopyH2D(initQ, prodOut, make([]float32, dim))
+		d.EnqueueMemCopyH2D(initQ, prodScratch, make([]float32, nItems))
+		d.EnqueueMemCopyH2D(initQ, prodFilter, unitFilter)
+		d.EnqueueMemCopyH2D(initQ, prodHist, make([]float32, 16))
 
-		// Stage 0: Producer runs 1 initial SpMV pass on its local unified CSR matrix
-		pArgs := spmv.KernelArgs{
-			Val: dVal, Vec: dVec, Cols: dCols, RowDelimiters: dRows,
-			Dim: int32(dim), Out: prodOut,
+		// Stage 0: Producer performs 1 coalesced touch per CSR array (recording
+		// genuine local owner MMAT counts without saturating the 8-bit counter at 255,
+		// and preserving bit-exact uint32 CSR indices/offsets).
+		for _, touch := range []struct {
+			ptr   driver.Ptr
+			elems int
+		}{
+			{dVal, nItems}, {dCols, nItems}, {dRows, rowAllocElems}, {dVec, dim},
+		} {
+			pArgs := fir.KernelArgs{
+				Output: prodScratch, Filter: prodFilter, Input: touch.ptr, History: prodHist, NumTaps: 1,
+			}
+			d.EnqueueLaunchKernel(plan.Queues[pr.prod-1], firCo, [3]uint32{uint32(touch.elems), 1, 1}, [3]uint16{256, 1, 1}, &pArgs)
+			plan.StageCmds[0] = append(plan.StageCmds[0], separateH2DAndKernel(plan.Queues[pr.prod-1], initQ, &plan.MaxVA))
+			plan.StageGPUs[0] = append(plan.StageGPUs[0], pr.prod)
 		}
-		d.EnqueueLaunchKernel(plan.Queues[pr.prod-1], co, [3]uint32{uint32(dim), 1, 1}, [3]uint16{128, 1, 1}, &pArgs)
-		plan.StageCmds[0] = append(plan.StageCmds[0], separateH2DAndKernel(plan.Queues[pr.prod-1], initQ, &plan.MaxVA))
-		plan.StageGPUs[0] = append(plan.StageGPUs[0], pr.prod)
 
 		// Consumer local warmup + output buffer
 		d.SelectGPU(c, pr.cons)
@@ -341,7 +367,7 @@ func prepareCSRSpMV(
 		consOut := d.AllocateMemory(c, vecBytes)
 		d.EnqueueMemCopyH2D(initQ, tVal, values)
 		d.EnqueueMemCopyH2D(initQ, tCols, colIndices)
-		d.EnqueueMemCopyH2D(initQ, tRows, rowOffsets)
+		d.EnqueueMemCopyH2D(initQ, tRows, rowOffsetsPadded)
 		d.EnqueueMemCopyH2D(initQ, tVec, vec)
 		d.EnqueueMemCopyH2D(initQ, consOut, make([]float32, dim))
 

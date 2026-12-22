@@ -1109,3 +1109,37 @@ func decompressFP16Shuffle64(src []byte) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// CompressedExtentCount maps an actual lossless compressed 4 KiB page payload
+// size (from CompressSDMAFilterBlock) to physical sub-page HBM extents, charging
+// a 16-byte per-page extent header inside the allocated extent footprint.
+//
+// Incompressible pages (compBytes <= 0 or compBytes >= 4096) return
+// extentsPerFrame (1.0 full uncompressed frame) via Elastic Reclamation.
+func CompressedExtentCount(compBytes int, extentBytes, minExtents, extentsPerFrame uint64) uint64 {
+	if extentBytes == 0 {
+		extentBytes = 512
+	}
+	if extentsPerFrame == 0 {
+		extentsPerFrame = 4096 / extentBytes
+	}
+	if minExtents == 0 {
+		minExtents = 2
+	}
+	if minExtents > extentsPerFrame {
+		minExtents = extentsPerFrame
+	}
+	if compBytes <= 0 || compBytes >= 4096 {
+		return extentsPerFrame
+	}
+	// Charge 16-byte per-page compressed extent header (codec tag, length, CRC32).
+	totalBytes := uint64(compBytes) + 16
+	ext := (totalBytes + extentBytes - 1) / extentBytes
+	if ext < minExtents {
+		ext = minExtents
+	}
+	if ext > extentsPerFrame {
+		ext = extentsPerFrame
+	}
+	return ext
+}

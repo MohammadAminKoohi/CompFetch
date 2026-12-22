@@ -140,6 +140,18 @@ func (p *Platform) ConfigurePMCPTEHintFeedback(
 	}
 }
 
+// ConfigurePMCPageBytesCallback registers a callback invoked by destination PMCs
+// with the actual lossless compressed byte count of each migrated page.
+func (p *Platform) ConfigurePMCPageBytesCallback(
+	onPageBytes func(pid vm.PID, vaddr uint64, compBytes int, compressed bool),
+) {
+	for _, g := range p.GPUs {
+		if g.PMC != nil {
+			g.PMC.OnPageMigrationBytes = onPageBytes
+		}
+	}
+}
+
 // RunChecked is the manual serial execution boundary for enabled visibility.
 // Driver.Run uses the identical bound check after its real Engine.Run call.
 func (p *Platform) RunChecked() error {

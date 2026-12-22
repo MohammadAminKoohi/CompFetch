@@ -81,6 +81,7 @@ type PageMigrationController struct {
 	PTEHintFeedbackEnabled      bool // closed-loop 2-bit PTE compressibility feedback with LIBRA
 	LookupPTEHint               func(pid vm.PID, vaddr uint64) uint8
 	OnPageCompressibility       func(pid vm.PID, vaddr uint64, hint uint8, rawFlits, compFlits uint64)
+	OnPageMigrationBytes        func(pid vm.PID, vaddr uint64, compBytes int, compressed bool)
 	TotalCompressedBytes        uint64
 	TotalUncompressedBytes      uint64
 	TotalCompressedChunks       uint64
@@ -99,6 +100,22 @@ type PageMigrationController struct {
 	recentMigrationTimes        []sim.VTimeInSec
 	compressFreeUntil           sim.VTimeInSec
 	decompressFreeUntil         sim.VTimeInSec
+	pageCompBytesAccum          int
+	pageHadCompressedBlock      bool
+
+	// Local HBM Compressed Victim Pool unpack/compaction engine & telemetry
+	TotalLocalUnpacks        uint64
+	TotalLocalCompactions    uint64
+	TotalLocalUnpackHBMBytes uint64
+	TotalLocalUnpackTime     sim.VTimeInSec
+	localUnpackQueue         []*localUnpackJob
+	localUnpackActive        []*localUnpackJob
+	localUnpackReadMap       map[string]*localUnpackRead
+	localUnpackWriteMap      map[string]*localUnpackWrite
+	localUnpackReadReqs      []*mem.ReadReq
+	localUnpackWriteReqs     []*mem.WriteReq
+	localUnpackReadDone      []*mem.DataReadyRsp
+	localUnpackWriteDone     []*mem.WriteDoneRsp
 
 	DataTransferStartTime sim.VTimeInSec
 	DataTransferEndTime   sim.VTimeInSec
@@ -126,6 +143,7 @@ func (e *PageMigrationController) Tick(now sim.VTimeInSec) bool {
 	madeProgress = e.processDataReadyRspFromMemCtrl(now) || madeProgress
 	madeProgress = e.processDataPullRsp(now) || madeProgress
 	madeProgress = e.processWriteDoneRspFromMemCtrl(now) || madeProgress
+	madeProgress = e.tickLocalUnpack(now) || madeProgress
 
 	return madeProgress
 }
@@ -215,6 +233,8 @@ func (e *PageMigrationController) processPageMigrationReqFromCtrlPort(
 		e.numDataRspPendingForPageMigration = int(numDataTransfersForPage)
 	}
 	currentWriteAddress := e.currentMigrationRequest.ToWriteToPhysicalAddress
+	e.pageCompBytesAccum = 0
+	e.pageHadCompressedBlock = false
 	e.recordMigrationTime(now)
 
 	for i := 0; i < int(numDataTransfersForPage); i++ {
@@ -408,6 +428,10 @@ func (e *PageMigrationController) handleDataReadyRspFromMemCtrl(
 	now sim.VTimeInSec,
 	rsp *mem.DataReadyRsp,
 ) bool {
+	if _, ok := e.localUnpackReadMap[rsp.RespondTo]; ok {
+		e.localUnpackReadDone = append(e.localUnpackReadDone, rsp)
+		return true
+	}
 	if e.Epochs != nil && (!e.LegacyUnvalidatedPulls || e.Epochs.LifecycleEnabled()) {
 		if info, ok := e.subReadMap[rsp.RespondTo]; ok {
 			p := e.sourcePulls[info.block.pullReqID]
@@ -645,6 +669,8 @@ func (e *PageMigrationController) processDataPullRsp(
 		data := packet.Data
 		writeSendTime := now
 		if packet.Compressed {
+			e.pageCompBytesAccum += len(packet.Data)
+			e.pageHadCompressedBlock = true
 			decompressed, err := DecompressSDMAFilterBlock(data, packet.Codec, packet.OriginalSize)
 			if err != nil {
 				log.Panicf("failed to decompress DMA block: %v", err)
@@ -657,6 +683,8 @@ func (e *PageMigrationController) processDataPullRsp(
 			}
 			data = decompressed
 			writeSendTime = e.scheduleCodec(now, packet.OriginalSize, e.DecompressionLatency, e.DecompressionThroughputGBps, &e.decompressFreeUntil)
+		} else {
+			e.pageCompBytesAccum += len(packet.Data)
 		}
 
 		address, found := e.reqIDToWriteAddressMap[packet.ID]
@@ -685,6 +713,11 @@ func (e *PageMigrationController) processDataPullRsp(
 			e.writeReqLocalMemPort = append(e.writeReqLocalMemPort, req)
 		}
 		delete(e.reqIDToWriteAddressMap, packet.ID)
+		if len(e.reqIDToWriteAddressMap) == 0 && e.OnPageMigrationBytes != nil &&
+			e.currentMigrationRequest != nil && e.currentMigrationRequest.Migration != nil {
+			tok := e.currentMigrationRequest.Migration
+			e.OnPageMigrationBytes(tok.PID, tok.VAddr, e.pageCompBytesAccum, e.pageHadCompressedBlock)
+		}
 	}
 
 	e.receivedDataFromAnothePMC = nil
@@ -733,6 +766,10 @@ func (e *PageMigrationController) handleWriteDoneRspFromMemCtrl(
 	now sim.VTimeInSec,
 	rsp *mem.WriteDoneRsp,
 ) bool {
+	if _, ok := e.localUnpackWriteMap[rsp.RespondTo]; ok {
+		e.localUnpackWriteDone = append(e.localUnpackWriteDone, rsp)
+		return true
+	}
 	e.receivedWriteDoneFromMemCtrl = rsp
 	return true
 }
@@ -916,6 +953,8 @@ func NewPageMigrationController(
 	e.reqIDToWriteAddressMap = make(map[string]uint64)
 	e.pullReqCompressedMap = make(map[string]bool)
 	e.subReadMap = make(map[string]subReadInfo)
+	e.localUnpackReadMap = make(map[string]*localUnpackRead)
+	e.localUnpackWriteMap = make(map[string]*localUnpackWrite)
 	e.CongestionWindowNS = 100000
 	e.CongestionMinPages = 4
 

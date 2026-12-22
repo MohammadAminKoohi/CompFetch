@@ -62,6 +62,18 @@ func (c *Coordinator) InvalidateMonitor(t mmp.MonitorToken, cause mmp.Cause) err
 func (c *Coordinator) release(d *Decision) {
 	if d.Action == Migrate {
 		c.capacities[d.To].Reserved--
+		if p := c.capacities[d.To].pool; p != nil {
+			res := d.ReservedExtents
+			if res == 0 {
+				res = p.cfg.ExtentsPerFrame
+			}
+			if p.reservedExtents >= res {
+				p.reservedExtents -= res
+			} else {
+				p.reservedExtents = 0
+			}
+			delete(p.pending, d.ID)
+		}
 	}
 }
 func (c *Coordinator) cancelPending(r *record, why string) {
@@ -116,20 +128,51 @@ func (c *Coordinator) Resolve(o Outcome) (OutcomeResult, error) {
 			}
 		}
 		cap := c.capacities[d.To]
-		if cap == nil || cap.FreePages == nil || *cap.FreePages == 0 || cap.Reserved == 0 {
+		if cap.pool != nil {
+			if cap.Reserved == 0 {
+				return OutcomeResult{}, fmt.Errorf("inconsistent destination reservation")
+			}
+		} else if cap == nil || cap.FreePages == nil || *cap.FreePages == 0 || cap.Reserved == 0 {
 			return OutcomeResult{}, fmt.Errorf("inconsistent destination reservation")
 		}
 	}
 	c.release(d)
 	r.PhysicalRequest = ""
+	var compactedVictims []CompressedPageInfo
+	var victimGPU int
 	switch o.Status {
 	case "success":
 		c.stats.Confirmed++
 		if d.Action == Migrate {
 			cap := c.capacities[d.To]
-			*cap.FreePages--
-			if o.SourceReleased && o.From != 0 {
-				*c.capacities[o.From].FreePages++
+			if cap.pool != nil {
+				victims, elastic := cap.pool.commitPage(o.Page, o.CompressedBytes)
+				compactedVictims = victims
+				victimGPU = d.To
+				c.stats.PoolVictimsCompacted += uint64(len(victims))
+				if elastic {
+					c.stats.PoolElasticUncompFallbacks++
+				}
+				if cap.FreePages != nil {
+					*cap.FreePages = cap.pool.freeExtents() / cap.pool.cfg.ExtentsPerFrame
+				}
+				if o.SourceReleased && o.From != 0 {
+					if srcCap := c.capacities[o.From]; srcCap != nil {
+						if srcCap.pool != nil {
+							srcCap.pool.removePage(o.Page)
+							if srcCap.FreePages != nil {
+								*srcCap.FreePages = srcCap.pool.freeExtents() / srcCap.pool.cfg.ExtentsPerFrame
+							}
+						} else if srcCap.FreePages != nil {
+							*srcCap.FreePages++
+						}
+					}
+				}
+			} else {
+				*cap.FreePages--
+				if o.SourceReleased && o.From != 0 {
+					*c.capacities[o.From].FreePages++
+				}
 			}
 			owner := d.To
 			r.Owner = &owner
@@ -154,7 +197,14 @@ func (c *Coordinator) Resolve(o Outcome) (OutcomeResult, error) {
 	r.RecentUse = true
 	c.terminals[o.DecisionID] = terminal{Status: o.Status, Fingerprint: fp}
 	c.last = &o.Cause
-	return OutcomeResult{Status: o.Status, Owner: ownerCopy(r.Owner), Waiting: len(r.Waiting)}, nil
+	hookFn := c.onVictimCompacted
+	res := OutcomeResult{Status: o.Status, Owner: ownerCopy(r.Owner), Waiting: len(r.Waiting)}
+	if hookFn != nil && len(compactedVictims) > 0 {
+		for _, v := range compactedVictims {
+			hookFn(victimGPU, v.Page, v.CompressedBytes)
+		}
+	}
+	return res, nil
 }
 
 // Resume explicitly reevaluates retained FIFO request identities after completion.
@@ -177,6 +227,8 @@ func (c *Coordinator) Resume(k PageKey, s mmp.Cause) ([]Decision, error) {
 		return out, fmt.Errorf("action still pending")
 	}
 	r.AwaitingHint = false
+	r.AwaitingCapacity = false
+	r.AwaitingCapacityGPU = 0
 	for len(r.Waiting) > 0 && r.Pending == nil {
 		req := r.Waiting[0]
 		r.Waiting = r.Waiting[1:]
@@ -275,6 +327,20 @@ func (c *Coordinator) ResetProcess(pid uint64, s mmp.Cause) error {
 			delete(c.regionHints, k)
 		}
 	}
+	for k := range c.regionExtents {
+		if k.PID == pid {
+			delete(c.regionExtents, k)
+		}
+	}
+	for gpu, win := range c.congestionWindow {
+		filtered := win[:0]
+		for _, s := range win {
+			if s.Page.PID != pid {
+				filtered = append(filtered, s)
+			}
+		}
+		c.congestionWindow[gpu] = filtered
+	}
 	for k := range c.paCache {
 		if k.PID == pid {
 			delete(c.paCache, k)
@@ -302,6 +368,8 @@ func (c *Coordinator) Reset() {
 	defer c.mu.Unlock()
 	c.pages = map[PageKey]*record{}
 	c.regionHints = map[regionHintKey]uint8{}
+	c.regionExtents = map[regionHintKey]uint64{}
+	c.congestionWindow = map[int][]congestionSample{}
 	c.paCache = map[PageKey]*gritPAEntry{}
 	c.paClock = 0
 	c.capacities = map[int]*capacityState{}
