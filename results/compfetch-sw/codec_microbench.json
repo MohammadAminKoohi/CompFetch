@@ -1,0 +1,65 @@
+{
+  "Benchmark": "TestPersistentFastCodecsOnGFX803_Isolated",
+  "Rows": [
+    {
+      "Variant": "ZeroMask_CRC",
+      "EncodeUS": 14.854,
+      "EncodeInst": 66194,
+      "DecodeUS": 9.645,
+      "DecodeInst": 62688,
+      "TotalUS": 24.499,
+      "EncodedBytes": 15156,
+      "Profile": "A_SparseReLU",
+      "IsolatedProcess": true,
+      "Verified": true
+    },
+    {
+      "Variant": "ZeroMask_SkipCRC",
+      "EncodeUS": 15.232,
+      "EncodeInst": 28002,
+      "DecodeUS": 9.63,
+      "DecodeInst": 23928,
+      "TotalUS": 24.862,
+      "EncodedBytes": 15156,
+      "Profile": "A_SparseReLU",
+      "IsolatedProcess": true,
+      "Verified": true
+    },
+    {
+      "Variant": "BDI_CRC",
+      "EncodeUS": 33.602,
+      "EncodeInst": 103860,
+      "DecodeUS": 16.989,
+      "DecodeInst": 72166,
+      "TotalUS": 50.591,
+      "EncodedBytes": 17204,
+      "Profile": "A_SparseReLU",
+      "IsolatedProcess": true,
+      "Verified": true
+    },
+    {
+      "Variant": "BDI_SkipCRC",
+      "EncodeUS": 33.96,
+      "EncodeInst": 65256,
+      "DecodeUS": 16.75,
+      "DecodeInst": 35562,
+      "TotalUS": 50.71,
+      "EncodedBytes": 17204,
+      "Profile": "A_SparseReLU",
+      "IsolatedProcess": true,
+      "Verified": true
+    },
+    {
+      "Variant": "FPShuffle_SkipCRC_Local",
+      "EncodeUS": 38.817,
+      "EncodeInst": 73060,
+      "DecodeUS": 19.88,
+      "DecodeInst": 39998,
+      "TotalUS": 58.697,
+      "EncodedBytes": 56376,
+      "Profile": "A_SparseReLU",
+      "IsolatedProcess": true,
+      "Verified": true
+    }
+  ]
+}

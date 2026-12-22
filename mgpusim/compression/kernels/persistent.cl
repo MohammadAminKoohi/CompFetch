@@ -67,18 +67,20 @@ INLINE uint zero_v2_encode(const __global uchar *src,__global uchar *dst,__globa
     }
     if(lane==0)desc[34+lw]=local_sz;
     BARRIER();
-
-    uint ptr=512+(lw>=1?scalar(desc[34]):0)+(lw>=2?scalar(desc[35]):0)+(lw>=3?scalar(desc[36]):0);
-    for(uint step=base;step<base+16;step+=2) {
-        uint w0=load_src_async(src+(step+0)*256+lane*4);
-        uint w1=load_src_async(src+(step+1)*256+lane*4);
-        w0=ready(w0);__asm volatile("":"+v"(w1):"v"(w0));
-        ptr=zero_v2_block(w0,dst,step+0,ptr,lane);
-        ptr=zero_v2_block(w1,dst,step+1,ptr,lane);
+    uint total=512+scalar(desc[34])+scalar(desc[35])+scalar(desc[36])+scalar(desc[37]);
+    if(total<=16384u-256u) {
+        uint ptr=512+(lw>=1?scalar(desc[34]):0)+(lw>=2?scalar(desc[35]):0)+(lw>=3?scalar(desc[36]):0);
+        for(uint step=base;step<base+16;step+=2) {
+            uint w0=load_src_async(src+(step+0)*256+lane*4);
+            uint w1=load_src_async(src+(step+1)*256+lane*4);
+            w0=ready(w0);__asm volatile("":"+v"(w1):"v"(w0));
+            ptr=zero_v2_block(w0,dst,step+0,ptr,lane);
+            ptr=zero_v2_block(w1,dst,step+1,ptr,lane);
+        }
+        drain();
+        BARRIER();
     }
-    drain();
-    BARRIER();
-    return 512+scalar(desc[34])+scalar(desc[35])+scalar(desc[36])+scalar(desc[37]);
+    return total;
 }
 INLINE void zero_v2_decode(const __global uchar *src,__global uchar *dst,uint lw,uint lane,__local uint *desc) {
     uint m=0;
@@ -122,22 +124,33 @@ INLINE void zero_v2_decode(const __global uchar *src,__global uchar *dst,uint lw
 }
 
 INLINE uint bdi_v2_size(uint word) {
-    ulong nz=ballot(word!=0);uint n=pop(nz),base=shuffle(word,first(nz)&63),delta=word-base;
+    ulong nz=ballot(word!=0);
+    uint base=shuffle(word,first(nz)&63);
+    uint use_base=(nz==~(ulong)0);
+    ulong mask=use_base?ballot(word!=base):nz;
+    uint n=pop(mask);
+    uint delta=word-base;
+    uint active=use_base?(word!=base):(word!=0);
     uint overflow=((word^base)&(word^delta))>>31,signs=leading(delta);
-    uint w1=min(pop(ballot(word!=0&&(overflow||signs<25))),1u);
-    uint w2=min(pop(ballot(word!=0&&(overflow||signs<17))),1u);
+    uint w1=min(pop(ballot(active&&(overflow||signs<25))),1u);
+    uint w2=min(pop(ballot(active&&(overflow||signs<17))),1u);
     uint width=1u+w1+(w2<<1);
     return (n*width+3)&~3u;
 }
 INLINE uint bdi_v2_block(uint word,__global uchar *dst,uint step,uint ptr,uint lane) {
-    ulong nz=ballot(word!=0);uint n=pop(nz),idx=rank(nz),base=shuffle(word,first(nz)&63),delta=word-base;
+    ulong nz=ballot(word!=0);
+    uint base=shuffle(word,first(nz)&63);
+    uint use_base=(nz==~(ulong)0);
+    ulong mask=use_base?ballot(word!=base):nz;
+    uint n=pop(mask),idx=rank(mask),delta=word-base;
+    uint active=use_base?(word!=base):(word!=0);
     uint overflow=((word^base)&(word^delta))>>31,signs=leading(delta);
-    uint w1=min(pop(ballot(word!=0&&(overflow||signs<25))),1u);
-    uint w2=min(pop(ballot(word!=0&&(overflow||signs<17))),1u);
+    uint w1=min(pop(ballot(active&&(overflow||signs<25))),1u);
+    uint w2=min(pop(ballot(active&&(overflow||signs<17))),1u);
     uint width=1u+w1+(w2<<1);
-    uint address=word!=0?idx:n+rank(~nz);
+    uint address=active?idx:n+rank(~mask);
     uint dense=__builtin_amdgcn_ds_permute(address*4,delta);if(lane>=n)dense=0;
-    uint header=lane==0?base:lane==1?(uint)nz:lane==2?(uint)(nz>>32):width;
+    uint header=lane==0?base:lane==1?(uint)mask:lane==2?(uint)(mask>>32):(width|(use_base<<3));
     if(lane<4)store_async(dst+step*16+lane*4,header);
     uint packed=dense;
     if(width<4){uint part=dense&(width==1?255u:65535u);packed=part|((uint)__builtin_amdgcn_ds_swizzle(part,0x041f)<<(width*8));
@@ -156,23 +169,25 @@ INLINE uint bdi_v2_encode(const __global uchar *src,__global uchar *dst,__global
     }
     if(lane==0)desc[34+lw]=local_sz;
     BARRIER();
-
-    uint ptr=1024+(lw>=1?scalar(desc[34]):0)+(lw>=2?scalar(desc[35]):0)+(lw>=3?scalar(desc[36]):0);
-    for(uint step=base;step<base+16;step++) {
-        uint w0=ready(load_src_async(src+step*256+lane*4));
-        if(do_shuffle)w0=fp_shuffle4(w0,lane);
-        ptr=bdi_v2_block(w0,dst,step,ptr,lane);
+    uint total=1024+scalar(desc[34])+scalar(desc[35])+scalar(desc[36])+scalar(desc[37]);
+    if(total<=16384u-256u) {
+        uint ptr=1024+(lw>=1?scalar(desc[34]):0)+(lw>=2?scalar(desc[35]):0)+(lw>=3?scalar(desc[36]):0);
+        for(uint step=base;step<base+16;step++) {
+            uint w0=ready(load_src_async(src+step*256+lane*4));
+            if(do_shuffle)w0=fp_shuffle4(w0,lane);
+            ptr=bdi_v2_block(w0,dst,step,ptr,lane);
+        }
+        drain();
+        BARRIER();
     }
-    drain();
-    BARRIER();
-    return 1024+scalar(desc[34])+scalar(desc[35])+scalar(desc[36])+scalar(desc[37]);
+    return total;
 }
-INLINE uint bdi_v2_unpack(uint packed,uint idx,uint width,uint base,ulong mask,uint lane,uint do_shuffle) {
+INLINE uint bdi_v2_unpack(uint packed,uint idx,uint width,uint use_base,uint base,ulong mask,uint lane,uint do_shuffle) {
     uint raw=packed>>((idx*width&3u)*8u);
     int delta=(int)raw;
     if(width==1)delta=(int)(raw<<24)>>24;
     else if(width==2)delta=(int)(raw<<16)>>16;
-    uint word=((mask>>lane)&1)?base+(uint)delta:0;
+    uint word=((mask>>lane)&1)?base+(uint)delta:(use_base?base:0u);
     return do_shuffle?fp_shuffle4(word,lane):word;
 }
 INLINE void bdi_v2_decode(const __global uchar *src,__global uchar *dst,uint lw,uint lane,uint do_shuffle,__local uint *desc) {
@@ -184,7 +199,7 @@ INLINE void bdi_v2_decode(const __global uchar *src,__global uchar *dst,uint lw,
         h3=load_src_async(src+(lw*16+lane)*16+12);
         h0=wait4(h0,&h1,&h2,&h3);
     }
-    uint sz=lane<16?(((popcount(h1)+popcount(h2))*h3+3u)&~3u):0;
+    uint sz=lane<16?(((popcount(h1)+popcount(h2))*(h3&7u)+3u)&~3u):0;
     uint sum=sz;
     for(uint stride=1;stride<16;stride<<=1) {
         uint prev=shuffle(sum,(lane-stride)&63);
@@ -198,11 +213,11 @@ INLINE void bdi_v2_decode(const __global uchar *src,__global uchar *dst,uint lw,
 
     uint step_base=lw*16;
     for(uint b=0;b<16;b++) {
-        uint base0=scalar(shuffle(h0,b)),width0=scalar(shuffle(h3,b)),off0=scalar(shuffle(blk_off,b));
+        uint base0=scalar(shuffle(h0,b)),rw0=scalar(shuffle(h3,b)),off0=scalar(shuffle(blk_off,b));
         ulong mask0=(ulong)scalar(shuffle(h1,b))|((ulong)scalar(shuffle(h2,b))<<32);
-        uint idx0=rank(mask0),p0=0;
-        if((mask0>>lane)&1)p0=ready(load_src_async(src+off0+(idx0*width0&~3u)));
-        store_async(dst+(step_base+b)*256+lane*4,bdi_v2_unpack(p0,idx0,width0,base0,mask0,lane,do_shuffle));
+        uint w0=rw0&7u,ub0=rw0>>3u,idx0=rank(mask0),p0=0;
+        if((mask0>>lane)&1)p0=ready(load_src_async(src+off0+(idx0*w0&~3u)));
+        store_async(dst+(step_base+b)*256+lane*4,bdi_v2_unpack(p0,idx0,w0,ub0,base0,mask0,lane,do_shuffle));
     }
     drain();
     BARRIER();
