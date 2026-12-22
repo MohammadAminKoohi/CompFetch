@@ -124,6 +124,22 @@ func (p *Platform) ConfigurePMCAdvanced(transferBlockBytes uint64, flitAwareGate
 	}
 }
 
+// ConfigurePMCPTEHintFeedback wires closed-loop 2-bit PTE compressibility hint
+// lookup and causal observation callbacks into all GPU PMCs.
+func (p *Platform) ConfigurePMCPTEHintFeedback(
+	enabled bool,
+	lookup func(pid vm.PID, vaddr uint64) uint8,
+	onObserve func(pid vm.PID, vaddr uint64, hint uint8, rawFlits, compFlits uint64),
+) {
+	for _, g := range p.GPUs {
+		if g.PMC != nil {
+			g.PMC.PTEHintFeedbackEnabled = enabled
+			g.PMC.LookupPTEHint = lookup
+			g.PMC.OnPageCompressibility = onObserve
+		}
+	}
+}
+
 // RunChecked is the manual serial execution boundary for enabled visibility.
 // Driver.Run uses the identical bound check after its real Engine.Run call.
 func (p *Platform) RunChecked() error {

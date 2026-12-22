@@ -79,8 +79,8 @@ func (b R9NanoPlatformBuilder) WithPCIeVersion(version int) R9NanoPlatformBuilde
 // 4GiB address apertures, CPU capacity, backing storage, caches, TLBs or HBM ranks.
 // Zero preserves the original profile. This is not a smaller-HBM timing model.
 func (b R9NanoPlatformBuilder) WithGPUAllocatableBytes(bytes uint64) R9NanoPlatformBuilder {
-	if bytes != 0 && bytes != 32*1024*1024 {
-		panic("supported experimental quota is32MiB")
+	if bytes != 0 && (bytes < 256*1024 || bytes%4096 != 0) {
+		panic("supported experimental quota must be 0 or page-aligned >= 256KiB")
 	}
 	b.gpuAllocatableBytes = bytes
 	return b

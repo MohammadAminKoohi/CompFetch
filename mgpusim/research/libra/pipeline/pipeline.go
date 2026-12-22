@@ -180,6 +180,35 @@ func (c *Connection) Owner(o ppc.Ownership) error {
 	}
 	return c.log("owner", o.Cause, o)
 }
+
+// RecordCompressibilityHint wires causal 2-bit PTE/PDE compressibility feedback
+// from the inline SDMA filter into both Estimator (GPU page state) and PPC (Equation 2).
+func (c *Connection) RecordCompressibilityHint(page ppc.PageKey, hint uint8) {
+	if !c.cfg.Enabled {
+		return
+	}
+	if c.Estimator != nil {
+		c.Estimator.RecordPageCompressibilityHint(page.PID, page.VPN, hint)
+	}
+	if c.PPC != nil {
+		c.PPC.RecordCompressibilityHint(page, hint)
+	}
+}
+
+// PageCompressibilityHint returns the causal 2-bit PTE/PDE compressibility hint
+// for a logical page (00=Untested, 01=Incompressible, 10=Moderate, 11=High).
+func (c *Connection) PageCompressibilityHint(page ppc.PageKey) uint8 {
+	if !c.cfg.Enabled {
+		return ppc.HintUntested
+	}
+	if c.Estimator != nil {
+		return c.Estimator.PageCompressibilityHint(page.PID, page.VPN)
+	}
+	if c.PPC != nil {
+		return c.PPC.EffectiveCompressibilityHint(page)
+	}
+	return ppc.HintUntested
+}
 func (c *Connection) Capacity(v ppc.Capacity) error {
 	if !c.cfg.Enabled {
 		return nil

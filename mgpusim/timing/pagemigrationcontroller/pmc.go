@@ -68,7 +68,7 @@ type PageMigrationController struct {
 
 	// CompFetch Compression Configuration and Telemetry
 	CompressionEnabled          bool
-	CompressionCodec            string // e.g., "adaptive", "bdi", "zero", "lz4"
+	CompressionCodec            string // e.g., "adaptive", "stateless", "fpshuffle", "bdi", "zero", "lz4"
 	CompressionLatency          sim.VTimeInSec
 	DecompressionLatency        sim.VTimeInSec
 	CompressionThroughputGBps   float64 // 0 = unlimited; >0 models finite pipelined initiation interval
@@ -78,12 +78,17 @@ type PageMigrationController struct {
 	AdmissionPolicy             string // "always" (default) or "congestion-gated"
 	CongestionWindowNS          float64
 	CongestionMinPages          int
+	PTEHintFeedbackEnabled      bool // closed-loop 2-bit PTE compressibility feedback with LIBRA
+	LookupPTEHint               func(pid vm.PID, vaddr uint64) uint8
+	OnPageCompressibility       func(pid vm.PID, vaddr uint64, hint uint8, rawFlits, compFlits uint64)
 	TotalCompressedBytes        uint64
 	TotalUncompressedBytes      uint64
 	TotalCompressedChunks       uint64
 	TotalUncompressedChunks     uint64
+	TotalFPShuffleChunks        uint64
 	TotalGatedBypassBlocks      uint64
 	TotalFlitBypassBlocks       uint64
+	TotalPTEHintBypassBlocks    uint64
 	TotalRemotePortStalls       uint64
 	TotalWireTrafficBytes       uint64
 	TotalWireFlitsSent          uint64
@@ -464,9 +469,33 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 			}
 		}
 
+		// Identify logical page from native migration token when present.
+		var pagePID vm.PID
+		var pageVAddr uint64
+		hasPageToken := false
+		if p := e.sourcePulls[reqID]; p != nil && p.token.PID != 0 {
+			pagePID = p.token.PID
+			pageVAddr = p.token.VAddr
+			hasPageToken = true
+		}
+
 		// Record source pull activity for congestion window tracking.
 		if uint64(len(data)) == e.onDemandPagingDataTransferSize {
 			e.recordSourceBlockTime(now)
+		}
+
+		// Closed-loop 2-bit PTE compressibility hint bypass: if PTE/PDE already
+		// classified this page as Incompressible (01), bypass the SDMA compressor
+		// with 0 ns pipeline delay and zero wire expansion.
+		pteBypassed := false
+		if wantCompression && e.PTEHintFeedbackEnabled && e.LookupPTEHint != nil && hasPageToken {
+			if e.LookupPTEHint(pagePID, pageVAddr) == HintIncompressible {
+				wantCompression = false
+				pteBypassed = true
+				e.TotalPTEHintBypassBlocks++
+				e.TotalUncompressedChunks++
+				e.TotalUncompressedBytes += uint64(len(data))
+			}
 		}
 
 		// Congestion-aware admission gate: bypass compression on light/uncongested workloads.
@@ -482,12 +511,14 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 			WithData(data).
 			WithOriginalSize(len(data))
 
+		testedCompression := false
 		if wantCompression && uint64(len(data)) == e.onDemandPagingDataTransferSize {
+			testedCompression = true
 			codecToUse := e.CompressionCodec
 			if codecToUse == "" {
 				codecToUse = "adaptive"
 			}
-			compressedData, usedCodec, isCompressed := compression.CompressDMABlock(data, codecToUse)
+			compressedData, usedCodec, isCompressed := CompressSDMAFilterBlock(data, codecToUse)
 			if isCompressed && e.FlitAwareGate {
 				rawFlits := (len(data) + 16 + 63) / 64
 				compFlits := (len(compressedData) + 20 + 63) / 64
@@ -507,6 +538,9 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 					WithSendTime(sendTime)
 
 				e.TotalCompressedChunks++
+				if usedCodec == "fp32-shuffle" || usedCodec == "bf16-shuffle" || usedCodec == "fp16-shuffle" || usedCodec == "fpshuffle" {
+					e.TotalFPShuffleChunks++
+				}
 				e.TotalCompressedBytes += uint64(len(compressedData))
 				e.TotalUncompressedBytes += uint64(len(data))
 			} else {
@@ -522,6 +556,11 @@ func (e *PageMigrationController) processDataReadyRspFromMemCtrl(
 		rsp := rspBuilder.Build()
 		e.TotalWireTrafficBytes += uint64(rsp.TrafficBytes)
 		e.TotalWireFlitsSent += uint64((rsp.TrafficBytes + 63) / 64)
+		if testedCompression && !pteBypassed && e.PTEHintFeedbackEnabled && e.OnPageCompressibility != nil && hasPageToken {
+			rawFlits := uint64((len(data) + 16 + 63) / 64)
+			compFlits := uint64((rsp.TrafficBytes + 63) / 64)
+			e.OnPageCompressibility(pagePID, pageVAddr, ClassifyCompressibilityHint(rawFlits, compFlits), rawFlits, compFlits)
+		}
 		rsp.ID = reqID
 		if p := e.sourcePulls[rsp.ID]; p != nil {
 			token := p.token
@@ -606,7 +645,7 @@ func (e *PageMigrationController) processDataPullRsp(
 		data := packet.Data
 		writeSendTime := now
 		if packet.Compressed {
-			decompressed, err := compression.DecompressDMABlock(data, packet.Codec, packet.OriginalSize)
+			decompressed, err := DecompressSDMAFilterBlock(data, packet.Codec, packet.OriginalSize)
 			if err != nil {
 				log.Panicf("failed to decompress DMA block: %v", err)
 			}

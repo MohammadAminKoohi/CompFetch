@@ -42,6 +42,60 @@ func (c Costs) validate() error {
 	return nil
 }
 
+// 2-bit PTE/PDE Compressibility Hint encoding (locked across PMC, Estimator, and PPC):
+//
+//	0b00 (0): Untested         - no compressibility observation yet
+//	0b01 (1): Incompressible   - bypass SDMA compressor (0 ns), prefer RDMA in LIBRA
+//	0b10 (2): Moderate         - 20%-60% flit reduction (1.25x-2.5x)
+//	0b11 (3): High             - >=60% flit reduction (>=2.5x)
+const (
+	HintUntested       uint8 = 0
+	HintIncompressible uint8 = 1
+	HintModerate       uint8 = 2
+	HintHigh           uint8 = 3
+)
+
+// CompressibilityConfig enables closed-loop 2-bit PTE/PDE compressibility
+// feedback in LIBRA's Equation 2 cost-benefit decision.
+type CompressibilityConfig struct {
+	Enabled                    bool
+	ModerateScaleNum           uint64 // default 55 (0.55x C_mig for HintModerate 10)
+	HighScaleNum               uint64 // default 25 (0.25x C_mig for HintHigh 11)
+	IncompressibleScaleNum     uint64 // default 200 (2.00x C_mig for HintIncompressible 01 when bypassing)
+	ScaleDen                   uint64 // default 100
+	BypassIncompressibleToRDMA bool   // raise threshold on HintIncompressible (01) to prefer Direct RDMA
+}
+
+// DefaultCompressibilityConfig returns calibrated closed-loop 2-bit PTE feedback parameters.
+func DefaultCompressibilityConfig() CompressibilityConfig {
+	return CompressibilityConfig{
+		Enabled:                    true,
+		ModerateScaleNum:           50,
+		HighScaleNum:               25,
+		IncompressibleScaleNum:     200,
+		ScaleDen:                   100,
+		BypassIncompressibleToRDMA: true,
+	}
+}
+
+// GRITConfig configures the reactive GRIT (HPCA '24) migrate-vs-duplicate baseline.
+type GRITConfig struct {
+	FaultThreshold   uint64 // remote fault count to trigger reactive migration (default 1)
+	ThrashLimit      uint64 // max ping-pong migrations before pinning to remote-map (default 2)
+	PACacheEntries   int    // bounded PA-Cache table size (default 64 entries, ~352 B)
+	AllowDuplicateRO bool   // allow reactive read-only duplication when capacity permits
+}
+
+// DefaultGRITConfig returns faithful GRIT (HPCA '24) PA-Cache parameters.
+func DefaultGRITConfig() GRITConfig {
+	return GRITConfig{
+		FaultThreshold:   1,
+		ThrashLimit:      2,
+		PACacheEntries:   64,
+		AllowDuplicateRO: true,
+	}
+}
+
 // Config scopes actual GPU IDs, bounded storage, and logical maintenance.
 type Config struct {
 	GPUs                              []int
@@ -50,6 +104,9 @@ type Config struct {
 	MaxPages, MaxRequests, MaxActions int
 	DecayShift                        uint
 	Costs                             *Costs
+	Policy                            string // "" or "libra" (default), or "grit" (HPCA '24 baseline)
+	Compressibility                   CompressibilityConfig
+	GRIT                              GRITConfig
 }
 
 func DefaultConfig() Config {
@@ -65,6 +122,9 @@ func (c Config) validate() error {
 			return fmt.Errorf("invalid GPU set")
 		}
 		seen[g] = true
+	}
+	if c.Policy != "" && c.Policy != "libra" && c.Policy != "grit" {
+		return fmt.Errorf("invalid coordinator policy %q", c.Policy)
 	}
 	if c.Costs != nil {
 		return c.Costs.validate()
@@ -147,8 +207,10 @@ type Decision struct {
 	CostUnit              string
 	NeedsRequesterMapping bool
 	RelatedPending        string
-	UsedRequesterEstimate *uint64
-	UsedSourceEvidence    *Estimate `json:"used_source_evidence,omitempty"`
+	UsedRequesterEstimate  *uint64
+	UsedSourceEvidence     *Estimate `json:"used_source_evidence,omitempty"`
+	CompressibilityHint    uint8     `json:"compressibility_hint,omitempty"`
+	EffectiveMigrationCost uint64    `json:"effective_migration_cost,omitempty"`
 }
 
 // Batch is the exact multi-page handoff result, with duplicate requests explicit.
@@ -191,10 +253,12 @@ type PageState struct {
 	Waiting                    []Request
 	Mappings                   map[int]uint64
 	PhysicalRequest            string `json:",omitempty"` // native admission, not a new decision.
+	CompressibilityHint        uint8  `json:"compressibility_hint,omitempty"`
+	AwaitingHint               bool   `json:"awaiting_hint,omitempty"`
 }
 
 // Stats permits conservation checks without treating proposals as migrations.
-type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting uint64 }
+type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting, HintUnlockedMigrations, IncompressibleRDMABypass, GRITReactiveMigrations, GRITDuplicateDecisions, GRITRemoteMapThrash uint64 }
 type record struct{ PageState }
 type requestRecord struct {
 	Fingerprint string
