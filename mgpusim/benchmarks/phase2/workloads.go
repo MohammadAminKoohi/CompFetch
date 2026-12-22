@@ -159,37 +159,37 @@ func WorkloadCases() []WorkloadCase {
 		{
 			Name:        "oversub-spmv-16g",
 			Regime:      "oversubscription",
-			Description: "PCIe Gen3 16 GB/s VRAM oversubscription on CSR SpMV tile (48 working pages, reuse trace)",
+			Description: "PCIe Gen3 16 GB/s VRAM oversubscription on iterative CSR SpMV tile (48 working pages, 4 reuse epochs)",
 			Profile:     ProfileCSRSparse,
 			Base: ScenarioOptions{
 				Name: "oversub-spmv-16g", Mode: "adaptive", Pressure: "none",
 				WorkingPages: 48, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
 				ConsumerRounds: 64, LinkGBps: 16, HBMBanks: 16,
-				Trace: seqTrace([2]int{0, 47}, [2]int{0, 31}, [2]int{0, 31}),
+				Trace: seqTrace([2]int{0, 47}, [2]int{0, 31}, [2]int{0, 31}, [2]int{0, 31}, [2]int{0, 31}),
 			},
 		},
 		{
 			Name:        "oversub-stencil-16g",
 			Regime:      "oversubscription",
-			Description: "PCIe Gen3 16 GB/s VRAM oversubscription on 2D Stencil grid (40 working pages, BDI)",
+			Description: "PCIe Gen3 16 GB/s VRAM oversubscription on iterative 2D Stencil grid (40 working pages, 5 reuse epochs, BDI)",
 			Profile:     ProfileStencil2D,
 			Base: ScenarioOptions{
 				Name: "oversub-stencil-16g", Mode: "bdi", Pressure: "none",
 				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 128,
 				ConsumerRounds: 64, LinkGBps: 16, HBMBanks: 16,
-				Trace: seqTrace([2]int{0, 39}, [2]int{0, 23}, [2]int{0, 23}),
+				Trace: seqTrace([2]int{0, 39}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}),
 			},
 		},
 		{
 			Name:        "oversub-llm-32g",
 			Regime:      "oversubscription",
-			Description: "PCIe Gen4 32 GB/s VRAM oversubscription on LLM KV-cache tensor (40 working pages, FP-Shuffle)",
+			Description: "PCIe Gen4 32 GB/s VRAM oversubscription on multi-token LLM KV-cache tensor (40 working pages, 5 reuse epochs, FP-Shuffle)",
 			Profile:     ProfileLLMKVCache,
 			Base: ScenarioOptions{
 				Name: "oversub-llm-32g", Mode: "fpshuffle", Pressure: "none",
 				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 160,
 				ConsumerRounds: 64, LinkGBps: 32, HBMBanks: 16,
-				Trace: seqTrace([2]int{0, 39}, [2]int{0, 23}, [2]int{0, 23}),
+				Trace: seqTrace([2]int{0, 39}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}),
 			},
 		},
 
@@ -197,27 +197,27 @@ func WorkloadCases() []WorkloadCase {
 		{
 			Name:        "contended-spmv-8g",
 			Regime:      "contended",
-			Description: "Contended 8 GB/s PCIe link with foreground compute co-run on CSR SpMV tile",
+			Description: "Contended 8 GB/s PCIe link (2-GPU switch share) with foreground compute co-run on iterative CSR SpMV tile",
 			Profile:     ProfileCSRSparse,
 			Base: ScenarioOptions{
 				Name: "contended-spmv-8g", Mode: "adaptive", Pressure: "compute",
 				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
 				ConsumerRounds: 64, LinkGBps: 8, HBMBanks: 16,
 				PressureWaves: 16, PressureSteps: 64, PressureRounds: 256,
-				Trace: seqTrace([2]int{0, 39}, [2]int{0, 19}, [2]int{0, 19}),
+				Trace: seqTrace([2]int{0, 39}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}),
 			},
 		},
 		{
 			Name:        "contended-llm-4g",
 			Regime:      "contended",
-			Description: "Contended 4 GB/s PCIe link with foreground HBM stream co-run on LLM KV-cache",
+			Description: "Contended 4 GB/s PCIe link (4-GPU switch share) with foreground HBM stream co-run on multi-token LLM KV-cache",
 			Profile:     ProfileLLMKVCache,
 			Base: ScenarioOptions{
 				Name: "contended-llm-4g", Mode: "fpshuffle", Pressure: "stream",
 				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 128,
 				ConsumerRounds: 64, LinkGBps: 4, HBMBanks: 16,
 				PressureWaves: 16, PressureSteps: 32, PressureRounds: 16,
-				Trace: seqTrace([2]int{0, 39}, [2]int{0, 19}, [2]int{0, 19}),
+				Trace: seqTrace([2]int{0, 39}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}),
 			},
 		},
 
@@ -225,13 +225,13 @@ func WorkloadCases() []WorkloadCase {
 		{
 			Name:        "overlap-spmv-16g",
 			Regime:      "compute-overlap",
-			Description: "Compute-overlap SpMV application (ConsumerRounds=512) hiding prefetch/decode latency",
+			Description: "Compute-overlap iterative SpMV application (ConsumerRounds=512, 4 reuse epochs) hiding prefetch/decode latency",
 			Profile:     ProfileCSRSparse,
 			Base: ScenarioOptions{
 				Name: "overlap-spmv-16g", Mode: "adaptive", Pressure: "none",
 				WorkingPages: 48, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
 				ConsumerRounds: 512, LinkGBps: 16, HBMBanks: 16,
-				Trace: seqTrace([2]int{0, 47}, [2]int{0, 31}),
+				Trace: seqTrace([2]int{0, 47}, [2]int{0, 31}, [2]int{0, 31}, [2]int{0, 31}, [2]int{0, 31}),
 			},
 		},
 
@@ -239,11 +239,11 @@ func WorkloadCases() []WorkloadCase {
 		{
 			Name:        "neg-random-16g",
 			Regime:      "negative-control",
-			Description: "Incompressible crypto-random stream (adaptive bypass must keep 0% wire expansion)",
+			Description: "Incompressible crypto-random stream (adaptive bypass + elastic pool-to-frame reclamation keeps ~0% wire expansion)",
 			Profile:     ProfileCryptoRandom,
 			Base: ScenarioOptions{
 				Name: "neg-random-16g", Mode: "adaptive", Pressure: "none",
-				WorkingPages: 16, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 32,
+				WorkingPages: 16, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 192,
 				ConsumerRounds: 128, LinkGBps: 16, HBMBanks: 16,
 				Trace: seqTrace([2]int{0, 15}, [2]int{0, 15}),
 			},

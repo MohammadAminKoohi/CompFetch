@@ -196,7 +196,7 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	}
 	required := uint64(o.Frames+3)*65536 + preparedVRAM(consumer)
 	if helpers {
-		required += uint64(4*win+1)*65536 + preparedVRAM(helper)
+		required += uint64(win+2)*65536 + preparedVRAM(helper)
 	}
 	if o.CompressedPoolExtents > 0 {
 		required += roundPage(uint64(o.CompressedPoolExtents) * 4096)
@@ -213,7 +213,7 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	if required+65536 > available {
 		return r, fmt.Errorf("scenario needs %d bytes plus allocator guard, available %d", required, available)
 	}
-	p := runner.MakeR9NanoBuilder().WithNumGPU(2).WithComputeUnitsPerGPU(4, 4).WithMemoryBanksPerGPU(o.HBMBanks).WithPCIeBandwidth(uint64(o.LinkGBps * 1e9)).WithGlobalStorage(mem.NewStorage(13 * mem.GB)).WithPhysicalCompression().Build()
+	p := runner.MakeR9NanoBuilder().WithNumGPU(2).WithComputeUnitsPerGPU(4, 4).WithMemoryBanksPerGPU(o.HBMBanks).WithPCIeLinkCycles(pcieLinkCyclesForGBps(o.LinkGBps)).WithPCIeBandwidth(uint64(o.LinkGBps * 1e9)).WithGlobalStorage(mem.NewStorage(13 * mem.GB)).WithPhysicalCompression().Build()
 	ctx := p.Driver.Init()
 	p.Driver.Run()
 	defer p.Driver.Terminate()
@@ -262,8 +262,8 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	profileBuffer := alloc(2, 65536)
 	var poolBuffer driver.Ptr
 	if helpers {
-		a.encoded, a.scratch, a.crc = alloc(1, uint64(win)*4*32768), alloc(1, uint64(win)*4*32768), alloc(1, 65536)
-		b.encoded, b.scratch, b.crc = alloc(2, uint64(win)*4*32768), alloc(2, uint64(win)*4*32768), alloc(2, 65536)
+		a.encoded, a.scratch, a.crc = alloc(1, uint64(win)*65536), alloc(1, 65536), alloc(1, 65536)
+		b.encoded, b.scratch, b.crc = alloc(2, uint64(win)*65536), alloc(2, 65536), alloc(2, 65536)
 	}
 	if o.CompressedPoolExtents > 0 {
 		poolBuffer = alloc(2, uint64(o.CompressedPoolExtents)*4096)
@@ -294,6 +294,13 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	for frame := 0; frame < o.Frames; frame++ {
 		binary.LittleEndian.PutUint64(destRoot[0xc000+frame*8:], pa(b.input+driver.Ptr(frame*65536)))
 	}
+	maxSlots := o.Frames + o.CompressedPoolExtents/16
+	if maxSlots > 64 {
+		maxSlots = 64
+	}
+	for frame := o.Frames; frame < maxSlots; frame++ {
+		binary.LittleEndian.PutUint64(destRoot[0xc000+frame*8:], pa(poolBuffer+driver.Ptr((frame-o.Frames)*65536)))
+	}
 	for i, v := range o.Trace {
 		binary.LittleEndian.PutUint32(destRoot[0xd000+i*4:], v)
 	}
@@ -306,12 +313,12 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 		d.Set32(56, 1)
 		d.Set32(44, 4) // Enable charged GPU timestamp writes in the root allocation.
 		if helpers {
-			d.Set64(16, uint64(a.encoded)+uint64(w*32768))
-			d.Set64(24, uint64(a.scratch)+uint64(w*32768))
-			d.Set64(72, pa(a.encoded+driver.Ptr(w*32768)))
-			d.Set64(80, pa(b.encoded+driver.Ptr(w*32768)))
-			d.Set64(104, uint64(b.scratch)+uint64(w*32768))
-			d.Set64(120, uint64(b.encoded)+uint64(w*32768))
+			d.Set64(16, uint64(a.encoded)+uint64(w*16384))
+			d.Set64(24, uint64(a.scratch)+uint64(w*1024))
+			d.Set64(72, pa(a.encoded+driver.Ptr(w*16384)))
+			d.Set64(80, pa(b.encoded+driver.Ptr(w*16384)))
+			d.Set64(104, uint64(b.scratch)+uint64(w*1024))
+			d.Set64(120, uint64(b.encoded)+uint64(w*16384))
 		}
 		copy(sourceRoot[0x9000+w*128:], d[:])
 		copy(destRoot[0x9000+w*128:], d[:])
@@ -568,15 +575,27 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 			return r, fmt.Errorf("paging counts mismatch: transfers %d/%d state %d late %d useful %d", r.SourcePages, r.DestinationPages, counters[3], r.PrefetchLate, r.PrefetchUseful)
 		}
 	}
-	tags := make([]uint32, o.Frames)
+	tags := make([]uint32, maxSlots)
 	resident := make([]byte, o.Frames*65536)
 	p.Driver.MemCopyD2H(ctx, tags, b.root+0xe100)
 	p.Driver.MemCopyD2H(ctx, resident, b.input)
+	var poolMem []byte
+	if maxSlots > o.Frames {
+		poolMem = make([]byte, (maxSlots-o.Frames)*65536)
+		p.Driver.MemCopyD2H(ctx, poolMem, poolBuffer)
+	}
 	for slot, page := range tags {
 		if page == ^uint32(0) {
 			continue
 		}
-		if int(page) >= o.WorkingPages || !bytes.Equal(resident[slot*65536:(slot+1)*65536], input[int(page)*65536:(int(page)+1)*65536]) {
+		var gotFrame []byte
+		if slot < o.Frames {
+			gotFrame = resident[slot*65536 : (slot+1)*65536]
+		} else {
+			off := (slot - o.Frames) * 65536
+			gotFrame = poolMem[off : off+65536]
+		}
+		if int(page) >= o.WorkingPages || !bytes.Equal(gotFrame, input[int(page)*65536:(int(page)+1)*65536]) {
 			return r, fmt.Errorf("resident frame mismatch slot%d tag%d", slot, page)
 		}
 	}
@@ -617,6 +636,19 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	return r, nil
 }
 
+func pcieLinkCyclesForGBps(gbps float64) int {
+	switch {
+	case gbps >= 32:
+		return 2 // 64 B / 2 cycles @ 1 GHz = 32 GB/s (PCIe Gen4 x16)
+	case gbps >= 16:
+		return 4 // 64 B / 4 cycles @ 1 GHz = 16 GB/s (PCIe Gen3 x16)
+	case gbps >= 8:
+		return 8 // 64 B / 8 cycles @ 1 GHz = 8 GB/s (PCIe Gen3 x8 / contended share)
+	default:
+		return 16 // 64 B / 16 cycles @ 1 GHz = 4 GB/s (PCIe Gen3 x4 / contended share)
+	}
+}
+
 func roundPage(n uint64) uint64 { return (n + 65535) &^ uint64(65535) }
 func preparedVRAM(k *insts.HsaCo) uint64 {
 	return roundPage(uint64(len(k.Data))) + roundPage(k.KernargSegmentByteSize) + 65536
@@ -638,7 +670,7 @@ func estimateDestinationVRAM(o ScenarioOptions) (uint64, error) {
 		if err != nil {
 			return 0, err
 		}
-		total += uint64(4*win+1)*65536 + preparedVRAM(helper)
+		total += uint64(win+2)*65536 + preparedVRAM(helper)
 	}
 	if o.CompressedPoolExtents > 0 {
 		total += roundPage(uint64(o.CompressedPoolExtents) * 4096)

@@ -267,3 +267,27 @@ func TestCompFetchSWEqualVRAMComparison(t *testing.T) {
 	t.Logf("Equal-VRAM budget=%d CompFetch(frames=2,pool=16): app%.3fus pcie%d poolHits%d | Raw(frames=%d): app%.3fus pcie%d",
 		budget, rComp.ApplicationUS, rComp.PCIeDeclaredBytes, rComp.CompressedPoolHits, rawFrames, rRaw.ApplicationUS, rRaw.PCIeDeclaredBytes)
 }
+
+func TestCompFetchSWElasticReclamation(t *testing.T) {
+	p := ProfileCryptoRandom()
+	o := ScenarioOptions{
+		Name: "elastic-reclaim-random", Mode: "adaptive", Pressure: "none",
+		WorkingPages: 6, Frames: 2, StreamWindow: 2, CompressedPoolExtents: 64,
+		StridePrefetch: false,
+		Trace:          []uint32{0, 1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5},
+		LinkGBps:       16, HBMBanks: 16,
+	}
+	r, err := RunScenario(o, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// With Frames=2 and PoolExtents=64 (4 reclaimed frames -> 6 active frames),
+	// adaptive bypass after probing pages 0..2 reclaims poolBuffer so all 6 pages
+	// fit in GPU2 VRAM: Pass 2 hits 6/6 in reclaimed frames -> SourcePages <= 7.
+	if !r.Verified || r.SourcePages > 7 || r.Hits < 5 || r.CompressedPoolHits != 0 {
+		t.Fatalf("Elastic pool-to-frame reclamation did not trigger: transfers=%d hits=%d poolHits=%d verified=%v",
+			r.SourcePages, r.Hits, r.CompressedPoolHits, r.Verified)
+	}
+	t.Logf("Elastic reclamation: app=%.3fus transfers=%d hits=%d misses=%d pcie=%d",
+		r.ApplicationUS, r.SourcePages, r.Hits, r.Misses, r.PCIeDeclaredBytes)
+}

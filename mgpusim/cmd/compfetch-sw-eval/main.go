@@ -26,6 +26,7 @@ func main() {
 	listFlag := flag.Bool("list", false, "list available workload cases and variants")
 	caseName := flag.String("case", "", "workload case name")
 	variant := flag.String("variant", phase2.VariantCompFetchSW, "variant: "+strings.Join(phase2.AllVariants, "|"))
+	modeOverride := flag.String("mode", "", "optional codec mode override for ablations (zero|bdi|fpshuffle|adaptive)")
 	outPath := flag.String("out", "", "output JSON file path")
 	flag.Parse()
 
@@ -51,6 +52,9 @@ func main() {
 		os.Exit(2)
 	}
 
+	if *modeOverride != "" {
+		wc.Base.Mode = *modeOverride
+	}
 	opts, profile, info, err := phase2.BuildWorkloadVariant(wc, *variant)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error building variant: %v\n", err)
