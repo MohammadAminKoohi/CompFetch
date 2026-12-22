@@ -1,7 +1,7 @@
 # MICRO 2027 Track A Evaluation Report: Unified CompFetch-SDMA vs. GRIT & LIBRA
 
 - **Total Verified Runs**: 235 / 235 (`all_correct=True`, `equal_total_vram_parity=True`, IEEE 802.3 CRC32 verified)
-- **Unified Hardware Architecture**: Stateless inline 0-SRAM SDMA filter (`Zero-Mask + BDI + BF16/FP16/FP32 Exponent-Byte-Shuffle`, `15 ns / 32 GB/s`, `4,096 B` coalescing, `FlitAwareGate`) + Coupled 89-FF Congestion Gate (`min_pages = 4`) + Closed-Loop 2-Bit PTE/64 KiB-fragment LIBRA feedback + Local HBM Compressed Victim Pool (`512 B` extents, `16 B`/page metadata + `2`-frame staging charged inside Equal-Total-VRAM quota, real HBM+SDMA local unpack timing, Elastic Reclamation)
+- **Unified Hardware Architecture**: Stateless inline 0-SRAM SDMA filter (`Zero-Mask + BDI + BF16/FP16/FP32 Exponent-Byte-Shuffle`, `15 ns / 32 GB/s`, `4,096 B` coalescing, `FlitAwareGate`) + Coupled 89-FF Congestion Gate (`min_pages = 8` in a `1 ms` sliding window on remote candidate evaluations) + Closed-Loop 2-Bit PTE/64 KiB-fragment LIBRA feedback + Local HBM Compressed Victim Pool (`512 B` extents, `16 B`/page metadata + `2`-frame staging charged inside Equal-Total-VRAM quota, real HBM+SDMA local unpack timing, Elastic Reclamation)
 - **Interconnects**: Realistic PCIe Gen 3 x4 (`4 GB/s`), Gen 3 x8 (`8 GB/s`), Gen 3 x16 (`16 GB/s`), Gen 4 x16 (`32 GB/s`)
 
 ## 0. Headline Geomean Speedups (Unified `CompFetch-SDMA` across Oversubscribed + Cross-RC Suites)

@@ -1,0 +1,36 @@
+\section{Related Work}\label{sec:related}
+
+Table~\ref{tab:related_comparison} positions \textsc{Unified CompFetch-SDMA} and its zero-ASIC \textsc{CompFetch-SW} deployment tier against prior multi-GPU UVM, prefetching, and compression architectures.
+
+\begin{table*}[t]
+\centering
+\caption{Positioning of \textsc{CompFetch-SW} and \textsc{Unified CompFetch-SDMA} Against Prior Multi-GPU UVM, Prefetching, and Compression Systems.}
+\label{tab:related_comparison}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{System} & \textbf{Hardware Modifications} & \textbf{Codec Location} & \textbf{Oversub.\ Support} & \textbf{Wire Reduction} & \textbf{Measured System Impact} \\
+\midrule
+\textsc{GRIT}~\cite{wang2024grit} & PA-Cache ($352\text{ B}$), PTE bits, counters & None & Reactive migrate/dup. & $0\%$ & $+29\%$--$60\%$ vs.\ UVM (thrashes \texttt{W7}) \\
+\textsc{OASIS}~\cite{wang2025oasis} & O-Table ($24\text{ B}$), \texttt{Obj\_ID} bits & None & Reactive object policy & $0\%$ & $+12\%$ over \textsc{GRIT} \\
+\textsc{LIBRA}~\cite{huang2026libra} & MMAT ($6.5\text{ KB/GPU}$), L3 TLB, PPC & None & Cost-aware ($>200$ acc.) & $0\%$ & $+30\%$ vs.\ \textsc{GRIT} (stalls on 4--8G KV) \\
+\textsc{SMC-SLCP}~\cite{nihaal2024smc} & MC buddy pools, write-bitmap, BPC ASIC & Dedicated BPC ASIC & Single-GPU UVM & Single-GPU DRAM & $+53\%$--$60\%$ at $125\%$--$150\%$ \\
+\textsc{Buddy}~\cite{choukse2019buddy} & NVLink buddy MC + metadata cache & MC hardware codec & GPU + NVLink pool & Overflow only & $1.5\times$--$1.9\times$ cap.\ ($<2\%$ loss) \\
+\textsc{CABA}~\cite{vijaykumar2015caba} & Assist-warp controller + trigger tables & GPU assist warps & No (BW-only) & Off-chip DRAM & $+41.7\%$ avg.\ ($2.6\times$ max) \\
+\textsc{FinePack}~\cite{muthukrishnan2023finepack} & P2P coalescing + interconnect HW & Interconnect HW & No (P2P stores) & Coalesced P2P & $3\times$ store eff., $1.4\times$ scaling \\
+\midrule
+\textbf{CompFetch-SW} & \textbf{SDMA length ring ($33.1\text{ KB}$ SRAM)} & \textbf{4-SIMD GPU SW} & \textbf{Yes ($4\text{ KiB}$ Elastic Pool)} & \textbf{$-94.3\%$ to $-98.4\%$} & \textbf{$1.315\times$ Raw-D / $1.171\times$ Raw-P (9/9)} \\
+\textbf{CompFetch-SDMA} & \textbf{0-SRAM filter (Yosys, $<$0.0018\% 7~nm est.)} & \textbf{Inline SDMA HW} & \textbf{Yes ($512\text{ B}$ Pool + 2b PTE)} & \textbf{up to $-89.4\%$ / $-82.9\%$} & \textbf{16G O1: $1.64\times$ T1 / $1.22\times$ GRIT / $1.25\times$ LIBRA} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Multi-GPU UVM and Prefetching.} \textsc{GRIT}~\cite{wang2024grit} and \textsc{OASIS}~\cite{wang2025oasis} dynamically choose between migration and duplication, while \textsc{LIBRA}~\cite{huang2026libra}, \textsc{Stride-Aware}~\cite{shen2026stride}, and \textsc{Snake}~\cite{mostofi2023snake} prefetch future pages to hide remote latency. Feedback-directed throttling (\textsc{FDP}~\cite{srinath2007fdp}, \textsc{PADC}~\cite{lee2008padc}, \textsc{HPAC}~\cite{ebrahimi2009hpac}) mitigates prefetch-induced congestion. Unlike these uncompressed designs, Unified CompFetch couples a 0-SRAM inline filter, congestion-gated 2-bit PTE feedback, and an Equal-VRAM compressed HBM victim pool with Elastic Reclamation to overcome both PCIe bandwidth and VRAM capacity walls.
+
+\textbf{GPU Compression and Compressed Retention.} Hardware cache/memory codecs (\textsc{BDI}~\cite{pekhimenko2012bdi}, \textsc{BPC}~\cite{kim2016bpc}, \textsc{HyComp}~\cite{arelakis2015hycomp}, \textsc{LCP}~\cite{pekhimenko2013lcp}, \textsc{Base-Victim}~\cite{gaur2016basevictim}, \textsc{Toggle-Aware}~\cite{pekhimenko2016toggle}) and interconnect compressors (\textsc{MAG-BDI}~\cite{lal2020mag}, \textsc{Renz and Lal}~\cite{renz2025htc}, \textsc{Tavana, Sun, Agostini, and Kaeli}~\cite{tavana2019adaptive}) establish granularity alignment and metadata consolidation. Software GPU codecs (\textsc{CABA}~\cite{vijaykumar2015caba}, \textsc{CODAG}~\cite{park2023codag}, \textsc{Gompresso}~\cite{sitaridi2016gompresso}, \textsc{Falcon}~\cite{li2025falcon}) exploit SIMT lanes, while \textsc{Alameldeen \& Wood}~\cite{alameldeen2004adaptive,alameldeen2007interactions} formalize adaptive admission and compression-prefetch synergy. CompFetch unifies these mechanisms with near-zero die overhead---spanning both an RTL-verified 0-SRAM inline filter (\textsc{CompFetch-SDMA}) and a zero-codec-ASIC software tier (\textsc{CompFetch-SW}).
+
+\FloatBarrier
+\section{Conclusion}\label{sec:conclusion}
+
+We presented \textbf{CompFetch}, a minimal-hardware unified architecture co-designing inline wire compression, coupled congestion-gated 2-bit PTE prefetching, and a local HBM compressed victim pool with Elastic Reclamation, evaluated across two strictly separated tracks on MGPUSim~v3 + Akita~v3. In \textbf{Unified CompFetch-SDMA} (235/235 verified runs, 0 VRAM violations, Yosys-synthesized 0-SRAM filter at $<$0.0018\% 7~nm scaling estimate), combining our 512~B-extent compressed victim pool (real synchronous HBM+SDMA unpack timing of 243--276~ns/op) with causal 2-bit PTE feedback delivers \textbf{1.640$\times$/1.221$\times$/1.245$\times$} geomean speedup over \texttt{T1} RDMA / \textsc{GRIT} / \textsc{LIBRA} on 200\%--239\% oversubscribed workloads at 16~GB/s (\textbf{1.919$\times$/1.298$\times$/1.317$\times$} at 8~GB/s; \textbf{1.254$\times$/1.041$\times$/1.039$\times$} at 32~GB/s), eliminates light-burst regressions (\texttt{W4a}: 2.429$\times$ vs.\ \textsc{LIBRA}), runs 37.7$\times$ faster than thrashing \textsc{GRIT} on \texttt{W7}, and holds incompressible oversubscribed negative-control overhead to $\le$0.19\% (stationary 0.00\%). In \textbf{CompFetch-SW} (77/77 verified 100\% \texttt{gfx803} instruction-executed runs, zero codec ASIC, 0 spills), wave-parallel LDS paging and 4-SIMD codecs cut 64~KiB latency by 7.1$\times$, slash PCIe traffic by 94.3\%--98.4\%, bound random wire delta to -0.48\%, and deliver \textbf{1.315$\times$} geomean speedup over \texttt{Raw-Demand} (up to 2.207$\times$) and \textbf{1.171$\times$} over \texttt{Raw-Prefetch} (up to 1.583$\times$), beating both on 9/9 positive regimes. All simulator models, GCN3 kernels, Verilog RTL, and evaluation scripts are open-source for full artifact reproducibility.

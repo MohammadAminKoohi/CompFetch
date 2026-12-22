@@ -1,0 +1,13 @@
+---
+description: MICRO 2027 ACM acmart paper formatting, bibliography, and verification rules
+globs: paper/**/*
+alwaysApply: false
+---
+
+# MICRO 2027 Paper Rules
+
+- **Format**: `\documentclass[sigconf,screen,review,anonymous]{acmart}`, `<= 11` pages of main content before References, minimum `9 pt` font. Never use `\vspace{-...}` or margin hacks.
+- **Complete `.bib` authors**: zero `et al.` or `and others` in `paper/references.bib`.
+- **Float hygiene**: keep `\FloatBarrier` before `\section{Conclusion}` and `\bibliography{references}` so no tables/figures mix with References.
+- **Data provenance**: cite only verified results from `results/compfetch-sw/`, `results/validated-benchmarks/`, and `results/config-optimization/`. Keep Track A and Track B strictly separated; mark 7 nm area as a literature estimate.
+- **Build & inspect**: run `bash paper/build.sh` (`generate_figures.py` + `tectonic main.tex`) and visually inspect rendered `paper/main.pdf` pages.

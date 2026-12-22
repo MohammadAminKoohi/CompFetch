@@ -1,0 +1,3258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>Unified CompFetch — MICRO 2027 Interactive Presentation</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232dd4bf' stroke-width='2.2'%3E%3Crect x='3' y='5' width='7' height='14' rx='1.5'/%3E%3Crect x='14' y='5' width='7' height='14' rx='1.5'/%3E%3Cpath d='M10 12h4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ================================================================
+       1. THREE-LAYER DESIGN TOKENS (Primitive -> Semantic -> Component)
+          Modern CSS color-scheme mapping + light-dark() per guidance
+       ================================================================ */
+    :root {
+      color-scheme: light dark;
+
+      &:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      &:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+
+      /* Primitives — Nordic Slate (Dark) & Soft Studio Paper (Light) */
+      --slate-950: #111824;
+      --slate-900: #182232;
+      --slate-850: #202d40;
+      --slate-750: #2a3b52;
+      --slate-600: #475a72;
+      --slate-500: #64748b;
+      --slate-400: #6f829b;
+      --slate-300: #9fb0c5;
+      --slate-200: #cbd5e1;
+      --slate-100: #e6edf5;
+      --paper-50:  #f4f7fa;
+      --paper-0:   #ffffff;
+      --paper-100: #ebf1f6;
+      --ink-900:   #182433;
+
+      /* Semantic Tokens (auto-adapt to OS + user meta override) */
+      --bg-canvas:    light-dark(var(--paper-50),  var(--slate-950));
+      --bg-surface:   light-dark(var(--paper-0),   var(--slate-900));
+      --bg-subtle:    light-dark(var(--paper-100), var(--slate-850));
+      --bg-elevated:  light-dark(#e3ebf3,          #253449);
+      --border:       light-dark(var(--slate-200), var(--slate-750));
+      --border-soft:  light-dark(#dce5ee,          #223044);
+
+      --ink-primary:   light-dark(var(--ink-900),   var(--slate-100));
+      --ink-secondary: light-dark(var(--slate-600), var(--slate-300));
+      --ink-muted:     light-dark(var(--slate-500), var(--slate-400));
+
+      /* Restful, high-contrast accents (WCAG AA compliant) */
+      --accent-teal:       light-dark(#0f766e, #2dd4bf);
+      --accent-teal-soft:  light-dark(rgba(15, 118, 110, 0.11), rgba(45, 212, 191, 0.13));
+      --accent-amber:      light-dark(#b45309, #f5b041);
+      --accent-amber-soft: light-dark(rgba(180, 83, 9, 0.11),   rgba(245, 176, 65, 0.14));
+      --accent-indigo:     light-dark(#4338ca, #7c9bff);
+      --accent-indigo-soft:light-dark(rgba(67, 56, 202, 0.10),  rgba(124, 155, 255, 0.14));
+      --accent-coral:      light-dark(#be123c, #f27885);
+      --accent-coral-soft: light-dark(rgba(190, 18, 60, 0.10),  rgba(242, 120, 133, 0.14));
+      --accent-green:      light-dark(#15803d, #4ade80);
+      --accent-green-soft: light-dark(rgba(21, 128, 61, 0.10),  rgba(74, 222, 128, 0.13));
+
+      /* Typography */
+      --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --font-body:    "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --font-mono:    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      /* Radii, shadows & motion */
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 20px;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --shadow-card: light-dark(
+        0 4px 20px rgba(24, 36, 51, 0.06),
+        0 6px 24px rgba(0, 0, 0, 0.24)
+      );
+      --focus-ring: var(--accent-teal);
+
+      /* Layout metrics */
+      --chrome-top: 56px;
+      --chrome-bot: 56px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow: hidden;
+    }
+
+    /* Subtle radial ambient wash — restful, never harsh */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(60% 45% at 12% 8%, var(--accent-teal-soft), transparent 65%),
+        radial-gradient(50% 45% at 90% 90%, var(--accent-indigo-soft), transparent 65%);
+      z-index: 0;
+    }
+
+    /* Accessibility utilities */
+    .visually-hidden {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: 16px;
+      z-index: 1000;
+      background: var(--accent-teal);
+      color: light-dark(#ffffff, #0b1420);
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+    }
+    .skip-link:focus-visible {
+      top: 12px;
+      outline: 3px solid var(--accent-amber);
+      outline-offset: 2px;
+    }
+
+    :where(a:any-link, button, input, [tabindex="0"]):focus-visible {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 3px;
+    }
+
+    /* ================================================================
+       2. CHROME (TOP BAR, PROGRESS, BOTTOM NAV)
+       ================================================================ */
+    .deck-header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--chrome-top);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: color-mix(in srgb, var(--bg-canvas) 82%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-soft);
+      z-index: 40;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--accent-teal-soft);
+      border: 1px solid color-mix(in srgb, var(--accent-teal) 45%, transparent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+    .brand-sep { color: var(--ink-muted); font-size: 0.85rem; }
+    .section-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 0 11px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-body);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 160ms var(--ease-out), color 160ms var(--ease-out), background 160ms var(--ease-out), transform 140ms var(--ease-out);
+      white-space: nowrap;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .tool-btn:hover {
+        border-color: var(--accent-teal);
+        color: var(--ink-primary);
+        background: var(--bg-subtle);
+      }
+    }
+    .tool-btn:active { transform: scale(0.97); }
+    .tool-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+    }
+
+    /* Non-color branching for theme icon labels per dark-mode-toggle guidance */
+    .theme-icon-to-dark, .theme-icon-to-light { display: none; }
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-to-light { display: inline-flex; align-items: center; gap: 6px; }
+    :root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-to-dark { display: inline-flex; align-items: center; gap: 6px; }
+    @media (prefers-color-scheme: dark) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-icon-to-light { display: inline-flex; align-items: center; gap: 6px; }
+    }
+    @media (prefers-color-scheme: light) {
+      :root:not(:has(> head > meta[name="color-scheme"][content="dark"])) .theme-icon-to-dark { display: inline-flex; align-items: center; gap: 6px; }
+    }
+
+    /* Progress bar along bottom of header */
+    .progress-track {
+      position: fixed;
+      top: var(--chrome-top);
+      left: 0; right: 0;
+      height: 3px;
+      background: var(--border-soft);
+      z-index: 41;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 6.25%;
+      background: linear-gradient(90deg, var(--accent-teal), var(--accent-indigo));
+      transform-origin: left center;
+      transition: transform 300ms var(--ease-out);
+    }
+
+    /* Bottom nav bar */
+    .deck-footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: var(--chrome-bot);
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      background: color-mix(in srgb, var(--bg-canvas) 82%, transparent);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border-soft);
+      z-index: 40;
+    }
+    .deck-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--ink-muted);
+      white-space: nowrap;
+    }
+    .dot-nav {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: nowrap;
+      overflow: hidden;
+    }
+    .dot-btn {
+      width: 8px;
+      height: 8px;
+      padding: 0;
+      border-radius: 999px;
+      border: 0;
+      background: var(--border);
+      cursor: pointer;
+      transition: width 220ms var(--ease-out), background 180ms var(--ease-out);
+    }
+    .dot-btn[aria-current="step"] {
+      width: 24px;
+      background: var(--accent-teal);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .dot-btn:hover:not([aria-current="step"]) {
+        background: var(--ink-secondary);
+      }
+    }
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .slide-counter {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      min-width: 56px;
+      text-align: center;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 34px;
+      padding: 0 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+    .nav-btn.primary {
+      background: var(--accent-teal);
+      border-color: var(--accent-teal);
+      color: light-dark(#ffffff, #0b1420);
+    }
+    .nav-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .nav-btn:not(:disabled):hover { border-color: var(--accent-teal); }
+      .nav-btn.primary:not(:disabled):hover { filter: brightness(1.06); }
+    }
+    .nav-btn:not(:disabled):active { transform: scale(0.97); }
+
+    /* ================================================================
+       3. STAGE & SLIDES + VIEW TRANSITIONS (Directional)
+       ================================================================ */
+    .stage {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      width: 100vw;
+      padding-top: calc(var(--chrome-top) + 3px);
+      padding-bottom: var(--chrome-bot);
+      display: grid;
+      place-items: center;
+    }
+
+    .slide {
+      display: none;
+      width: min(1320px, 100%);
+      height: 100%;
+      padding: 20px 36px 18px;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .slide.active {
+      display: flex;
+    }
+
+    /* Directional View Transition Keyframes */
+    @keyframes slide-out-left  { to   { transform: translateX(-36px); opacity: 0; } }
+    @keyframes slide-in-right  { from { transform: translateX(36px);  opacity: 0; } }
+    @keyframes slide-out-right { to   { transform: translateX(36px);  opacity: 0; } }
+    @keyframes slide-in-left   { from { transform: translateX(-36px); opacity: 0; } }
+
+    ::view-transition-group(root) {
+      animation-duration: 260ms;
+      animation-timing-function: var(--ease-out);
+    }
+    html:active-view-transition-type(forward)::view-transition-old(root)  { animation-name: slide-out-left;  }
+    html:active-view-transition-type(forward)::view-transition-new(root)  { animation-name: slide-in-right;  }
+    html:active-view-transition-type(backward)::view-transition-old(root) { animation-name: slide-out-right; }
+    html:active-view-transition-type(backward)::view-transition-new(root) { animation-name: slide-in-left;   }
+
+    @media (prefers-reduced-motion: reduce) {
+      ::view-transition-group(root) {
+        animation: none !important;
+      }
+      .progress-fill { transition: none; }
+    }
+
+    /* Fallback subtle entrance animation inside slide when VT unsupported */
+    @media (prefers-reduced-motion: no-preference) {
+      .slide.enter-anim > .slide-body {
+        animation: fade-lift 260ms var(--ease-out) both;
+      }
+      @keyframes fade-lift {
+        from { opacity: 0; transform: translateY(10px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+    }
+
+    /* Ambient SVG Flow Animations — opt-in & pausable via [data-motion="paused"] */
+    .flow-dash {
+      stroke-dasharray: 7 7;
+    }
+    .pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      body:not([data-motion="paused"]) .flow-dash {
+        animation: dash-move 1.4s linear infinite;
+      }
+      body:not([data-motion="paused"]) .flow-dash.slow {
+        animation-duration: 2.6s;
+      }
+      body:not([data-motion="paused"]) .flow-dash.fast {
+        animation-duration: 0.9s;
+      }
+      body:not([data-motion="paused"]) .flow-dash.rev {
+        animation-direction: reverse;
+      }
+      body:not([data-motion="paused"]) .pulse-ring {
+        animation: gentle-pulse 2.4s ease-in-out infinite;
+      }
+      body:not([data-motion="paused"]) .packet-dot {
+        animation: packet-bob 2.2s ease-in-out infinite;
+      }
+    }
+    @keyframes dash-move {
+      to { stroke-dashoffset: -28; }
+    }
+    @keyframes gentle-pulse {
+      0%, 100% { opacity: 0.45; transform: scale(1); }
+      50%      { opacity: 0.9;  transform: scale(1.06); }
+    }
+    @keyframes packet-bob {
+      0%, 100% { transform: translateX(0); }
+      50%      { transform: translateX(4px); }
+    }
+
+    /* ================================================================
+       4. SLIDE TYPOGRAPHY, CARDS, GRIDS & BADGES
+       ================================================================ */
+    .slide-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      flex-shrink: 0;
+    }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-teal);
+      margin-bottom: 4px;
+    }
+    .slide-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.35vw, 2.15rem);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: var(--ink-primary);
+    }
+    .slide-subtitle {
+      margin: 4px 0 0;
+      font-size: clamp(0.84rem, 1.05vw, 0.96rem);
+      color: var(--ink-secondary);
+      line-height: 1.4;
+      max-width: 72ch;
+    }
+    .track-chip {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .track-chip.a { border-color: color-mix(in srgb, var(--accent-teal) 50%, transparent); color: var(--accent-teal); background: var(--accent-teal-soft); }
+    .track-chip.b { border-color: color-mix(in srgb, var(--accent-indigo) 50%, transparent); color: var(--accent-indigo); background: var(--accent-indigo-soft); }
+    .track-chip.both { border-color: color-mix(in srgb, var(--accent-amber) 50%, transparent); color: var(--accent-amber); background: var(--accent-amber-soft); }
+
+    .slide-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      justify-content: center;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .grid-2-wide { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr); gap: 16px; }
+    .grid-2-rw { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-card);
+      min-width: 0;
+    }
+    .card.compact { padding: 12px 14px; border-radius: var(--radius-md); }
+    .card.subtle { background: var(--bg-subtle); box-shadow: none; }
+    .card.accent-teal   { border-color: color-mix(in srgb, var(--accent-teal) 45%, var(--border)); }
+    .card.accent-amber  { border-color: color-mix(in srgb, var(--accent-amber) 45%, var(--border)); }
+    .card.accent-indigo { border-color: color-mix(in srgb, var(--accent-indigo) 45%, var(--border)); }
+    .card.accent-coral  { border-color: color-mix(in srgb, var(--accent-coral) 45%, var(--border)); }
+    .card.accent-green  { border-color: color-mix(in srgb, var(--accent-green) 45%, var(--border)); }
+
+    .card-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+    .card h3 {
+      margin: 0 0 6px;
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .card p {
+      margin: 0;
+      font-size: 0.82rem;
+      line-height: 1.48;
+      color: var(--ink-secondary);
+    }
+
+    .kpi-value {
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 2vw, 1.85rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+    }
+    .kpi-value.teal   { color: var(--accent-teal); }
+    .kpi-value.amber  { color: var(--accent-amber); }
+    .kpi-value.indigo { color: var(--accent-indigo); }
+    .kpi-value.coral  { color: var(--accent-coral); }
+    .kpi-value.green  { color: var(--accent-green); }
+    .kpi-label {
+      font-size: 0.76rem;
+      color: var(--ink-secondary);
+      margin-top: 3px;
+      line-height: 1.32;
+    }
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--ink-muted);
+      margin-top: 4px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      border: 1px solid var(--border);
+    }
+    .pill.teal   { color: var(--accent-teal);   background: var(--accent-teal-soft);   border-color: color-mix(in srgb, var(--accent-teal) 35%, transparent); }
+    .pill.amber  { color: var(--accent-amber);  background: var(--accent-amber-soft);  border-color: color-mix(in srgb, var(--accent-amber) 35%, transparent); }
+    .pill.indigo { color: var(--accent-indigo); background: var(--accent-indigo-soft); border-color: color-mix(in srgb, var(--accent-indigo) 35%, transparent); }
+    .pill.coral  { color: var(--accent-coral);  background: var(--accent-coral-soft);  border-color: color-mix(in srgb, var(--accent-coral) 35%, transparent); }
+    .pill.green  { color: var(--accent-green);  background: var(--accent-green-soft);  border-color: color-mix(in srgb, var(--accent-green) 35%, transparent); }
+
+    .mono { font-family: var(--font-mono); }
+    .tight-list {
+      margin: 6px 0 0;
+      padding-left: 16px;
+      font-size: 0.8rem;
+      line-height: 1.48;
+      color: var(--ink-secondary);
+    }
+    .tight-list li { margin-bottom: 4px; }
+    .tight-list strong { color: var(--ink-primary); }
+
+    /* Interactive Segmented Tabs / Buttons */
+    .seg-group {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .seg-btn {
+      padding: 6px 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: var(--font-body);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
+      white-space: nowrap;
+    }
+    .seg-btn[aria-pressed="true"],
+    .seg-btn[aria-selected="true"] {
+      background: var(--bg-surface);
+      color: var(--accent-teal);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .seg-btn:hover:not([aria-pressed="true"]):not([aria-selected="true"]) {
+        color: var(--ink-primary);
+      }
+    }
+
+    /* Callout strip */
+    .callout {
+      display: block;
+      padding: 11px 15px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent-teal);
+      font-size: 0.79rem;
+      line-height: 1.48;
+      color: var(--ink-secondary);
+      flex-shrink: 0;
+    }
+    .callout.amber { border-left-color: var(--accent-amber); }
+    .callout.coral { border-left-color: var(--accent-coral); }
+    .callout.indigo { border-left-color: var(--accent-indigo); }
+    .callout.green { border-left-color: var(--accent-green); }
+    .callout strong { color: var(--ink-primary); }
+
+    /* Tables */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .data-table th, .data-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-soft);
+      text-align: left;
+    }
+    .data-table th {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      background: var(--bg-subtle);
+    }
+    .data-table td.num, .data-table th.num { text-align: right; font-family: var(--font-mono); }
+    .data-table tr:last-child td { border-bottom: 0; }
+
+    /* Interactive architecture pillar cards (Slide 4) */
+    .pillar-node {
+      cursor: pointer;
+      transition: transform 180ms var(--ease-out), opacity 180ms var(--ease-out);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .pillar-node:hover { transform: translateY(-2px); }
+    }
+    .pillar-card {
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+      font-family: inherit;
+      color: inherit;
+      transition: border-color 180ms var(--ease-out), background 180ms var(--ease-out), transform 160ms var(--ease-out);
+    }
+    .pillar-card[aria-pressed="true"] {
+      border-color: var(--accent-teal);
+      background: color-mix(in srgb, var(--accent-teal-soft) 75%, var(--bg-surface));
+    }
+
+    /* Byte cell visualizations (Slide 5) */
+    .byte-strip {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .byte-cell {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      padding: 6px 3px;
+      border-radius: 6px;
+      text-align: center;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-secondary);
+      transition: transform 200ms var(--ease-out), background 200ms var(--ease-out), border-color 200ms var(--ease-out);
+    }
+    .byte-cell.zero { opacity: 0.48; text-decoration: line-through; }
+    .byte-cell.hdr  { background: var(--accent-amber-soft); border-color: color-mix(in srgb, var(--accent-amber) 50%, transparent); color: var(--accent-amber); font-weight: 600; }
+    .byte-cell.keep { background: var(--accent-teal-soft);  border-color: color-mix(in srgb, var(--accent-teal) 50%, transparent);  color: var(--accent-teal);  font-weight: 600; }
+    .byte-cell.exp  { background: var(--accent-indigo-soft);border-color: color-mix(in srgb, var(--accent-indigo) 50%, transparent);color: var(--accent-indigo);font-weight: 600; }
+    .byte-cell.mant { background: var(--accent-coral-soft); border-color: color-mix(in srgb, var(--accent-coral) 45%, transparent); color: var(--accent-coral); }
+
+    /* Slider styling (Slide 9) */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-teal);
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-teal);
+      border: 2px solid var(--bg-surface);
+    }
+
+    /* Interactive SVG charts */
+    .chart-svg { width: 100%; height: auto; display: block; overflow: visible; }
+    .chart-bar {
+      transition: transform 320ms var(--ease-out), opacity 180ms var(--ease-out);
+      transform-box: fill-box;
+      transform-origin: bottom center;
+    }
+    .chart-bar.horiz { transform-origin: left center; }
+    @media (hover: hover) and (pointer: fine) {
+      .chart-bar:hover { opacity: 0.85; }
+    }
+
+    /* Tooltip */
+    .chart-tooltip {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      background: var(--bg-surface);
+      border: 1px solid var(--accent-teal);
+      color: var(--ink-primary);
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.4;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      max-width: 280px;
+    }
+    .chart-tooltip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Hero Slide 1 specifics */
+    .hero-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 28px;
+      align-items: center;
+      height: 100%;
+    }
+    .hero-title {
+      margin: 8px 0 12px;
+      font-family: var(--font-display);
+      font-size: clamp(2.15rem, 3.8vw, 3.35rem);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: -0.03em;
+    }
+    .hero-title .grad {
+      background: linear-gradient(120deg, var(--accent-teal), var(--accent-indigo));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-lead {
+      margin: 0 0 20px;
+      font-size: clamp(0.95rem, 1.25vw, 1.1rem);
+      line-height: 1.55;
+      color: var(--ink-secondary);
+      max-width: 56ch;
+    }
+
+    /* ================================================================
+       5. NATIVE <dialog> OVERVIEW & <dialog popover="manual"> NOTES
+          Following dialog + animate-to-from-top-layer guidance
+       ================================================================ */
+    dialog:modal {
+      overscroll-behavior: contain;
+      max-width: min(1140px, 94vw);
+      max-height: 86vh;
+      width: 100%;
+      padding: 22px 24px;
+      border-radius: var(--radius-xl);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+    }
+    dialog:modal::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background: rgba(11, 17, 27, 0.62);
+      backdrop-filter: blur(6px);
+    }
+    #notes-drawer::backdrop {
+      background: transparent;
+      backdrop-filter: none;
+    }
+    .overview-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .overview-head h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .ov-tile {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 12px 13px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--ink-primary);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 150ms var(--ease-out), transform 150ms var(--ease-out);
+    }
+    .ov-tile[aria-current="step"] {
+      border-color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .ov-tile:hover { border-color: var(--accent-teal); transform: translateY(-1px); }
+    }
+    .ov-num { font-family: var(--font-mono); font-size: 0.68rem; color: var(--accent-teal); font-weight: 600; }
+    .ov-title { font-family: var(--font-display); font-size: 0.84rem; font-weight: 700; line-height: 1.25; }
+    .ov-sec { font-size: 0.7rem; color: var(--ink-muted); }
+
+    /* Non-modal Speaker Notes popover dialog */
+    #notes-drawer {
+      position: fixed;
+      inset: auto 20px calc(var(--chrome-bot) + 12px) auto;
+      margin: 0;
+      width: min(440px, 92vw);
+      max-height: min(56vh, 460px);
+      overflow-y: auto;
+      padding: 16px 18px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--ink-primary);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.36);
+      z-index: 60;
+    }
+    #notes-drawer:is(:popover-open, .\:popover-open) {
+      display: block;
+    }
+    @supports not selector(:popover-open) {
+      #notes-drawer:not(.\:popover-open) { display: none; }
+    }
+    .notes-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .notes-head h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+    }
+    .notes-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .notes-body p {
+      margin: 0 0 8px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+    }
+    .notes-cue {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-amber-soft);
+      border: 1px solid color-mix(in srgb, var(--accent-amber) 35%, transparent);
+      font-size: 0.76rem;
+      color: var(--ink-primary);
+    }
+
+    /* Responsive fallback for narrower windows */
+    @media (max-width: 1080px) {
+      .hero-layout, .grid-2, .grid-2-wide, .grid-2-rw, .grid-3, .grid-4, .grid-5 {
+        grid-template-columns: 1fr;
+      }
+      .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .slide { padding: 16px 20px; justify-content: flex-start; }
+      .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <a href="#slide-heading-1" class="skip-link">Skip to slide content</a>
+
+  <!-- Centralized polite live region for slide changes -->
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Top Presentation Chrome -->
+  <header class="deck-header">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" style="color:var(--accent-teal)">
+          <rect x="3" y="5" width="7" height="14" rx="1.5"></rect>
+          <rect x="14" y="5" width="7" height="14" rx="1.5"></rect>
+          <path d="M10 12h4"></path>
+        </svg>
+      </div>
+      <span class="brand-title">Unified CompFetch</span>
+      <span class="brand-sep hide-sm">/</span>
+      <span id="section-pill" class="section-pill hide-sm">Overview</span>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" id="motion-toggle" class="tool-btn">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        <span id="motion-label">Pause Motion</span>
+      </button>
+      <button type="button" id="notes-toggle" class="tool-btn" popovertarget="notes-drawer">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H7l-3 3V4z"></path></svg>
+        <span class="hide-sm">Notes</span>
+        <span class="kbd-hint hide-sm">N</span>
+      </button>
+      <button type="button" id="overview-open" class="tool-btn">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+        <span class="hide-sm">Overview</span>
+        <span class="kbd-hint hide-sm">G</span>
+      </button>
+      <button type="button" id="theme-toggle" class="tool-btn" aria-label="Toggle color theme">
+        <span class="theme-icon-to-light">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path></svg>
+          <span class="hide-sm">Light</span>
+        </span>
+        <span class="theme-icon-to-dark">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          <span class="hide-sm">Dark</span>
+        </span>
+      </button>
+      <button type="button" id="fs-toggle" class="tool-btn hide-sm" aria-label="Toggle fullscreen">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="progress-track" aria-hidden="true">
+    <div id="progress-fill" class="progress-fill"></div>
+  </div>
+
+  <!-- Main Slide Stage -->
+  <main id="stage" class="stage">
+
+    <!-- ==================== SLIDE 1: TITLE HERO ==================== -->
+    <section class="slide active" data-slide="1" data-section="Overview" data-title="Unified CompFetch — Title">
+      <div class="slide-body">
+        <div class="hero-layout">
+          <div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <span class="pill teal">MICRO 2027 Research Deck</span>
+              <span class="pill indigo">MGPUSim v3 · Akita v3 · Yosys 0.72</span>
+            </div>
+            <h1 id="slide-heading-1" class="hero-title" tabindex="-1">
+              <span class="grad">Unified CompFetch</span>:<br>
+              Breaking Multi-GPU Bandwidth &amp; VRAM Walls
+            </h1>
+            <p class="hero-lead">
+              Co-designed compression, closed-loop prefetch arbitration, and local HBM compressed retention—from a <strong>0-SRAM inline SDMA filter (&lt;0.0018% die)</strong> down to a <strong>zero-codec-ASIC GPU software stack</strong>.
+            </p>
+            <div class="grid-2" style="gap:10px;max-width:580px;">
+              <div class="card compact accent-teal">
+                <div class="kpi-value teal">1.22× / 1.25×</div>
+                <div class="kpi-label">vs GRIT / LIBRA @ 16 GB/s (<strong>1.64×</strong> vs RDMA)</div>
+                <div class="kpi-sub">Track A · O1 Oversubscribed · 26.8% wire cut</div>
+              </div>
+              <div class="card compact accent-indigo">
+                <div class="kpi-value indigo">1.32× / 96.5%</div>
+                <div class="kpi-label">Geomean vs Raw-D / avg PCIe wire cut (9/9 wins)</div>
+                <div class="kpi-sub">Track B · Zero-ASIC gfx803 SW · up to 2.21×</div>
+              </div>
+              <div class="card compact accent-amber">
+                <div class="kpi-value amber">&lt;0.0018%</div>
+                <div class="kpi-label">7 nm die scaling incl. 2× SoC margin (0 SRAM)</div>
+                <div class="kpi-sub">Yosys 0.72 · 70,885 GE bidir · 364/364 sim</div>
+              </div>
+              <div class="card compact accent-green">
+                <div class="kpi-value green">312 / 312</div>
+                <div class="kpi-label">Verified runs (235 Track A + 77 Track B)</div>
+                <div class="kpi-sub">0 VRAM violations · Equal-Total-VRAM parity</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Animated Dual-GPU Hero Schematic -->
+          <div class="card" style="padding:20px;">
+            <svg class="chart-svg" viewBox="0 0 480 350" role="img" aria-label="Dual GPU connected via compressed PCIe link with 0-SRAM SDMA filter and local HBM compressed victim pool">
+              <title>Unified CompFetch Dual-GPU Architecture Schematic</title>
+              <!-- Soft background container -->
+              <rect x="8" y="8" width="464" height="334" rx="14" fill="var(--bg-subtle)" stroke="var(--border)" stroke-width="1"/>
+              <!-- GPU 0 Source -->
+              <g transform="translate(26,48)">
+                <rect width="136" height="236" rx="12" fill="var(--bg-surface)" stroke="var(--accent-indigo)" stroke-width="1.8"/>
+                <text x="68" y="26" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="11" font-weight="600">GPU 0 (SOURCE)</text>
+                <rect x="14" y="42" width="108" height="58" rx="8" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)" stroke-opacity="0.4"/>
+                <text x="68" y="67" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">Compute Units</text>
+                <text x="68" y="84" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">4-SIMD wg=256 (SW)</text>
+
+                <rect x="14" y="114" width="108" height="58" rx="8" fill="var(--bg-subtle)" stroke="var(--border)"/>
+                <text x="68" y="139" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">HBM Memory</text>
+                <text x="68" y="156" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">&gt;512 GB/s local</text>
+
+                <rect x="14" y="186" width="108" height="36" rx="8" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" stroke-opacity="0.6"/>
+                <text x="68" y="208" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="10" font-weight="600">SDMA Enc (0 SRAM)</text>
+              </g>
+
+              <!-- Center PCIe Bridge -->
+              <g>
+                <rect x="171" y="96" width="138" height="32" rx="8" fill="var(--accent-coral-soft)" stroke="var(--accent-coral)" stroke-opacity="0.5"/>
+                <text x="240" y="115.5" text-anchor="middle" fill="var(--accent-coral)" font-family="var(--font-mono)" font-size="9" font-weight="600">RAW: 4 KiB (65 flits)</text>
+                <line x1="162" y1="112" x2="171" y2="112" stroke="var(--accent-coral)" stroke-width="1.8" stroke-opacity="0.4"/>
+                <line x1="309" y1="112" x2="318" y2="112" stroke="var(--accent-coral)" stroke-width="1.8" stroke-opacity="0.4"/>
+
+                <text x="240" y="158" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9.5">PCIe Gen3/4 (4–32 GB/s)</text>
+
+                <!-- Animated Compressed Stream -->
+                <path d="M 162 204 L 318 204" stroke="var(--accent-teal)" stroke-width="4" stroke-opacity="0.22"/>
+                <path class="flow-dash fast" d="M 162 204 L 318 204" stroke="var(--accent-teal)" stroke-width="3.2" stroke-linecap="round"/>
+                <rect x="184" y="172" width="112" height="24" rx="6" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" stroke-opacity="0.6"/>
+                <text x="240" y="188" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="9.5" font-weight="600">CompFetch Wire</text>
+
+                <!-- 2-bit PTE feedback loop -->
+                <path d="M 318 252 L 162 252" stroke="var(--accent-amber)" stroke-width="2" stroke-opacity="0.25"/>
+                <path class="flow-dash slow rev" d="M 318 252 L 162 252" stroke="var(--accent-amber)" stroke-width="2" stroke-linecap="round"/>
+                <rect x="190" y="259" width="100" height="22" rx="6" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)" stroke-opacity="0.5"/>
+                <text x="240" y="274" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="9" font-weight="600">2-bit PTE Hints</text>
+              </g>
+
+              <!-- GPU 1 Destination -->
+              <g transform="translate(318,48)">
+                <rect width="136" height="236" rx="12" fill="var(--bg-surface)" stroke="var(--accent-teal)" stroke-width="1.8"/>
+                <text x="68" y="26" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="11" font-weight="600">GPU 1 (DEST)</text>
+
+                <rect x="14" y="42" width="108" height="54" rx="8" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" stroke-opacity="0.45"/>
+                <text x="68" y="65" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">Active HBM</text>
+                <text x="68" y="81" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">Uncompressed pages</text>
+
+                <rect x="14" y="106" width="108" height="66" rx="8" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)" stroke-opacity="0.6"/>
+                <text x="68" y="130" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-display)" font-size="11.5" font-weight="700">Compressed Pool</text>
+                <text x="68" y="146" text-anchor="middle" fill="var(--ink-secondary)" font-family="var(--font-mono)" font-size="8.8">512B / 4KB extents</text>
+                <text x="68" y="160" text-anchor="middle" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="8.5" font-weight="600">0 PCIe B on hit!</text>
+
+                <!-- Local unpack arc -->
+                <path class="flow-dash fast rev" d="M 118 110 C 129 96, 129 84, 118 72" fill="none" stroke="var(--accent-green)" stroke-width="2.2"/>
+
+                <rect x="14" y="186" width="108" height="36" rx="8" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" stroke-opacity="0.6"/>
+                <text x="68" y="208" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="10" font-weight="600">SDMA Dec + Gate</text>
+              </g>
+
+              <text x="240" y="320" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="8.6">
+                Equal-Total-VRAM Fairness · Zero Mocked Delays · Tracks A &amp; B Strictly Separated
+              </text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: TWIN WALLS ==================== -->
+    <section class="slide" data-slide="2" data-section="Motivation" data-title="The Twin Multi-GPU Walls">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">01 · Problem &amp; Motivation</div>
+          <h2 class="slide-title">Modern Multi-GPUs Hit Two Coupled Walls Simultaneously</h2>
+          <p class="slide-subtitle">Fast compute starves behind narrow PCIe links while large LLM KV-caches, SpMV graphs, and stencils overflow HBM.</p>
+        </div>
+        <span class="track-chip both">Motivation</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2-wide" style="align-items:stretch;">
+          <!-- Animated Pipe Asymmetry Diagram -->
+          <div class="card" style="display:flex;flex-direction:column;justify-content:center;gap:10px;">
+            <div class="card-kicker">Bandwidth Asymmetry — 16× to 128× Gap</div>
+            <svg class="chart-svg" viewBox="0 0 600 280" role="img" aria-label="Comparison of wide 512 GB/s local HBM pipe versus narrow 4 to 32 GB/s PCIe link feeding oversubscribed memory">
+              <title>HBM vs PCIe Bandwidth Asymmetry and Oversubscription</title>
+              <!-- Local HBM Pipe -->
+              <text x="20" y="30" fill="var(--accent-teal)" font-family="var(--font-display)" font-size="14" font-weight="700">Local GPU HBM Memory (&gt;512 GB/s)</text>
+              <rect x="20" y="42" width="560" height="58" rx="10" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" stroke-width="1.6"/>
+              <path class="flow-dash fast" d="M 38 60 L 560 60" stroke="var(--accent-teal)" stroke-width="5" stroke-opacity="0.75" stroke-linecap="round"/>
+              <path class="flow-dash fast" d="M 38 72 L 560 72" stroke="var(--accent-teal)" stroke-width="5" stroke-opacity="0.55" stroke-linecap="round"/>
+              <path class="flow-dash fast" d="M 38 84 L 560 84" stroke="var(--accent-teal)" stroke-width="5" stroke-opacity="0.75" stroke-linecap="round"/>
+              <text x="568" y="30" text-anchor="end" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="11.5" font-weight="600">1× baseline</text>
+
+              <!-- PCIe Gen4 -->
+              <text x="20" y="138" fill="var(--accent-amber)" font-family="var(--font-display)" font-size="13.5" font-weight="700">PCIe Gen4 x16 (32 GB/s)</text>
+              <rect x="20" y="148" width="560" height="26" rx="6" fill="var(--bg-subtle)" stroke="var(--border)"/>
+              <rect x="20" y="148" width="120" height="26" rx="6" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)" stroke-width="1.4"/>
+              <path class="flow-dash" d="M 32 161 L 560 161" stroke="var(--accent-amber)" stroke-width="3" stroke-linecap="round"/>
+              <text x="568" y="138" text-anchor="end" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="11" font-weight="600">16× narrower</text>
+
+              <!-- PCIe Gen3 x16 -->
+              <text x="20" y="198" fill="var(--accent-indigo)" font-family="var(--font-display)" font-size="13.5" font-weight="700">PCIe Gen3 x16 (16 GB/s)</text>
+              <rect x="20" y="208" width="560" height="18" rx="5" fill="var(--bg-subtle)" stroke="var(--border)"/>
+              <path class="flow-dash slow" d="M 32 217 L 560 217" stroke="var(--accent-indigo)" stroke-width="2.4" stroke-linecap="round"/>
+              <text x="568" y="198" text-anchor="end" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="11" font-weight="600">32× narrower</text>
+
+              <!-- PCIe Gen3 x4 / Contended -->
+              <text x="20" y="248" fill="var(--accent-coral)" font-family="var(--font-display)" font-size="13.5" font-weight="700">PCIe Gen3 x4 / Cross-RC (4–8 GB/s)</text>
+              <rect x="20" y="256" width="560" height="12" rx="4" fill="var(--bg-subtle)" stroke="var(--border)"/>
+              <path class="flow-dash slow" d="M 32 262 L 560 262" stroke="var(--accent-coral)" stroke-width="2" stroke-linecap="round"/>
+              <text x="568" y="248" text-anchor="end" fill="var(--accent-coral)" font-family="var(--font-mono)" font-size="11" font-weight="600">64×–128× narrower</text>
+            </svg>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card accent-coral" style="flex:1;">
+              <div class="card-kicker">Wall 1 · Interconnect Bandwidth</div>
+              <h3>Raw Paging &amp; Prefetching Choke PCIe</h3>
+              <p>Unified Virtual Memory (UVM) migrates full uncompressed <strong>4 KiB–64 KiB</strong> pages. Even accurate prefetchers saturate 4–32 GB/s links when moving raw bytes under multi-GPU contention or Cross-RC traffic.</p>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <span class="pill coral">460–498 KB raw Cross-RC</span>
+                <span class="pill amber">12–22 MB raw SW cases</span>
+              </div>
+            </div>
+
+            <div class="card accent-amber" style="flex:1;">
+              <div class="card-kicker">Wall 2 · Local HBM Capacity</div>
+              <h3>200%–253% VRAM Oversubscription</h3>
+              <p>When working sets exceed destination HBM, GPUs repeatedly evict hot pages and re-fetch them across PCIe. <strong>Wire-only compression</strong> cannot solve this — evicted victims still need a compact local home.</p>
+              <div style="margin-top:10px;">
+                <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.7rem;margin-bottom:4px;">
+                  <span>Working Set: 253%</span><span style="color:var(--accent-coral);">153% overflows HBM</span>
+                </div>
+                <div style="height:14px;border-radius:7px;background:var(--bg-subtle);border:1px solid var(--border);display:flex;overflow:hidden;">
+                  <div style="width:39.5%;background:var(--accent-teal);"></div>
+                  <div style="width:60.5%;background:repeating-linear-gradient(45deg, var(--accent-coral-soft), var(--accent-coral-soft) 6px, transparent 6px, transparent 12px);border-left:2px solid var(--accent-coral);"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>Key Question:</strong> Can we shrink PCIe wire bytes, guide placement policies, <em>and</em> expand effective HBM capacity — while keeping GPU die changes near zero?
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: WHY PRIOR FALLS SHORT ==================== -->
+    <section class="slide" data-slide="3" data-section="Motivation" data-title="Why Prior Approaches Fall Short">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">02 · Design Gap Analysis</div>
+          <h2 class="slide-title">Five Prior Directions Each Solve Only Part of the Puzzle</h2>
+          <p class="slide-subtitle">Measured failures from our unified evaluation (strictly tagged by Track A / Track B / Literature).</p>
+        </div>
+        <span class="track-chip both">Gap Analysis</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-5" style="align-items:stretch;">
+          <div class="card compact accent-coral" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill coral">GRIT · HPCA '24</span>
+            <h3>Reactive Raw Migrations</h3>
+            <p>Migrates uncompressed pages reactively without compressibility awareness or thrashing protection.</p>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border-soft);">
+              <div class="kpi-value coral" style="font-size:1.35rem;">37.7×</div>
+              <div class="kpi-label">slower on <strong>W7 Transpose</strong> (250 migs, 3,203 µs vs 85 µs)</div>
+            </div>
+          </div>
+
+          <div class="card compact accent-indigo" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill indigo">LIBRA · ISCA '26</span>
+            <h3>Uncompressed Cost Model</h3>
+            <p>Uses raw migration cost C<sub>mig</sub>. On narrow 4–8 GB/s links, it stalls even on compressible LLM KV caches.</p>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border-soft);">
+              <div class="kpi-value indigo" style="font-size:1.35rem;">0 migs</div>
+              <div class="kpi-label">on <strong>XRC4_BF16_KV @ 4–8G</strong> (1.62–2.06× slower than us)</div>
+            </div>
+          </div>
+
+          <div class="card compact accent-amber" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill amber">Wire-Only Comp</span>
+            <h3>Same HBM Frame Wall</h3>
+            <p>Compresses PCIe transfers but unpacks straight into full HBM frames, leaving capacity unchanged.</p>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border-soft);">
+              <div class="kpi-value amber" style="font-size:1.35rem;">0.98–1.04×</div>
+              <div class="kpi-label">vs LIBRA in <strong>A1 ablation</strong> (oversubscribed O1)</div>
+            </div>
+          </div>
+
+          <div class="card compact accent-coral" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill coral">Heavy ASICs</span>
+            <h3>Invasive Die Changes</h3>
+            <p>SMC-SLCP, Buddy Comp, and custom NoC VC routers require SRAM history buffers &amp; memory-controller rewrites.</p>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border-soft);">
+              <div class="kpi-value coral" style="font-size:1.35rem;">+2.36%</div>
+              <div class="kpi-label">NoC router area (literature) vs <strong>&lt;0.0018%</strong> stateless</div>
+            </div>
+          </div>
+
+          <div class="card compact accent-indigo" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill indigo">Naive GPU-SW</span>
+            <h3>Slow Serial Codecs</h3>
+            <p>Single-wave codecs (CODAG/Gompresso style) interleave headers, stall on CRC32, and lack local HBM pools.</p>
+            <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--border-soft);">
+              <div class="kpi-value indigo" style="font-size:1.35rem;">175–223 µs</div>
+              <div class="kpi-label">per 64 KiB page (baseline wg=64 vs <strong>24.9–50.7 µs</strong>)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comparison Matrix -->
+        <div class="card compact">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Approach</th>
+                <th>Shrinks PCIe Wire?</th>
+                <th>Expands Effective HBM?</th>
+                <th>Codec-Aware Placement?</th>
+                <th>Incompressible Safety?</th>
+                <th>GPU Die Overhead</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>GRIT</strong> (HPCA '24)</td><td style="color:var(--accent-coral);">No (raw)</td><td style="color:var(--accent-coral);">No</td><td style="color:var(--accent-coral);">No</td><td style="color:var(--accent-amber);">Thrashes W7</td><td class="mono">Low (HW counters)</td></tr>
+              <tr><td><strong>LIBRA</strong> (ISCA '26)</td><td style="color:var(--accent-coral);">No (raw)</td><td style="color:var(--accent-coral);">No</td><td style="color:var(--accent-coral);">No</td><td style="color:var(--accent-green);">Good</td><td class="mono">Low (policy)</td></tr>
+              <tr><td><strong>Wire-Only Inline</strong></td><td style="color:var(--accent-green);">Yes</td><td style="color:var(--accent-coral);">No</td><td style="color:var(--accent-coral);">No</td><td style="color:var(--accent-amber);">Needs gate</td><td class="mono">Varies (often SRAM)</td></tr>
+              <tr><td><strong>Heavy ASIC (LZ/Buddy)</strong></td><td style="color:var(--accent-green);">Yes</td><td style="color:var(--accent-green);">Yes</td><td style="color:var(--accent-amber);">Partial</td><td style="color:var(--accent-green);">Yes</td><td class="mono" style="color:var(--accent-coral);">High (SRAM + MC)</td></tr>
+              <tr style="background:var(--accent-teal-soft);"><td><strong>Unified CompFetch (Ours)</strong></td><td style="color:var(--accent-green);font-weight:700;">Yes (27–98%)</td><td style="color:var(--accent-green);font-weight:700;">Yes (Pool)</td><td style="color:var(--accent-green);font-weight:700;">Yes (2-bit PTE)</td><td style="color:var(--accent-green);font-weight:700;">Yes (Elastic)</td><td class="mono" style="color:var(--accent-teal);font-weight:700;">&lt;0.0018% / 0 ASIC</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: UNIFIED ARCHITECTURE ==================== -->
+    <section class="slide" data-slide="4" data-section="Architecture" data-title="Unified CompFetch 4-Pillar Overview">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">03 · System Overview</div>
+          <h2 class="slide-title">Unified CompFetch: Four Synergistic, Minimal-Hardware Pillars</h2>
+          <p class="slide-subtitle">Click any pillar to inspect its exact role, hardware footprint, and which research track deploys it.</p>
+        </div>
+        <span class="track-chip both">Interactive Map</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4" role="group" aria-label="CompFetch architecture pillars">
+          <button type="button" class="card compact pillar-card" data-pillar="0" aria-pressed="true">
+            <span class="pill teal">Pillar 1 · Track A</span>
+            <h3 style="margin-top:8px;">0-SRAM Inline SDMA Filter</h3>
+            <p class="mono" style="font-size:0.72rem;color:var(--accent-teal);">II=1 · 32 GB/s · 3c/2c</p>
+          </button>
+          <button type="button" class="card compact pillar-card" data-pillar="1" aria-pressed="false">
+            <span class="pill amber">Pillar 2 · Track A</span>
+            <h3 style="margin-top:8px;">89-FF Gate &amp; 2-Bit PTE</h3>
+            <p class="mono" style="font-size:0.72rem;color:var(--accent-amber);">1 ms · min=8 · 00/01/10/11</p>
+          </button>
+          <button type="button" class="card compact pillar-card" data-pillar="2" aria-pressed="false">
+            <span class="pill green">Pillar 3 · Both</span>
+            <h3 style="margin-top:8px;">Local HBM Victim Pool</h3>
+            <p class="mono" style="font-size:0.72rem;color:var(--accent-green);">512 B / 4 KiB · Elastic</p>
+          </button>
+          <button type="button" class="card compact pillar-card" data-pillar="3" aria-pressed="false">
+            <span class="pill indigo">Pillar 4 · Track B</span>
+            <h3 style="margin-top:8px;">CompFetch-SW Kernels</h3>
+            <p class="mono" style="font-size:0.72rem;color:var(--accent-indigo);">0 codec ASIC · 33.1 KB ring</p>
+          </button>
+        </div>
+
+        <div class="grid-2-wide" style="align-items:stretch;">
+          <!-- Interactive Architecture Diagram -->
+          <div class="card" style="padding:14px;">
+            <svg id="arch-svg" class="chart-svg" viewBox="0 0 640 248" role="img" aria-label="Interactive Unified CompFetch spectrum diagram">
+              <title>Unified CompFetch Two-Track Minimal Hardware Spectrum</title>
+              <!-- Track A Lane -->
+              <rect x="8" y="8" width="624" height="114" rx="12" fill="var(--bg-subtle)" stroke="var(--accent-teal)" stroke-opacity="0.35"/>
+              <text x="22" y="28" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">TRACK A · UNIFIED COMPFETCH-SDMA (Hardware-Timed Inline Model, 235/235 runs)</text>
+
+              <g id="arch-p0" class="pillar-node">
+                <rect x="22" y="42" width="175" height="66" rx="9" fill="var(--bg-surface)" stroke="var(--accent-teal)" stroke-width="2.4"/>
+                <text x="109" y="66" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">0-SRAM SDMA Filter</text>
+                <text x="109" y="83" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">Zero + BDI + Exp-Shuffle</text>
+                <text x="109" y="97" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="8.8" font-weight="600">4 KiB Coalesce + Flit Gate</text>
+              </g>
+
+              <path class="flow-dash fast" d="M 197 75 L 231 75" stroke="var(--accent-teal)" stroke-width="2.4"/>
+
+              <g id="arch-p1" class="pillar-node">
+                <rect x="231" y="42" width="175" height="66" rx="9" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.6"/>
+                <text x="318" y="66" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">89-FF Gate + 2b PTE</text>
+                <text x="318" y="83" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">RDMA egress tap -> LIBRA</text>
+                <text x="318" y="97" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8.8" font-weight="600">00 / 01 / 10 / 11 Cost Bias</text>
+              </g>
+
+              <path class="flow-dash" d="M 406 75 L 440 75" stroke="var(--accent-green)" stroke-width="2.4"/>
+
+              <g id="arch-p2a" class="pillar-node">
+                <rect x="440" y="42" width="175" height="66" rx="9" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.6"/>
+                <text x="527" y="66" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">512 B Victim Pool</text>
+                <text x="527" y="83" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">localMemPort 243–276 ns</text>
+                <text x="527" y="97" text-anchor="middle" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="8.8" font-weight="600">Elastic Reclamation</text>
+              </g>
+
+              <!-- Track B Lane -->
+              <rect x="8" y="134" width="624" height="106" rx="12" fill="var(--bg-subtle)" stroke="var(--accent-indigo)" stroke-opacity="0.35"/>
+              <text x="22" y="154" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="10.5" font-weight="600">TRACK B · COMPFETCH-SW (Zero-Codec-ASIC, 100% gfx803 Kernels, 77/77 runs)</text>
+
+              <g id="arch-p3" class="pillar-node">
+                <rect x="22" y="166" width="248" height="60" rx="9" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.6"/>
+                <text x="146" y="190" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">4-SIMD Persistent Codecs + Prefetch</text>
+                <text x="146" y="209" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">wg=256 · ds_bpermute · s_memtime · SkipCRC</text>
+              </g>
+
+              <path class="flow-dash fast" d="M 270 196 L 310 196" stroke="var(--accent-indigo)" stroke-width="2.4"/>
+
+              <g id="arch-p3b" class="pillar-node">
+                <rect x="310" y="166" width="112" height="60" rx="9" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.6"/>
+                <text x="366" y="190" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="11.5" font-weight="700">SDMA Ring</text>
+                <text x="366" y="209" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="9">33,120 B SRAM</text>
+              </g>
+
+              <path class="flow-dash" d="M 422 196 L 440 196" stroke="var(--accent-green)" stroke-width="2.4"/>
+
+              <g id="arch-p2b" class="pillar-node">
+                <rect x="440" y="166" width="175" height="60" rx="9" fill="var(--bg-surface)" stroke="var(--border)" stroke-width="1.6"/>
+                <text x="527" y="190" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12" font-weight="700">4 KiB CLOCK Pool</text>
+                <text x="527" y="209" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">OCQ / IDQ · 0 PCIe B hit</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Dynamic Inspector Panel -->
+          <div id="pillar-inspector" class="card accent-teal" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div>
+              <span id="pi-badge" class="pill teal">Pillar 1 · Track A (RTL Verified)</span>
+              <h3 id="pi-title" style="margin-top:8px;font-size:1.15rem;">0-SRAM Stateless Inline SDMA Filter</h3>
+              <p id="pi-desc" style="margin-top:6px;">
+                Replaces 32–64 KB LZ77 SRAM dictionaries with a 256-bit line-rate combinational pipeline running Zero-Mask, BDI, pure-wire FP32 shuffle, and stateless FP32/BF16/FP16 exponent-byte-plane encoders in parallel.
+              </p>
+              <ul id="pi-list" class="tight-list" style="margin-top:10px;">
+                <li><strong>Latency:</strong> 3 cycles enc / 2 cycles dec @ 1 GHz (12 ns headroom inside 15 ns model)</li>
+                <li><strong>Coalescing:</strong> Full 4,096 B page + Flit-Aware Bypass Gate</li>
+                <li><strong>Yosys 0.72:</strong> 70,885 GE bidir, 0 memory cells (&lt;0.0018% 7 nm w/ 2× margin)</li>
+              </ul>
+            </div>
+            <div class="card subtle compact" style="font-family:var(--font-mono);font-size:0.71rem;color:var(--ink-muted);">
+              <strong style="color:var(--ink-primary);">Design rule:</strong> Strictly separates Track A inline hardware metrics from Track B zero-ASIC GPU-software metrics.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: COMPRESSION ALGORITHMS (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="5" data-section="Compression" data-title="Compression Algorithms Deep Dive">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">04 · Compression Algorithms</div>
+          <h2 class="slide-title">Lightweight, Zero-Dictionary Codecs Tailored to GPU Tensors</h2>
+          <p class="slide-subtitle">Switch tabs to inspect real 32-byte beat layouts, alongside M3 8 GB/s wire-savings against Zero/BDI/LZ4.</p>
+        </div>
+        <span class="track-chip both">Interactive Explorer</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Interactive Codec Explorer -->
+          <div class="card" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="seg-group" role="tablist" aria-label="Compression codec algorithms">
+              <button type="button" class="seg-btn" role="tab" data-codec="zero" aria-selected="true">Zero-Mask</button>
+              <button type="button" class="seg-btn" role="tab" data-codec="bdi" aria-selected="false">BDI v2</button>
+              <button type="button" class="seg-btn" role="tab" data-codec="fpshuffle" aria-selected="false">FP-Shuffle (SW)</button>
+              <button type="button" class="seg-btn" role="tab" data-codec="exp" aria-selected="false">Exp-Plane (0-SRAM)</button>
+            </div>
+
+            <div id="codec-meta" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <h3 id="codec-name" style="margin:0;">Zero-Mask (Word-Level Sparse)</h3>
+                <p id="codec-tag" style="margin-top:2px;">Best for ReLU activations, masked KV slots, and CSR sparse matrices.</p>
+              </div>
+              <span id="codec-ratio" class="pill green">32 B → 9 B (-71.9%)</span>
+            </div>
+
+            <div>
+              <div class="card-kicker">Input 32-Byte Beat (8 × 32-bit words)</div>
+              <div id="codec-in" class="byte-strip"></div>
+            </div>
+
+            <div>
+              <div class="card-kicker">Encoded Output Beat</div>
+              <div id="codec-out" class="byte-strip"></div>
+            </div>
+
+            <div id="codec-explain" class="card subtle compact" style="font-size:0.78rem;line-height:1.45;color:var(--ink-secondary);margin-top:auto;"></div>
+          </div>
+
+          <!-- M3 Comparative Bar Chart -->
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div class="card-kicker">Track A · M3 Codec Ablation (8 GB/s, 4 KiB Pages)</div>
+                <h3 style="margin:0;">Wire Saved vs. Uncompressed T2</h3>
+              </div>
+              <div style="display:flex;gap:8px;font-family:var(--font-mono);font-size:0.66rem;color:var(--ink-muted);">
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--ink-muted);"></span> Zero</span>
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent-amber);"></span> BDI</span>
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent-teal);"></span> Stateless</span>
+              </div>
+            </div>
+            <svg id="m3-chart" class="chart-svg" viewBox="0 0 540 278" role="img" aria-label="Grouped bar chart comparing Zero, BDI, and Stateless exponent-byte-shuffle wire savings across 8 data profiles"></svg>
+            <p style="font-size:0.74rem;color:var(--ink-muted);">
+              On dense <strong>bf16-kv</strong>, <strong>fp32-kv</strong>, and <strong>fp16-kv</strong>, Zero/BDI/LZ4 all score <strong>0.0%</strong>; 0-SRAM <span class="mono">stateless</span> saves <strong>26.9%–52.8%</strong> (and <strong>0.0%</strong> expansion on random adversarial data).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: GPU SW 7.1x FASTER ==================== -->
+    <section class="slide" data-slide="6" data-section="Compression" data-title="Making GPU Software Codecs 7.1x Faster">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">05 · Track B — CompFetch-SW Codec Engineering</div>
+          <h2 class="slide-title">Co-Designing GCN3 Kernels Cuts Software Codec Latency 7.1×</h2>
+          <p class="slide-subtitle">100% compiled <span class="mono">gfx803</span> instructions (<span class="mono">persistent.hsaco</span>) with zero mocked delays and zero private-memory spills.</p>
+        </div>
+        <span class="track-chip b">Track B · gfx803</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2-rw" style="align-items:stretch;">
+          <!-- 4 Micro-architectural Optimizations -->
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="card compact accent-indigo">
+              <h3>1. 4-SIMD Parallel Workgroups (<span class="mono">wg=256</span>)</h3>
+              <p>Upgrades 1-wave/CU (<span class="mono">wg=64</span>) to 4 wave64s per 64 KiB page (1 wave/SIMD), saturating HBM latency hiding.</p>
+            </div>
+            <div class="card compact accent-teal">
+              <h3>2. Header-First Layout + <span class="mono">ds_bpermute</span> Prefix Sum</h3>
+              <p>Places <span class="mono">zero_count</span> / <span class="mono">bdi_bytes</span> upfront and compacts via 6-step register-only wave shuffle — <strong>0 B scratch spills</strong>, <strong>62 VGPRs</strong> (down from 66).</p>
+            </div>
+            <div class="card compact accent-amber">
+              <h3>3. <span class="mono">FLAG_SKIP_CRC</span> (PCIe ECRC Reuse)</h3>
+              <p>Reuses PCIe's hardware link CRC instead of redundant software CRC32: cuts dynamic instructions <strong>2.48×</strong> (<span class="mono">128,882 → 51,930</span>) and speeds E2E apps <strong>1.06×–2.33×</strong>.</p>
+            </div>
+            <div class="card compact accent-green">
+              <h3>4. <span class="mono">&lt;256 B</span> Early Fallback &amp; Base-Implicit <span class="mono">bdi_v2</span></h3>
+              <p>Aborts encoding per 64 KiB page early when savings fall below 256 B — preventing wasted work and PCIe expansion on random pages.</p>
+            </div>
+          </div>
+
+          <!-- Animated Horizontal Latency Chart -->
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div>
+              <div class="card-kicker">Isolated 64 KiB On-CU Round-Trip (Encode + Decode)</div>
+              <h3 style="margin:0;">Before vs. After 4-SIMD Kernel Optimization</h3>
+            </div>
+            <svg id="codec-lat-chart" class="chart-svg" viewBox="0 0 540 236" role="img" aria-label="Horizontal bar chart showing Zero-Mask improving from 175.3 to 24.86 microseconds (7.1x), BDI from 222.5 to 50.71 microseconds (4.4x), and FPShuffle at 58.70 microseconds"></svg>
+
+            <div class="grid-3" style="gap:8px;">
+              <div class="card subtle compact">
+                <div class="kpi-value teal" style="font-size:1.25rem;">24.86 µs</div>
+                <div class="kpi-label">Zero-Mask SkipCRC</div>
+                <div class="kpi-sub">15.23 enc + 9.63 dec</div>
+              </div>
+              <div class="card subtle compact">
+                <div class="kpi-value indigo" style="font-size:1.25rem;">50.71 µs</div>
+                <div class="kpi-label">BDI v2 SkipCRC</div>
+                <div class="kpi-sub">33.96 enc + 16.75 dec</div>
+              </div>
+              <div class="card subtle compact">
+                <div class="kpi-value amber" style="font-size:1.25rem;">58.70 µs</div>
+                <div class="kpi-label">FP-Shuffle Local</div>
+                <div class="kpi-sub">38.82 enc + 19.88 dec</div>
+              </div>
+            </div>
+            <div style="font-size:0.71rem;color:var(--ink-muted);">
+              Note: <span class="mono">TransformEnd</span> is stamped before CRC32 finalization, so microbench totals match with/without CRC (<span class="mono">24.50</span> vs <span class="mono">24.86 µs</span>), while dynamic instruction cuts show up in E2E runs.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: PREFETCH & ARBITRATION (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="7" data-section="Prefetch & Control" data-title="Prefetching & Closed-Loop Arbitration">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">06 · Prefetching &amp; Control Loop</div>
+          <h2 class="slide-title">Two-Tier Arbitration: Demand-First SW Prefetch &amp; 2-Bit PTE Feedback</h2>
+          <p class="slide-subtitle">Keep prefetch accurate on irregular apps while closing the loop between link compression and LIBRA's cost model.</p>
+        </div>
+        <span class="track-chip both">Interactive Control</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Left: Track B Prefetcher -->
+          <div class="card accent-indigo" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="pill indigo">Track B · GPU-Driven Prefetch</span>
+              <span class="mono" style="font-size:0.7rem;color:var(--accent-green);">0/0/0 wasted (neg-irregular)</span>
+            </div>
+            <h3>CompFetch-SW Adaptive Stride Prefetcher</h3>
+            <ul class="tight-list">
+              <li><strong><span class="mono">s_memtime</span> adaptive probing:</strong> Measures live remote fetch latency to pick <span class="mono">Zero</span>, <span class="mono">BDI</span>, <span class="mono">FP-Shuffle</span>, or <span class="mono">Raw</span> bypass without host hooks.</li>
+              <li><strong>2-way feedback stride (<span class="mono">d=0..4</span>):</strong> Tracks recent page strides in wave registers; requires confirmation before issuing lookahead.</li>
+              <li><strong><span class="mono">StreamWindow=4</span> + Demand-First <span class="mono">HighPrio</span>:</strong> Demands always preempt queued prefetches in the SDMA ring.</li>
+              <li><strong><span class="mono">0xe008</span> congestion register:</strong> Throttles prefetch depth automatically when the link backs up.</li>
+            </ul>
+            <div class="card subtle compact" style="margin-top:auto;">
+              <div class="card-kicker">Measured Prefetch Accuracy (Track B)</div>
+              <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.78rem;">
+                <span>contended-spmv-4g: <strong style="color:var(--accent-teal);">212 / 219</strong> useful</span>
+                <span>0 late · 7 unused</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.78rem;margin-top:4px;">
+                <span>neg-irregular-16g: <strong style="color:var(--accent-green);">0 / 0</strong> issued</span>
+                <span>zero pollution!</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Track A 2-Bit PTE & 89-FF Gate Simulator -->
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <span class="pill teal">Track A · Interactive Simulator</span>
+              <div class="seg-group" role="group" aria-label="Traffic regime toggle">
+                <button type="button" class="seg-btn" data-regime="burst" aria-pressed="false">Light Burst (W4a)</button>
+                <button type="button" class="seg-btn" data-regime="crossrc" aria-pressed="true">Cross-RC (BF16 KV)</button>
+              </div>
+            </div>
+            <h3>Canonical 2-Bit PTE Hint + Coupled 89-FF Gate</h3>
+            <p style="font-size:0.78rem;">Populated <strong>strictly causally</strong> by a passive 0-SRAM RDMA egress tap inspecting the first two returning 64 B cachelines (<span class="mono">vpn &gt;&gt; 4</span>).</p>
+
+            <div class="grid-4" style="gap:6px;" role="group" aria-label="Select 2-bit PTE hint">
+              <button type="button" class="seg-btn card compact" data-pte="00" aria-pressed="false" style="text-align:center;border:1px solid var(--border);">
+                <div class="mono" style="font-weight:700;">2'b00</div>
+                <div style="font-size:0.65rem;color:var(--ink-muted);">Untested</div>
+              </button>
+              <button type="button" class="seg-btn card compact" data-pte="01" aria-pressed="false" style="text-align:center;border:1px solid var(--border);">
+                <div class="mono" style="font-weight:700;">2'b01</div>
+                <div style="font-size:0.65rem;color:var(--ink-muted);">Bypass</div>
+              </button>
+              <button type="button" class="seg-btn card compact" data-pte="10" aria-pressed="false" style="text-align:center;border:1px solid var(--border);">
+                <div class="mono" style="font-weight:700;">2'b10</div>
+                <div style="font-size:0.65rem;color:var(--ink-muted);">CR ≥ 1.33×</div>
+              </button>
+              <button type="button" class="seg-btn card compact" data-pte="11" aria-pressed="true" style="text-align:center;border:1px solid var(--border);">
+                <div class="mono" style="font-weight:700;">2'b11</div>
+                <div style="font-size:0.65rem;color:var(--ink-muted);">CR ≥ 2.5×</div>
+              </button>
+            </div>
+
+            <div id="pte-output" class="card subtle compact" style="margin-top:auto;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span id="pte-gate-status" class="pill green">89-FF Gate: OPEN (≥8 candidates / 1 ms)</span>
+                <span id="pte-cost-mult" class="mono" style="font-weight:700;color:var(--accent-teal);">0.25× C_mig</span>
+              </div>
+              <p id="pte-action" style="font-size:0.79rem;margin:0;"></p>
+              <div id="pte-evidence" class="mono" style="font-size:0.71rem;color:var(--ink-muted);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: HBM VICTIM POOL (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="8" data-section="Memory Hierarchy" data-title="Local HBM Compressed Victim Pool">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">07 · Capacity Expansion &amp; Fairness</div>
+          <h2 class="slide-title">Local HBM Compressed Victim Pool Breaks the Frame Wall</h2>
+          <p class="slide-subtitle">Evicted victims stay compacted inside local HBM — served with 0 PCIe bytes on hit — while incompressible pages elastically revert to full frames.</p>
+        </div>
+        <span class="track-chip both">Interactive Flow</span>
+      </div>
+
+      <div class="slide-body">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div class="seg-group" role="group" aria-label="Memory access path simulation">
+            <button type="button" class="seg-btn" data-poolmode="hit-active" aria-pressed="false">1. Active HBM Hit</button>
+            <button type="button" class="seg-btn" data-poolmode="hit-pool" aria-pressed="true">2. Compressed Pool Hit (0 PCIe B)</button>
+            <button type="button" class="seg-btn" data-poolmode="elastic" aria-pressed="false">3. Elastic Reclamation (01 Random)</button>
+          </div>
+          <span class="pill green">Equal-Total-VRAM: 0 / 312 violations</span>
+        </div>
+
+        <div class="card" style="padding:14px;">
+          <svg id="pool-svg" class="chart-svg" style="max-height:178px;" viewBox="0 0 860 198" role="img" aria-label="Interactive HBM victim pool dataflow diagram">
+            <title>Local HBM Compressed Victim Pool Access Paths</title>
+            <!-- GPU Core -->
+            <rect x="20" y="54" width="142" height="90" rx="12" fill="var(--bg-subtle)" stroke="var(--accent-indigo)" stroke-width="1.8"/>
+            <text x="91" y="92" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="13" font-weight="700">GPU CUs / L2</text>
+            <text x="91" y="112" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9.5">Demand / Prefetch</text>
+
+            <!-- Active HBM -->
+            <rect id="pm-active-box" x="236" y="18" width="190" height="68" rx="11" fill="var(--bg-subtle)" stroke="var(--border)" stroke-width="1.8"/>
+            <text x="331" y="47" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12.5" font-weight="700">Active HBM Frames</text>
+            <text x="331" y="66" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">Uncompressed · 1.0× frame</text>
+
+            <!-- Compressed Pool -->
+            <rect id="pm-pool-box" x="236" y="108" width="190" height="74" rx="11" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)" stroke-width="2.4"/>
+            <text x="331" y="137" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-display)" font-size="12.5" font-weight="700">Compressed Victim Pool</text>
+            <text x="331" y="155" text-anchor="middle" fill="var(--ink-secondary)" font-family="var(--font-mono)" font-size="9">512 B (A) / 4 KiB CLOCK (B)</text>
+            <text x="331" y="170" text-anchor="middle" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="8.6" font-weight="600">0 PCIe bytes on promote!</text>
+
+            <!-- Local Unpack -->
+            <rect id="pm-unpack-box" x="500" y="108" width="156" height="74" rx="11" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)" stroke-width="2.2"/>
+            <text x="578" y="137" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-display)" font-size="12" font-weight="700">Local Unpack</text>
+            <text x="578" y="155" text-anchor="middle" fill="var(--ink-secondary)" font-family="var(--font-mono)" font-size="8.8">242.7–275.5 ns (A)</text>
+            <text x="578" y="170" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="8.5">OCQ / IDQ (B)</text>
+
+            <!-- Remote PCIe -->
+            <rect id="pm-remote-box" x="698" y="18" width="142" height="164" rx="11" fill="var(--bg-subtle)" stroke="var(--border)" stroke-width="1.6"/>
+            <text x="769" y="88" text-anchor="middle" fill="var(--ink-primary)" font-family="var(--font-display)" font-size="12.5" font-weight="700">Remote GPU</text>
+            <text x="769" y="107" text-anchor="middle" fill="var(--ink-muted)" font-family="var(--font-mono)" font-size="9">via PCIe 4–32 GB/s</text>
+            <text x="769" y="128" text-anchor="middle" id="pm-pcie-label" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="9.5" font-weight="700">IDLE (0 B)</text>
+
+            <!-- Dynamic Connectors -->
+            <path id="pm-path-active" d="M 162 82 L 236 52" fill="none" stroke="var(--border)" stroke-width="2.4"/>
+            <path id="pm-path-pool" class="flow-dash fast" d="M 162 116 L 236 145" fill="none" stroke="var(--accent-teal)" stroke-width="3.2"/>
+            <path id="pm-path-unpack" class="flow-dash fast" d="M 426 145 L 500 145" fill="none" stroke="var(--accent-amber)" stroke-width="3"/>
+            <path id="pm-path-promote" class="flow-dash" d="M 578 108 L 578 52 L 426 52" fill="none" stroke="var(--accent-green)" stroke-width="2.6"/>
+            <path id="pm-path-remote" d="M 426 36 L 698 36" fill="none" stroke="var(--border)" stroke-width="1.8" stroke-dasharray="4 6"/>
+          </svg>
+          <p id="pool-mode-desc" style="margin-top:8px;font-size:0.8rem;color:var(--ink-secondary);"></p>
+        </div>
+
+        <div class="grid-2">
+          <div class="card compact accent-teal">
+            <span class="pill teal">Track A · CompFetch-SDMA Pool</span>
+            <ul class="tight-list">
+              <li><strong>512 B extents</strong> + 16 B header/page + 16 B/page metadata + <strong>2 real HBM staging frames (8,192 B)</strong> inside quota.</li>
+              <li>Real synchronous <span class="mono">localMemPort</span> unpacks: <strong>242.7–275.5 ns/op</strong> (e.g., Stencil2D 16G: 561 unpacks = 146.9 µs).</li>
+              <li><strong>Elastic Reclamation:</strong> <span class="mono">01</span> random pages revert to 1.0 full frame with <strong>0 B meta, 0 staging, 0 unpacks</strong>.</li>
+            </ul>
+          </div>
+          <div class="card compact accent-indigo">
+            <span class="pill indigo">Track B · CompFetch-SW Pool</span>
+            <ul class="tight-list">
+              <li><strong>4 KiB extents</strong> + wave-parallel 6.75 KiB LDS lookup + scan-resistant <strong>Bimodal CLOCK</strong> eviction.</li>
+              <li>Race-free <strong>OCQ</strong> (outbound) vs <strong>IDQ</strong> (inbound) local HBM decode (<span class="mono">FLAG_LOCAL_DECODE</span>) — <strong>105–224</strong> hits/case!</li>
+              <li><strong>Equal-Total-VRAM:</strong> Every byte of <span class="mono">.hsaco</span>, queues, scratch, root page &amp; pool is matched by extra raw frames.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: PHYSICAL LAWS (INTERACTIVE FLIT) ==================== -->
+    <section class="slide" data-slide="9" data-section="Physical Laws" data-title="Two Empirical Physical Laws">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">08 · Empirical Design Laws</div>
+          <h2 class="slide-title">Two Physical Laws Govern Inline Link Compression</h2>
+          <p class="slide-subtitle">Violating either throughput or PCIe flit granularity turns compression into a net slowdown.</p>
+        </div>
+        <span class="track-chip a">Track A · Physics</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Law 1: Throughput Floor -->
+          <div class="card accent-coral" style="display:flex;flex-direction:column;gap:10px;">
+            <span class="pill coral">Law 1 · Throughput Floor</span>
+            <h3>TP<sub>codec</sub> ≥ Link_BW or Queueing Collapses</h3>
+            <p style="font-size:0.79rem;">On a <strong>16 GB/s PCIe Gen3 x16</strong> link (<span class="mono">W1 block-sparse</span>), engines at or above line rate stay bounded. Dropping to 8 GB/s explodes queue wait to <strong>209.7 µs</strong>.</p>
+            <svg id="tp-law-chart" class="chart-svg" viewBox="0 0 490 205" role="img" aria-label="Inline codec throughput law chart showing 1.246x at 32 GB/s, 1.197x at 16 GB/s, and collapsing to 0.906x with 209.7 microseconds queue wait at 8 GB/s"></svg>
+            <div class="callout coral" style="font-size:0.74rem;padding:8px 11px;">
+              <strong>Our RTL satisfies Law 1 with margin:</strong> <span class="mono">II=1</span> at 1 GHz = <strong>32 GB/s</strong> sustained (3c enc / 2c dec, <strong>0 ns</strong> wait on 4 KiB pages).
+            </div>
+          </div>
+
+          <!-- Law 2: Interactive Flit-Aware Gate Explorer -->
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:10px;">
+            <span class="pill teal">Law 2 · Interactive Flit Calculator</span>
+            <h3>4,096 B Coalescing Shatters the 64 B Cliff</h3>
+            <p style="font-size:0.79rem;">PCIe quantizes into <strong>64 B flits</strong> (<span class="mono">16 B</span> raw / <span class="mono">20 B</span> comp framing). At 64 B lines, <span class="mono">80 B → 71 B</span> still takes 2 flits (<strong>0.969×</strong> cliff!). Full-page coalescing cuts flits <strong>−97.0%</strong>.</p>
+
+            <div class="card subtle compact" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <label for="flit-block" style="font-family:var(--font-mono);font-size:0.73rem;font-weight:600;">Granularity:</label>
+                <div class="seg-group" id="flit-block">
+                  <button type="button" class="seg-btn" data-blk="64" aria-pressed="true">64 B Line (Cliff!)</button>
+                  <button type="button" class="seg-btn" data-blk="4096" aria-pressed="false">4,096 B Page</button>
+                </div>
+              </div>
+
+              <div>
+                <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.73rem;margin-bottom:6px;">
+                  <label for="flit-slider">Compressed Payload Bytes:</label>
+                  <strong id="flit-payload-val" style="color:var(--accent-teal);">51 B</strong>
+                </div>
+                <input id="flit-slider" type="range" min="1" max="64" value="51">
+              </div>
+
+              <div class="grid-3" style="gap:8px;text-align:center;">
+                <div class="card compact">
+                  <div class="card-kicker">Raw Flits</div>
+                  <div id="flit-raw" class="kpi-value" style="font-size:1.3rem;">2</div>
+                  <div id="flit-raw-b" class="kpi-sub">80 B framed</div>
+                </div>
+                <div class="card compact">
+                  <div class="card-kicker">Comp Flits</div>
+                  <div id="flit-comp" class="kpi-value amber" style="font-size:1.3rem;">2</div>
+                  <div id="flit-comp-b" class="kpi-sub">71 B framed</div>
+                </div>
+                <div class="card compact">
+                  <div class="card-kicker">FlitAwareGate</div>
+                  <div id="flit-decision" class="kpi-value coral" style="font-size:1.05rem;padding-top:4px;">BYPASS</div>
+                  <div id="flit-save" class="kpi-sub">0 flits saved</div>
+                </div>
+              </div>
+              <div class="mono" style="font-size:0.68rem;color:var(--ink-muted);text-align:center;">
+                rawFlits = ⌈(B + 16) / 64⌉ · compFlits = ⌈(B_comp + 20) / 64⌉
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.72rem;color:var(--ink-secondary);margin-top:auto;">
+              <span>4 KiB Page: 2,015 → <strong style="color:var(--accent-teal);">61 flits (-97.0%)</strong></span>
+              <span>Wire: <strong style="color:var(--accent-teal);">-97.7%</strong> · qwait: <strong>0 ns</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: REAL HARDWARE COST (YOSYS) ==================== -->
+    <section class="slide" data-slide="10" data-section="Hardware Cost" data-title="Real RTL Synthesis & Area Cost">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">09 · Silicon &amp; Verification Integrity</div>
+          <h2 class="slide-title">Tiny Hardware Footprint Verified by <span class="mono">iverilog</span> &amp; <span class="mono">Yosys 0.72</span></h2>
+          <p class="slide-subtitle">Generic gate-level synthesis confirms <strong>0 SRAM cells</strong> in Track A's filter; 7 nm numbers are explicitly labeled literature scaling.</p>
+        </div>
+        <span class="track-chip a">Yosys 0.72+post</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4" style="gap:10px;">
+          <div class="card compact accent-green">
+            <div class="kpi-value green">364 / 364</div>
+            <div class="kpi-label">iverilog 13.0 assertions PASS</div>
+            <div class="kpi-sub">348/348 round-trip beats</div>
+          </div>
+          <div class="card compact accent-teal">
+            <div class="kpi-value teal">70,885 GE</div>
+            <div class="kpi-label">Bidir (Enc 42,486 + Dec 28,399)</div>
+            <div class="kpi-sub">74,061 GE w/ 256b CRC32</div>
+          </div>
+          <div class="card compact accent-amber">
+            <div class="kpi-value amber">&lt;0.0018%</div>
+            <div class="kpi-label">7 nm die scaling (2× SoC margin)</div>
+            <div class="kpi-sub">0.0059–0.0089 mm² · 0 SRAM</div>
+          </div>
+          <div class="card compact accent-indigo">
+            <div class="kpi-value indigo">33,120 B</div>
+            <div class="kpi-label">Track B SDMA ring SRAM</div>
+            <div class="kpi-sub">0.010–0.015 mm² (0.0014–0.0029%)</div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Yosys Gate Breakdown -->
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="card-kicker">Verified · Yosys 0.72+post Generic Gate Counts (0 Memory Cells)</div>
+            <h3 style="margin:0;">Track A Bidirectional Filter Breakdown</h3>
+            <svg id="yosys-chart" class="chart-svg" viewBox="0 0 540 205" role="img" aria-label="Horizontal stacked breakdown of Yosys synthesized gate counts for encoder 42,486 GE and decoder 28,399 GE plus CRC32 3,176 GE"></svg>
+            <div style="font-size:0.72rem;color:var(--ink-muted);">
+              Encoder: 27,533 cells, 1,081 FFs (incl. 89 <span class="mono">DFFE</span> gate). Decoder: 16,937 cells, 514 FFs. Unmapped <span class="mono">ltp -noff</span>: 95 / 62 levels.
+            </div>
+          </div>
+
+          <!-- Track B Ring Breakdown + Evidence Badge -->
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div>
+              <div class="card-kicker">Verified · Exact controller.go SRAM Breakdown</div>
+              <h3 style="margin:0 0 8px;">Track B Indirect SDMA Ring (33,120 B)</h3>
+              <table class="data-table">
+                <thead>
+                  <tr><th>Array</th><th>Formula</th><th class="num">Bytes</th><th class="num">Share</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>JobRegisters</td><td class="mono">64 × 192 B</td><td class="num">12,288</td><td class="num">37.1%</td></tr>
+                  <tr><td>TransactionSlots</td><td class="mono">64 × 192 B</td><td class="num">12,288</td><td class="num">37.1%</td></tr>
+                  <tr><td>MemoryReturnSlots</td><td class="mono">64 × 72 B</td><td class="num">4,608</td><td class="num">13.9%</td></tr>
+                  <tr><td>LinkReceiveSlots</td><td class="mono">16 × 160 B</td><td class="num">2,560</td><td class="num">7.7%</td></tr>
+                  <tr><td>Control + Stream CSRs</td><td class="mono">1,312 + 64 B</td><td class="num">1,376</td><td class="num">4.2%</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="callout amber" style="font-size:0.73rem;padding:8px 11px;">
+              <strong>Evidence Honesty:</strong> GE &amp; FF counts are <em>Yosys-synthesized</em>; 7 nm area (<span class="mono">520–750 mm²</span> Navi 21–MI100) &amp; power (<span class="mono">3.18–12.89 mW @ 1 GHz</span>) are <em>literature scaling</em>, NOT signed-off post-PnR silicon. Combined max w/ optional 4 KiB staging SRAM: <strong>&lt;0.0041%</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: METHODOLOGY & FAIRNESS ==================== -->
+    <section class="slide" data-slide="11" data-section="Methodology" data-title="Methodology, Workloads & Fairness">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">10 · Experimental Rigor</div>
+          <h2 class="slide-title">Strictly Separated Tracks &amp; Equal-Total-VRAM Fairness</h2>
+          <p class="slide-subtitle">We never mix Track A and Track B numbers, never mock delays, and charge every metadata/staging byte against the same HBM quota.</p>
+        </div>
+        <span class="track-chip both">312 Verified Runs</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Track A -->
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="pill teal">Track A · CompFetch-SDMA</span>
+              <span class="mono" style="font-size:0.72rem;font-weight:600;">235 / 235 PASS</span>
+            </div>
+            <h3>Inline Hardware-Timed Real-ISA Evaluation</h3>
+            <p style="font-size:0.79rem;">MGPUSim v3 + Akita v3 · 4-tier attribution ladder: <span class="mono">T0</span> Stock UVM → <span class="mono">T1</span> Direct RDMA → <span class="mono">T2</span> Uncomp. LIBRA &amp; GRIT → <span class="mono">T3-Unified</span> CompFetch.</p>
+            <table class="data-table" style="margin-top:4px;">
+              <thead><tr><th>Suite</th><th>Scope &amp; Links</th><th>Purpose</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">O1</td><td>5 workloads (200–239%), 8/16/32G</td><td>LLM KV FP32/BF16, Stencil2D, SpMV, Mixed</td></tr>
+                <tr><td class="mono">X1</td><td>4-GPU Cross-RC (128 pg), 4–32G</td><td>XRC4_BlockSparse &amp; XRC4_BF16_KV</td></tr>
+                <tr><td class="mono">A1</td><td>6-tier progressive ablation</td><td>WireOnly → +2b PTE → +HBM Pool</td></tr>
+                <tr><td class="mono">M1</td><td>W1–W7 classic, 16G</td><td>Shared, W4a burst, W7 transpose</td></tr>
+                <tr><td class="mono">M3</td><td>8 data profiles, 8G</td><td>Stateless exp-shuffle vs zero/bdi/lz4</td></tr>
+                <tr><td class="mono">M4</td><td>N1–N3 + Oversub_Adversarial</td><td>Zero-regression safety controls</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Track B -->
+          <div class="card accent-indigo" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="pill indigo">Track B · CompFetch-SW</span>
+              <span class="mono" style="font-size:0.72rem;font-weight:600;">77 / 77 PASS</span>
+            </div>
+            <h3>100% Instruction-Executed <span class="mono">gfx803</span> Evaluation</h3>
+            <p style="font-size:0.79rem;">Zero codec ASIC · 11 cases × 7 isolated CLI variants · Real PCIe cycle throttling (<span class="mono">4, 8, 16, 32 GB/s</span>) · Unified SHA-256 checksums across all runs.</p>
+            <ul class="tight-list">
+              <li><strong>Contended Co-Run (4):</strong> <span class="mono">spmv-4g</span>, <span class="mono">spmv-8g</span>, <span class="mono">stencil-8g</span>, <span class="mono">llm-4g</span>.</li>
+              <li><strong>Oversubscription (4):</strong> <span class="mono">spmv-heavy-16g</span> (253%), <span class="mono">spmv-16g</span>, <span class="mono">stencil-16g</span>, <span class="mono">llm-32g</span> (Gen4).</li>
+              <li><strong>Compute-Overlap (1):</strong> <span class="mono">overlap-spmv-16g</span>.</li>
+              <li><strong>Negative Controls (2):</strong> <span class="mono">neg-random-16g</span> &amp; <span class="mono">neg-irregular-16g</span>.</li>
+              <li><strong>Extra Ablations:</strong> 6-run <span class="mono">CodecFPShuffle</span> LLM-KV ablation + 5 isolated codec microbenchmarks.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout green">
+          <strong>Equal-Total-VRAM Invariant:</strong> Every byte allocated by CompFetch (helper <span class="mono">.hsaco</span>, queues, scratch, root page, metadata, staging frames, compressed pool) is matched by extra uncompressed frames for Raw/GRIT/LIBRA baselines. <strong>0 / 312 violations.</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: TRACK A RESULTS (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="12" data-section="Results — Track A" data-title="Track A Results: CompFetch-SDMA vs GRIT & LIBRA">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">11 · Results — Track A (Unified CompFetch-SDMA)</div>
+          <h2 class="slide-title">Consistent Wins Over RDMA, GRIT &amp; LIBRA on Oversubscribed Workloads</h2>
+          <p class="slide-subtitle">Switch PCIe link speed to inspect per-workload speedups (O1) and exact geomeans — 5/5 wins vs both GRIT and LIBRA at 8 &amp; 16 GB/s.</p>
+        </div>
+        <div class="seg-group" role="group" aria-label="Select PCIe link bandwidth">
+          <button type="button" class="seg-btn" data-link="8" aria-pressed="false">8 GB/s</button>
+          <button type="button" class="seg-btn" data-link="16" aria-pressed="true">16 GB/s (Gen3 x16)</button>
+          <button type="button" class="seg-btn" data-link="32" aria-pressed="false">32 GB/s (Gen4 x16)</button>
+        </div>
+      </div>
+
+      <div class="slide-body">
+        <!-- Geomean KPI Strip -->
+        <div class="grid-4" style="gap:10px;">
+          <div class="card compact accent-amber">
+            <div id="ta-gm-t1" class="kpi-value amber">1.640×</div>
+            <div class="kpi-label">O1 Geomean vs <strong>T1 RDMA</strong></div>
+          </div>
+          <div class="card compact accent-coral">
+            <div id="ta-gm-grit" class="kpi-value coral">1.221×</div>
+            <div class="kpi-label">O1 Geomean vs <strong>GRIT (HPCA '24)</strong></div>
+          </div>
+          <div class="card compact accent-indigo">
+            <div id="ta-gm-t2" class="kpi-value indigo">1.245×</div>
+            <div class="kpi-label">O1 Geomean vs <strong>LIBRA (T2)</strong></div>
+          </div>
+          <div class="card compact accent-teal">
+            <div id="ta-gm-wire" class="kpi-value teal">26.8%</div>
+            <div class="kpi-label">Avg PCIe wire saved vs T2</div>
+          </div>
+        </div>
+
+        <div class="grid-2-wide" style="align-items:stretch;">
+          <!-- Interactive O1 Grouped Bar Chart -->
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <h3 id="ta-chart-title" style="margin:0;">O1 Oversubscribed Speedup @ 16 GB/s</h3>
+              <div style="display:flex;gap:10px;font-family:var(--font-mono);font-size:0.68rem;color:var(--ink-muted);">
+                <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent-amber);"></span> vs T1</span>
+                <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent-coral);"></span> vs GRIT</span>
+                <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent-teal);"></span> vs LIBRA</span>
+              </div>
+            </div>
+            <svg id="ta-o1-chart" class="chart-svg" viewBox="0 0 600 248" role="img" aria-label="Grouped bar chart of Track A O1 speedups vs T1, GRIT, and LIBRA"></svg>
+          </div>
+
+          <!-- Side Highlights: X1 & M1 -->
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="card compact accent-teal" style="flex:1;">
+              <span class="pill teal">X1 · 4-GPU Cross-RC</span>
+              <h3 style="margin-top:6px;">Unlocks Starved KV Migrations</h3>
+              <ul class="tight-list">
+                <li><strong>XRC4_BlockSparse:</strong> beats GRIT &amp; T2 on all 4 links; <strong>75.1%–82.3%</strong> wire cut.</li>
+                <li><strong>XRC4_BF16_KV @ 4G / 8G:</strong> LIBRA stalls at 0 migs; we unlock <strong>100–103 migs</strong> → <strong>2.055× / 1.624× vs T2</strong> (56.6%–59.0% wire cut vs GRIT).</li>
+                <li><strong>Combined O1+X1 (7 wkld) @ 16G:</strong> <strong>1.494× / 1.158× / 1.176×</strong>.</li>
+              </ul>
+            </div>
+
+            <div class="card compact accent-amber" style="flex:1;">
+              <span class="pill amber">M1 · Classic W1–W7 @ 16G</span>
+              <h3 style="margin-top:6px;">Burst &amp; Anti-Thrashing Wins</h3>
+              <ul class="tight-list">
+                <li><strong>W4a_filterbank_16k:</strong> <strong>2.429× vs T2 / 1.191× vs GRIT</strong> (95.2 µs, 2 migs, <strong>80.0%</strong> wire cut).</li>
+                <li><strong>W7 Transpose:</strong> <strong>37.7×</strong> faster than thrashing GRIT (85.0 µs vs 3,202.6 µs).</li>
+                <li><strong>W1–W3 Shared:</strong> <strong>84.4%–89.4%</strong> wire cut.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 13: A1 ABLATION & M4 NEGATIVE CONTROLS ==================== -->
+    <section class="slide" data-slide="13" data-section="Results — Track A" data-title="Progressive Ablation & Safety Controls">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">12 · Attribution &amp; Safety — Track A</div>
+          <h2 class="slide-title">Where Gains Come From (<span class="mono">A1</span>) &amp; Zero-Harm Controls (<span class="mono">M4</span>)</h2>
+          <p class="slide-subtitle">Wire compression alone barely moves oversubscribed runtime — the 2-bit PTE loop and local HBM pool drive the speedup.</p>
+        </div>
+        <span class="track-chip a">Track A · A1 + M4</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2-wide" style="align-items:stretch;">
+          <!-- A1 Progressive Ablation Chart -->
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <div>
+                <div class="card-kicker">A1 · Speedup vs. Uncompressed LIBRA (T2)</div>
+                <h3 style="margin:0;">WireOnly → +2-Bit PTE → +HBM Victim Pool</h3>
+              </div>
+              <div style="display:flex;gap:8px;font-family:var(--font-mono);font-size:0.66rem;color:var(--ink-muted);">
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--ink-muted);"></span> WireOnly</span>
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent-amber);"></span> +2b PTE</span>
+                <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--accent-teal);"></span> +Pool</span>
+              </div>
+            </div>
+            <svg id="a1-chart" class="chart-svg" viewBox="0 0 600 248" role="img" aria-label="Progressive ablation chart showing WireOnly, +2-bit PTE, and +HBM Victim Pool speedups vs T2 LIBRA"></svg>
+            <div style="font-size:0.74rem;color:var(--ink-secondary);">
+              <strong>Proof:</strong> On <span class="mono">XRC4_BF16_KV</span> (4G/8G), <strong>+2b PTE</strong> alone unlocks <strong>2.055× / 1.643×</strong>. On oversubscribed <span class="mono">O1</span> (16G), <strong>+HBM Pool</strong> leaps from 1.00–1.05× to <strong>1.13×–1.38×</strong>.
+            </div>
+          </div>
+
+          <!-- M4 Negative Controls Table -->
+          <div class="card accent-green" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+            <div>
+              <span class="pill green">M4 · All 9 Controls PASS</span>
+              <h3 style="margin-top:6px;">Stationary &amp; Incompressible Safety</h3>
+              <table class="data-table" style="margin-top:6px;">
+                <thead>
+                  <tr><th>Control</th><th class="num">Link</th><th class="num">E2E Δ vs T2</th><th class="num">Pool (Meta)</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>N1_owner_continues</td><td class="num">16G</td><td class="num" style="color:var(--accent-green);">+0.0000%</td><td class="num">0c/0u (0 B)</td></tr>
+                  <tr><td>N3_partitioned_stat.</td><td class="num">16G</td><td class="num" style="color:var(--accent-green);">+0.0000%</td><td class="num">0c/0u (0 B)</td></tr>
+                  <tr><td>N2_adversarial_W1</td><td class="num">8G</td><td class="num" style="color:var(--accent-green);">+0.0002%</td><td class="num">0c/31u (0 B)</td></tr>
+                  <tr><td>N2_adversarial_W1</td><td class="num">16G</td><td class="num" style="color:var(--accent-green);">+0.0022%</td><td class="num">0c/31u (0 B)</td></tr>
+                  <tr><td>N2_adversarial_LLMKV</td><td class="num">8G</td><td class="num" style="color:var(--accent-green);">+0.0000%</td><td class="num">0c/30u (0 B)</td></tr>
+                  <tr><td>N2_adversarial_LLMKV</td><td class="num">16G</td><td class="num" style="color:var(--accent-green);">-0.0029%</td><td class="num">0c/32u (0 B)</td></tr>
+                  <tr style="background:var(--accent-green-soft);"><td><strong>N2_Oversub_Adv</strong></td><td class="num">8G</td><td class="num" style="color:var(--accent-green);font-weight:700;">-0.0176%</td><td class="num">0c/64u (0 B)</td></tr>
+                  <tr style="background:var(--accent-green-soft);"><td><strong>N2_Oversub_Adv</strong></td><td class="num">16G</td><td class="num" style="color:var(--accent-green);font-weight:700;">-1.4206%</td><td class="num">0c/64u (0 B)</td></tr>
+                  <tr style="background:var(--accent-green-soft);"><td><strong>N2_Oversub_Adv</strong></td><td class="num">32G</td><td class="num" style="color:var(--accent-green);font-weight:700;">+0.1917%</td><td class="num">0c/64u (0 B)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="font-size:0.73rem;color:var(--ink-muted);">
+              On 128 random pages over 64 frames, Elastic Reclamation triggers <strong>0 unpacks, 0 B metadata, 0 staging</strong> — staying strictly inside ±0.2% (and even −1.42% faster at 16G).
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 14: TRACK B COMPFETCH-SW RESULTS ==================== -->
+    <section class="slide" data-slide="14" data-section="Results — Track B" data-title="Track B Results: Zero-ASIC CompFetch-SW">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">13 · Results — Track B (Zero-Codec-ASIC CompFetch-SW)</div>
+          <h2 class="slide-title">9/9 Positive Wins &amp; 96.5% Avg PCIe Wire Cut — Pure <span class="mono">gfx803</span> Software</h2>
+          <p class="slide-subtitle">77/77 isolated CLI runs under strict Equal-Total-VRAM parity, zero mocked delays, and 105–224 local HBM decodes per case.</p>
+        </div>
+        <span class="track-chip b">Track B · 77/77 PASS</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4" style="gap:10px;">
+          <div class="card compact accent-indigo">
+            <div class="kpi-value indigo">1.315×</div>
+            <div class="kpi-label">Geomean vs <strong>Raw-Demand</strong></div>
+            <div class="kpi-sub">Up to 2.207× (spmv-4g)</div>
+          </div>
+          <div class="card compact accent-teal">
+            <div class="kpi-value teal">1.171×</div>
+            <div class="kpi-label">Geomean vs <strong>Raw-Prefetch</strong></div>
+            <div class="kpi-sub">9/9 beat BOTH baselines!</div>
+          </div>
+          <div class="card compact accent-green">
+            <div class="kpi-value green">96.48%</div>
+            <div class="kpi-label">Avg PCIe wire saved</div>
+            <div class="kpi-sub">Range: 94.25%–98.35% (60.8×)</div>
+          </div>
+          <div class="card compact accent-amber">
+            <div class="kpi-value amber">1.009×</div>
+            <div class="kpi-label">Even at <strong>32 GB/s Gen4</strong></div>
+            <div class="kpi-sub">oversub-llm-32g (-94.9% wire)</div>
+          </div>
+        </div>
+
+        <div class="grid-2-wide" style="align-items:stretch;">
+          <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+              <h3 style="margin:0;">All 9 Positive Equal-VRAM Regimes</h3>
+              <div style="display:flex;gap:10px;font-family:var(--font-mono);font-size:0.68rem;color:var(--ink-muted);">
+                <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent-indigo);"></span> vs Raw-D</span>
+                <span><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent-teal);"></span> vs Raw-P</span>
+              </div>
+            </div>
+            <svg id="tb-chart" class="chart-svg" viewBox="0 0 600 245" role="img" aria-label="Grouped bar chart of all 9 Track B CompFetch-SW positive speedups vs Raw-Demand and Raw-Prefetch"></svg>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="card compact accent-amber" style="flex:1;">
+              <span class="pill amber">Ablation · LLM-KV CodecFPShuffle</span>
+              <h3 style="margin-top:6px;">Why Byte-Plane Transpose Matters</h3>
+              <p style="font-size:0.78rem;margin-bottom:8px;">On <strong>contended-llm-4g</strong>, Zero-Mask &amp; BDI get <strong>0 pool hits</strong>:</p>
+              <div class="grid-2" style="gap:8px;">
+                <div class="card subtle compact">
+                  <div class="kpi-value amber" style="font-size:1.3rem;">1.667×</div>
+                  <div class="kpi-label">vs Zero-Mask (-94.3% wire)</div>
+                  <div class="kpi-sub">107 hits vs 0</div>
+                </div>
+                <div class="card subtle compact">
+                  <div class="kpi-value teal" style="font-size:1.3rem;">1.786×</div>
+                  <div class="kpi-label">vs BDI v2 (-94.4% wire)</div>
+                  <div class="kpi-sub">127 hits @ 32G (1.17×)</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card compact accent-coral">
+              <span class="pill coral">Track B Negative Controls (Honest)</span>
+              <p style="font-size:0.77rem;margin-top:6px;">
+                <strong>neg-random-16g:</strong> Elastic Reclamation cuts wire Δ to <strong>−0.48%</strong> (<span class="mono">0.946× / 0.913×</span>).<br>
+                <strong>neg-irregular-16g:</strong> Prefetcher issues <strong>0/0/0</strong> wasted prefetches, saves <strong>88.75%</strong> wire (<span class="mono">0.676× / 0.695×</span> due to SW probe latency).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 15: HONEST CROSSOVERS & FUTURE WORK ==================== -->
+    <section class="slide" data-slide="15" data-section="Outlook" data-title="Honest Crossovers & Future Directions">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">14 · Boundaries &amp; Roadmap</div>
+          <h2 class="slide-title">Transparent Crossovers &amp; Five Concrete Next Steps</h2>
+          <p class="slide-subtitle">Strong science defines exactly where a mechanism wins, where it breaks even, and how to push the boundary further.</p>
+        </div>
+        <span class="track-chip both">Outlook</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Honest Crossovers -->
+          <div class="card accent-coral" style="display:flex;flex-direction:column;gap:10px;">
+            <span class="pill coral">Honest Operating Boundaries</span>
+            <h3>Where CompFetch Trades Off Speed</h3>
+            <ul class="tight-list" style="font-size:0.82rem;line-height:1.52;">
+              <li><strong><span class="mono">Oversub_Stencil2D @ 32 GB/s</span> (Track A):</strong> <span class="mono">0.907×</span> vs GRIT / <span class="mono">0.948×</span> vs T2 (still cuts <strong>58.8%</strong> wire). At Gen4 line rate, 418 synchronous local unpacks (111.4 µs) outweigh wire savings.</li>
+              <li><strong><span class="mono">XRC4_BF16_KV @ 4G/8G</span> (Track A):</strong> Beats LIBRA <strong>2.055× / 1.624×</strong>, but <span class="mono">0.902× / 0.925×</span> vs reactive GRIT due to LIBRA's delayed evaluation window (saves 56.6%–59.0% wire vs GRIT).</li>
+              <li><strong><span class="mono">Oversub_LLMKV_FP32 @ 16G</span> (Track A):</strong> −0.9% wire vs T2 because CompFetch migrates &amp; retains <strong>98 vs 50</strong> pages (+13.0% wire saved vs GRIT).</li>
+              <li><strong><span class="mono">neg-irregular-16g</span> (Track B):</strong> <span class="mono">0.676×</span> vs Raw-D — software codec probing pays CU cycles on non-strided irregular accesses where Track A's inline filter costs ≤0.19%.</li>
+            </ul>
+            <div class="callout amber" style="margin-top:auto;font-size:0.75rem;">
+              <strong>Design insight:</strong> Lowering local unpack latency and adding dirty writeback support directly expand the 32–64 GB/s winning envelope.
+            </div>
+          </div>
+
+          <!-- 5 Concrete Future Work Items -->
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:6px;padding:13px 16px;">
+            <span class="pill teal">What We Can Do Further</span>
+            <h3 style="margin:2px 0;">Five High-Impact Research Extensions</h3>
+            <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px;">
+              <div class="card subtle compact" style="padding:9px 12px;font-size:0.79rem;"><strong>1. Dirty-Page Writeback Re-Encoding</strong> — Extend the compressed pool from clean/read-mostly victims to dirty evictions via incremental compaction.</div>
+              <div class="card subtle compact" style="padding:9px 12px;font-size:0.79rem;"><strong>2. PCIe Gen5/Gen6 (512 b) &amp; NVLink Scaling</strong> — Widen the <span class="mono">II=1</span> filter to 64 B/cyc (64–128 GB/s; &lt;0.004% die) and pipeline DMA unpack channels.</div>
+              <div class="card subtle compact" style="padding:9px 12px;font-size:0.79rem;"><strong>3. OpenROAD ASAP7 Post-PnR Tapeout</strong> — Close real 7 nm timing, routed area, DRC, and switching power beyond generic Yosys GE counts.</div>
+              <div class="card subtle compact" style="padding:9px 12px;font-size:0.79rem;"><strong>4. Multi-GB LLM KV-Cache Hardware Prototype</strong> — Port <span class="mono">CompFetch-SW</span> persistent <span class="mono">FP-Shuffle</span> + <span class="mono">OCQ/IDQ</span> pool to ROCm/CUDA (MI250X / H100).</div>
+              <div class="card subtle compact" style="padding:9px 12px;font-size:0.79rem;"><strong>5. Multi-Tenant QoS &amp; Adaptive Pool Sizing</strong> — Dynamically partition pool quotas across co-running jobs using live 2-bit PTE histograms.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 16: SUMMARY & TAKEAWAYS ==================== -->
+    <section class="slide" data-slide="16" data-section="Summary" data-title="Summary & Key Takeaways">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">15 · Conclusion</div>
+          <h2 class="slide-title">Summary: Minimal Hardware, Dual-Wall Relief, Rigorous Proof</h2>
+          <p class="slide-subtitle">Unified CompFetch bridges the gap between heavyweight compression ASICs and slow commodity GPU-software codecs.</p>
+        </div>
+        <span class="track-chip both">MICRO 2027</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4" style="align-items:stretch;">
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill teal">01 · Minimal Silicon</span>
+            <h3>Zero SRAM Dictionaries</h3>
+            <p>Stateless 256-bit filter runs at <strong>32 GB/s (II=1)</strong>, 3c/2c latency, verified <strong>364/364</strong> in <span class="mono">iverilog</span> &amp; <strong>70,885 GE / 0 mem</strong> in Yosys (<strong>&lt;0.0018%</strong> 7 nm scaling incl. 2× margin).</p>
+          </div>
+          <div class="card accent-amber" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill amber">02 · Co-Designed Control</span>
+            <h3>Physics + 2-Bit PTE Loop</h3>
+            <p>Enforcing <span class="mono">TP ≥ Link_BW</span>, 4 KiB coalescing (<span class="mono">-97.0%</span> flits), and gating 2-bit PTE hints via an 89-FF gate eliminates bursts (<strong>W4a: 2.43×</strong>) &amp; unlocks starved KV (<strong>2.06×</strong>).</p>
+          </div>
+          <div class="card accent-green" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill green">03 · Capacity &gt; Wire</span>
+            <h3>Elastic HBM Victim Pool</h3>
+            <p>Wire-only compression stops at 0.98–1.04×. Adding compressed local victims unlocks <strong>1.22× / 1.25×</strong> vs GRIT/LIBRA (16G O1) with <strong>≤+0.19%</strong> adversarial overhead.</p>
+          </div>
+          <div class="card accent-indigo" style="display:flex;flex-direction:column;gap:8px;">
+            <span class="pill indigo">04 · Commodity Ready</span>
+            <h3>Zero-ASIC Track B SW</h3>
+            <p><strong>CompFetch-SW</strong> runs 100% as real <span class="mono">gfx803</span> instructions over a 33.1 KB ring — <strong>9/9 positive wins</strong> (<strong>1.32×</strong> vs Raw-D, <strong>1.17×</strong> vs Raw-P, <strong>96.5%</strong> wire cut).</p>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:22px 26px;background:linear-gradient(120deg, var(--accent-teal-soft), var(--accent-indigo-soft));border-color:color-mix(in srgb, var(--accent-teal) 40%, var(--border));">
+          <div>
+            <div class="eyebrow" style="margin-bottom:4px;">Thank You · Questions &amp; Discussion</div>
+            <h3 style="margin:0;font-size:1.35rem;">All 312 runs, RTL netlists, and Yosys logs are reproducible in-repo.</h3>
+            <p style="margin-top:4px;font-family:var(--font-mono);font-size:0.74rem;color:var(--ink-secondary);">
+              results/micro27-tracka/ · results/compfetch-sw/ · hardware/sdma_filter/ · paper/main.pdf
+            </p>
+          </div>
+          <div style="display:flex;gap:10px;">
+            <button type="button" class="nav-btn" id="restart-btn">↺ Back to Slide 1</button>
+            <button type="button" class="nav-btn primary" id="open-overview-cta">Browse All 16 Slides</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Chrome Navigation -->
+  <footer class="deck-footer">
+    <div class="deck-meta hide-sm">
+      <span class="kbd-hint">←</span> <span class="kbd-hint">→</span> Navigate · <span class="kbd-hint">G</span> Overview · <span class="kbd-hint">N</span> Notes · <span class="kbd-hint">T</span> Theme · <span class="kbd-hint">P</span> Motion
+    </div>
+    <nav aria-label="Slide pagination" class="dot-nav" id="dot-nav"></nav>
+    <div class="nav-controls">
+      <button type="button" id="prev-btn" class="nav-btn" aria-label="Previous slide">← Prev</button>
+      <span id="slide-counter" class="slide-counter">1 / 16</span>
+      <button type="button" id="next-btn" class="nav-btn primary" aria-label="Next slide">Next →</button>
+    </div>
+  </footer>
+
+  <!-- Native Modal Slide Overview Dialog -->
+  <dialog id="overview-dialog" closedby="any" aria-labelledby="overview-title">
+    <div class="overview-head">
+      <h1 id="overview-title">Slide Overview (16 Slides)</h1>
+      <button type="button" id="overview-close" class="tool-btn" autofocus>Close Esc</button>
+    </div>
+    <div id="overview-grid" class="overview-grid"></div>
+  </dialog>
+
+  <!-- Native Non-Modal Speaker Notes Drawer -->
+  <dialog id="notes-drawer" popover="manual" aria-labelledby="notes-title">
+    <div class="notes-head">
+      <h2 id="notes-title">Speaker Notes</h2>
+      <button type="button" class="tool-btn" popovertarget="notes-drawer" popovertargetaction="hide" aria-label="Close speaker notes">Close</button>
+    </div>
+    <div class="notes-meta">
+      <span id="notes-slide-badge" class="pill teal">Slide 1 / 16</span>
+      <span id="notes-time-badge" class="pill amber">Target: 0:45</span>
+    </div>
+    <div class="notes-body">
+      <p id="notes-text"></p>
+      <div id="notes-cue" class="notes-cue"></div>
+    </div>
+  </dialog>
+
+  <!-- Floating Tooltip for SVG Charts -->
+  <div id="chart-tooltip" class="chart-tooltip" role="status" aria-hidden="true"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ================================================================
+         1. VERIFIED DATA (Strictly Separated Track A & Track B)
+         ================================================================ */
+      const PILLARS = [
+        {
+          badge: "Pillar 1 · Track A (RTL Verified)",
+          badgeClass: "teal",
+          title: "0-SRAM Stateless Inline SDMA Filter",
+          desc: "Replaces 32–64 KB LZ77 SRAM dictionaries with a 256-bit line-rate combinational pipeline running Zero-Mask, BDI, pure-wire FP32 shuffle, and stateless FP32/BF16/FP16 exponent-byte-plane encoders in parallel.",
+          bullets: [
+            "<strong>Latency:</strong> 3 cycles enc / 2 cycles dec @ 1 GHz (12 ns headroom inside 15 ns model).",
+            "<strong>Coalescing:</strong> Full 4,096 B page + Flit-Aware Bypass Gate (-97.0% flits).",
+            "<strong>Yosys 0.72:</strong> 70,885 GE bidir, 0 memory cells (&lt;0.0018% 7 nm w/ 2× margin)."
+          ]
+        },
+        {
+          badge: "Pillar 2 · Track A (Control Loop)",
+          badgeClass: "amber",
+          title: "Coupled 89-FF Gate + 2-Bit PTE Feedback",
+          desc: "Feeds strictly causal compressibility hints (00/01/10/11) from a passive RDMA egress tap directly into LIBRA's cost model — gated by an 8-bucket sliding window driven by remote candidate evaluations.",
+          bullets: [
+            "<strong>Light Bursts (W4a):</strong> Blocks premature cost-lowering → 2.429× vs T2 / 1.191× vs GRIT.",
+            "<strong>Starved Cross-RC (BF16 KV):</strong> Avoids bootstrap deadlock → unlocks 100–103 migs (2.055× vs T2).",
+            "<strong>Cost:</strong> Just 89 DFFE flip-flops (0 bytes SRAM)."
+          ]
+        },
+        {
+          badge: "Pillar 3 · Track A & Track B (Capacity)",
+          badgeClass: "green",
+          title: "Local HBM Compressed Victim Pool + Elastic Reclamation",
+          desc: "Wire compression alone stalls at the same uncompressed HBM frame limit. Keeping evicted victims compressed in local HBM serves re-accesses with 0 PCIe bytes; random streams elastically revert to full frames.",
+          bullets: [
+            "<strong>Track A:</strong> 512 B extents, 16 B meta + 2 staging frames, real 242.7–275.5 ns localMemPort unpacks.",
+            "<strong>Track B:</strong> 4 KiB extents, Bimodal CLOCK, race-free OCQ/IDQ local HBM decode (105–224 hits).",
+            "<strong>Safety:</strong> N2_Oversub_Adversarial stays -0.02% / -1.42% / +0.19% (0c/64u, 0 B meta)."
+          ]
+        },
+        {
+          badge: "Pillar 4 · Track B (Zero Codec ASIC)",
+          badgeClass: "indigo",
+          title: "CompFetch-SW: 100% gfx803 GPU Kernels",
+          desc: "For commodity GPUs without even the 0-SRAM filter, CompFetch-SW executes every codec, adaptive probe, stride prefetch, and pool operation as compiled GCN3 instructions over a 33,120 B SDMA ring.",
+          bullets: [
+            "<strong>Speed:</strong> 4-SIMD wg=256 cuts Zero-Mask 175.3 → 24.86 µs (7.1×), BDI 222.5 → 50.71 µs (4.4×).",
+            "<strong>Results (77/77):</strong> 9/9 positive wins — 1.315× vs Raw-D / 1.171× vs Raw-P, 96.48% wire cut.",
+            "<strong>Clean Boundary:</strong> Zero CU, L1, L2, MMU, TLB, or ISA modifications."
+          ]
+        }
+      ];
+
+      const CODECS = {
+        zero: {
+          name: "Zero-Mask (Word-Level Sparse)",
+          tag: "Best for ReLU activations, masked KV slots, and CSR sparse matrices.",
+          ratio: "32 B → 9 B (-71.9%)",
+          inCells: [
+            { t: "0000", c: "zero" }, { t: "3F80", c: "" }, { t: "0000", c: "zero" }, { t: "0000", c: "zero" },
+            { t: "40A0", c: "" }, { t: "0000", c: "zero" }, { t: "0000", c: "zero" }, { t: "0000", c: "zero" }
+          ],
+          outCells: [
+            { t: "MASK\n0x12", c: "hdr" }, { t: "3F80", c: "keep" }, { t: "40A0", c: "keep" }
+          ],
+          explain: "Checks 8 × 32-bit words in parallel. All-zero beats collapse to a <strong>1-byte tag</strong>; sparse beats store a 1-byte nonzero bitmap followed only by packed nonzero words (<strong>T2 sim: 32 B → 9 B</strong>)."
+        },
+        bdi: {
+          name: "Base-Implicit BDI v2 (Delta Encoding)",
+          tag: "Best for integer stencils, indices, and smooth nearby values.",
+          ratio: "32 B → 13 B (-59.4%)",
+          inCells: [
+            { t: "1000", c: "hdr" }, { t: "1004", c: "" }, { t: "1008", c: "" }, { t: "100C", c: "" },
+            { t: "1010", c: "" }, { t: "1014", c: "" }, { t: "1018", c: "" }, { t: "101C", c: "" }
+          ],
+          outCells: [
+            { t: "HDR\n1B", c: "hdr" }, { t: "BASE\n1000", c: "keep" }, { t: "Δ+4", c: "exp" }, { t: "Δ+8", c: "exp" },
+            { t: "Δ+C", c: "exp" }, { t: "Δ+10", c: "exp" }, { t: "Δ+14", c: "exp" }, { t: "Δ+18", c: "exp" }
+          ],
+          explain: "Uses <strong>word[0] as the implicit base</strong> and runs parallel 8-bit/16-bit delta subtractors with sign-extension checks: BDI-Zero (<strong>5 B</strong>), BDI-8 (<strong>13 B</strong>), BDI-16 (<strong>21 B</strong>), else raw 32 B."
+        },
+        fpshuffle: {
+          name: "Register-Only CodecFPShuffle (Track B SW)",
+          tag: "Best for LLM KV-caches on commodity GPUs with zero LDS spill.",
+          ratio: "1.67×–1.79× on LLM-KV (4G)",
+          inCells: [
+            { t: "3F·A1", c: "" }, { t: "3F·7C", c: "" }, { t: "3F·19", c: "" }, { t: "3F·E4", c: "" },
+            { t: "3F·52", c: "" }, { t: "3F·8B", c: "" }, { t: "3F·03", c: "" }, { t: "3F·D6", c: "" }
+          ],
+          outCells: [
+            { t: "EXP\n3F×8", c: "exp" }, { t: "BDI\n→1B", c: "keep" }, { t: "MANT\nA1·7C", c: "mant" }, { t: "MANT\n19·E4", c: "mant" },
+            { t: "MANT\n52·8B", c: "mant" }, { t: "MANT\n03·D6", c: "mant" }
+          ],
+          explain: "Executes a 4-lane byte-plane transpose using <span class='mono'>ds_bpermute</span> inside wavefront registers. Groups uniform sign+exponent MSBs together (<strong>5.33×</strong> on ProfileLLMKVCache) where Zero-Mask and BDI both get <strong>0 pool hits</strong>."
+        },
+        exp: {
+          name: "Stateless FP32/BF16/FP16 Exp-Plane (Track A)",
+          tag: "0-SRAM RTL module handling clustered exponents + random mantissas.",
+          ratio: "32 B → 20 B (-37.5% BF16)",
+          inCells: [
+            { t: "3F·9E", c: "" }, { t: "3F·12", c: "" }, { t: "3F·C7", c: "" }, { t: "3F·44", c: "" },
+            { t: "3F·A8", c: "" }, { t: "3F·09", c: "" }, { t: "3F·F1", c: "" }, { t: "3F·63", c: "" }
+          ],
+          outCells: [
+            { t: "MODE\n+REF", c: "hdr" }, { t: "EXP\nPLANE", c: "exp" }, { t: "MANT\nLO", c: "mant" }, { t: "MANT\nLO", c: "mant" },
+            { t: "MANT\nLO", c: "mant" }
+          ],
+          explain: "Pure-wire lane split (<strong>0 gates</strong>) separates FP32 <span class='mono'>byte[3/2]</span> or BF16/FP16 <span class='mono'>byte[1]</span> MSBs from noisy mantissa LSBs. Saves <strong>26.9%</strong> (dense BF16), <strong>43.8%</strong> (FP16), <strong>52.8%</strong> (FP32) — zero SRAM needed."
+        }
+      };
+
+      const M3_DATA = [
+        { label: "bf16-kv",   zero: 0.0,  bdi: 0.0,  stateless: 26.9 },
+        { label: "bf16-sprs", zero: 22.9, bdi: 21.4, stateless: 60.0 },
+        { label: "fp32-kv",   zero: 0.0,  bdi: 0.0,  stateless: 52.8 },
+        { label: "fp16-kv",   zero: 0.0,  bdi: 0.0,  stateless: 43.8 },
+        { label: "blk-sprs",  zero: 42.7, bdi: 91.7, stateless: 93.3 },
+        { label: "gradient",  zero: 0.0,  bdi: 31.1, stateless: 61.4 },
+        { label: "struct",    zero: 3.1,  bdi: 0.0,  stateless: 46.5 },
+        { label: "advers.",   zero: 0.0,  bdi: 0.0,  stateless: 0.0  }
+      ];
+
+      const TRACK_A_O1 = {
+        "8": {
+          gm: { t1: "1.919×", grit: "1.298×", t2: "1.317×", wire: "31.5%" },
+          rows: [
+            { name: "LLMKV_FP32", t1: 2.315, grit: 1.539, t2: 1.563, wire: "5.5%" },
+            { name: "LLMKV_BF16", t1: 2.242, grit: 1.491, t2: 1.514, wire: "19.4%" },
+            { name: "Stencil2D",  t1: 1.784, grit: 1.279, t2: 1.401, wire: "51.7%" },
+            { name: "CSR_SpMV",   t1: 1.838, grit: 1.236, t2: 1.195, wire: "58.4%" },
+            { name: "Mixed",      t1: 1.530, grit: 1.017, t2: 1.002, wire: "22.4%" }
+          ]
+        },
+        "16": {
+          gm: { t1: "1.640×", grit: "1.221×", t2: "1.245×", wire: "26.8%" },
+          rows: [
+            { name: "LLMKV_FP32", t1: 1.684, grit: 1.245, t2: 1.298, wire: "-0.9%" },
+            { name: "LLMKV_BF16", t1: 1.775, grit: 1.319, t2: 1.384, wire: "1.8%" },
+            { name: "Stencil2D",  t1: 1.439, grit: 1.167, t2: 1.148, wire: "65.3%" },
+            { name: "CSR_SpMV",   t1: 1.882, grit: 1.320, t2: 1.283, wire: "63.4%" },
+            { name: "Mixed",      t1: 1.465, grit: 1.071, t2: 1.130, wire: "4.3%" }
+          ]
+        },
+        "32": {
+          gm: { t1: "1.254×", grit: "1.041×", t2: "1.039×", wire: "40.4%" },
+          rows: [
+            { name: "LLMKV_FP32", t1: 1.272, grit: 1.066, t2: 1.065, wire: "11.2%" },
+            { name: "LLMKV_BF16", t1: 1.273, grit: 1.067, t2: 1.048, wire: "33.5%" },
+            { name: "Stencil2D",  t1: 1.015, grit: 0.907, t2: 0.948, wire: "58.8%" },
+            { name: "CSR_SpMV",   t1: 1.514, grit: 1.147, t2: 1.111, wire: "65.5%" },
+            { name: "Mixed",      t1: 1.245, grit: 1.034, t2: 1.031, wire: "33.2%" }
+          ]
+        }
+      };
+
+      const A1_DATA = [
+        { name: "FP32 (16G)",   wire: 1.029, pte: 1.049, pool: 1.298 },
+        { name: "BF16 (16G)",   wire: 1.041, pte: 1.047, pool: 1.384 },
+        { name: "Stenc (16G)",  wire: 0.982, pte: 1.006, pool: 1.148 },
+        { name: "SpMV (16G)",   wire: 1.005, pte: 1.005, pool: 1.283 },
+        { name: "Mixed (16G)",  wire: 1.014, pte: 1.002, pool: 1.130 },
+        { name: "XRC-KV (8G)",  wire: 1.000, pte: 1.643, pool: 1.624 },
+        { name: "XRC-KV (4G)",  wire: 1.000, pte: 2.055, pool: 2.055 }
+      ];
+
+      const TB_DATA = [
+        { name: "spmv-4g*",   d: 2.207, p: 1.583, wire: "98.1%" },
+        { name: "stenc-8g*",  d: 1.535, p: 1.163, wire: "96.7%" },
+        { name: "spmv-8g",    d: 1.490, p: 1.149, wire: "96.9%" },
+        { name: "spmv-hvy*",  d: 1.331, p: 1.198, wire: "98.4%" },
+        { name: "spmv-16g",   d: 1.235, p: 1.097, wire: "97.0%" },
+        { name: "stenc-16g",  d: 1.177, p: 1.059, wire: "95.2%" },
+        { name: "ovlp-16g",   d: 1.118, p: 1.049, wire: "97.0%" },
+        { name: "llm-4g",     d: 1.069, p: 1.338, wire: "94.3%" },
+        { name: "llm-32g",    d: 1.009, p: 1.006, wire: "94.9%" }
+      ];
+
+      const SPEAKER_NOTES = [
+        { time: "0:45", text: "Welcome everyone. Today I present Unified CompFetch — a minimal-hardware approach to breaking both the PCIe bandwidth wall and the HBM VRAM capacity wall in multi-GPU systems. Notice our two strictly separated tracks: Track A is an inline 0-SRAM SDMA filter under 0.0018% die area, and Track B is a zero-codec-ASIC GPU software deployment point. All 312 runs respect strict Equal-Total-VRAM fairness.", cue: "Point at the animated compressed stream vs. raw 65-flit path and the 4 headline KPI badges." },
+        { time: "1:00", text: "Multi-GPU systems face a 16× to 128× bandwidth cliff between local HBM (>512 GB/s) and PCIe Gen3/Gen4 links (4–32 GB/s). At the same time, modern LLM KV-caches, sparse graphs, and stencils oversubscribe HBM by 200%–253%. Raw demand paging stalls compute units; raw prefetching just saturates the narrow link faster.", cue: "Highlight the 253% working-set bar overflowing local HBM on the right." },
+        { time: "1:15", text: "Prior solutions each miss a crucial piece. GRIT thrashes 250 migrations on W7 Transpose (37.7× slower). LIBRA stalls at zero migrations on 4–8 GB/s BF16 KV-caches because its cost model assumes raw bytes. Wire-only compression leaves the HBM frame limit unchanged (0.98–1.04×). Heavyweight ASICs add SRAM dictionaries and invasive memory-controller edits, while naive single-wave GPU-SW codecs take 175–223 µs per 64 KiB page.", cue: "Scan across the 5 cards, then land on the bottom green row of the comparison matrix." },
+        { time: "1:15", text: "Unified CompFetch combines four synergistic mechanisms across two clean tracks. Track A pairs a 0-SRAM inline SDMA filter with a coupled 89-FF congestion gate, 2-bit PTE feedback into LIBRA, and a 512 B-extent local HBM victim pool. Track B shows what commodity GPUs can achieve with zero codec ASIC using 4-SIMD persistent kernels over a 33.1 KB indirect SDMA ring.", cue: "Click Pillar 2 and Pillar 4 buttons briefly to show the interactive inspector update." },
+        { time: "1:30", text: "Here are our four lightweight codecs — zero LZ77 history dictionaries needed. Zero-Mask handles sparsity, Base-Implicit BDI v2 handles deltas, and our two float-aware designs handle LLM tensors. On the right, notice that on dense bf16-kv, fp32-kv, and fp16-kv, Zero, BDI, and LZ4 all get 0.0% wire savings — while our 0-SRAM stateless exponent-byte-shuffle saves 26.9% to 52.8%, with zero expansion on random data.", cue: "Click 'FP-Shuffle (SW)' and then 'Exp-Plane (0-SRAM)' tabs while narrating the byte layout." },
+        { time: "1:15", text: "Why does naive GPU software compression fail? Because it runs one wave per CU, interleaves headers, and burns cycles on redundant software CRC32. Upgrading to 4-SIMD wg=256 workgroups, header-first split layout with register-only ds_bpermute prefix sums, early <256 B fallback, and FLAG_SKIP_CRC drops Zero-Mask from 175.3 to 24.86 µs (7.1× faster) and BDI from 222.5 to 50.71 µs (4.4× faster) — with zero private-memory spills.", cue: "Point out the honest footnote about TransformEnd vs. E2E Skip-CRC speedups (1.06–2.33×)." },
+        { time: "1:15", text: "Compression alone must be coupled to prefetching and placement. On Track B, s_memtime probing, 2-way stride prefetching, and demand-first HighPrio arbitration achieve 212/219 useful prefetches on SpMV — and zero wasted prefetches on neg-irregular. On Track A, a passive RDMA egress tap sets a canonical 2-bit PTE hint gated by 89 flip-flops counting candidate evaluations in a 1 ms window.", cue: "Toggle between 'Light Burst (W4a)' and 'Cross-RC (BF16 KV)' and click 2'b01 vs 2'b11." },
+        { time: "1:15", text: "To break the VRAM capacity wall, evicted victims stay compacted inside local HBM. When accessed again, they unpack locally with zero PCIe bytes — taking a real, synchronous 243–276 ns in Track A or an OCQ/IDQ wave-parallel decode in Track B. And when a page is incompressible (2'b01), Elastic Reclamation immediately returns it to full uncompressed frames with zero metadata overhead.", cue: "Switch mode buttons 1 → 2 → 3 to animate Active Hit, Pool Hit, and Elastic Reclamation." },
+        { time: "1:15", text: "Two physical laws govern inline link compression. First, codec throughput must meet or exceed link bandwidth: dropping from 16 to 8 GB/s inline causes queueing collapse at 209.7 µs wait (0.906× slowdown). Second, 64 B transfers hit a 50% PCIe flit ceiling and cliff where 80 B → 71 B still burns two flits. Coalescing to 4,096 B plus a Flit-Aware Bypass Gate drops flits by 97% and queue wait to zero.", cue: "Drag the payload slider from 51 B down to 44 B to show BYPASS flip to ACCEPT live!" },
+        { time: "1:15", text: "We wrote real Verilog-2001 RTL and verified 364/364 assertions in iverilog 13.0. Synthesizing with Yosys 0.72 confirms zero SRAM cells in the filter: 42,486 GE encoder, 28,399 GE decoder (70,885 GE bidir; 74,061 GE with CRC32). To be completely transparent: gate counts are Yosys-synthesized, while the <0.0018% 7 nm die area (even with 2× SoC margin) is literature-grounded scaling — not signed-off post-PnR silicon.", cue: "Emphasize the amber Evidence Honesty callout box at the bottom right." },
+        { time: "0:50", text: "Before showing results, note our rigor: Track A (235 runs) and Track B (77 runs) are never mixed. Every metadata byte, staging frame, helper .hsaco, and queue is charged inside the exact same destination VRAM budget as raw, GRIT, and LIBRA baselines — zero violations across all 312 runs.", cue: "Highlight the 4-tier ladder T0 → T1 → T2 → T3-Unified on the left." },
+        { time: "1:30", text: "Now the headline Track A results. On 200%–239% oversubscribed workloads at PCIe Gen3 x16 (16 GB/s), Unified CompFetch-SDMA achieves 1.640× vs T1 RDMA, 1.221× vs GRIT, and 1.245× vs LIBRA — winning 5 out of 5 workloads against both. At 8 GB/s, gains jump to 1.919× / 1.298× / 1.317×. And on classic W4a burst we beat LIBRA 2.43× while avoiding GRIT's 37.7× W7 Transpose thrashing.", cue: "Click '8 GB/s', then '16 GB/s', then '32 GB/s' to show link-rate scaling live." },
+        { time: "1:10", text: "Our A1 progressive ablation proves the synergy. Wire-only compression gets just 0.98×–1.04× on oversubscribed O1. Adding 2-bit PTE feedback immediately unlocks 1.64×–2.06× on starved Cross-RC BF16 KV. Adding the local HBM victim pool delivers the 1.13×–1.38× O1 jump. On the right, all 9 M4 negative controls pass: stationary stays +0.0000%, and oversubscribed random stays within +0.19%.", cue: "Point at the green highlighted N2_Oversub_Adv rows (0c/64u, 0 B metadata)." },
+        { time: "1:25", text: "Switching strictly to Track B — zero codec ASIC, 100% compiled gfx803 instructions. Across all 9 positive equal-VRAM regimes, CompFetch-SW beats BOTH Raw-Demand (1.315× geomean, up to 2.207× on contended-spmv-4g) AND Raw-Prefetch (1.171× geomean, up to 1.583×), cutting PCIe wire traffic by 94.3% to 98.4%. Even at 32 GB/s Gen4, oversub-llm-32g finishes ahead at 1.009×. And our FPShuffle ablation proves 1.67×–1.79× over Zero-Mask and BDI on LLM KV.", cue: "Hover over spmv-4g and llm-32g bars to show exact tooltip readouts." },
+        { time: "1:00", text: "Let's be transparent about operating boundaries. At 32 GB/s Gen4, Stencil2D crosses over to 0.907× vs GRIT because 418 synchronous local unpacks catch up to wire savings. On XRC4_BF16_KV at 4–8 GB/s, we double LIBRA but trail reactive GRIT by 7–10% due to LIBRA's delayed evaluation window. Looking ahead, five extensions stand out: dirty-page writeback re-encoding, 512-bit Gen5/NVLink scaling, OpenROAD ASAP7 post-PnR tapeout, a multi-GB ROCm/CUDA LLM prototype, and multi-tenant QoS.", cue: "Briefly gesture from the left boundary card to the 5-step roadmap." },
+        { time: "0:45", text: "To conclude: Unified CompFetch breaks both multi-GPU bandwidth and VRAM capacity walls with minimal hardware — either a 0-SRAM, <0.0018% inline SDMA filter or zero-ASIC 4-SIMD GPU software kernels. Every claim is backed by 312 verified Equal-Total-VRAM runs, 364/364 RTL simulation checks, and Yosys 0.72 synthesis. Thank you — I'm happy to take your questions!", cue: "Leave this slide up during Q&A; use the 'Overview' button to jump directly to any chart a reviewer asks about." }
+      ];
+
+      /* ================================================================
+         2. SVG HELPER
+         ================================================================ */
+      const NS = "http://www.w3.org/2000/svg";
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      const tooltip = document.getElementById("chart-tooltip");
+      function bindTip(node, html) {
+        node.style.cursor = "default";
+        node.addEventListener("pointerenter", (e) => {
+          tooltip.innerHTML = html;
+          tooltip.classList.add("visible");
+          moveTip(e);
+        });
+        node.addEventListener("pointermove", moveTip);
+        node.addEventListener("pointerleave", () => tooltip.classList.remove("visible"));
+      }
+      function moveTip(e) {
+        const pad = 12;
+        const w = tooltip.offsetWidth || 180;
+        const x = Math.min(window.innerWidth - w - pad, e.clientX + pad);
+        const y = Math.max(pad, e.clientY - 48);
+        tooltip.style.left = x + "px";
+        tooltip.style.top = y + "px";
+      }
+
+      /* ================================================================
+         3. RENDER STATIC & INTERACTIVE CHARTS
+         ================================================================ */
+      function renderM3() {
+        const svg = document.getElementById("m3-chart");
+        svg.innerHTML = "";
+        const m = { t: 14, r: 12, b: 42, l: 38 };
+        const W = 540 - m.l - m.r, H = 278 - m.t - m.b;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        [0, 25, 50, 75, 100].forEach(v => {
+          const y = H - (v / 100) * H;
+          el("line", { x1: 0, x2: W, y1: y, y2: y, stroke: "var(--border-soft)", "stroke-dasharray": v === 0 ? "none" : "3 4" }, g);
+          const tx = el("text", { x: -6, y: y + 3, "text-anchor": "end", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 9.5 }, g);
+          tx.textContent = v + "%";
+        });
+        const gw = W / M3_DATA.length;
+        M3_DATA.forEach((d, i) => {
+          const x0 = i * gw + gw * 0.12;
+          const bw = gw * 0.24;
+          const bars = [
+            { k: "Zero", v: d.zero, c: "var(--ink-muted)" },
+            { k: "BDI",  v: d.bdi,  c: "var(--accent-amber)" },
+            { k: "Stateless", v: d.stateless, c: "var(--accent-teal)" }
+          ];
+          bars.forEach((b, j) => {
+            const h = Math.max(b.v === 0 ? 1.5 : 3, (b.v / 100) * H);
+            const rect = el("rect", {
+              class: "chart-bar",
+              x: x0 + j * (bw + 1.5), y: H - h, width: bw, height: h,
+              rx: 2.5, fill: b.c, opacity: b.v === 0 ? 0.28 : 0.92
+            }, g);
+            bindTip(rect, `<strong>${d.label}</strong><br>${b.k}: ${b.v.toFixed(1)}% wire saved`);
+          });
+          if (d.stateless > 0) {
+            const val = el("text", {
+              x: x0 + 2 * (bw + 1.5) + bw / 2, y: H - (d.stateless / 100) * H - 4,
+              "text-anchor": "middle", fill: "var(--accent-teal)",
+              "font-family": "var(--font-mono)", "font-size": 7.6, "font-weight": 700
+            }, g);
+            val.textContent = Math.round(d.stateless);
+          }
+          const lbl = el("text", {
+            x: i * gw + gw / 2, y: H + 15, "text-anchor": "middle",
+            fill: "var(--ink-secondary)", "font-family": "var(--font-mono)", "font-size": 8.4
+          }, g);
+          lbl.textContent = d.label;
+        });
+      }
+
+      function renderCodecLatency() {
+        const svg = document.getElementById("codec-lat-chart");
+        svg.innerHTML = "";
+        const rows = [
+          { label: "Zero-Mask (wg=64)", v: 175.3, c: "var(--accent-coral)", note: "Baseline" },
+          { label: "Zero-Mask (4-SIMD)", v: 24.86, c: "var(--accent-teal)", note: "7.1× faster" },
+          { label: "BDI (wg=64)", v: 222.5, c: "var(--accent-coral)", note: "Baseline" },
+          { label: "BDI v2 (4-SIMD)", v: 50.71, c: "var(--accent-indigo)", note: "4.4× faster" },
+          { label: "FP-Shuffle (4-SIMD)", v: 58.70, c: "var(--accent-amber)", note: "5.33× LLM-KV" }
+        ];
+        const m = { t: 10, r: 92, b: 24, l: 138 };
+        const W = 540 - m.l - m.r;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        const maxV = 240;
+        [0, 50, 100, 150, 200].forEach(v => {
+          const x = (v / maxV) * W;
+          el("line", { x1: x, x2: x, y1: 0, y2: 196, stroke: "var(--border-soft)", "stroke-dasharray": v === 0 ? "none" : "3 4" }, g);
+          const tx = el("text", { x, y: 212, "text-anchor": "middle", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 9 }, g);
+          tx.textContent = v + " µs";
+        });
+        rows.forEach((r, i) => {
+          const y = i * 38 + 8;
+          const bw = (r.v / maxV) * W;
+          const lbl = el("text", { x: -10, y: y + 17, "text-anchor": "end", fill: "var(--ink-primary)", "font-family": "var(--font-body)", "font-size": 10.5, "font-weight": 600 }, g);
+          lbl.textContent = r.label;
+          el("rect", { x: 0, y, width: W, height: 24, rx: 6, fill: "var(--bg-subtle)" }, g);
+          const bar = el("rect", { class: "chart-bar horiz", x: 0, y, width: bw, height: 24, rx: 6, fill: r.c, opacity: 0.9 }, g);
+          bindTip(bar, `<strong>${r.label}</strong><br>${r.v.toFixed(2)} µs (${r.note})`);
+          const tx = el("text", { x: bw + 6, y: y + 16, fill: r.c, "font-family": "var(--font-mono)", "font-size": 9.8, "font-weight": 700 }, g);
+          tx.textContent = `${r.v.toFixed(r.v >= 100 ? 1 : 2)} µs`;
+        });
+      }
+
+      function renderTPLaw() {
+        const svg = document.getElementById("tp-law-chart");
+        svg.innerHTML = "";
+        const rows = [
+          { lbl: "Ideal (∞)", sp: 1.298, qw: "0 µs", c: "var(--accent-green)" },
+          { lbl: "64 GB/s",   sp: 1.271, qw: "0 µs", c: "var(--accent-teal)" },
+          { lbl: "32 GB/s*",  sp: 1.246, qw: "0.4 µs", c: "var(--accent-teal)" },
+          { lbl: "16 GB/s",   sp: 1.197, qw: "5.3 µs", c: "var(--accent-amber)" },
+          { lbl: "8 GB/s",    sp: 0.906, qw: "209.7 µs!", c: "var(--accent-coral)" }
+        ];
+        const m = { t: 16, r: 16, b: 44, l: 42 };
+        const W = 490 - m.l - m.r, H = 205 - m.t - m.b;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        const maxS = 1.45;
+        [0.8, 1.0, 1.2, 1.4].forEach(v => {
+          const y = H - (v / maxS) * H;
+          el("line", {
+            x1: 0, x2: W, y1: y, y2: y,
+            stroke: v === 1.0 ? "var(--ink-muted)" : "var(--border-soft)",
+            "stroke-width": v === 1.0 ? 1.4 : 1,
+            "stroke-dasharray": v === 1.0 ? "5 4" : "3 4"
+          }, g);
+          const tx = el("text", { x: -6, y: y + 3, "text-anchor": "end", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 9 }, g);
+          tx.textContent = v.toFixed(1) + "×";
+        });
+        const gw = W / rows.length;
+        rows.forEach((r, i) => {
+          const bw = gw * 0.56;
+          const x = i * gw + (gw - bw) / 2;
+          const h = (r.sp / maxS) * H;
+          const bar = el("rect", { class: "chart-bar", x, y: H - h, width: bw, height: h, rx: 5, fill: r.c, opacity: 0.9 }, g);
+          bindTip(bar, `<strong>${r.lbl} codec @ 16 GB/s link</strong><br>DMA Speedup: ${r.sp.toFixed(3)}×<br>Queue Wait: ${r.qw}`);
+          const vt = el("text", {
+            x: x + bw / 2, y: H - h - 6, "text-anchor": "middle", fill: r.c,
+            "font-family": "var(--font-mono)", "font-size": 9.5, "font-weight": 700,
+            "paint-order": "stroke", stroke: "var(--bg-surface)", "stroke-width": 4, "stroke-linejoin": "round"
+          }, g);
+          vt.textContent = r.sp.toFixed(3) + "×";
+          const xl = el("text", { x: x + bw / 2, y: H + 15, "text-anchor": "middle", fill: "var(--ink-primary)", "font-family": "var(--font-mono)", "font-size": 9 }, g);
+          xl.textContent = r.lbl;
+          const ql = el("text", { x: x + bw / 2, y: H + 28, "text-anchor": "middle", fill: r.lbl === "8 GB/s" ? "var(--accent-coral)" : "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 8.2 }, g);
+          ql.textContent = r.qw;
+        });
+      }
+
+      function renderYosys() {
+        const svg = document.getElementById("yosys-chart");
+        svg.innerHTML = "";
+        const encParts = [
+          { k: "exp_plane_enc", v: 19091.5, c: "var(--accent-indigo)" },
+          { k: "glue + 992 FFs", v: 10132.0, c: "var(--accent-teal)" },
+          { k: "bdi_enc ×2", v: 5671.0, c: "var(--accent-amber)" },
+          { k: "zero_mask", v: 3409.0, c: "var(--accent-green)" },
+          { k: "fp_shuffle", v: 2165.5, c: "#60a5fa" },
+          { k: "cong_gate+flit", v: 2017.0, c: "var(--accent-coral)" }
+        ];
+        const decParts = [
+          { k: "exp_plane_dec", v: 14926.0, c: "var(--accent-indigo)" },
+          { k: "glue + 514 FFs", v: 5545.0, c: "var(--accent-teal)" },
+          { k: "zero_unmask", v: 3155.0, c: "var(--accent-green)" },
+          { k: "bdi_dec", v: 2607.5, c: "var(--accent-amber)" },
+          { k: "fp_shuffle", v: 2165.5, c: "#60a5fa" }
+        ];
+        const crcParts = [{ k: "256-bit CRC32 allowance", v: 3176.0, c: "var(--ink-muted)" }];
+        const rows = [
+          { label: "Encoder (3 cyc)", total: "42,486 GE", parts: encParts },
+          { label: "Decoder (2 cyc)", total: "28,399 GE", parts: decParts },
+          { label: "CRC32 (analyt.)", total: "3,176 GE", parts: crcParts }
+        ];
+        const maxG = 46000;
+        const m = { l: 112, r: 82, t: 10 };
+        const W = 540 - m.l - m.r;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        rows.forEach((r, i) => {
+          const y = i * 52 + 8;
+          const lbl = el("text", { x: -10, y: y + 20, "text-anchor": "end", fill: "var(--ink-primary)", "font-family": "var(--font-body)", "font-size": 10.5, "font-weight": 600 }, g);
+          lbl.textContent = r.label;
+          let cx = 0;
+          r.parts.forEach(p => {
+            const w = Math.max(4, (p.v / maxG) * W);
+            const seg = el("rect", { x: cx, y, width: Math.max(1, w - 1.5), height: 30, rx: 4, fill: p.c, opacity: 0.9 }, g);
+            bindTip(seg, `<strong>${p.k}</strong><br>${p.v.toLocaleString()} GE`);
+            cx += w;
+          });
+          const tt = el("text", { x: cx + 7, y: y + 19, fill: "var(--ink-primary)", "font-family": "var(--font-mono)", "font-size": 9.8, "font-weight": 700 }, g);
+          tt.textContent = r.total;
+        });
+        // Legend
+        const leg = [
+          { k: "Exp-Plane", c: "var(--accent-indigo)" },
+          { k: "Glue+FFs", c: "var(--accent-teal)" },
+          { k: "BDI", c: "var(--accent-amber)" },
+          { k: "Zero", c: "var(--accent-green)" },
+          { k: "Shuffle", c: "#60a5fa" },
+          { k: "Gates", c: "var(--accent-coral)" }
+        ];
+        leg.forEach((l, i) => {
+          const lx = i * 68;
+          el("rect", { x: lx, y: 168, width: 9, height: 9, rx: 2, fill: l.c }, g);
+          const t = el("text", { x: lx + 13, y: 176, fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 8.4 }, g);
+          t.textContent = l.k;
+        });
+      }
+
+      function renderTrackAO1(link) {
+        const d = TRACK_A_O1[link];
+        document.getElementById("ta-gm-t1").textContent = d.gm.t1;
+        document.getElementById("ta-gm-grit").textContent = d.gm.grit;
+        document.getElementById("ta-gm-t2").textContent = d.gm.t2;
+        document.getElementById("ta-gm-wire").textContent = d.gm.wire;
+        document.getElementById("ta-chart-title").textContent = `O1 Oversubscribed Speedup @ ${link} GB/s`;
+
+        const svg = document.getElementById("ta-o1-chart");
+        svg.innerHTML = "";
+        const m = { t: 18, r: 12, b: 42, l: 40 };
+        const W = 600 - m.l - m.r, H = 248 - m.t - m.b;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        const maxV = link === "8" ? 2.55 : link === "16" ? 2.1 : 1.7;
+        const step = 0.5;
+        for (let v = 0; v <= maxV + 0.01; v += step) {
+          const y = H - (v / maxV) * H;
+          el("line", {
+            x1: 0, x2: W, y1: y, y2: y,
+            stroke: Math.abs(v - 1.0) < 0.01 ? "var(--ink-muted)" : "var(--border-soft)",
+            "stroke-width": Math.abs(v - 1.0) < 0.01 ? 1.4 : 1,
+            "stroke-dasharray": Math.abs(v - 1.0) < 0.01 ? "5 4" : "3 4"
+          }, g);
+          const tx = el("text", { x: -6, y: y + 3, "text-anchor": "end", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 9 }, g);
+          tx.textContent = v.toFixed(1) + "×";
+        }
+        const gw = W / d.rows.length;
+        d.rows.forEach((r, i) => {
+          const bw = gw * 0.24;
+          const x0 = i * gw + gw * 0.12;
+          const series = [
+            { k: "vs T1 RDMA", v: r.t1, c: "var(--accent-amber)" },
+            { k: "vs GRIT",    v: r.grit, c: "var(--accent-coral)" },
+            { k: "vs LIBRA",   v: r.t2, c: "var(--accent-teal)" }
+          ];
+          series.forEach((s, j) => {
+            const h = (s.v / maxV) * H;
+            const rect = el("rect", { class: "chart-bar", x: x0 + j * (bw + 3), y: H - h, width: bw, height: h, rx: 4, fill: s.c, opacity: s.v < 1 ? 0.72 : 0.92 }, g);
+            bindTip(rect, `<strong>${r.name} @ ${link} GB/s</strong><br>${s.k}: ${s.v.toFixed(3)}×<br>Wire saved vs T2: ${r.wire}`);
+            const vt = el("text", {
+              x: x0 + j * (bw + 3) + bw / 2, y: H - h - 4,
+              "text-anchor": "middle", fill: s.v < 1 ? "var(--accent-coral)" : "var(--ink-secondary)",
+              "font-family": "var(--font-mono)", "font-size": 7.9, "font-weight": 700
+            }, g);
+            vt.textContent = s.v.toFixed(2);
+          });
+          const xl = el("text", { x: i * gw + gw / 2, y: H + 16, "text-anchor": "middle", fill: "var(--ink-primary)", "font-family": "var(--font-mono)", "font-size": 9.2 }, g);
+          xl.textContent = r.name;
+          const wl = el("text", { x: i * gw + gw / 2, y: H + 29, "text-anchor": "middle", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 7.8 }, g);
+          wl.textContent = `wire ${r.wire}`;
+        });
+      }
+
+      function renderA1() {
+        const svg = document.getElementById("a1-chart");
+        svg.innerHTML = "";
+        const m = { t: 18, r: 10, b: 36, l: 38 };
+        const W = 600 - m.l - m.r, H = 248 - m.t - m.b;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        const maxV = 2.25;
+        [0, 0.5, 1.0, 1.5, 2.0].forEach(v => {
+          const y = H - (v / maxV) * H;
+          el("line", {
+            x1: 0, x2: W, y1: y, y2: y,
+            stroke: v === 1.0 ? "var(--ink-muted)" : "var(--border-soft)",
+            "stroke-width": v === 1.0 ? 1.4 : 1,
+            "stroke-dasharray": v === 1.0 ? "5 4" : "3 4"
+          }, g);
+          const tx = el("text", { x: -6, y: y + 3, "text-anchor": "end", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 9 }, g);
+          tx.textContent = v.toFixed(1) + "×";
+        });
+        const gw = W / A1_DATA.length;
+        A1_DATA.forEach((d, i) => {
+          const bw = gw * 0.24;
+          const x0 = i * gw + gw * 0.12;
+          [
+            { k: "T3-WireOnly", v: d.wire, c: "var(--ink-muted)" },
+            { k: "T3+2BitPTE",  v: d.pte,  c: "var(--accent-amber)" },
+            { k: "T3-Unified (+Pool)", v: d.pool, c: "var(--accent-teal)" }
+          ].forEach((s, j) => {
+            const h = (s.v / maxV) * H;
+            const rect = el("rect", { class: "chart-bar", x: x0 + j * (bw + 2), y: H - h, width: bw, height: h, rx: 3, fill: s.c, opacity: 0.92 }, g);
+            bindTip(rect, `<strong>${d.name}</strong><br>${s.k}: ${s.v.toFixed(3)}× vs T2`);
+          });
+          const vt = el("text", {
+            x: x0 + 2 * (bw + 2) + bw / 2, y: H - (d.pool / maxV) * H - 4,
+            "text-anchor": "middle", fill: "var(--accent-teal)",
+            "font-family": "var(--font-mono)", "font-size": 8, "font-weight": 700
+          }, g);
+          vt.textContent = d.pool.toFixed(2);
+          const xl = el("text", { x: i * gw + gw / 2, y: H + 16, "text-anchor": "middle", fill: "var(--ink-secondary)", "font-family": "var(--font-mono)", "font-size": 8.4 }, g);
+          xl.textContent = d.name;
+        });
+      }
+
+      function renderTrackB() {
+        const svg = document.getElementById("tb-chart");
+        svg.innerHTML = "";
+        const m = { t: 18, r: 10, b: 40, l: 38 };
+        const W = 600 - m.l - m.r, H = 245 - m.t - m.b;
+        const g = el("g", { transform: `translate(${m.l},${m.t})` }, svg);
+        const maxV = 2.45;
+        [0, 0.5, 1.0, 1.5, 2.0].forEach(v => {
+          const y = H - (v / maxV) * H;
+          el("line", {
+            x1: 0, x2: W, y1: y, y2: y,
+            stroke: v === 1.0 ? "var(--ink-muted)" : "var(--border-soft)",
+            "stroke-width": v === 1.0 ? 1.4 : 1,
+            "stroke-dasharray": v === 1.0 ? "5 4" : "3 4"
+          }, g);
+          const tx = el("text", { x: -6, y: y + 3, "text-anchor": "end", fill: "var(--ink-muted)", "font-family": "var(--font-mono)", "font-size": 9 }, g);
+          tx.textContent = v.toFixed(1) + "×";
+        });
+        const gw = W / TB_DATA.length;
+        TB_DATA.forEach((d, i) => {
+          const bw = gw * 0.34;
+          const x0 = i * gw + gw * 0.14;
+          [
+            { k: "vs Raw-Demand",   v: d.d, c: "var(--accent-indigo)" },
+            { k: "vs Raw-Prefetch", v: d.p, c: "var(--accent-teal)" }
+          ].forEach((s, j) => {
+            const h = (s.v / maxV) * H;
+            const rect = el("rect", { class: "chart-bar", x: x0 + j * (bw + 2.5), y: H - h, width: bw, height: h, rx: 3.5, fill: s.c, opacity: 0.92 }, g);
+            bindTip(rect, `<strong>${d.name}</strong><br>${s.k}: ${s.v.toFixed(3)}×<br>PCIe wire saved: ${d.wire}`);
+          });
+          const vt = el("text", {
+            x: x0 + bw / 2, y: H - (d.d / maxV) * H - 4,
+            "text-anchor": "middle", fill: "var(--accent-indigo)",
+            "font-family": "var(--font-mono)", "font-size": 7.7, "font-weight": 700
+          }, g);
+          vt.textContent = d.d.toFixed(2);
+          const xl = el("text", { x: i * gw + gw / 2, y: H + 15, "text-anchor": "middle", fill: "var(--ink-primary)", "font-family": "var(--font-mono)", "font-size": 8 }, g);
+          xl.textContent = d.name;
+          const wl = el("text", { x: i * gw + gw / 2, y: H + 27, "text-anchor": "middle", fill: "var(--accent-green)", "font-family": "var(--font-mono)", "font-size": 7.2 }, g);
+          wl.textContent = "-" + d.wire;
+        });
+      }
+
+      /* ================================================================
+         4. INTERACTIVE WIDGETS
+         ================================================================ */
+      // Slide 4: Architecture Pillar Inspector
+      function selectPillar(idx) {
+        const p = PILLARS[idx];
+        document.querySelectorAll(".pillar-card").forEach(btn => {
+          btn.setAttribute("aria-pressed", String(Number(btn.dataset.pillar) === idx));
+        });
+        const badge = document.getElementById("pi-badge");
+        badge.className = "pill " + p.badgeClass;
+        badge.textContent = p.badge;
+        document.getElementById("pi-title").textContent = p.title;
+        document.getElementById("pi-desc").textContent = p.desc;
+        document.getElementById("pi-list").innerHTML = p.bullets.map(b => `<li>${b}</li>`).join("");
+
+        const strokeMap = {
+          0: ["arch-p0"],
+          1: ["arch-p1"],
+          2: ["arch-p2a", "arch-p2b"],
+          3: ["arch-p3", "arch-p3b"]
+        };
+        const activeColor = { 0: "var(--accent-teal)", 1: "var(--accent-amber)", 2: "var(--accent-green)", 3: "var(--accent-indigo)" }[idx];
+        ["arch-p0", "arch-p1", "arch-p2a", "arch-p2b", "arch-p3", "arch-p3b"].forEach(id => {
+          const rect = document.querySelector(`#${id} rect`);
+          if (!rect) return;
+          const on = strokeMap[idx].includes(id);
+          rect.setAttribute("stroke", on ? activeColor : "var(--border)");
+          rect.setAttribute("stroke-width", on ? "2.6" : "1.4");
+        });
+      }
+      document.querySelectorAll(".pillar-card").forEach(btn => {
+        btn.addEventListener("click", () => selectPillar(Number(btn.dataset.pillar)));
+      });
+      ["arch-p0", "arch-p1", "arch-p2a", "arch-p2b", "arch-p3", "arch-p3b"].forEach(id => {
+        const map = { "arch-p0": 0, "arch-p1": 1, "arch-p2a": 2, "arch-p2b": 2, "arch-p3": 3, "arch-p3b": 3 };
+        document.getElementById(id).addEventListener("click", () => selectPillar(map[id]));
+      });
+
+      // Slide 5: Codec Explorer
+      function selectCodec(key) {
+        const c = CODECS[key];
+        document.querySelectorAll("[data-codec]").forEach(btn => {
+          btn.setAttribute("aria-selected", String(btn.dataset.codec === key));
+        });
+        document.getElementById("codec-name").textContent = c.name;
+        document.getElementById("codec-tag").textContent = c.tag;
+        document.getElementById("codec-ratio").textContent = c.ratio;
+        document.getElementById("codec-in").innerHTML = c.inCells.map(x => `<div class="byte-cell ${x.c}">${x.t}</div>`).join("");
+        document.getElementById("codec-out").innerHTML = c.outCells.map(x => `<div class="byte-cell ${x.c}">${x.t.replace("\n", "<br>")}</div>`).join("");
+        document.getElementById("codec-explain").innerHTML = c.explain;
+      }
+      document.querySelectorAll("[data-codec]").forEach(btn => {
+        btn.addEventListener("click", () => selectCodec(btn.dataset.codec));
+      });
+
+      // Slide 7: 2-Bit PTE & 89-FF Gate Simulator
+      let pteRegime = "crossrc", pteBits = "11";
+      function updatePTESim() {
+        document.querySelectorAll("[data-regime]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.regime === pteRegime)));
+        document.querySelectorAll("[data-pte]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.pte === pteBits)));
+
+        const status = document.getElementById("pte-gate-status");
+        const mult = document.getElementById("pte-cost-mult");
+        const action = document.getElementById("pte-action");
+        const ev = document.getElementById("pte-evidence");
+
+        if (pteRegime === "burst") {
+          status.className = "pill amber";
+          status.textContent = "89-FF Gate: CLOSED (<8 candidates / 1 ms)";
+          mult.textContent = "1.00× C_mig (gated)";
+          action.innerHTML = "Even if a page hints <strong>2'b" + pteBits + "</strong>, the short burst does not trip the 8-page sliding window — preventing premature migration bloat.";
+          ev.textContent = "Measured on W4a_filterbank_16k: 10 → 2 migs, 95.2 µs (2.429× vs T2 / 1.191× vs GRIT, 80.0% wire cut).";
+          return;
+        }
+        status.className = "pill green";
+        status.textContent = "89-FF Gate: OPEN (≥8 candidates / 1 ms)";
+        const table = {
+          "00": { m: "1.00× C_mig", a: "<strong>Untested / Bypassed:</strong> Falls back to LIBRA's default uncompressed cost model until passive egress tap sees 2 returning 64 B lines.", e: "No speculative risk before causal evidence arrives." },
+          "01": { m: "∞ (RDMA Bias)", a: "<strong>Incompressible:</strong> 0 ns PMC bypass! Tells LIBRA to keep page remote via direct RDMA and triggers Elastic Reclamation in HBM pool.", e: "Measured on N2_Oversub_Adversarial: 0c/64u, 0 B meta, +0.19% max overhead." },
+          "10": { m: "0.50× C_mig", a: "<strong>Moderate Compressibility (CR ≥ 1.33×):</strong> Engages stateless filter and halves LIBRA's effective migration cost.", e: "Useful for dense BF16/FP16 tensors saving 26.9%–43.8% wire." },
+          "11": { m: "0.25× C_mig", a: "<strong>High Compressibility (CR ≥ 2.5×):</strong> Aggressively lowers LIBRA's threshold, unlocking starved migrations across 4–8 GB/s links.", e: "Measured on XRC4_BF16_KV: 0 → 100–103 migs (2.055× / 1.624× vs T2)." }
+        }[pteBits];
+        mult.textContent = table.m;
+        action.innerHTML = table.a;
+        ev.textContent = table.e;
+      }
+      document.querySelectorAll("[data-regime]").forEach(b => b.addEventListener("click", () => { pteRegime = b.dataset.regime; updatePTESim(); }));
+      document.querySelectorAll("[data-pte]").forEach(b => b.addEventListener("click", () => { pteBits = b.dataset.pte; updatePTESim(); }));
+
+      // Slide 8: Pool Mode Animator
+      function setPoolMode(mode) {
+        document.querySelectorAll("[data-poolmode]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.poolmode === mode)));
+        const act = document.getElementById("pm-active-box");
+        const pool = document.getElementById("pm-pool-box");
+        const unp = document.getElementById("pm-unpack-box");
+        const rem = document.getElementById("pm-remote-box");
+        const pcieLbl = document.getElementById("pm-pcie-label");
+        const pa = document.getElementById("pm-path-active");
+        const pp = document.getElementById("pm-path-pool");
+        const pu = document.getElementById("pm-path-unpack");
+        const pr = document.getElementById("pm-path-promote");
+        const pm = document.getElementById("pm-path-remote");
+        const desc = document.getElementById("pool-mode-desc");
+
+        // Reset strokes
+        [act, pool, unp, rem].forEach(x => { x.setAttribute("fill", "var(--bg-subtle)"); x.setAttribute("stroke", "var(--border)"); x.setAttribute("stroke-width", "1.6"); });
+        [pa, pp, pu, pr, pm].forEach(x => { x.setAttribute("class", ""); x.setAttribute("stroke", "var(--border)"); x.setAttribute("stroke-width", "1.8"); });
+
+        if (mode === "hit-active") {
+          act.setAttribute("fill", "var(--accent-teal-soft)"); act.setAttribute("stroke", "var(--accent-teal)"); act.setAttribute("stroke-width", "2.4");
+          pa.setAttribute("class", "flow-dash fast"); pa.setAttribute("stroke", "var(--accent-teal)"); pa.setAttribute("stroke-width", "3.2");
+          pcieLbl.textContent = "IDLE (0 B)"; pcieLbl.setAttribute("fill", "var(--accent-green)");
+          desc.innerHTML = "<strong>Active HBM Hit:</strong> Hot working-set page resides uncompressed in local HBM — served at full &gt;512 GB/s HBM speed with zero codec overhead.";
+        } else if (mode === "hit-pool") {
+          pool.setAttribute("fill", "var(--accent-teal-soft)"); pool.setAttribute("stroke", "var(--accent-teal)"); pool.setAttribute("stroke-width", "2.4");
+          unp.setAttribute("fill", "var(--accent-amber-soft)"); unp.setAttribute("stroke", "var(--accent-amber)"); unp.setAttribute("stroke-width", "2.2");
+          pp.setAttribute("class", "flow-dash fast"); pp.setAttribute("stroke", "var(--accent-teal)"); pp.setAttribute("stroke-width", "3.2");
+          pu.setAttribute("class", "flow-dash fast"); pu.setAttribute("stroke", "var(--accent-amber)"); pu.setAttribute("stroke-width", "3");
+          pr.setAttribute("class", "flow-dash"); pr.setAttribute("stroke", "var(--accent-green)"); pr.setAttribute("stroke-width", "2.6");
+          pcieLbl.textContent = "IDLE (0 B)"; pcieLbl.setAttribute("fill", "var(--accent-green)");
+          desc.innerHTML = "<strong>Compressed Victim Hit:</strong> Previously evicted page is found compacted inside local HBM — unpacked locally (243–276 ns in A; OCQ/IDQ in B) and promoted with <strong>0 PCIe bytes</strong>!";
+        } else {
+          act.setAttribute("fill", "var(--accent-green-soft)"); act.setAttribute("stroke", "var(--accent-green)"); act.setAttribute("stroke-width", "2.2");
+          rem.setAttribute("fill", "var(--accent-coral-soft)"); rem.setAttribute("stroke", "var(--accent-coral)"); rem.setAttribute("stroke-width", "2.2");
+          pm.setAttribute("class", "flow-dash"); pm.setAttribute("stroke", "var(--accent-coral)"); pm.setAttribute("stroke-width", "2.8");
+          pa.setAttribute("class", "flow-dash"); pa.setAttribute("stroke", "var(--accent-green)"); pa.setAttribute("stroke-width", "2.6");
+          pcieLbl.textContent = "RAW BYPASS"; pcieLbl.setAttribute("fill", "var(--accent-coral)");
+          desc.innerHTML = "<strong>Elastic Reclamation (2'b01 Random Stream):</strong> Pool shrinks to zero metadata &amp; zero staging frames, returning full 1.0× uncompressed frames to Active HBM — eliminating capacity loss on random data.";
+        }
+      }
+      document.querySelectorAll("[data-poolmode]").forEach(b => b.addEventListener("click", () => setPoolMode(b.dataset.poolmode)));
+
+      // Slide 9: Interactive Flit Calculator
+      let flitBlock = 64;
+      const flitSlider = document.getElementById("flit-slider");
+      function updateFlitCalc() {
+        const compBytes = Number(flitSlider.value);
+        const rawFlits = Math.ceil((flitBlock + 16) / 64);
+        const compFlits = Math.ceil((compBytes + 20) / 64);
+        const saved = rawFlits - compFlits;
+        const accept = saved > 0;
+        document.getElementById("flit-payload-val").textContent = compBytes.toLocaleString() + " B";
+        document.getElementById("flit-raw").textContent = rawFlits;
+        document.getElementById("flit-raw-b").textContent = (flitBlock + 16).toLocaleString() + " B framed";
+        document.getElementById("flit-comp").textContent = compFlits;
+        document.getElementById("flit-comp-b").textContent = (compBytes + 20).toLocaleString() + " B framed";
+        const dec = document.getElementById("flit-decision");
+        dec.textContent = accept ? "ACCEPT" : "BYPASS";
+        dec.className = "kpi-value " + (accept ? "green" : "coral");
+        dec.style.fontSize = "1.05rem";
+        dec.style.paddingTop = "4px";
+        document.getElementById("flit-save").textContent = accept
+          ? `-${saved} flit${saved > 1 ? "s" : ""} (-${((saved / rawFlits) * 100).toFixed(1)}%)`
+          : "0 flits saved";
+      }
+      document.querySelectorAll("[data-blk]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          flitBlock = Number(btn.dataset.blk);
+          document.querySelectorAll("[data-blk]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+          flitSlider.max = String(flitBlock);
+          flitSlider.value = flitBlock === 64 ? "51" : "1120";
+          updateFlitCalc();
+        });
+      });
+      flitSlider.addEventListener("input", updateFlitCalc);
+
+      // Slide 12: Track A Link Switcher
+      document.querySelectorAll("[data-link]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-link]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+          renderTrackAO1(btn.dataset.link);
+        });
+      });
+
+      /* ================================================================
+         5. NAVIGATION, VIEW TRANSITIONS, OVERVIEW, NOTES, THEME, MOTION
+         ================================================================ */
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const total = slides.length;
+      let current = 1;
+      const dotNav = document.getElementById("dot-nav");
+      const overviewGrid = document.getElementById("overview-grid");
+      const overviewDialog = document.getElementById("overview-dialog");
+      const announcer = document.getElementById("live-announcer");
+
+      // Build dot nav + overview tiles
+      slides.forEach((s, i) => {
+        const n = i + 1;
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "dot-btn";
+        dot.setAttribute("aria-label", `Go to slide ${n}: ${s.dataset.title}`);
+        dot.addEventListener("click", () => goTo(n));
+        dotNav.appendChild(dot);
+
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "ov-tile";
+        tile.innerHTML = `<span class="ov-num">${String(n).padStart(2, "0")} / ${total}</span><span class="ov-title">${s.dataset.title}</span><span class="ov-sec">${s.dataset.section}</span>`;
+        tile.addEventListener("click", () => {
+          if (overviewDialog.open) overviewDialog.close();
+          goTo(n);
+        });
+        overviewGrid.appendChild(tile);
+      });
+
+      function applySlide(n) {
+        current = Math.max(1, Math.min(total, n));
+        slides.forEach((s, i) => {
+          const active = i + 1 === current;
+          s.classList.toggle("active", active);
+          s.classList.remove("enter-anim");
+          if (active && !document.startViewTransition) {
+            void s.offsetWidth;
+            s.classList.add("enter-anim");
+          }
+        });
+        const curSlide = slides[current - 1];
+        document.getElementById("section-pill").textContent = curSlide.dataset.section;
+        document.getElementById("slide-counter").textContent = `${current} / ${total}`;
+        document.getElementById("progress-fill").style.transform = `scaleX(${current / total})`;
+        document.getElementById("prev-btn").disabled = current === 1;
+        document.getElementById("next-btn").disabled = current === total;
+        document.title = `${curSlide.dataset.title} (${current}/${total}) | Unified CompFetch`;
+        announcer.textContent = `Slide ${current} of ${total}: ${curSlide.dataset.title}`;
+
+        Array.from(dotNav.children).forEach((d, i) => {
+          if (i + 1 === current) d.setAttribute("aria-current", "step");
+          else d.removeAttribute("aria-current");
+        });
+        Array.from(overviewGrid.children).forEach((t, i) => {
+          if (i + 1 === current) t.setAttribute("aria-current", "step");
+          else t.removeAttribute("aria-current");
+        });
+
+        // Sync Speaker Notes drawer
+        const note = SPEAKER_NOTES[current - 1];
+        document.getElementById("notes-slide-badge").textContent = `Slide ${current} / ${total}`;
+        document.getElementById("notes-time-badge").textContent = `Target: ${note.time}`;
+        document.getElementById("notes-text").textContent = note.text;
+        document.getElementById("notes-cue").innerHTML = `<strong>Interaction cue:</strong> ${note.cue}`;
+      }
+
+      function goTo(n) {
+        const target = Math.max(1, Math.min(total, n));
+        if (target === current) return;
+        const dir = target > current ? "forward" : "backward";
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!document.startViewTransition || reduced) {
+          applySlide(target);
+          return;
+        }
+        try {
+          document.startViewTransition({
+            update: () => applySlide(target),
+            types: [dir]
+          });
+        } catch (_) {
+          applySlide(target);
+        }
+      }
+
+      document.getElementById("prev-btn").addEventListener("click", () => goTo(current - 1));
+      document.getElementById("next-btn").addEventListener("click", () => goTo(current + 1));
+      document.getElementById("restart-btn").addEventListener("click", () => goTo(1));
+      document.getElementById("open-overview-cta").addEventListener("click", () => overviewDialog.showModal());
+      document.getElementById("overview-open").addEventListener("click", () => overviewDialog.showModal());
+      document.getElementById("overview-close").addEventListener("click", () => overviewDialog.close());
+
+      // Fallback for click-outside dismiss where <dialog closedby="any"> unsupported (Safari)
+      if (!("closedBy" in HTMLDialogElement.prototype)) {
+        const outside = (e, dlg) => {
+          const r = dlg.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        overviewDialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e, overviewDialog); });
+        overviewDialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e, overviewDialog)) overviewDialog.close(); });
+      }
+
+      // Dark mode toggle (two-state per dark-mode-toggle guidance — never deletes on OS change)
+      const colorMeta = document.querySelector('meta[name="color-scheme"]');
+      function getSystemScheme() {
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      function getRenderedScheme() {
+        return colorMeta.content === "dark" || colorMeta.content === "light" ? colorMeta.content : getSystemScheme();
+      }
+      function toggleTheme() {
+        const next = getRenderedScheme() === "dark" ? "light" : "dark";
+        const sys = getSystemScheme();
+        try {
+          if (next === sys) {
+            localStorage.removeItem("color-scheme");
+            colorMeta.content = "light dark";
+          } else {
+            localStorage.setItem("color-scheme", next);
+            colorMeta.content = next;
+          }
+        } catch (_) {
+          colorMeta.content = next;
+        }
+      }
+      document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
+      window.addEventListener("storage", (e) => {
+        if (e.key === "color-scheme") {
+          colorMeta.content = e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+        }
+      });
+
+      // WCAG 2.2.2 Pause / Play Motion toggle (no aria-pressed since label swaps)
+      const motionBtn = document.getElementById("motion-toggle");
+      const motionLbl = document.getElementById("motion-label");
+      motionBtn.addEventListener("click", () => {
+        const paused = document.body.getAttribute("data-motion") === "paused";
+        if (paused) {
+          document.body.removeAttribute("data-motion");
+          motionLbl.textContent = "Pause Motion";
+        } else {
+          document.body.setAttribute("data-motion", "paused");
+          motionLbl.textContent = "Play Motion";
+        }
+      });
+
+      // Fullscreen toggle
+      document.getElementById("fs-toggle").addEventListener("click", () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+        else document.exitFullscreen?.().catch(() => {});
+      });
+
+      // Keyboard navigation
+      document.addEventListener("keydown", (e) => {
+        if (e.target.matches("input, textarea, select") || overviewDialog.open) return;
+        const notesDlg = document.getElementById("notes-drawer");
+        switch (e.key) {
+          case "ArrowRight":
+          case "PageDown":
+            e.preventDefault(); goTo(current + 1); break;
+          case " ":
+            if (!e.target.matches("button, a")) { e.preventDefault(); goTo(current + 1); }
+            break;
+          case "ArrowLeft":
+          case "PageUp":
+            e.preventDefault(); goTo(current - 1); break;
+          case "Home":
+            e.preventDefault(); goTo(1); break;
+          case "End":
+            e.preventDefault(); goTo(total); break;
+          case "g":
+          case "G":
+            e.preventDefault(); overviewDialog.showModal(); break;
+          case "n":
+          case "N":
+            e.preventDefault();
+            if (notesDlg.matches(":popover-open")) notesDlg.hidePopover();
+            else notesDlg.showPopover();
+            break;
+          case "t":
+          case "T":
+            e.preventDefault(); toggleTheme(); break;
+          case "p":
+          case "P":
+            e.preventDefault(); motionBtn.click(); break;
+          case "f":
+          case "F":
+            e.preventDefault(); document.getElementById("fs-toggle").click(); break;
+        }
+      });
+
+      // Initialize all charts & widgets
+      renderM3();
+      renderCodecLatency();
+      renderTPLaw();
+      renderYosys();
+      renderTrackAO1("16");
+      renderA1();
+      renderTrackB();
+      selectPillar(0);
+      selectCodec("zero");
+      updatePTESim();
+      setPoolMode("hit-pool");
+      updateFlitCalc();
+      applySlide(1);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+\section{Evaluation}\label{sec:eval}
+
+We present two strictly separated suites: (1)~\textbf{CompFetch-SW} (77/77 \texttt{gfx803} runs) and (2)~\textbf{Unified CompFetch-\allowbreak SDMA} (235/235 runs vs.\ \textsc{GRIT} and \textsc{LIBRA}, 0 VRAM violations).
+
+\subsection{CompFetch-SW: 77-Run Equal-Total-VRAM Evaluation}\label{sec:eval_sw}
+
+\textbf{On-CU Codec Latency \& CU Packing:} Upgrading \texttt{persistent\_\allowbreak codec} from 1-wave/CU (\texttt{wg=64}) to 4-SIMD (\texttt{wg=256}) cuts 64~KiB \texttt{Zero-Mask} latency by \textbf{7.1$\times$} (175.3~$\mu$s $\rightarrow$ \textbf{24.86~$\mu$s}: 15.23~$\mu$s enc + 9.63~$\mu$s dec) and \texttt{SIMT-BDI} by \textbf{4.4$\times$} (222.5~$\mu$s $\rightarrow$ \textbf{50.71~$\mu$s}), while register-only \texttt{CodecFPShuffle} runs in \textbf{58.70~$\mu$s} (Table~\ref{tab:sw_resources}). Packing 16 \texttt{wave64}s onto 4~CUs achieves \textbf{1.972~GB/s} (97.8\% of 16~CUs while saving 75\% of CUs), peaking at \textbf{2.430~GB/s} on 16-page batches.
+
+\begin{table*}[t]
+\centering
+\caption{CompFetch-SW 77-Run Equal-Total-VRAM Evaluation (100\% \texttt{gfx803} Instruction-Executed; Unified SHA-256; 0 VRAM Violations).}
+\label{tab:sw_eval}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccccccccc@{}}
+\toprule
+\textbf{Case} & \textbf{Regime (Link)} & \textbf{RawF/C+P} & \textbf{Raw-D ($\mu$s)} & \textbf{Raw-P ($\mu$s)} & \textbf{Comp-D ($\mu$s)} & \textbf{Comp-P ($\mu$s)} & \textbf{CF-SW ($\mu$s)} & \textbf{vs.\ Raw-D} & \textbf{vs.\ Raw-P} & \textbf{Wire Saved} & \textbf{Pool / PF (U/L/Un)} \\
+\midrule
+\texttt{contended-spmv-4g}$^\star$   & Contend (4G)  & 19 / 4+96  & 14,520.8 & 10,418.3 & 11,886.5 &  8,603.1 &  \textbf{6,579.9} & \textbf{2.207$\times$} & \textbf{1.583$\times$} & \textbf{98.13\%} & 203 / 212/0/7 \\
+\texttt{contended-stencil-8g}$^\star$& Contend (8G)  & 21 / 4+128 & 10,590.0 &  8,022.5 & 16,583.0 &  9,915.3 &  \textbf{6,900.6} & \textbf{1.535$\times$} & \textbf{1.163$\times$} & \textbf{96.72\%} & 205 / 212/1/9 \\
+\texttt{contended-spmv-8g}           & Contend (8G)  & 19 / 4+96  &  6,292.8 &  4,853.0 &  6,831.1 &  5,066.6 &  \textbf{4,222.8} & \textbf{1.490$\times$} & \textbf{1.149$\times$} & \textbf{96.87\%} & 105 / 122/0/5 \\
+\texttt{oversub-spmv-heavy-16g}$^\star$& Oversub (16G)& 15 / 3+80 &  9,276.5 &  8,345.5 & 12,083.3 &  8,978.0 &  \textbf{6,968.2} & \textbf{1.331$\times$} & \textbf{1.198$\times$} & \textbf{98.35\%} & 224 / 227/0/8 \\
+\texttt{oversub-spmv-16g}            & Oversub (16G) & 19 / 4+96  &  6,427.6 &  5,709.3 &  8,429.2 &  6,128.1 &  \textbf{5,204.2} & \textbf{1.235$\times$} & \textbf{1.097$\times$} & \textbf{96.95\%} & 132 / 161/0/4 \\
+\texttt{oversub-stencil-16g}         & Oversub (16G) & 21 / 4+128 &  5,846.7 &  5,258.5 & 11,035.5 &  6,401.1 &  \textbf{4,967.4} & \textbf{1.177$\times$} & \textbf{1.059$\times$} & \textbf{95.17\%} & 127 / 142/1/7 \\
+\texttt{overlap-spmv-16g}            & Overlap (16G) & 19 / 4+96  & 11,631.6 & 10,913.2 & 13,658.9 & 11,249.5 & \textbf{10,406.7} & \textbf{1.118$\times$} & \textbf{1.049$\times$} & \textbf{96.95\%} & 132 / 161/0/4 \\
+\texttt{contended-llm-4g}            & Contend (4G)  & 21 / 4+128 &  5,101.7 &  6,383.7 & 11,454.0 &  6,620.0 &  \textbf{4,770.8} & \textbf{1.069$\times$} & \textbf{1.338$\times$} & \textbf{94.25\%} & 107 / 122/1/7 \\
+\texttt{oversub-llm-32g}             & Oversub (32G) & 23 / 4+160 &  5,174.1 &  5,155.3 & 12,094.6 &  6,645.4 &  \textbf{5,127.3} & \textbf{1.009$\times$} & \textbf{1.006$\times$} & \textbf{94.93\%} & 127 / 142/1/7 \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{All 9 Positive Geomean / Avg.\ Wire (Orig.\ 6: 1.174$\times$ / 1.111$\times$)}} & -- & -- & -- & -- & -- & \textbf{1.315$\times$} & \textbf{1.171$\times$} & \textbf{96.48\%} & 151 avg.\ hits \\
+\midrule
+\texttt{neg-random-16g}              & Neg-Ctrl (16G)& 25 / 4+192 &  1,018.8 &    983.7 &  1,801.9 &  1,347.2 &  1,077.6 & 0.946$\times$ & 0.913$\times$ & \textbf{-0.48\%} & 0 / 13/0/0 \\
+\texttt{neg-irregular-16g}           & Neg-Ctrl (16G)& 19 / 4+96  &  1,612.0 &  1,657.1 &  2,407.9 &  2,456.8 &  2,385.9 & 0.676$\times$ & 0.695$\times$ & \textbf{88.75\%} & 16 / 0/0/0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.96\textwidth]{figures/fig4_compfetch_sw_eval.pdf}
+    \caption{CompFetch-SW 77-run equal-total-VRAM evaluation (100\% \texttt{gfx803} instruction-executed): (a)~94.3\%--98.4\% PCIe wire reduction with 105--224 local HBM decodes and -0.48\% wire delta on \texttt{neg-random} via Elastic Reclamation; (b)~end-to-end speedup over equal-VRAM \texttt{Raw-Demand} (1.315$\times$ geomean, up to 2.207$\times$) and \texttt{Raw-Prefetch} (1.171$\times$ geomean, up to 1.583$\times$), beating both on 9/9 positive regimes; (c)~refreshed \texttt{CodecFPShuffle} LLM-KV ablation (up to 1.786$\times$ speedup).}
+    \label{fig:compfetch_sw}
+\end{figure*}
+
+\textbf{77-Run Equal-Total-VRAM Results:} Table~\ref{tab:sw_eval} and Figure~\ref{fig:compfetch_sw} summarize all 77 verified runs (0 VRAM violations, unified \texttt{ConsumerSHA256} and \texttt{CodecSHA256}):
+\begin{itemize}
+    \item \textbf{9/9 Positive Wins Under Strict Equal VRAM:} With wave-parallel LDS lookups (62 VGPRs, 0 spills), CompFetch-SW achieves \textbf{1.3153$\times$ geomean speedup over \texttt{Raw-Demand}} and \textbf{1.1714$\times$ over \texttt{Raw-Prefetch}} across all 9 positive cases (original 6 cases jump from 1.112$\times$/\allowbreak 1.075$\times$ to \textbf{1.1736$\times$/\allowbreak 1.1112$\times$}; new 3 scaled cases hit \textbf{1.6520$\times$/\allowbreak 1.3015$\times$}). Every single positive case---including Gen4 32~GB/s \texttt{oversub-llm-32g} (\textbf{1.009$\times$/\allowbreak 1.006$\times$})---beats \emph{both} \texttt{Raw-Demand} and \texttt{Raw-Prefetch}, peaking at \textbf{2.207$\times$/\allowbreak 1.583$\times$} (\texttt{contended-spmv-4g}, 1.583$\times$ JointUS), \textbf{1.535$\times$/\allowbreak 1.163$\times$} (\texttt{contended-stencil-8g}), and \textbf{1.331$\times$/\allowbreak 1.198$\times$} (\texttt{oversub-spmv-heavy-16g}, 253\% oversubscription).
+    \item \textbf{94.3\%--98.4\% Wire Reduction \& Local HBM Retention:} PCIe wire bytes drop by \textbf{94.25\%--98.35\%} (avg.\ \textbf{96.48\%}; up to \textbf{60.8$\times$} fewer bytes on \texttt{oversub-spmv-heavy-16g}, 22.46~MB $\rightarrow$ 0.37~MB) via \textbf{105--224} local HBM decodes (0 PCIe bytes; \texttt{PoolHits == LocalDecodes} across all 11 cases).
+    \item \textbf{Negative Controls \& Honest Disclosures:} On incompressible \texttt{neg-random-16g}, Elastic Reclamation converts 192 pool extents to 12 extra 64~KiB frames, holding wire delta to \textbf{-0.48\%} (0.946$\times$ vs.\ \texttt{Raw-D} / 0.913$\times$ vs.\ \texttt{Raw-P}); on \texttt{neg-irregular-16g}, the prefetcher issues \textbf{0/0/0} useless prefetches while saving \textbf{88.75\%} wire (0.676$\times$ vs.\ \texttt{Raw-D} due to unhidden \emph{software} codec probing/decode overhead, unlike inline hardware).
+    \item \textbf{Component \& \texttt{CodecFPShuffle} Ablations:} Table~\ref{tab:sw_ablations} isolates each lever: feedback prefetching yields \textbf{1.214$\times$--1.820$\times$}, shared helper CUs add only \textbf{1.05\%--6.37\%} vs.\ dedicated CUs, and \texttt{FLAG\_SKIP\_CRC} yields \textbf{1.060$\times$--2.325$\times$} over software CRC32. On LLM-KV (Figure~\ref{fig:compfetch_sw}c), \texttt{Zero-Mask} and \texttt{BDI} get 0 pool hits, whereas \texttt{CodecFPShuffle} delivers 107--127 hits, \textbf{1.667$\times$} vs.\ \texttt{Zero-Mask} (-94.32\% wire) and \textbf{1.786$\times$} vs.\ \texttt{BDI} (-94.39\% wire) at 4~GB/s (\textbf{1.117$\times$/1.167$\times$}, -94.96\% wire at 32~GB/s).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{CompFetch-SW Component Ablations (\texttt{Ded.}\ in $\mu$s; others are ratios/\% vs.\ \texttt{CompFetch-SW}).}
+\label{tab:sw_ablations}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Case} & \textbf{PF Speedup} & \textbf{Ded.\ ($\mu$s)} & \textbf{Shared-CU} & \textbf{Skip-CRC} \\
+\midrule
+\texttt{contended-spmv-4g}     & \textbf{1.382$\times$} &  6,322.3 & +4.07\% & 1.238$\times$ \\
+\texttt{contended-stencil-8g}  & \textbf{1.672$\times$} &  6,542.0 & +5.48\% & 1.299$\times$ \\
+\texttt{contended-spmv-8g}     & \textbf{1.348$\times$} &  4,079.1 & +3.52\% & 1.360$\times$ \\
+\texttt{oversub-spmv-heavy-16g}& \textbf{1.346$\times$} &  6,686.6 & +4.21\% & 1.249$\times$ \\
+\texttt{oversub-spmv-16g}      & \textbf{1.376$\times$} &  5,018.4 & +3.70\% & 1.335$\times$ \\
+\texttt{oversub-stencil-16g}   & \textbf{1.724$\times$} &  4,731.2 & +4.99\% & 1.408$\times$ \\
+\texttt{overlap-spmv-16g}      & \textbf{1.214$\times$} & 10,219.2 & +1.83\% & 1.060$\times$ \\
+\texttt{contended-llm-4g}      & \textbf{1.730$\times$} &  4,519.7 & +5.55\% & 1.464$\times$ \\
+\texttt{oversub-llm-32g}       & \textbf{1.820$\times$} &  4,820.2 & +6.37\% & 1.421$\times$ \\
+\texttt{neg-random-16g}        & 1.338$\times$          &  1,065.3 & +1.16\% & 1.849$\times$ \\
+\texttt{neg-irregular-16g}     & 0.980$\times$          &  2,359.7 & +1.11\% & \textbf{2.325$\times$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unified CompFetch-SDMA: 235-Run Evaluation vs.\ GRIT \& LIBRA}\label{sec:eval_sdma}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{figures/fig5_granularity_and_codecs.pdf}
+    \caption{CompFetch-SDMA physical laws and stateless codec ablation: (a)~$\text{TP}_{\text{codec}} \ge \text{Link\_BW}$ queueing cliff (8~GB/s codec collapses to 0.906$\times$) and Flit-Aware Bypass Gate eliminating the 64~B structured cliff; (b)~M3 per-page wire reduction at 8~GB/s (4~KiB pages), where 0-SRAM \texttt{stateless} exponent-byte-shuffle unlocks 26.9\%--60.0\% savings on BF16/FP16/FP32 tensors where \texttt{zero}/\texttt{bdi}/\texttt{lz4} get 0.0\%.}
+    \label{fig:gran_codecs}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.94\textwidth]{figures/fig6_head2head_and_pte.pdf}
+    \caption{Unified CompFetch-SDMA (235 verified runs, 0 VRAM violations): (a)~\texttt{O1} 200\%--239\% oversubscribed multi-GPU suite at 16~GB/s (Gen3~x16) normalized to \texttt{T1} RDMA (geomean 1.640$\times$ vs.\ \texttt{T1}, 1.245$\times$ vs.\ \textsc{LIBRA}, 1.221$\times$ vs.\ \textsc{GRIT}); (b)~\texttt{A1} 6-tier progressive ablation showing how 2-bit PTE feedback unlocks \texttt{XRC4\_BF16\_KV} (2.055$\times$) and the local HBM compressed victim pool lifts \texttt{O1} from 0.98$\times$--1.05$\times$ to \textbf{1.13$\times$--1.38$\times$} vs.\ \texttt{T2} \textsc{LIBRA}.}
+    \label{fig:head2head}
+\end{figure*}
+
+\textbf{O1 Oversubscribed Multi-GPU Suite (200\%--239\% VRAM):} Table~\ref{tab:sdma_h2h} and Figure~\ref{fig:head2head}a demonstrate how the local HBM compressed victim pool breaks the capacity wall under strict Equal-Total-VRAM parity (all peak pool + metadata + 2-frame staging bytes strictly $\le$ quota; real synchronous \texttt{localMemPort} unpacks of 242.7--275.5~ns/op):
+\begin{itemize}
+    \item \textbf{8~GB/s (Gen3~x8):} Geomean \textbf{1.919$\times$ vs.\ \texttt{T1} RDMA / 1.298$\times$ vs.\ \textsc{GRIT} / 1.317$\times$ vs.\ \texttt{T2} \textsc{LIBRA}} (31.5\% avg.\ wire saved vs.\ \texttt{T2}; up to \textbf{1.563$\times$} vs.\ \texttt{T2} on \texttt{Oversub\_LLMKV\_FP32} and \textbf{1.514$\times$} on \texttt{Oversub\_LLMKV\_BF16}).
+    \item \textbf{16~GB/s (PCIe Gen3~x16):} Geomean \textbf{1.640$\times$ vs.\ \texttt{T1} / 1.221$\times$ vs.\ \textsc{GRIT} / 1.245$\times$ vs.\ \texttt{T2}} (26.8\% avg.\ wire saved vs.\ \texttt{T2}, 33.8\% vs.\ \textsc{GRIT}; beating \emph{both} \textsc{GRIT} and \textsc{LIBRA} on \textbf{5/5} workloads: \textbf{1.384$\times$} vs.\ \texttt{T2} on \texttt{LLMKV\_BF16}, \textbf{1.298$\times$} on \texttt{LLMKV\_FP32}, \textbf{1.283$\times$} / \textbf{1.320$\times$ vs.\ \textsc{GRIT}} on real SHOC \texttt{CSR\_SpMV}, \textbf{1.148$\times$} on real SHOC \texttt{Stencil2D}, and \textbf{1.130$\times$} on \texttt{Oversub\_Mixed}).
+    \item \textbf{32~GB/s (PCIe Gen4~x16):} Geomean \textbf{1.254$\times$ vs.\ \texttt{T1} / 1.041$\times$ vs.\ \textsc{GRIT} / 1.039$\times$ vs.\ \texttt{T2}} (40.4\% avg.\ wire saved). Honest crossover: \texttt{Oversub\_Stencil2D @ 32~GB/s} finishes at 0.907$\times$ vs.\ \textsc{GRIT} / 0.948$\times$ vs.\ \texttt{T2} because 418 real local HBM unpacks (111.4~$\mu$s) outweigh Gen4 wire savings. Also note \texttt{Oversub\_LLMKV\_FP32 @ 16G} shows -0.9\% wire vs.\ \texttt{T2} because \texttt{T3-Unified} retains and migrates 98 vs.\ 50 pages (+13.0\% wire saved vs.\ \textsc{GRIT}).
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{Unified CompFetch-SDMA \texttt{O1} Oversubscribed Suite (200\%--239\% VRAM, Equal-Total-VRAM) \& \texttt{X1} Scaled 4-GPU Cross-RC.}
+\label{tab:sdma_h2h}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lcrrrrrrrrccc@{}}
+\toprule
+\textbf{Workload} & \textbf{Link} & \textbf{\texttt{T1} ($\mu$s)} & \textbf{\textsc{GRIT} ($\mu$s)} & \textbf{\texttt{T2} ($\mu$s)} & \textbf{\texttt{T3-Unif.} ($\mu$s)} & \textbf{vs.\ \texttt{T1}} & \textbf{vs.\ \textsc{GRIT}} & \textbf{vs.\ \texttt{T2}} & \textbf{Wire Saved} & \textbf{Mig (G/T2/T3)} & \textbf{Pool (c/u)} & \textbf{Unp.} \\
+\midrule
+\texttt{Oversub\_LLMKV\_FP32} & 8G  & 3,871.3 & 2,574.2 & 2,615.0 & \textbf{1,672.5} & \textbf{2.315$\times$} & \textbf{1.539$\times$} & \textbf{1.563$\times$} & 5.5\%   & 62/60/109 & 95c/14u & 475 \\
+\texttt{Oversub\_LLMKV\_FP32} & 16G & 2,001.3 & 1,480.1 & 1,543.3 & \textbf{1,188.7} & \textbf{1.684$\times$} & \textbf{1.245$\times$} & \textbf{1.298$\times$} & -0.9\%  & 58/50/98  & 73c/25u & 365 \\
+\texttt{Oversub\_LLMKV\_FP32} & 32G & 1,066.5 &   893.9 &   893.2 &   \textbf{838.7} & \textbf{1.272$\times$} & \textbf{1.066$\times$} & \textbf{1.065$\times$} & 11.2\%  & 58/57/104 & 85c/19u & 425 \\
+\texttt{Oversub\_LLMKV\_BF16} & 8G  & 3,871.3 & 2,574.2 & 2,613.3 & \textbf{1,726.7} & \textbf{2.242$\times$} & \textbf{1.491$\times$} & \textbf{1.514$\times$} & 19.4\%  & 62/60/106 & 89c/17u & 445 \\
+\texttt{Oversub\_LLMKV\_BF16} & 16G & 2,001.3 & 1,487.3 & 1,559.8 & \textbf{1,127.4} & \textbf{1.775$\times$} & \textbf{1.319$\times$} & \textbf{1.384$\times$} & 1.8\%   & 57/48/106 & 89c/17u & 445 \\
+\texttt{Oversub\_LLMKV\_BF16} & 32G & 1,066.6 &   893.9 &   877.9 &   \textbf{837.9} & \textbf{1.273$\times$} & \textbf{1.067$\times$} & \textbf{1.048$\times$} & 33.5\%  & 58/64/102 & 81c/21u & 405 \\
+\texttt{Oversub\_Stencil2D}   & 8G  & 3,361.4 & 2,409.3 & 2,640.1 & \textbf{1,884.1} & \textbf{1.784$\times$} & \textbf{1.279$\times$} & \textbf{1.401$\times$} & 51.7\%  & 46/37/87  & 45c/42u & 495 \\
+\texttt{Oversub\_Stencil2D}   & 16G & 1,809.2 & 1,466.8 & 1,442.9 & \textbf{1,257.2} & \textbf{1.439$\times$} & \textbf{1.167$\times$} & \textbf{1.148$\times$} & 65.3\%  & 40/49/92  & 51c/41u & 561 \\
+\texttt{Oversub\_Stencil2D}   & 32G & 1,032.9 &   922.5 &   965.0 & 1,017.6          & 1.015$\times$          & 0.907$\times$          & 0.948$\times$          & 58.8\%  & 45/37/81  & 38c/43u & 418 \\
+\texttt{Oversub\_CSR\_SpMV}   & 8G  & 3,519.4 & 2,367.0 & 2,286.8 & \textbf{1,914.3} & \textbf{1.838$\times$} & \textbf{1.236$\times$} & \textbf{1.195$\times$} & 58.4\%  & 33/35/45  & 17c/28u &  85 \\
+\texttt{Oversub\_CSR\_SpMV}   & 16G & 1,818.0 & 1,275.1 & 1,239.1 &   \textbf{965.9} & \textbf{1.882$\times$} & \textbf{1.320$\times$} & \textbf{1.283$\times$} & 63.4\%  & 33/35/52  & 28c/24u & 140 \\
+\texttt{Oversub\_CSR\_SpMV}   & 32G &   967.3 &   732.6 &   709.9 &   \textbf{638.7} & \textbf{1.514$\times$} & \textbf{1.147$\times$} & \textbf{1.111$\times$} & 65.5\%  & 33/35/49  & 23c/26u & 115 \\
+\texttt{Oversub\_Mixed}       & 8G  & 3,871.3 & 2,574.2 & 2,535.6 & \textbf{2,530.1} & \textbf{1.530$\times$} & \textbf{1.017$\times$} & \textbf{1.002$\times$} & 22.4\%  & 62/64/64  & 3c/61u  &  15 \\
+\texttt{Oversub\_Mixed}       & 16G & 2,001.3 & 1,462.7 & 1,543.3 & \textbf{1,365.8} & \textbf{1.465$\times$} & \textbf{1.071$\times$} & \textbf{1.130$\times$} & 4.3\%   & 60/50/72  & 14c/58u &  70 \\
+\texttt{Oversub\_Mixed}       & 32G & 1,066.5 &   886.1 &   883.4 &   \textbf{856.6} & \textbf{1.245$\times$} & \textbf{1.034$\times$} & \textbf{1.031$\times$} & 33.2\%  & 61/61/78  & 22c/56u & 110 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{\texttt{O1} Geomean (5 Workloads) @ 8G / 16G / 32G}} & \textbf{1.919 / 1.640 / 1.254} & \textbf{1.298 / 1.221 / 1.041} & \textbf{1.317 / 1.245 / 1.039} & \textbf{26.8--40.4\%} & -- & -- & -- \\
+\midrule
+\texttt{XRC4\_BlockSparse}    & 4G  & 3,385.3 & 1,520.0 & 1,494.9 & \textbf{1,419.3} & \textbf{2.385$\times$} & \textbf{1.071$\times$} & \textbf{1.053$\times$} & \textbf{75.4\%} & 111/113/112 & -- & 0 \\
+\texttt{XRC4\_BlockSparse}    & 16G & 1,006.8 &   869.7 &   865.0 &   \textbf{847.0} & \textbf{1.189$\times$} & \textbf{1.027$\times$} & \textbf{1.021$\times$} & \textbf{82.3\%} & 124/120/115 & -- & 0 \\
+\texttt{XRC4\_BF16\_KV}       & 4G  & 3,368.1 & 1,477.5 & 3,368.5 & \textbf{1,638.8} & \textbf{2.055$\times$} & 0.902$\times$          & \textbf{2.055$\times$} & \textbf{56.6\%}$^\dagger$ & 113/0/100 & -- & 0 \\
+\texttt{XRC4\_BF16\_KV}       & 8G  & 1,782.4 & 1,015.8 & 1,782.8 & \textbf{1,098.0} & \textbf{1.623$\times$} & 0.925$\times$          & \textbf{1.624$\times$} & \textbf{59.0\%}$^\dagger$ & 121/0/103 & -- & 0 \\
+\texttt{XRC4\_BF16\_KV}       & 16G &   990.9 &   845.0 &   854.8 &   \textbf{839.9} & \textbf{1.180$\times$} & \textbf{1.006$\times$} & \textbf{1.018$\times$} & \textbf{46.3\%} & 124/112/125 & -- & 0 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{Combined \texttt{O1+X1} (7 Workloads) @ 8G / 16G / 32G}} & \textbf{1.853 / 1.494 / 1.097} & \textbf{1.194 / 1.158 / 1.036} & \textbf{1.312 / 1.176 / 1.024} & \textbf{37.5--46.6\%}$^\dagger$ & -- & -- & -- \\
+\bottomrule
+\multicolumn{13}{@{}p{0.97\linewidth}@{}}{\tiny $^\dagger$Where \texttt{T2} migrated 0 pages (\texttt{XRC4\_BF16\_KV} 4G/8G), wire-saved denominator uses \textsc{GRIT} (\texttt{XRC4\_BlockSparse} 4G/8G vs.\ \texttt{T2}: 75.4\%/75.1\%; \texttt{X1} 16G/32G avg.\ vs.\ \texttt{T2}: 64.3\%/62.0\%).}
+\end{tabular}
+\end{table*}
+
+\textbf{X1 Scaled 4-GPU Cross-RC, A1 Progressive Ablation, M1 Classic, M3 Codecs, and M4 Negative Controls:}
+\begin{itemize}
+    \item \textbf{X1 Scaled 4-GPU Cross-RC (128p, 12 passes):} \texttt{XRC4\_BlockSparse} beats \textsc{GRIT} and \texttt{T2} across all 4 links (4G \textbf{1.071$\times$/1.053$\times$}, 8G \textbf{1.012$\times$/1.038$\times$}, 16G \textbf{1.027$\times$/1.021$\times$}, 32G \textbf{1.003$\times$/1.003$\times$}, 75.1\%--82.9\% wire saved vs.\ \textsc{GRIT}). Widening the Coupled 89-FF Congestion Gate to 1~ms / \texttt{min\_pages}=8 unblocks 100--103 migrations on \texttt{XRC4\_BF16\_KV} at 4G/8G (\textbf{2.055$\times$/1.624$\times$} vs.\ \texttt{T2}; 56.6\%/59.0\% wire saved vs.\ \textsc{GRIT}; 0.902$\times$/0.925$\times$ vs.\ reactive \textsc{GRIT}), while beating both at 16G (\textbf{1.006$\times$/1.018$\times$}) and \textsc{GRIT} at 32G (\textbf{1.042$\times$}, 0.970$\times$ vs.\ \texttt{T2}).
+    \item \textbf{A1 6-Tier Progressive Ablation (Figure~\ref{fig:head2head}b):} Cleanly isolates each mechanism vs.\ \texttt{T2} \textsc{LIBRA}: \texttt{T3-WireOnly} yields 0.982$\times$--1.041$\times$ on \texttt{O1}; adding closed-loop \texttt{+2-Bit PTE} reaches 1.002$\times$--1.049$\times$ on \texttt{O1} and \textbf{1.643$\times$--2.055$\times$} on bandwidth-starved \texttt{XRC4\_BF16\_KV} 4G/8G; and adding the \texttt{+HBM Victim Pool} (\texttt{T3-Unified}) jumps \texttt{O1} to \textbf{1.065$\times$--1.384$\times$}!
+    \item \textbf{M1 Classic \texttt{W1}--\texttt{W7} (16~GB/s, Table~\ref{tab:four_tier}):} The Coupled 89-FF Gate eliminates the \texttt{W4a} regression (\textbf{95.2~$\mu$s}, 2 migs, \textbf{2.429$\times$} vs.\ \texttt{T2} / \textbf{1.191$\times$} vs.\ \textsc{GRIT}). On \texttt{W7}, \textsc{GRIT} thrashes (250 migs, 3,202.6~$\mu$s) while \texttt{T3-Unified} stays on RDMA (85.0~$\mu$s, \textbf{37.7$\times$} faster than \textsc{GRIT}; 0.977$\times$ vs.\ \texttt{T2}). On \texttt{W1}--\texttt{W3}, 4~KiB coalescing saves \textbf{84.4\%--89.4\%} wire (1.306$\times$--1.331$\times$ DMA speedup).
+    \item \textbf{M3 Stateless Exponent-Shuffle (Figure~\ref{fig:gran_codecs}b):} On 4~KiB pages at 8~GB/s, \texttt{zero}/\texttt{bdi}/\texttt{lz4} get \textbf{0.0\%} on dense \texttt{bf16-kv}/\texttt{fp32-kv}/\texttt{fp16-kv}, whereas 0-SRAM \texttt{stateless} saves \textbf{26.9\%--60.0\%} (61.4\% \texttt{gradient}, 93.3\% \texttt{block-sparse}, 0.0\% on \texttt{adversarial}).
+    \item \textbf{M4 Negative Controls:} \texttt{N1}/\texttt{N3}: \textbf{+0.0000\%}; \texttt{N2\_W1}/\texttt{N2\_LLMKV}: \textbf{-0.0029\% to +0.0022\%} ($\le$0.1\%). On \texttt{N2\_Oversub\_Adversarial} (128p/64f), Elastic Reclamation keeps \texttt{0c/64u}, 0~B meta, 0 staging, 0 unpacks: \textbf{-0.0176\%} (8G), \textbf{-1.4206\%} (16G), \textbf{+0.1917\%} (32G), all $\le$+1.0\%.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Classic \texttt{W1}--\texttt{W7} (16~GB/s, 4~KiB Coalesced) Verifying \texttt{T0}$\rightarrow$\texttt{T1} Isolation and 0\% Regression on \texttt{W4a} via Coupled Congestion Gate.}
+\label{tab:four_tier}
+\scriptsize
+\setlength{\tabcolsep}{2.3pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+\textbf{Workload} & \textbf{\texttt{T0}} & \textbf{\texttt{T1}} & \textbf{\textsc{GRIT}} & \textbf{\texttt{T2}} & \textbf{\texttt{T3-U}} & \textbf{T3/T2} & \textbf{Wire} \\
+ & ($\mu$s) & ($\mu$s) & ($\mu$s) & ($\mu$s) & ($\mu$s) & \textbf{Spd.} & \textbf{Saved} \\
+\midrule
+\texttt{W1} Shared 2G & 2,008.2 & 1,958.7 & 2,028.2 & 2,013.0 & \textbf{2,007.1} & 1.003$\times$ & \textbf{84.4\%} \\
+\texttt{W2} Shared 4G & 4,933.0 & 4,514.1 & 4,985.8 & 4,983.6 & \textbf{4,958.3} & 1.005$\times$ & \textbf{89.4\%} \\
+\texttt{W3} CoordChg  & 5,583.6 & 5,535.9 & 5,606.3 & 5,590.3 & \textbf{5,584.3} & 1.001$\times$ & \textbf{84.4\%} \\
+\texttt{W4a} Filt16K  &   376.5 &    68.6 &   113.4 &   231.3 &    \textbf{95.2} & \textbf{2.429$\times$} & \textbf{80.0\%} \\
+\texttt{W5} FIR 32K   &   386.3 &    81.3 &   202.1 &    81.4 &    81.4 & 1.000$\times$ & 0.0\% \\
+\texttt{W6} Conv2D    &    26.8 &    16.3 &    28.3 &    16.3 &    16.3 & 1.000$\times$ & 0.0\% \\
+\texttt{W7} Trans512  & 2,045.3 &    84.1 & 3,202.6 &    83.1 &    85.0 & 0.977$\times$ & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,13 @@
+---
+description: Core MultiGpu-Simulator research integrity, Track A/B separation, and repo safety invariants
+alwaysApply: true
+---
+
+# Project Invariants (`CompFetch + LIBRA`)
+
+- **Separate tracks strictly**: Track B (`CompFetch-SW`, 100% instruction-executed `gfx803` kernels) and Track A (`CompFetch-SDMA`, inline `pmc.go` `15 ns / >= Link_BW` model) must never have their numbers mixed.
+- **No mocked delays in Track B**: never use `Codec.Estimate`, host callbacks, or synthetic latency injection. Preserve `EqualBudgetRawFrames` fairness (`DestinationAllocatedVRAM <= AvailableVRAM`).
+- **Realistic links & honest area**: use `4–32 GB/s` PCIe Gen3/Gen4 links; label `<0.005%` 7 nm stateless filter area as a literature estimate, not synthesized RTL.
+- **Single root git repo**: run `git` from `/Users/amin/Desktop/MultiGpu-Simulator` even when editing `mgpusim/` or `akita/` (they have nested `.git` dirs).
+- **Protected & ignored paths**: never delete `TEST_INFRA.md` (`tier1_features_test.go` depends on it). Never commit `PAPERS/` or raw `results/**/*.jsonl`.
+- Consult `AGENTS.md` and `docs/agent/README.md` for task routing and full specs.

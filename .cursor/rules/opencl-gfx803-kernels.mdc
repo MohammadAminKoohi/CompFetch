@@ -1,0 +1,13 @@
+---
+description: ROCm 3.8 gfx803 OpenCL kernel compilation, ABI, and safety constraints
+globs: mgpusim/**/*.cl,mgpusim/**/*.clh
+alwaysApply: false
+---
+
+# `gfx803` OpenCL Kernel Rules
+
+- **Avoid VOP3a opcode 264**: MGPUSim lacks `v_mul_u32_u24_e64`. Keep `mul24_u32` / `mul_stride` bitshift helpers instead of multiplying runtime ints by `24` or `2112`.
+- **Zero private spills**: verify register/LDS budgets remain spill-free (`wg=256`, 4-SIMD `persistent_codec`, `10,912 B` LDS, `125` VGPR, `104` SGPR).
+- **Non-blocking local decode**: GPU2 `OCQ` local HBM decode (`op=2`) must honor `FLAG_LOCAL_DECODE (0x10)` to skip `while(qload(d+56)!=0)` and avoid deadlocking `IDQ`.
+- **Rebuild after edits**: run `bash mgpusim/compression/kernels/build_persistent.sh` or `bash mgpusim/benchmarks/phase2/gpu/build.sh` (Docker `rocm/dev-ubuntu-20.04:3.8`) so `.hsaco` and `.sha256` stay in sync.
+- **ROCm 3.8 `SI Fold Operands` workaround**: `benchmarks/phase2/gpu/build.sh` pins `-opt-bisect-limit=1619` before pass `1620`. If pass numbering shifts, re-bisect per `.agents/skills/build-gfx803-kernels/SKILL.md`.

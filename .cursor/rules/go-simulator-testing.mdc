@@ -1,0 +1,16 @@
+---
+description: Go simulator conventions for MGPUSim v3 and linked local Akita v3 modules
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go Simulator & Testing Rules
+
+- **Module linkage**: `mgpusim/go.mod` uses `replace github.com/sarchlab/akita/v3 => ../akita`. Edits to `akita/` immediately affect `mgpusim/`.
+- **Run tests with `-C`**:
+  - `go -C akita test ./...`
+  - `go -C mgpusim test ./timing/compression/physical ./timing/cu ./emu ./insts ./cmd/scenario-experiment`
+  - `go -C mgpusim test ./benchmarks/phase2 -run 'TestWorkload|TestScenarioKernelsAndFIFOOracle|TestScenarioLargeAddressTableBounds' -count=1`
+- **Targeted `go vet`**: `go -C mgpusim vet ./...` fails on untouched `samples/libra-performance/dma_lifecycle_test.go:37`. Vet explicit packages instead.
+- **Avoid sequential `DrainCommandQueue` hangs**: do not batch multiple `RunScenario` tests in one Go process (`driver/api.go:360`). Run sweeps via isolated CLI (`scripts/run_compfetch_sw_eval.py`).
+- **Akita ticking/backpressure**: never drop messages on `*sim.SendError` and never return `false` from `Tick` while work remains queued without a `TickNow` wakeup.

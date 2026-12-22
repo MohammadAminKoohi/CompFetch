@@ -13,6 +13,8 @@ Thumbs.db
 *.coverprofile
 *.prof
 *.log
+!hardware/sdma_filter/results/yosys_synth.log
+!hardware/sdma_filter/results/sim.log
 *.trace
 *.debug
 __debug_bin
@@ -26,13 +28,22 @@ __pycache__/
 *.pyc
 slides/
 
-# Local personal roadmap and agent traces
+# Local personal roadmap and transient agent traces
 plan.md
-.agents/
+.agents/teamwork/
 
 # Presentation build artifacts and local outputs
 output/
 presentations/**/build/
+
+# LaTeX build intermediates (keep paper/main.pdf, sources, bib, figures)
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.toc
+paper/*.synctex.gz
 
 # Bulk simulator captures and native fixture dumps remain local.
 # Curated scripts, summaries, metrics, figures, hashes and compressed test inputs
@@ -52,4 +63,7 @@ presentations/**/build/
 # Local agent roadmaps and phase prompts; published reports belong in docs/libra/.
 /LIBRA*.md
 /.VSCodeCounter/
+
+# Local PDF literature archive (never commit to git).
+/PAPERS/
 

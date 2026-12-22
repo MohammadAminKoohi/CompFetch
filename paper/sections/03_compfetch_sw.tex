@@ -1,0 +1,81 @@
+\section{CompFetch-SW: Zero-Codec-ASIC GPU Compression and Retention}\label{sec:sw_design}
+
+To deploy CompFetch with zero codec silicon on commodity multi-GPU hardware, \textbf{CompFetch-SW} executes all compression, decompression, HBM pool management, elastic reclamation, and stride prefetching as compiled \texttt{gfx803} GCN3 instructions on GPU CUs over modeled HBM, L2, and rate-limited PCIe links, requiring zero CU, L1/L2, MMU, TLB, or ISA modifications. Figure~\ref{fig:arch} shows the end-to-end architecture across a source GPU, a minimal indirect-length SDMA frontend, and a destination GPU running \texttt{paged\_consumer}.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/fig1_architecture.pdf}
+    \caption{CompFetch-SW architecture: 4-SIMD \texttt{persistent\_codec} workers (\texttt{wg=256}, Base-Implicit \texttt{BDI} and \texttt{FP-Shuffle}), minimal 33.1~KB indirect-length SDMA frontend (\texttt{StreamWindow=4}, \texttt{HighPrio}, \texttt{0xe008}), and 6.75~KiB LDS \texttt{paged\_consumer} with Elastic Pool-to-Frame Reclamation and race-free \texttt{OCQ} local HBM decode.}
+    \label{fig:arch}
+\end{figure*}
+
+\subsection{4-SIMD Header-First GPU Codecs}\label{sec:sw_codecs}
+
+Naive GPU software codecs (\texttt{wg=64}, 1~wave/CU) lag PCIe because they issue 64 serialized \texttt{s\_waitcnt vmcnt(0)} stalls per 16~KiB sub-chunk, interleave variable-length headers with payloads, and compute redundant software CRC32~\cite{park2023codag,renz2025htc,pekhimenko2016toggle}. As shown in Figure~\ref{fig:codec_evo}, \texttt{persistent\_codec} eliminates these bottlenecks via five structural optimizations:
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig2_codec_evolution.pdf}
+    \caption{Evolution of 64~KiB on-CU \texttt{gfx803} codec latency vs.\ PCIe wire time: upgrading from \texttt{wg=64} serialized waits to 4-SIMD \texttt{wg=256} header-first split codecs with \texttt{FLAG\_SKIP\_CRC} yields a 7.1$\times$ speedup (\texttt{Zero-Mask}) and 4.4$\times$ (\texttt{BDI}).}
+    \label{fig:codec_evo}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{4-SIMD Persistent Execution (\texttt{wg=256}):} Each helper CU hosts four \texttt{wave64}s (one per SIMD across 4 helper CUs; \texttt{0}~B private spills, 10,912~B LDS, 125 VGPRs, 104 SGPRs, 36,368~B code). Only local wave \texttt{lw==0} polls queue heads, populates a 160~B LDS descriptor copy, and advances tails while \texttt{lw=1..3} synchronize at \texttt{BARRIER()}. Each 64~KiB page splits into four 16~KiB sub-chunks processed concurrently via 4-block unrolled async load/store pipelines.
+    \item \textbf{Header-First Split Layout:} Each 16~KiB sub-chunk places a contiguous block-header array at offset~0 (512~B for \texttt{Zero-Mask}; 1,024~B for \texttt{BDI}/\texttt{FP-Shuffle}), followed by a densely packed payload~\cite{renz2025htc}. On decode, all 64 lanes load all 64 headers in 1--2 coalesced bursts, compute exact payload offsets via a 6-step register \texttt{ds\_bpermute} prefix sum (zero LDS bank conflicts), and issue pipelined async loads before a single final drain.
+    \item \textbf{Base-Implicit \texttt{BDI} \& Early Fallback:} For spatial stencils where all 64 words in a block are non-zero but share a steady background value (e.g., 87.5\% background in 2D stencils), standard BDI stores redundant zero deltas for every background word. Our Base-Implicit \texttt{bdi\_v2} mode computes \texttt{mask = ballot(word != base)} when all words are non-zero, encodes \texttt{width|8u}, and emits only non-base deltas---shrinking \texttt{ProfileStencil2D} from 21.2~KiB (6 extents) to $\sim$6.4~KiB (2 extents). An early fallback skips Pass~2 whenever Pass~1 exceeds $16{,}384 - 256$~B ($<$256~B savings)~\cite{lal2020mag}.
+    \item \textbf{Register-Only \texttt{CodecFPShuffle} (\texttt{id=6}):} Standard integer codecs fail on BF16/FP32 tensors whose low mantissa bits vary randomly~\cite{arelakis2015hycomp,li2025falcon}. Within each 256~B block, \texttt{fp\_shuffle4} performs a register-only 4-lane byte transposition via \texttt{ds\_bpermute} that packs sign+exponent bytes (\texttt{byte[3]}) into lanes \texttt{0..15}, high mantissa (\texttt{byte[2]}) into \texttt{16..31}, and low mantissa (\texttt{bytes[1:0]}) into \texttt{32..63}, enabling 5.33$\times$ compression on \texttt{ProfileLLMKVCache}.
+    \item \textbf{\texttt{FLAG\_SKIP\_CRC} \& \texttt{FLAG\_LOCAL\_DECODE}:} Because PCIe provides hardware LCRC/ECRC, \texttt{FLAG\_SKIP\_CRC} (\texttt{0x8}) matches raw DMA's link-integrity contract while cutting dynamic helper instructions by 2.48$\times$ (Table~\ref{tab:sw_resources}); full software CRC32 remains an evaluated ablation. \texttt{FLAG\_LOCAL\_DECODE} (\texttt{0x10}) skips the \texttt{status} spin in \texttt{persistent.cl} so local HBM decodes on \texttt{OCQ} never deadlock \texttt{IDQ} remote DMA.
+\end{itemize}
+
+\subsection{Minimal Indirect-Length SDMA Frontend}\label{sec:sw_sdma}
+
+Because commodity GPUs lack on-die codec ASICs, CompFetch-SW limits hardware additions to a minimal indirect-length SDMA descriptor/ring frontend (\texttt{physical.Controller}) totaling \textbf{33,120~B (33.1~KB)} of SRAM per GPU (Table~\ref{tab:hw_rtl_area}, zero codec or CRC silicon):
+\begin{enumerate}
+    \item \textbf{Pipelined \texttt{StreamWindow=4}:} Up to 4 concurrent 64~KiB pages (16 sub-chunk jobs, ring depth~16) pipeline encode, PCIe transfer, and decode, signaling completion via \texttt{SlotReady} (\texttt{0xe010}).
+    \item \textbf{Demand-First \texttt{HighPrio} Arbitration:} Packets tagged with \texttt{FLAG\_\allowbreak HIGH\_PRIO} (\texttt{0x2}) and control/ACK packets preempt speculative prefetch packets in \texttt{Controller.\allowbreak Tick}~\cite{lee2008padc}.
+    \item \textbf{Congestion Telemetry (\texttt{0xe008}):} The SDMA engine writes \texttt{len(packets)}~$|$~\texttt{(inflightPages << 8)} to \texttt{RootPA + 0xe008} via modeled memory writes so GPU prefetchers observe link saturation.
+\end{enumerate}
+
+\subsection{LDS Paging, Elastic Pool Reclamation, and OCQ Decode}\label{sec:sw_retention}
+
+On the destination GPU, \texttt{paged\_consumer} (\texttt{scenarios.hsaco}, 62 VGPRs, 104 SGPRs, 6,912~B LDS, 0 spills) executes paging, compressed retention, and prefetching with four key mechanisms (Figure~\ref{fig:codesign}a):
+\begin{itemize}
+    \item \textbf{Wave-Parallel 6.75~KiB LDS Paging \& 16-Wide MLP:} Moving consumer-private \texttt{STATE}, \texttt{TAGS}, \texttt{PREFETCH\_\allowbreak FLAGS}, SoA \texttt{POOL\_\allowbreak META}, \texttt{POOL\_\allowbreak BITMAP}, \texttt{TRACE}, \texttt{PHYSICAL\_\allowbreak PAGES}, and \texttt{TEMPLATES} into 6.75~KiB of on-CU LDS eliminates remote RDMA table reads and serial \texttt{glc} memory stalls. Serial \texttt{lane==0} victim, \texttt{INFLIGHT}, and \texttt{OCQ\_\allowbreak INFLIGHT} scans are replaced by 64-lane wave-parallel \texttt{ballot}/\texttt{first}/\texttt{s\_lshr\_b64} lookups, paired with 16-byte coalesced \texttt{dwordx4} pool transfers, fast-path prefetch-hit skipping, and 16-wide consumer scan MLP (applied fairly to all variants).
+    \item \textbf{Race-Free \texttt{OCQ} Local Decode \& Bimodal CLOCK:} The destination SDMA controller writes only to \texttt{IDQ}, leaving destination \texttt{OCQ} (\texttt{dest\_root+0x0000}) exclusively owned by \texttt{paged\_consumer}. On a compressed-pool hit, \texttt{paged\_consumer} enqueues an asynchronous \texttt{op=2} (\texttt{FLAG\_LOCAL\_DECODE}) job onto \texttt{OCQ}, decoding from 512~GB/s local HBM with \textbf{0~PCIe bytes}. To prevent streaming scans from evicting loop-reused pages in the 4~KiB-extent \texttt{CompressedPool}~\cite{nihaal2024smc,gaur2016basevictim}, replacement uses scan-resistant 1-in-16 Bimodal CLOCK, retaining clean/read-only victims (writes cleanly invalidate entries).
+    \item \textbf{Elastic Pool-to-Frame Reclamation:} Static pool reservations hurt incompressible workloads because uncompressed active frames shrink (e.g., 4 frames vs.\ 25 equal-VRAM raw frames), causing eviction thrashing even when adaptive admission selects \texttt{CodecBypass}. Whenever \texttt{s\_memtime} probing selects \texttt{CodecBypass} (\texttt{id=0}), \texttt{paged\_consumer} elastically reclaims the 4~KiB-extent \texttt{poolBuffer} as full 64~KiB active uncompressed frames ($\text{slots} = \text{base} + \lfloor\text{extents}/16\rfloor$), eliminating random-stream thrashing.
+    \item \textbf{Online Adaptive Admission \& 2-Way Stride Prefetch:} Using \texttt{s\_memtime}, \texttt{paged\_consumer} probes \texttt{Zero-Mask(1)} $\rightarrow$ \texttt{BDI(2)} $\rightarrow$ \texttt{FP-Shuffle(6)} $\rightarrow$ \texttt{Bypass(0)} (re-probing every 32 transfers if bypassed)~\cite{alameldeen2004adaptive}. A 2-way stride predictor with confidence counters and a ping-pong eviction guard~\cite{huang2026libra,shen2026stride} tunes prefetch degree $d \in \{0..4\}$ every 8 accesses from \texttt{Useful/Late/Unused} counters and \texttt{0xe008} congestion telemetry~\cite{srinath2007fdp}.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{CompFetch-SW Resource Footprint per GPU and Isolated On-CU 64~KiB Codec Microbenchmark (\texttt{gfx803}, 4~CUs, \texttt{A\_SparseReLU}).}
+\label{tab:sw_resources}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{Location} & \textbf{Verified Size / Footprint} \\
+\midrule
+SDMA Stream Ring & SDMA (SRAM) & 33,120~B (33.1~KB), 0 codec ASIC \\
+\texttt{persistent.hsaco} & GPU VRAM & 36,368~B code (4 CUs, \texttt{wg=256}, 0 spill) \\
+\texttt{scenarios.hsaco} & GPU CU & 6,912~B LDS, 62 VGPR, 104 SGPR, 0 spill \\
+Helper LDS / Regs & GPU CU & 10,912~B LDS, 125 VGPR, 104 SGPR \\
+\texttt{OCQ}+\texttt{IDQ} / Root & GPU VRAM & 16,896~B rings inside 65,536~B root page \\
+\texttt{CompressedPool} & GPU HBM & 96--192 $\times$ 4~KiB extents (VRAM-charged) \\
+\midrule
+\textbf{Isolated Codec Variant} & \textbf{Enc / Dec ($\mu$s)} & \textbf{Total ($\mu$s) / Dyn.\ Inst.\ / Enc.\ Size} \\
+\midrule
+\texttt{ZeroMask\_CRC}$^\dagger$ & 14.85 / 9.65 & 24.50~$\mu$s / 128,882 inst / 15,156~B \\
+\texttt{ZeroMask\_SkipCRC} & 15.23 / 9.63 & \textbf{24.86~$\mu$s (7.1$\times$)} / \textbf{51,930 inst} / 15,156~B \\
+\texttt{BDI\_CRC}$^\dagger$ & 33.60 / 16.99 & 50.59~$\mu$s / 176,026 inst / 17,204~B \\
+\texttt{BDI\_SkipCRC} & 33.96 / 16.75 & \textbf{50.71~$\mu$s (4.4$\times$)} / \textbf{100,818 inst} / 17,204~B \\
+\texttt{FPShuffle\_SkipCRC} & 38.82 / 19.88 & \textbf{58.70~$\mu$s} / 113,058 inst / 56,376~B \\
+\bottomrule
+\multicolumn{3}{@{}p{0.97\linewidth}@{}}{\tiny $^\dagger$\texttt{TransformEnd} is stamped prior to CRC32 finalization; end-to-end CRC32 cost (1.06$\times$--2.13$\times$) is captured in Table~\ref{tab:sw_ablations} and reflected in the 2.48$\times$ dynamic instruction reduction above.}
+\end{tabular}
+\end{table}
+
+\subsection{Binary ABI and Equal-Total-VRAM Accounting}\label{sec:sw_abi}
+
+CompFetch-SW eliminates host page-fault callbacks via a locked 128-byte descriptor ABI (\texttt{serial}, \texttt{op}, virtual/physical pointers, \texttt{codecID} \texttt{0..6}, \texttt{inSize/\allowbreak outSize}, \texttt{CRC}, \texttt{flags}, \texttt{status}) and a 64~KiB per-GPU root page holding \texttt{OCQ}/\texttt{IDQ} (\texttt{0x0000--0x41ff}), \texttt{TEMPLATES} (\texttt{0x9000}), \texttt{DEMAND/\allowbreak CONGESTION/\allowbreak SLOT\_READY} (\texttt{0xe000--0xe02f}), and a 64-entry \texttt{HelperTiming} ring (\texttt{0xf000}). Staging allocations are tightened to exact streaming needs (\texttt{win}$\times$64~KiB encoded, 64~KiB scratch), and every destination VRAM byte is charged equally to raw baselines via \texttt{EqualBudget\allowbreak RawFrames} (Section~\ref{sec:methodology}).

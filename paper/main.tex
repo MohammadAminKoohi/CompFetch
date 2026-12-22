@@ -1,0 +1,40 @@
+\documentclass[sigconf,screen,review,anonymous]{acmart}
+
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{placeins}
+\usepackage{balance}
+\usepackage{microtype}
+\usepackage[htt]{hyphenat}
+\emergencystretch=1.5em
+
+\acmConference[MICRO '27]{International Symposium on Microarchitecture (MICRO)}{2027}{Submission}
+\acmYear{2027}
+
+\title{CompFetch: Minimal-Hardware Compression, HBM Victim Retention, and Closed-Loop Prefetching for Multi-GPU Systems}
+
+\author{Anonymous Submission}
+
+\begin{document}
+
+\input{sections/01_abstract_intro}
+\input{sections/02_background_motivation}
+\input{sections/03_compfetch_sw}
+\input{sections/04_compfetch_sdma}
+\input{sections/05_methodology}
+\input{sections/06_evaluation}
+\input{sections/07_related_work_conclusion}
+
+\FloatBarrier
+\balance
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

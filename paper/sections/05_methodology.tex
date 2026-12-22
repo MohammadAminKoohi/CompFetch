@@ -1,0 +1,76 @@
+\section{Experimental Methodology}\label{sec:methodology}
+
+We evaluate CompFetch on MGPUSim~v3~\cite{sun2019mgpusim} over Akita~v3~\cite{aljannat2026akita}, modeling dual- and quad-GPU AMD R9 Nano (\texttt{gfx803}, GCN3 ISA) nodes with cycle-accurate CUs, L1/L2 caches, 512~GB/s HBM, and realistic rate-limited PCIe Gen3/Gen4 links ($4$--$32\text{ GB/s}$ per link, $64\text{ B}$ flits). We maintain strict separation between our two evaluation tracks (Table~\ref{tab:platform}):
+\begin{enumerate}
+    \item \textbf{Unified Hardware-Timed Evaluation (\textsc{CompFetch-SDMA}, 235 Runs):} Models our RTL-verified 0-SRAM stateless inline SDMA filter inside \texttt{pmc.go} ($15\text{ ns} / 32\text{ GB/s}$, $4{,}096\text{ B}$ coalescing, exact 64~B flit accounting, IEEE~802.3 CRC32), the Coupled 89-FF Congestion Gate (\texttt{1~ms}, \texttt{min\_pages}=8), causal 2-bit PTE feedback into \textsc{LIBRA}~\cite{huang2026libra}, and the 512~B-extent local HBM compressed victim pool with synchronous \texttt{localMemPort} unpack timing and Elastic Reclamation.
+    \item \textbf{Pure GPU-Software Evaluation (\textsc{CompFetch-SW}, 77 Runs):} Executes every codec transform, \texttt{s\_memtime} probe, 2-way stride prefetch decision, LDS lookup, Bimodal CLOCK eviction, elastic reclamation, and local HBM decode 100\% as compiled \texttt{gfx803} GCN3 instructions (\texttt{persistent.hsaco} and \texttt{scenarios.hsaco}, 0 spills) with \emph{zero} mocked delays, host callbacks, or \texttt{Codec.\allowbreak Estimate} shortcuts over real rate-limited PCIe links (\texttt{WithPCIe\allowbreak LinkCycles} 2/4/8/16 for 32/16/8/4~GB/s).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{MGPUSim~v3 + Akita~v3 Multi-GPU Platform Configuration.}
+\label{tab:platform}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Component} & \textbf{Configuration} \\
+\midrule
+GPUs & Dual / Quad AMD R9 Nano (\texttt{gfx803}, GCN3 ISA) \\
+Compute Units & $16$--$64$ CUs/GPU ($4$ SIMDs/CU, wave64, $64\text{ KiB}$ LDS) \\
+Local Memory & $4\text{ GiB}$ HBM/GPU ($16$ banks, $512\text{ GB/s}$), $2\text{ MiB}$ L2 \\
+Interconnect & $4$--$32\text{ GB/s}$ PCIe Gen3/Gen4 ($64\text{ B}$ flits) \\
+\textsc{CompFetch-SDMA} HW & $0$-SRAM filter ($15\text{ ns}$, $32\text{ GB/s}$, $4\text{ KiB}$) + HBM Pool \\
+\textsc{CompFetch-SW} HW & $33{,}120\text{ B}$ SDMA ring SRAM, \texttt{StreamWindow}=4, 0 ASIC \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Unified CompFetch-SDMA 235-Run Suite (Track A)}
+We compare \textbf{\textsc{T3-Unified}} against \texttt{T0} (Stock Demand UVM), \texttt{T1} (Direct RDMA \texttt{DemandVisibility}), \textbf{\textsc{GRIT}}~\cite{wang2024grit} (64-entry PA-Cache, $\sim$352~B), and \texttt{T2} (Uncompressed \textsc{LIBRA}~\cite{huang2026libra}) under identical \texttt{-dest-free-pages} physical HBM quotas (0/235 VRAM violations, 100\% \texttt{correct=true, complete=true}):
+\begin{itemize}
+    \item \textbf{O1 Oversubscribed Multi-GPU (60 runs, 200\%--239\% VRAM):} 5 workloads at 8, 16 (Gen3~x16), and 32~GB/s (Gen4~x16): \texttt{Oversub\_LLMKV\_FP32} (128p/64f, 200\%), \texttt{Oversub\_LLMKV\_BF16} (128p/64f, 200\%), real SHOC \texttt{Oversub\_Stencil2D} (258$\times$514, 134p/56f, 239\%), real SHOC \texttt{Oversub\_CSR\_SpMV} (dim=4096, 73p/36f, 203\%), and \texttt{Oversub\_Mixed} (50/50 interleaved, 128p/64f, 200\%).
+    \item \textbf{X1 Scaled 4-GPU Cross-RC (34 runs):} 128 pages, 12 passes across \texttt{GPU1}$\rightarrow$\texttt{3} \& \texttt{GPU2}$\rightarrow$\texttt{4} on \texttt{XRC4\_BlockSparse} and \texttt{XRC4\_BF16\_KV} at 4--32~GB/s.
+    \item \textbf{A1 6-Tier Progressive Ablation (16 new runs + O1/X1 refs):} Isolates \texttt{T1} $\rightarrow$ \textsc{GRIT} $\rightarrow$ \texttt{T2} $\rightarrow$ \texttt{T3-WireOnly} $\rightarrow$ \texttt{T3+2BitPTE} $\rightarrow$ \texttt{T3-Unified} (+HBM Pool).
+    \item \textbf{M1 Classic \texttt{W1}--\texttt{W7} (35 runs, 16~GB/s):} 5-way attribution isolating \texttt{T0}$\rightarrow$\texttt{T1} replay-storm elimination and verifying 0\% regression on \texttt{W4a\_filterbank\_16k}.
+    \item \textbf{M3 Stateless Codec Ablation (56 runs, 8~GB/s):} Compares 0-SRAM \texttt{stateless} against \texttt{zero}, \texttt{bdi}, and SRAM-heavy \texttt{lz4} across 8 profiles.
+    \item \textbf{M4 Negative Controls (34 runs):} Stationary (\texttt{N1}, \texttt{N3}), incompressible (\texttt{N2\_W1}, \texttt{N2\_LLMKV}), and \textbf{\texttt{N2\_Oversub\_Adversarial}} (128 incompressible pages on 64 frames at 8/16/32~GB/s).
+\end{itemize}
+
+\subsection{CompFetch-SW 77-Run Equal-Total-VRAM Suite (Track B)}
+Every \textsc{CompFetch-SW} run enforces exact byte-level Equal-Total-VRAM parity (\texttt{Equal\allowbreak Budget\allowbreak RawFrames}):
+\begin{equation}\label{eq:equal_vram}
+\begin{aligned}
+\text{AvailableVRAM} &= \text{VRAM}_{\text{comp}} + 64\text{ KiB}, \\
+N_{\text{raw}} &= \max\!\left(1, \left\lfloor \frac{\text{VRAM}_{\text{comp}} - \text{VRAM}_{\text{raw,base}}}{64\text{ KiB}} \right\rfloor\right),
+\end{aligned}
+\end{equation}
+where $\text{VRAM}_{\text{comp}}$ charges active frames, \texttt{CompressedPool} extents, staging, the 64~KiB root page, \texttt{OCQ}/\texttt{IDQ} rings, \texttt{persistent.hsaco} (36,368~B), and consumer buffers. We expand to \textbf{11 cases $\times$ 7 variants = 77 runs} (Table~\ref{tab:trackb_workloads}), adding three scaled cases (\texttt{oversub-spmv-heavy-16g} at 253\% oversubscription, \texttt{contended-stencil-8g}, and \texttt{contended-spmv-4g} modeling a 4-GPU shared 16~GB/s switch at 4~GB/s/pair), alongside the refreshed 6-run \texttt{CodecFPShuffle} LLM-KV ablation.
+
+\begin{table}[t]
+\centering
+\caption{CompFetch-SW 11-Case $\times$ 7-Variant Equal-VRAM Suite ($77$ Runs).}
+\label{tab:trackb_workloads}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}llccl@{}}
+\toprule
+\textbf{Case} & \textbf{Regime (Link)} & \textbf{RawF / C+P} & \textbf{Profile} & \textbf{Stress} \\
+\midrule
+\texttt{contended-spmv-4g}$^\star$   & Contend (4G)   & $19$ / $4{+}96$  & CSR-Sparse & 4-GPU switch, 7ep \\
+\texttt{contended-stencil-8g}$^\star$& Contend (8G)   & $21$ / $4{+}128$ & Stencil-2D & 2-GPU switch, 7ep \\
+\texttt{contended-spmv-8g}           & Contend (8G)   & $19$ / $4{+}96$  & CSR-Sparse & Compute co-run \\
+\texttt{contended-llm-4g}            & Contend (4G)   & $21$ / $4{+}128$ & LLM-KV     & Stream co-run \\
+\texttt{oversub-spmv-heavy-16g}$^\star$ & Oversub (16G)& $15$ / $3{+}80$  & CSR-Sparse & 253\% (38p/15f) \\
+\texttt{oversub-spmv-16g}            & Oversub (16G)  & $19$ / $4{+}96$  & CSR-Sparse & $48$p reuse \\
+\texttt{oversub-stencil-16g}         & Oversub (16G)  & $21$ / $4{+}128$ & Stencil-2D & $40$p reuse \\
+\texttt{oversub-llm-32g}             & Oversub (32G)  & $23$ / $4{+}160$ & LLM-KV     & $40$p Gen4 \\
+\texttt{overlap-spmv-16g}            & Overlap (16G)  & $19$ / $4{+}96$  & CSR-Sparse & $512$ rounds \\
+\texttt{neg-random-16g}              & Neg-Ctrl (16G) & $25$ / $4{+}192$ & CryptoRand & Elastic reclaim \\
+\texttt{neg-irregular-16g}           & Neg-Ctrl (16G) & $19$ / $4{+}96$  & CSR-Sparse & Non-strided \\
+\bottomrule
+\multicolumn{5}{@{}l}{\tiny $^\star$Newly added scaled oversubscription / switch-contended regimes.}
+\end{tabular}
+\end{table}
+
+\textbf{Scale-Invariance Note:} Widening our 0-SRAM stateless filter to 512~b matches 64~GB/s PCIe Gen5 at $<$0.003\% die scaling, and larger Gen6 256~B flits further amplify the benefit of full-page coalescing and flit-aware gating.
