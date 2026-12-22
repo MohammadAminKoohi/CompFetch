@@ -1,0 +1,19 @@
+# Yosys synthesis script for generic gate-level synthesis (NAND2/NOR2/XOR/MUX/DFF)
+# Run via: bash synth/run_yosys.sh
+read_verilog -sv rtl/sdma_congestion_gate.v rtl/sdma_fp_shuffle.v rtl/sdma_zero_mask.v rtl/sdma_bdi_enc.v rtl/sdma_flit_gate.v rtl/sdma_filter_top.v rtl/sdma_decoder_top.v
+
+# 1. Encoder (stateless inline SDMA filter)
+hierarchy -check -top sdma_filter_top
+proc; opt; fsm; opt; memory; opt
+techmap; opt
+abc -g NAND,NOR,AND,OR,XOR,XNOR,MUX
+stat -width
+
+# 2. Standalone decoder (inverse path)
+design -reset
+read_verilog -sv rtl/sdma_fp_shuffle.v rtl/sdma_zero_mask.v rtl/sdma_bdi_enc.v rtl/sdma_decoder_top.v
+hierarchy -check -top sdma_decoder_top
+proc; opt; fsm; opt; memory; opt
+techmap; opt
+abc -g NAND,NOR,AND,OR,XOR,XNOR,MUX
+stat -width

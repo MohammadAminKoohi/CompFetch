@@ -1,0 +1,330 @@
+{
+  "integrity": {
+    "rtl_sim": "VERIFIED (iverilog 13.0 + vvp, see results/sim.log)",
+    "gate_counts": "STRUCTURAL_ESTIMATE_NOT_YOSYS_SYNTHESIZED (yosys absent locally)",
+    "area_power_7nm": "LITERATURE_SCALING_NOT_POST_PNR",
+    "track_b_sram_bytes": "VERIFIED_FROM_CONTROLLER_GO"
+  },
+  "rtl_array_audit": [
+    {
+      "file": "sdma_congestion_gate.v",
+      "name": "buckets",
+      "width_expr": "BUCKET_CNT_W-1:0",
+      "depth_expr": "0:BUCKETS-1",
+      "note": "ff_bucket_array (8x8b = 64 FFs)"
+    },
+    {
+      "file": "sdma_fp_shuffle.v",
+      "name": "b2_arr",
+      "width_expr": "7:0",
+      "depth_expr": "0:7",
+      "note": "combinational_temp"
+    },
+    {
+      "file": "sdma_fp_shuffle.v",
+      "name": "b3_arr",
+      "width_expr": "7:0",
+      "depth_expr": "0:7",
+      "note": "combinational_temp"
+    },
+    {
+      "file": "sdma_fp_shuffle.v",
+      "name": "hi_arr",
+      "width_expr": "7:0",
+      "depth_expr": "0:15",
+      "note": "combinational_temp"
+    }
+  ],
+  "track_b_sram_breakdown": {
+    "params": {
+      "MaxJobs": 64,
+      "JobRegisterBytes": 192,
+      "MaxMemoryOps": 64,
+      "TransactionSlotBytes": 192,
+      "MemoryReturnSlotBytes": 72,
+      "LinkReceiveEntries": 16,
+      "LinkReceiveSlotBytes": 160,
+      "ControlRegisterBytes": 1312,
+      "StreamingCSRBytes": 64
+    },
+    "bytes": {
+      "JobRegisters": 12288,
+      "TransactionSlots": 12288,
+      "MemoryReturnSlots": 4608,
+      "LinkReceiveSlots": 2560,
+      "ControlRegisters_Base": 1312,
+      "Streaming_CSRs": 64
+    },
+    "total_base_bytes": 33056,
+    "total_streaming_bytes": 33120
+  },
+  "structural_gate_breakdown": {
+    "encoder": {
+      "modules": {
+        "sdma_congestion_gate": {
+          "comb_ge": 1565.0,
+          "ff_bits": 89,
+          "depth_fo4_approx": 18,
+          "basis": "8x8b bucketed 100 us sliding window @ 1 GHz"
+        },
+        "sdma_fp_shuffle (wire only)": {
+          "comb_ge": 640.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 2,
+          "basis": "FP32 4-lane involution + BF16/FP16 plane split (0 gates for permutation)"
+        },
+        "sdma_zero_mask": {
+          "comb_ge": 1648.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 22,
+          "basis": "8x32-bit word zero detect + prefix-sum compactor"
+        },
+        "sdma_bdi_enc (x2: raw + fp32_shuf)": {
+          "comb_ge": 7760.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 20,
+          "basis": "2 parallel BDI instances (raw + FP32-shuffled)"
+        },
+        "sdma_exp_plane_enc (FP32 + BF16/FP16)": {
+          "comb_ge": 2992.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 24,
+          "basis": "FP32 (b3+b2) + BF16/FP16 (hi) exponent-plane packers"
+        },
+        "sdma_flit_gate": {
+          "comb_ge": 940,
+          "ff_bits": 0,
+          "depth_fo4_approx": 14,
+          "basis": "64 B PCIe flit formula + 2-bit PTE hint logic"
+        },
+        "sdma_filter_top_glue_and_pipeline_regs": {
+          "comb_ge": 3780.5,
+          "ff_bits": 997,
+          "depth_fo4_approx": 12,
+          "basis": "3-stage pipeline registers + 5-way winner mux + 4 KiB accumulators"
+        }
+      },
+      "total_comb_ge": 19326,
+      "total_ff_bits": 1086,
+      "total_ff_ge": 5973,
+      "total_ge": 25298
+    },
+    "decoder": {
+      "modules": {
+        "sdma_zero_unmask": {
+          "comb_ge": 1344.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 18,
+          "basis": "inverse prefix-sum scatter mux"
+        },
+        "sdma_bdi_dec": {
+          "comb_ge": 2688.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 16,
+          "basis": "8x 32-bit base + sext(delta) adders"
+        },
+        "sdma_exp_plane_dec": {
+          "comb_ge": 2304.0,
+          "ff_bits": 0,
+          "depth_fo4_approx": 24,
+          "basis": "inverse FP32/BF16/FP16 byte-plane scatter"
+        },
+        "sdma_decoder_top_regs_and_mux": {
+          "comb_ge": 2560.0,
+          "ff_bits": 514,
+          "depth_fo4_approx": 8,
+          "basis": "2-stage pipeline regs + 5-way output mux"
+        }
+      },
+      "total_comb_ge": 8896,
+      "total_ff_bits": 514,
+      "total_ff_ge": 2827,
+      "total_ge": 11723
+    },
+    "combined_bidir_ge": 37021,
+    "combined_ff_bits": 1600
+  },
+  "scaling_7nm": {
+    "track_a_enc_only": {
+      "ge": 25298,
+      "area_mm2_range": [
+        0.001012,
+        0.001518
+      ],
+      "power_mw_1ghz_range": [
+        1.088,
+        4.402
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 0.000195,
+          "high_pct": 0.000292
+        },
+        "MI100_750mm2": {
+          "low_pct": 0.000135,
+          "high_pct": 0.000202
+        },
+        "A100_826mm2": {
+          "low_pct": 0.000123,
+          "high_pct": 0.000184
+        }
+      }
+    },
+    "track_a_dec_only": {
+      "ge": 11723,
+      "area_mm2_range": [
+        0.000469,
+        0.000703
+      ],
+      "power_mw_1ghz_range": [
+        0.504,
+        2.04
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 9e-05,
+          "high_pct": 0.000135
+        },
+        "MI100_750mm2": {
+          "low_pct": 6.3e-05,
+          "high_pct": 9.4e-05
+        },
+        "A100_826mm2": {
+          "low_pct": 5.7e-05,
+          "high_pct": 8.5e-05
+        }
+      }
+    },
+    "track_a_bidir_enc_dec": {
+      "ge": 37021,
+      "area_mm2_range": [
+        0.001481,
+        0.002221
+      ],
+      "power_mw_1ghz_range": [
+        1.592,
+        6.442
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 0.000285,
+          "high_pct": 0.000427
+        },
+        "MI100_750mm2": {
+          "low_pct": 0.000197,
+          "high_pct": 0.000296
+        },
+        "A100_826mm2": {
+          "low_pct": 0.000179,
+          "high_pct": 0.000269
+        }
+      }
+    },
+    "track_a_bidir_plus_crc32": {
+      "ge": 40197,
+      "area_mm2_range": [
+        0.001608,
+        0.002412
+      ],
+      "power_mw_1ghz_range": [
+        1.728,
+        6.994
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 0.000309,
+          "high_pct": 0.000464
+        },
+        "MI100_750mm2": {
+          "low_pct": 0.000214,
+          "high_pct": 0.000322
+        },
+        "A100_826mm2": {
+          "low_pct": 0.000195,
+          "high_pct": 0.000292
+        }
+      }
+    },
+    "optional_4kb_staging_sram": {
+      "bytes": 4096,
+      "bits": 32768,
+      "raw_6t_cell_mm2": 0.00088,
+      "macro_area_mm2_range": [
+        0.00128,
+        0.00184
+      ],
+      "est_leakage_mw_range": [
+        0.01,
+        0.0312
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 0.00025,
+          "high_pct": 0.00035
+        },
+        "MI100_750mm2": {
+          "low_pct": 0.00017,
+          "high_pct": 0.00024
+        },
+        "A100_826mm2": {
+          "low_pct": 0.00015,
+          "high_pct": 0.00022
+        }
+      }
+    },
+    "track_b_sdma_ring_33120B": {
+      "bytes": 33120,
+      "bits": 264960,
+      "raw_6t_cell_mm2": 0.00715,
+      "macro_area_mm2_range": [
+        0.01033,
+        0.01484
+      ],
+      "est_leakage_mw_range": [
+        0.0809,
+        0.2527
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 0.00199,
+          "high_pct": 0.00285
+        },
+        "MI100_750mm2": {
+          "low_pct": 0.00138,
+          "high_pct": 0.00198
+        },
+        "A100_826mm2": {
+          "low_pct": 0.00125,
+          "high_pct": 0.0018
+        }
+      }
+    },
+    "track_b_sdma_ring_base_33056B": {
+      "bytes": 33056,
+      "bits": 264448,
+      "raw_6t_cell_mm2": 0.00714,
+      "macro_area_mm2_range": [
+        0.01031,
+        0.01481
+      ],
+      "est_leakage_mw_range": [
+        0.0807,
+        0.2522
+      ],
+      "die_pct_range": {
+        "Navi21_520mm2": {
+          "low_pct": 0.00198,
+          "high_pct": 0.00285
+        },
+        "MI100_750mm2": {
+          "low_pct": 0.00138,
+          "high_pct": 0.00197
+        },
+        "A100_826mm2": {
+          "low_pct": 0.00125,
+          "high_pct": 0.00179
+        }
+      }
+    }
+  }
+}
