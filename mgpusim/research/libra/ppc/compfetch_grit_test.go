@@ -232,6 +232,66 @@ func TestPPC_CoupledCongestionGateBlocksLightBurstsAndUnlocksSustained(t *testin
 	}
 }
 
+func TestPPC_CoupledCongestionGateOpensOnBandwidthStarvedStream(t *testing.T) {
+	// Simulates 4 GB/s Cross-RC arrival spacing (~50 us/page): a narrow 100 us window
+	// would starve at 2 pages, whereas the 1 ms window with minPages=8 cleanly keeps
+	// <=7-page light bursts gated OFF and unlocks sustained 8+-page streams.
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts()
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	cfg.Compressibility.CongestionGateEnabled = true
+	// Rely on defaults: CongestionMinPages=8, CongestionWindowS=1e-3 (1 ms).
+
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []int{1, 2} {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(100), CanMap: boolptr(true), Cause: mmp.Cause{ID: "bwcap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	seq := uint64(2)
+	for vpn := uint64(50); vpn < 59; vpn++ {
+		p := PageKey{PID: 1, VPN: vpn}
+		_ = coord.RecordOwner(Ownership{Page: p, Owner: intptr(1), Cause: mmp.Cause{ID: "bwown-" + string(rune('a'+vpn-50)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		_, _ = coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 1, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "bwo-" + string(rune('a'+vpn-50)), VPN: vpn},
+			Initiating: &mmp.Candidate{VPN: vpn, EstimatedAccesses: u64ptr(2)},
+		}, "synthetic_ppc_fixture")
+		seq++
+		coord.RecordCompressibilityHint(p, HintHigh)
+	}
+	for i := 0; i < 7; i++ {
+		vpn := uint64(50 + i)
+		ts := 100e-6 + float64(i)*50e-6 // 50 us spacing (2 pages per 100 us!)
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: ts, RequestID: "bwl-" + string(rune('0'+i)), VPN: vpn},
+			Initiating: &mmp.Candidate{VPN: vpn, EstimatedAccesses: u64ptr(8)},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if b.Entries[0].Action != MapRemotePTEOnly {
+			t.Fatalf("page %d (<8) should stay gated, got %+v", i, b.Entries[0])
+		}
+	}
+	b8, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: 100e-6 + 7*50e-6, RequestID: "bwl-7", VPN: 57},
+		Initiating: &mmp.Candidate{VPN: 57, EstimatedAccesses: u64ptr(8)},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b8.Entries[0].Action != Migrate || b8.Entries[0].Reason != "compressibility_hint_unlocked" {
+		t.Fatalf("8th distinct page across 350 us should unlock migration, got %+v", b8.Entries[0])
+	}
+}
+
 func TestPPC_CompressedHBMPoolAndElasticReclamation(t *testing.T) {
 	// Scenario A: 16 compressible pages (1024 B compressed = 2 extents each) on 8 physical frames (64 extents).
 	// Budget = 64 extents: 16*2 = 32 data + 1 meta + 16 staging = 49 <= 64 extents -> ALL 16 fit!

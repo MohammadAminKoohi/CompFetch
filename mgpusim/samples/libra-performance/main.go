@@ -699,7 +699,7 @@ func main() {
 				BypassIncompressibleToRDMA: *pteBypassIncomp,
 				CongestionGateEnabled:      *pteCongestionGate,
 				CongestionMinPages:         uint64(*congestionMinPages),
-				CongestionWindowS:          100e-6,
+				CongestionWindowS:          1e-3,
 			}
 		}
 		if *compressedHBMPool && !gritMode {

@@ -63,10 +63,10 @@ func New(cfg Config) (*Coordinator, error) {
 		}
 		if cfg.Compressibility.CongestionGateEnabled {
 			if cfg.Compressibility.CongestionMinPages == 0 {
-				cfg.Compressibility.CongestionMinPages = 4
+				cfg.Compressibility.CongestionMinPages = 8
 			}
 			if cfg.Compressibility.CongestionWindowS <= 0 {
-				cfg.Compressibility.CongestionWindowS = 100e-6
+				cfg.Compressibility.CongestionWindowS = 1e-3
 			}
 		}
 	}

@@ -66,7 +66,7 @@ def build_binary():
 
 
 def tier_flags(tier, codec="stateless", block_bytes=4096,
-               admission="congestion-gated", cong_min=4, page_selective=True,
+               admission="congestion-gated", cong_min=8, page_selective=True,
                pte_incomp_scale=200):
     if tier == "T0":
         return ["-mode", "off"]
@@ -111,7 +111,7 @@ def build_jobs():
 
     def add(run_id, group, workload, tier, link, num_gpus, data_profile,
             base_flags, codec="stateless", block_bytes=4096,
-            admission="congestion-gated", cong_min=4, page_selective=True,
+            admission="congestion-gated", cong_min=8, page_selective=True,
             mig_ns=None, pte_incomp_scale=200):
         if run_id in seen:
             return
