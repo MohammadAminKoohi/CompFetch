@@ -176,6 +176,7 @@ func (c *Coordinator) Resume(k PageKey, s mmp.Cause) ([]Decision, error) {
 	if r.Pending != nil {
 		return out, fmt.Errorf("action still pending")
 	}
+	r.AwaitingHint = false
 	for len(r.Waiting) > 0 && r.Pending == nil {
 		req := r.Waiting[0]
 		r.Waiting = r.Waiting[1:]
@@ -269,6 +270,16 @@ func (c *Coordinator) ResetProcess(pid uint64, s mmp.Cause) error {
 			delete(c.requests, k)
 		}
 	}
+	for k := range c.regionHints {
+		if k.PID == pid {
+			delete(c.regionHints, k)
+		}
+	}
+	for k := range c.paCache {
+		if k.PID == pid {
+			delete(c.paCache, k)
+		}
+	}
 	c.last = &s
 	return nil
 }
@@ -290,6 +301,9 @@ func (c *Coordinator) Reset() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.pages = map[PageKey]*record{}
+	c.regionHints = map[regionHintKey]uint8{}
+	c.paCache = map[PageKey]*gritPAEntry{}
+	c.paClock = 0
 	c.capacities = map[int]*capacityState{}
 	c.requests = map[requestKey]requestRecord{}
 	c.terminals = map[string]terminal{}

@@ -111,6 +111,9 @@ type Estimator struct {
 	seen         map[string]seen
 	last         *mmp.Cause
 	stats        Stats
+	pteHints     map[pteHintKey]uint8
+	pdeHints     map[pdeHintKey]uint8
+	compStats    CompressibilityStats
 }
 
 // New binds the estimator to the actual existing predictor instance.
@@ -544,6 +547,16 @@ func (e *Estimator) ResetProcess(pid uint64, c mmp.Cause) error {
 			delete(e.seen, id)
 		}
 	}
+	for k := range e.pteHints {
+		if k.PID == pid {
+			delete(e.pteHints, k)
+		}
+	}
+	for k := range e.pdeHints {
+		if k.PID == pid {
+			delete(e.pdeHints, k)
+		}
+	}
 	e.last = &c
 	return nil
 }
@@ -580,6 +593,9 @@ func (e *Estimator) Reset(c mmp.Cause) error {
 	e.last = nil
 	e.stats = Stats{}
 	e.gpuStats = GPUStats{}
+	e.pteHints = nil
+	e.pdeHints = nil
+	e.compStats = CompressibilityStats{}
 	// Keep generation serial monotonic across workload boundaries.
 	return nil
 }

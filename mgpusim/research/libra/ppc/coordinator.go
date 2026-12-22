@@ -8,11 +8,19 @@ import (
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
 )
 
+type regionHintKey struct {
+	PID       uint64
+	RegionVPN uint64 // 64 KiB aligned AMD GCN3/Vega PTE fragment (VPN >> 4, 16 pages)
+}
+
 // Coordinator serializes logical proposals and preserves observed ownership.
 type Coordinator struct {
 	mu            sync.Mutex
 	cfg           Config
 	pages         map[PageKey]*record
+	regionHints   map[regionHintKey]uint8
+	paCache       map[PageKey]*gritPAEntry
+	paClock       uint64
 	capacities    map[int]*capacityState
 	requests      map[requestKey]requestRecord
 	terminals     map[string]terminal
@@ -32,7 +40,102 @@ func New(cfg Config) (*Coordinator, error) {
 		v := *cfg.Costs
 		cfg.Costs = &v
 	}
-	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
+	if cfg.Compressibility.Enabled {
+		if cfg.Compressibility.ScaleDen == 0 {
+			cfg.Compressibility.ScaleDen = 100
+		}
+		if cfg.Compressibility.ModerateScaleNum == 0 {
+			cfg.Compressibility.ModerateScaleNum = 50
+		}
+		if cfg.Compressibility.HighScaleNum == 0 {
+			cfg.Compressibility.HighScaleNum = 25
+		}
+		if cfg.Compressibility.IncompressibleScaleNum == 0 {
+			cfg.Compressibility.IncompressibleScaleNum = 200
+		}
+	}
+	if cfg.Policy == "grit" {
+		if cfg.GRIT.FaultThreshold == 0 {
+			cfg.GRIT.FaultThreshold = 1
+		}
+		if cfg.GRIT.ThrashLimit == 0 {
+			cfg.GRIT.ThrashLimit = 2
+		}
+		if cfg.GRIT.PACacheEntries <= 0 {
+			cfg.GRIT.PACacheEntries = 64
+		}
+	}
+	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, paCache: map[PageKey]*gritPAEntry{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
+}
+
+// RecordCompressibilityHint updates a page's causal 2-bit PTE compressibility
+// hint and its enclosing 2 MiB PDE prior from real inline SDMA/RDMA observation.
+func (c *Coordinator) RecordCompressibilityHint(page PageKey, hint uint8) {
+	if !c.validPage(page) || hint > HintHigh {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if r := c.pages[page]; r != nil {
+		r.CompressibilityHint = hint
+	} else if len(c.pages) < c.cfg.MaxPages {
+		c.page(page).CompressibilityHint = hint
+	}
+	if hint != HintUntested {
+		c.regionHints[regionHintKey{PID: page.PID, RegionVPN: page.VPN >> 4}] = hint
+	}
+}
+
+// EffectiveCompressibilityHint returns the causal 2-bit PTE hint for page,
+// falling back to the enclosing 2 MiB PDE prior when the PTE is Untested (00).
+func (c *Coordinator) EffectiveCompressibilityHint(page PageKey) uint8 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.effectiveHintLocked(page)
+}
+
+func (c *Coordinator) effectiveHintLocked(page PageKey) uint8 {
+	if r := c.pages[page]; r != nil && r.CompressibilityHint != HintUntested {
+		return r.CompressibilityHint
+	}
+	if h, ok := c.regionHints[regionHintKey{PID: page.PID, RegionVPN: page.VPN >> 4}]; ok && h != HintUntested {
+		return h
+	}
+	return HintUntested
+}
+
+func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8) Costs {
+	eff := base
+	if !c.cfg.Compressibility.Enabled || hint == HintUntested {
+		return eff
+	}
+	den := c.cfg.Compressibility.ScaleDen
+	if den == 0 {
+		den = 100
+	}
+	switch hint {
+	case HintHigh:
+		scaled := base.Migration.Value * c.cfg.Compressibility.HighScaleNum / den
+		if scaled == 0 {
+			scaled = 1
+		}
+		eff.Migration.Value = scaled
+	case HintModerate:
+		scaled := base.Migration.Value * c.cfg.Compressibility.ModerateScaleNum / den
+		if scaled == 0 {
+			scaled = 1
+		}
+		eff.Migration.Value = scaled
+	case HintIncompressible:
+		if c.cfg.Compressibility.BypassIncompressibleToRDMA {
+			scaled := base.Migration.Value * c.cfg.Compressibility.IncompressibleScaleNum / den
+			if scaled < base.Migration.Value {
+				scaled = base.Migration.Value
+			}
+			eff.Migration.Value = scaled
+		}
+	}
+	return eff
 }
 func (c *Coordinator) gpu(g int) bool {
 	for _, v := range c.cfg.GPUs {
@@ -301,6 +404,9 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 }
 
 func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool) Decision {
+	if c.cfg.Policy == "grit" {
+		return c.decideGRIT(r, req, cause, queue)
+	}
 	c.stats.Evaluations++
 	d := Decision{Request: req, Cause: cause, From: ownerCopy(r.Owner), UsedRequesterEstimate: countCopy(r.Demands[req.Event.GPU].Value)}
 	d.To = -1
@@ -360,13 +466,28 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 				destination = g
 			}
 		}
-		benefit, profitable, _ := Equation2(*c.cfg.Costs, *r.Demands[owner].Value, highest)
+		hint := c.effectiveHintLocked(r.Page)
+		effectiveCosts := c.effectiveCostsForHint(*c.cfg.Costs, hint)
+		if c.cfg.Compressibility.Enabled {
+			d.CompressibilityHint = hint
+			d.EffectiveMigrationCost = effectiveCosts.Migration.Value
+		}
+		_, baseProfitable, _ := Equation2(*c.cfg.Costs, *r.Demands[owner].Value, highest)
+		benefit, profitable, _ := Equation2(effectiveCosts, *r.Demands[owner].Value, highest)
 		d.Benefit = benefit
 		d.CostUnit = c.cfg.Costs.Remote.Unit
 		if destination != owner && profitable && !r.RecentMigration {
 			reason = "benefit_exceeds_cost"
+			if c.cfg.Compressibility.Enabled && !baseProfitable {
+				reason = "compressibility_hint_unlocked"
+				c.stats.HintUnlockedMigrations++
+			}
 		} else {
 			reason = "not_profitable"
+			if c.cfg.Compressibility.Enabled && hint == HintIncompressible && destination != owner && baseProfitable && !profitable && !r.RecentMigration {
+				reason = "incompressible_rdma_bypass"
+				c.stats.IncompressibleRDMABypass++
+			}
 			if destination == owner {
 				reason = "owner_has_highest_demand"
 			}
@@ -379,6 +500,19 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			if r.Mappings[requester] == r.Revision && r.Revision != 0 {
 				return finish(NoOp, "remote_mapping_already_confirmed")
 			}
+			// Closed-loop 2-bit PTE feedback: if this page is still Untested (00),
+			// uncompressed migration was not profitable, BUT compressed migration
+			// (under HintHigh) WOULD be profitable, install MapRemotePTEOnly now
+			// and retain a causal waiter in the same 64 KiB PTE fragment to
+			// re-evaluate Equation 2 once the first RDMA DataReadyRsp resolves the
+			// 2-bit hint (00 -> 01/10/11).
+			awaitHint := false
+			if c.cfg.Compressibility.Enabled && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>9) == (req.Event.VPN>>9) {
+				highCosts := c.effectiveCostsForHint(*c.cfg.Costs, HintHigh)
+				if _, highProfitable, _ := Equation2(highCosts, *r.Demands[owner].Value, highest); highProfitable {
+					awaitHint = true
+				}
+			}
 			destination = owner
 			d.To = owner
 			if status := c.mappingStatus(requester); status != "" {
@@ -387,7 +521,12 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 				}
 				return finish(Defer, status)
 			}
-			return c.propose(r, d, MapRemotePTEOnly, reason, finish)
+			dec := c.propose(r, d, MapRemotePTEOnly, reason, finish)
+			if awaitHint && dec.Action == MapRemotePTEOnly {
+				r.Waiting = append(r.Waiting, req)
+				r.AwaitingHint = true
+			}
+			return dec
 		}
 	}
 	d.To = destination
@@ -453,7 +592,18 @@ func (c *Coordinator) HasPending(k PageKey) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r := c.pages[k]
-	return r != nil && r.Pending != nil
+	if r == nil {
+		return false
+	}
+	if r.Pending != nil {
+		return true
+	}
+	// If waiting solely for causal 2-bit PTE/fragment hint resolution from the
+	// returning RDMA response, stay parked until hint transitions away from 00.
+	if r.AwaitingHint && c.effectiveHintLocked(k) == HintUntested {
+		return true
+	}
+	return false
 }
 
 // SnapshotStats reconciles pending actions/queued identities with terminal counts.

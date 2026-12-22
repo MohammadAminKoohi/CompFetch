@@ -113,7 +113,7 @@ func (x *Executor) resumeWaiting() (bool, error) {
 			changed = true
 			x.log(Audit{Stage: "retired_waiter", Handoff: &o.handoff, Failure: "PPC lifetime/reset retired request"})
 		}
-		if !ok || state.Pending != nil || len(state.Waiting) == 0 {
+		if !ok || state.Pending != nil || len(state.Waiting) == 0 || x.c.PPC.HasPending(k) {
 			continue
 		}
 		cause := x.cause(fmt.Sprintf("resume:%d:%d:%d", k.PID, k.VPN, x.stats.Resumed))

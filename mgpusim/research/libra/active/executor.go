@@ -292,6 +292,11 @@ func (x *Executor) accept(frozen pipeline.Handoff, d ppc.Decision, original *vm.
 	x.queue = append(x.queue, op)
 	if q.Kind == "map" {
 		x.queuedMaps++
+		if state.AwaitingHint && len(state.Waiting) > 0 {
+			if err := x.retain(frozen, d); err != nil {
+				return err
+			}
+		}
 	}
 	x.log(Audit{Stage: "queued", RequesterEvidence: op.requesterProof, Handoff: &op.handoff, Decision: &op.decision, Request: q})
 	return x.err

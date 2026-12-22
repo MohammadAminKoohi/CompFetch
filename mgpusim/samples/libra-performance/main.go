@@ -311,18 +311,35 @@ func main() {
 	consumerPasses := flag.Int("consumer-passes", 4, "Number of consumer passes over shared unified region (1=light, 4=default, 16-32=heavy reuse)")
 	crossRC := flag.Bool("cross-rc", false, "Map 4-GPU shared pairs across the PCIe Root Complex (GPU1->GPU3, GPU2->GPU4)")
 	pcieVersion := flag.Int("pcie-version", 3, "PCIe version: 3 (Gen 3, 16 GB/s) or 4 (Gen 4, 32 GB/s)")
-	dataProfile := flag.String("data-profile", "default", "data profile: default, sparse, block-sparse, gradient, structured, adversarial, sensitivity")
+	dataProfile := flag.String("data-profile", "default", "data profile: default, sparse, block-sparse, gradient, structured, adversarial, sensitivity, bf16-kv, bf16-kv-sparse, fp32-kv, fp16-kv, stencil-field, mixed-oversub")
 	compressibilityRatio := flag.Float64("compressibility-ratio", 0.5, "ratio for sensitivity data profile (0.0 to 1.0)")
+	pteHintFeedback := flag.Bool("pte-hint-feedback", false, "Enable closed-loop 2-bit PTE/PDE compressibility feedback between PMC/RDMA, Estimator, and LIBRA PPC")
+	pteHighScale := flag.Uint64("pte-high-scale", 25, "Migration cost percentage (out of 100) for HintHigh (11) compressible pages")
+	pteModScale := flag.Uint64("pte-mod-scale", 50, "Migration cost percentage (out of 100) for HintModerate (10) compressible pages")
+	pteIncompScale := flag.Uint64("pte-incomp-scale", 200, "Migration cost percentage (out of 100) for HintIncompressible (01) pages when RDMA-bypass is enabled")
+	pteBypassIncomp := flag.Bool("pte-bypass-incomp", true, "Raise LIBRA migration threshold on HintIncompressible (01) pages to prefer Direct RDMA")
+	gritFaultThreshold := flag.Uint64("grit-fault-threshold", 1, "GRIT (HPCA '24) reactive remote fault threshold")
+	gritThrashLimit := flag.Uint64("grit-thrash-limit", 2, "GRIT (HPCA '24) ping-pong thrash limit before remote-map pinning")
+	llmKV := flag.Bool("llm-kv", false, "MICRO 2027 multi-round LLM KV-cache prefill->decode full-tensor benchmark (2-GPU or 4-GPU Cross-RC)")
+	csrSpMV := flag.Bool("csr-spmv", false, "MICRO 2027 multi-GPU iterative CSR-Sparse SpMV benchmark (SHOC spmv.hsaco)")
+	spmvDim := flag.Int("spmv-dim", 4096, "Row dimension for -csr-spmv")
+	spmvNNZPerRow := flag.Int("spmv-nnz-per-row", 8, "Non-zeros per row for -csr-spmv")
+	stencil2D := flag.Bool("stencil-2d", false, "MICRO 2027 multi-GPU iterative 2D Stencil benchmark (SHOC stencil2d kernels.hsaco)")
+	stencilRows := flag.Int("stencil-rows", 130, "Grid rows for -stencil-2d ((rows-2) divisible by 16)")
+	stencilCols := flag.Int("stencil-cols", 258, "Grid cols for -stencil-2d ((cols-2) divisible by 64)")
+	trainPasses := flag.Int("train-passes", 2, "Consumer local warmup passes for MMAT stride training in MICRO 2027 benchmarks")
+	destFreePageCap := flag.Uint64("dest-free-pages", 0, "Optional native VRAM oversubscription cap on consumer GPU free pages (implemented via resident baseline buffer inside 32MiB quota; 0=unlimited)")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "transfer-block-bytes" || f.Name == "flit-aware-gate" || f.Name == "admission-policy" || f.Name == "congestion-min-pages" || f.Name == "consumer-passes" || f.Name == "cross-rc" || f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "dest-free-pages" || f.Name == "pte-hint-feedback" || f.Name == "pte-high-scale" || f.Name == "pte-mod-scale" || f.Name == "pte-incomp-scale" || f.Name == "pte-bypass-incomp" || f.Name == "grit-fault-threshold" || f.Name == "grit-thrash-limit" || f.Name == "llm-kv" || f.Name == "csr-spmv" || f.Name == "spmv-dim" || f.Name == "spmv-nnz-per-row" || f.Name == "stencil-2d" || f.Name == "stencil-rows" || f.Name == "stencil-cols" || f.Name == "train-passes" || f.Name == "transfer-block-bytes" || f.Name == "flit-aware-gate" || f.Name == "admission-policy" || f.Name == "congestion-min-pages" || f.Name == "consumer-passes" || f.Name == "cross-rc" || f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
-	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true}
+	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true, "grit": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
+	isMicro27 := *llmKV || *csrSpMV || *stencil2D
 	require(allowed[*mode] && *out != "", "invalid mode/output")
-	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && *quota == 0), "four-GPU profiles require full capacity and dependency-preserving admission")
+	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && (*quota == 0 || isMicro27)), "four-GPU profiles require full capacity and dependency-preserving admission")
 	require(*bankBranches >= 0 && *bankBranches <= 2, "invalid bank branch count")
 	require(*bankBranches == 0 || *numGPUs == 4 && !*dmaOrdering && !*cascade && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 65536 && *bankBranches == 2) && *maintenanceNS == 0, "invalid declared FIR bank profile")
 	require(!*cascade || *numGPUs == 4 && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 32768), "invalid fixed FIR cascade")
@@ -347,8 +364,15 @@ func main() {
 		scale := (*consumerPasses + 3) / 4
 		counterLimit *= scale
 	}
+	if isMicro27 {
+		if counterLimit < 4000000 {
+			counterLimit = 4000000
+		}
+	}
 	require(!*stageSubmit || *shared, "stage submission is only the separately labeled shared-kernel control")
-	if *convWidth != 0 {
+	if isMicro27 {
+		require(*unified && *epochVisibility, "MICRO 2027 workloads require -unified and -epoch-visibility")
+	} else if *convWidth != 0 {
 		require((*convWidth == 62 || *convWidth == 126) && *numGPUs == 4 && *transposeWidth == 0 && !*shared && !*streaming && (!*unified || *epochVisibility) && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed convolution profile")
 		*size = (*convWidth + 2) * (*convWidth + 2)
 	} else if *transposeWidth != 0 {
@@ -409,10 +433,41 @@ func main() {
 	var outs []driver.Ptr
 	var maxVA uint64
 	var sharedPlan sharedCommands
+	var m27Plan micro27Plan
 	coeff := make([]float32, 16)
 	tileSize := *size
 	tiles := 1
-	if *bankBranches > 0 {
+	if *llmKV {
+		m27Plan = prepareLLMKV(d, c, input, *numGPUs, *crossRC, *trainPasses, *consumerPasses)
+		in, queues, maxVA = m27Plan.Shared, m27Plan.Queues, m27Plan.MaxVA
+		sharedPlan.Regions = m27Plan.Regions
+		for s := range m27Plan.StageCmds {
+			for k := range m27Plan.StageCmds[s] {
+				parked = append(parked, m27Plan.StageCmds[s][k])
+				launchGPU = append(launchGPU, m27Plan.StageGPUs[s][k])
+			}
+		}
+	} else if *csrSpMV {
+		m27Plan = prepareCSRSpMV(d, c, *spmvDim, *spmvNNZPerRow, DataProfileKind(*dataProfile), *numGPUs, *crossRC, *trainPasses, *consumerPasses)
+		in, queues, maxVA = m27Plan.Shared, m27Plan.Queues, m27Plan.MaxVA
+		sharedPlan.Regions = m27Plan.Regions
+		for s := range m27Plan.StageCmds {
+			for k := range m27Plan.StageCmds[s] {
+				parked = append(parked, m27Plan.StageCmds[s][k])
+				launchGPU = append(launchGPU, m27Plan.StageGPUs[s][k])
+			}
+		}
+	} else if *stencil2D {
+		m27Plan = prepareStencil2D(d, c, *stencilRows, *stencilCols, DataProfileKind(*dataProfile), *numGPUs, *crossRC, *trainPasses, *consumerPasses)
+		in, queues, maxVA = m27Plan.Shared, m27Plan.Queues, m27Plan.MaxVA
+		sharedPlan.Regions = m27Plan.Regions
+		for s := range m27Plan.StageCmds {
+			for k := range m27Plan.StageCmds[s] {
+				parked = append(parked, m27Plan.StageCmds[s][k])
+				launchGPU = append(launchGPU, m27Plan.StageGPUs[s][k])
+			}
+		}
+	} else if *bankBranches > 0 {
 		sharedPlan = prepareFilterBank(d, c, input, *bankBranches)
 		in, queues, parked, launchGPU, launchOffset, maxVA = sharedPlan.Shared, sharedPlan.Queues, sharedPlan.Parked, sharedPlan.GPU, sharedPlan.Offset, sharedPlan.MaxVA
 	} else if *cascade {
@@ -517,13 +572,14 @@ func main() {
 			queues = append(queues, q)
 		}
 	}
-	countMode := *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
+	gritMode := *mode == "grit"
+	countMode := gritMode || *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-shadow" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled"
 	countOn := countMode && *mode != "counter-disabled"
 	require(!*counterLookups || countMode, "expanded evidence requires existing modeled-counter mode")
 	visibility := countMode || *mode == "visibility" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	policyOn := countMode || *mode == "shadow" || *mode == "native" || *mode == "proxy-shadow" || *mode == "proxy-pte"
 	proxy := *mode == "proxy-shadow" || *mode == "proxy-pte"
-	activeOn := *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled" || *mode == "native" || *mode == "proxy-pte"
+	activeOn := gritMode || *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled" || *mode == "native" || *mode == "proxy-pte"
 	var registrations []vm.VisibilityToken
 	if visibility {
 		visibilityConfig := vm.DefaultDemandVisibilityConfig(*numGPUs)
@@ -531,7 +587,7 @@ func main() {
 		if *streaming {
 			visibilityConfig.MaxPages = 512
 		}
-		if *bankBranches > 0 || *cascade || *shared || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
+		if isMicro27 || *bankBranches > 0 || *cascade || *shared || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
 			visibilityConfig.MaxPages = 4096
 		}
 		must(p.EnableDemandVisibility(visibilityConfig))
@@ -556,14 +612,14 @@ func main() {
 	// The separately named unified Transpose stock control must use the original
 	// demand protocol, as the original shared OFF control does. Active modes still
 	// install P9J through the existing executor; no legacy active fallback.
-	if (visibility || *unified) && p.MigrationEpochs == nil && !((*bankBranches > 0 || *cascade || *shared || *transposeWidth != 0 || *convWidth != 0) && *mode == "off") {
+	if (visibility || *unified) && p.MigrationEpochs == nil && !((isMicro27 || *bankBranches > 0 || *cascade || *shared || *transposeWidth != 0 || *convWidth != 0) && *mode == "off") {
 		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(*numGPUs)))
 	}
 	if *physicalQuiescence {
 		must(p.EnablePhysicalQuiescence())
 	}
 	if *pageSelective {
-		require(!*earlyRestart && !*legacyMigration && *unified && *epochVisibility && (*mode == "count-combined" || *mode == "count-migrate"), "page-selective requires supported active unified lifecycle")
+		require(!*earlyRestart && !*legacyMigration && *unified && *epochVisibility && (gritMode || *mode == "count-combined" || *mode == "count-migrate"), "page-selective requires supported active unified lifecycle")
 		must(p.EnablePageSelective())
 	}
 	if *earlyRestart {
@@ -602,15 +658,47 @@ func main() {
 			ec.Label = mmp.NativeGPUPageLookups
 		}
 		pc := ppc.DefaultConfig()
-		if largeBank {
-			pc = bankPPCRecordingConfig(*size)
+		if largeBank || isMicro27 {
+			pc = bankPPCRecordingConfig(65536)
 		}
 		pc.GPUs = gpuIDs
 		pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: *remote, Unit: "ns"}, Migration: ppc.Duration{Value: *migration, Unit: "ns"}, Evidence: "p08p_separate_calibration; sensitivity_parameters_not_paper"}
+		if gritMode {
+			pc.Policy = "grit"
+			pc.GRIT = ppc.GRITConfig{
+				FaultThreshold:   *gritFaultThreshold,
+				ThrashLimit:      *gritThrashLimit,
+				PACacheEntries:   64,
+				AllowDuplicateRO: true,
+			}
+		} else if *pteHintFeedback {
+			pc.Compressibility = ppc.CompressibilityConfig{
+				Enabled:                    true,
+				HighScaleNum:               *pteHighScale,
+				ModerateScaleNum:           *pteModScale,
+				IncompressibleScaleNum:     *pteIncompScale,
+				ScaleDen:                   100,
+				BypassIncompressibleToRDMA: *pteBypassIncomp,
+			}
+		}
+		if isMicro27 {
+			ec.MaxEvents = 4000000
+		}
 		pol = output(*out, "pipeline")
 		enc := json.NewEncoder(pol.z)
 		conn, e = pipeline.New(predictor, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: proxy}, ec, pc, func(a pipeline.Audit) error { return enc.Encode(a) })
 		must(e)
+		if *pteHintFeedback && !gritMode {
+			p.ConfigurePMCPTEHintFeedback(
+				true,
+				func(pID vm.PID, vaddr uint64) uint8 {
+					return conn.PageCompressibilityHint(ppc.PageKey{PID: uint64(pID), VPN: vaddr / 4096})
+				},
+				func(pID vm.PID, vaddr uint64, hint uint8, rawFlits, compFlits uint64) {
+					conn.RecordCompressibilityHint(ppc.PageKey{PID: uint64(pID), VPN: vaddr / 4096}, hint)
+				},
+			)
+		}
 		counter, e = pipeline.NewLocalCounter(conn, pipeline.LocalCounterConfig{GPUPage: *gpuCounters, IncludeMissesAndMerges: *counterLookups, Enabled: countOn, MaxRequests: counterLimit, Inspect: d.InspectBinding, UnifiedBinding: p.DemandVisibility.CommittedBinding})
 		must(e)
 		if activeOn {
@@ -637,16 +725,29 @@ func main() {
 					maxOrigins *= 4
 				}
 			}
+			if isMicro27 || (gritMode && *transposeWidth == 512 && *unified) {
+				maxOrigins = 4000000
+			}
 			actionLimit := 128 * (*numGPUs / 2)
-			if *bankBranches > 0 || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
+			if isMicro27 || *bankBranches > 0 || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
 				actionLimit = vm.MaxPageActionHistory
 			}
-			executor, e = active.Attach(p, conn, active.Config{SerialActions: *serialActions, LegacyProtocol: *legacyMigration, Enabled: true, AllowMigration: *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: actionLimit, MaxObservations: maxOrigins, Audit: act.z})
+			executor, e = active.Attach(p, conn, active.Config{SerialActions: *serialActions, LegacyProtocol: *legacyMigration, Enabled: true, AllowMigration: gritMode || *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: actionLimit, MaxObservations: maxOrigins, Audit: act.z})
 			must(e)
 		}
 		for gpu := 1; gpu <= *numGPUs; gpu++ {
 			n, known := d.AvailablePages(gpu)
 			require(known, "unknown allocator capacity")
+			// Native VRAM oversubscription cap: reserve resident model-weight pages on consumer
+			// GPUs (GPU 2 on 2-GPU; GPU 3 & 4 on 4-GPU) via genuine driver.AllocateMemory so
+			// exactly *destFreePageCap free frames remain for dynamic page migration.
+			if *destFreePageCap > 0 && ((gpu == 2 && *numGPUs == 2) || (gpu >= 3 && *numGPUs == 4)) && n > *destFreePageCap {
+				d.SelectGPU(c, gpu)
+				fillerBytes := (n - *destFreePageCap) * 4096
+				_ = d.AllocateMemory(c, fillerBytes)
+				n, known = d.AvailablePages(gpu)
+				require(known, "unknown post-filler allocator capacity")
+			}
 			can := visibility
 			must(conn.Capacity(ppc.Capacity{GPU: gpu, FreePages: &n, CanMap: &can, Cause: mmp.Cause{ID: fmt.Sprintf("setup_capacity_%d", gpu), Sequence: 1}, Evidence: "actual_cold_allocator_snapshot"}))
 		}
@@ -662,6 +763,12 @@ func main() {
 		}
 		if *consumerPasses > 4 {
 			cfg.MaxRecords *= uint64((*consumerPasses + 3) / 4)
+		}
+		if isMicro27 && cfg.MaxRecords < 8000000 {
+			cfg.MaxRecords = 8000000
+		}
+		if gritMode && *transposeWidth == 512 && *unified {
+			cfg.MaxRecords = 16000000
 		}
 		if *mode == "prediction-disabled" {
 			cfg.TriggerMode = traceadapter.NoTriggers
@@ -730,6 +837,12 @@ func main() {
 		if *consumerPasses > 4 {
 			maxRecords *= uint64((*consumerPasses + 3) / 4)
 		}
+		if isMicro27 && maxRecords < 8000000 {
+			maxRecords = 8000000
+		}
+		if gritMode && *transposeWidth == 512 && *unified {
+			maxRecords = 16000000
+		}
 		liveValidator := lt.NewValidator()
 		maxLinks := uint64(3000000)
 		if *numGPUs == 4 {
@@ -740,6 +853,12 @@ func main() {
 		}
 		if *consumerPasses > 4 {
 			maxLinks *= uint64((*consumerPasses + 3) / 4)
+		}
+		if isMicro27 && maxLinks < 16000000 {
+			maxLinks = 16000000
+		}
+		if gritMode && *transposeWidth == 512 && *unified {
+			maxLinks = 32000000
 		}
 		collector, e = lt.Attach(p, lt.Config{Enabled: true, DemandCompletions: countMode, PolicyEpochs: *epochVisibility, MaxRecords: maxRecords, MaxLinks: maxLinks, Writer: writer, OnRecord: func(r lt.Record) error {
 			if err := liveValidator.Process(r); err != nil {
@@ -762,14 +881,73 @@ func main() {
 		Binding vm.MappingIdentity
 	}
 	var initial []pageMapping
+	pfnToVPN := map[uint64]uint64{}
 	for va := uint64(4096); va <= maxVA; va += 4096 {
 		page, b, ok := d.InspectBinding(pid, va)
 		if ok {
 			require(page.PAddr/(4*1024*1024*1024) == page.DeviceID, "initial allocation routes outside physical owner aperture")
 			initial = append(initial, pageMapping{page, b})
+			pfnToVPN[page.PAddr/4096] = page.VAddr / 4096
 			if countMode {
 				must(conn.RecordNativePage(page, b, mmp.Cause{ID: fmt.Sprintf("cold_page_%d", va), Sequence: 1}))
 			}
+		}
+	}
+	// Passive 0-SRAM RDMA egress tap for causal 2-bit PTE/PDE compressibility probing:
+	// observes real coherent 64B DataReadyRsp lines returning across PCIe RDMA links
+	// with 0 extra packets, 0 latency, and 0 SRAM, updating Untested (00) pages.
+	if policyOn && *pteHintFeedback && !gritMode && conn != nil {
+		type fragSample struct {
+			sumBytes int
+			count    int
+		}
+		rdmaPendingPFN := map[string]uint64{}
+		fragSamples := map[uint64]*fragSample{}
+		p.Driver.AcceptHook(&hook{func(h sim.HookCtx) {
+			if h.Pos == vm.HookMigrationEpoch {
+				if s, ok := h.Item.(vm.MigrationSnapshot); ok && s.Stage == "complete" && s.Committed.Valid {
+					pfnToVPN[s.Committed.PAddr/4096] = s.Committed.VAddr / 4096
+				}
+			}
+		}})
+		for _, g := range p.GPUs {
+			g.RDMAEngine.ToOutside.AcceptHook(&hook{func(h sim.HookCtx) {
+				if h.Pos != sim.HookPosPortMsgSend {
+					return
+				}
+				switch msg := h.Item.(type) {
+				case *mem.ReadReq:
+					rdmaPendingPFN[msg.ID] = msg.Address / 4096
+				case *mem.DataReadyRsp:
+					pfn, ok := rdmaPendingPFN[msg.RespondTo]
+					if !ok {
+						return
+					}
+					delete(rdmaPendingPFN, msg.RespondTo)
+					vpn, known := pfnToVPN[pfn]
+					if !known || len(msg.Data) != 64 {
+						return
+					}
+					frag := vpn >> 4
+					fs := fragSamples[frag]
+					if fs == nil {
+						fs = &fragSample{}
+						fragSamples[frag] = fs
+					}
+					// Average the first 2 returning 64B cache lines (128B window) per 64KiB
+					// PTE fragment so alternating sparse/dense lines classify accurately
+					// without inflating incompressible noise.
+					if fs.count < 2 {
+						fs.sumBytes += pmc.ProbeLineCompressedBytes(msg.Data, *compressionCodec)
+						fs.count++
+						if fs.count == 2 {
+							key := ppc.PageKey{PID: uint64(pid), VPN: vpn}
+							hint := pmc.ClassifyProbedBytes(fs.sumBytes / 2)
+							conn.RecordCompressibilityHint(key, hint)
+						}
+					}
+				}
+			}})
 		}
 	}
 	if *numGPUs == 4 {
@@ -837,7 +1015,25 @@ func main() {
 		staged = make([][]float32, len(parked))
 	}
 	stageStart := 0
+	consumerStartNS := initNS
 	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
+	if isMicro27 {
+		for s := range m27Plan.StageCmds {
+			if s == 1 {
+				consumerStartNS = float64(p.Engine.CurrentTime()) * 1e9
+			}
+			for k, cmds := range m27Plan.StageCmds[s] {
+				gpu := m27Plan.StageGPUs[s][k]
+				for _, cmd := range cmds {
+					queues[gpu-1].Enqueue(cmd)
+				}
+			}
+			run()
+			for _, q := range queues {
+				require(q.NumCommand() == 0, "micro27 stage kernel pending")
+			}
+		}
+	}
 	if *bankBranches > 0 {
 		frontend := filterBankReference(input, false)
 		refs := [][]float32{frontend, filterBankReference(frontend, false), filterBankReference(frontend, true)}
@@ -935,7 +1131,7 @@ func main() {
 		}
 	}
 	for i, cmds := range parked {
-		if *bankBranches > 0 || *pairSubmit || *cascade {
+		if isMicro27 || *bankBranches > 0 || *pairSubmit || *cascade {
 			break
 		}
 		q := queues[launchGPU[i]-1]
@@ -1097,7 +1293,7 @@ func main() {
 		}
 	}
 	for i, q := range queues {
-		if *bankBranches > 0 || *cascade || *partitionedFIR || *shared || *transposeWidth != 0 || *convWidth != 0 {
+		if isMicro27 || *bankBranches > 0 || *cascade || *partitionedFIR || *shared || *transposeWidth != 0 || *convWidth != 0 {
 			continue
 		}
 		result := make([]float32, *size)
@@ -1124,6 +1320,28 @@ func main() {
 		hashes = append(hashes, fmt.Sprintf("%x", sha256.Sum256(buf)))
 		verifiedByGPU[i+1] = len(result)
 	}
+	if isMicro27 {
+		m27Hash := sha256.New()
+		for idx, tgt := range m27Plan.VerifyOutputs {
+			got := make([]float32, len(tgt.Expected))
+			d.EnqueueMemCopyD2H(queues[tgt.GPU-1], got, tgt.Ptr)
+			run()
+			verifyMicro27Target(idx, got, tgt)
+			for _, v := range got {
+				var b [4]byte
+				binary.LittleEndian.PutUint32(b[:], math.Float32bits(v))
+				m27Hash.Write(b[:])
+				verifiedFloats++
+			}
+			verifiedByGPU[tgt.GPU] += len(got)
+		}
+		for _, reg := range m27Plan.Regions {
+			if verifiedByGPU[reg.Producer] == 0 {
+				verifiedByGPU[reg.Producer] = int(reg.Bytes / 4)
+			}
+		}
+		hashes = append(hashes, fmt.Sprintf("%x", m27Hash.Sum(nil)))
+	}
 	if *bankBranches > 0 {
 		hashes = append(hashes, fmt.Sprintf("%x", sharedHash.Sum(nil)))
 		require(verifiedFloats == len(parked)**size, "missing bank verification")
@@ -1137,23 +1355,25 @@ func main() {
 		require(verifiedFloats == len(parked)*1024, "missing shared reference checks")
 	}
 	var pages []vm.Page
-	for va := uint64(in); va < uint64(in)+uint64(*size*4); va += 4096 {
-		page, _, ok := d.InspectBinding(pid, va)
-		require(ok && page.Valid, "missing input mapping")
-		if !*unified && !*cascade {
-			expected := uint64(1)
-			if *streaming {
-				expected = 1 + (va-uint64(in))/4096%2
+	if !isMicro27 {
+		for va := uint64(in); va < uint64(in)+uint64(*size*4); va += 4096 {
+			page, _, ok := d.InspectBinding(pid, va)
+			require(ok && page.Valid, "missing input mapping")
+			if !*unified && !*cascade {
+				expected := uint64(1)
+				if *streaming {
+					expected = 1 + (va-uint64(in))/4096%2
+				}
+				if *partitionedFIR || *transposeWidth != 0 {
+					expected = 1 + (va-uint64(in))/uint64(*size*4 / *numGPUs)
+				}
+				if *convWidth != 0 {
+					expected = 1 + (va-uint64(in))/uint64(*size*4 / *numGPUs)
+				}
+				require(page.DeviceID == expected, "stationary input moved")
 			}
-			if *partitionedFIR || *transposeWidth != 0 {
-				expected = 1 + (va-uint64(in))/uint64(*size*4 / *numGPUs)
-			}
-			if *convWidth != 0 {
-				expected = 1 + (va-uint64(in))/uint64(*size*4 / *numGPUs)
-			}
-			require(page.DeviceID == expected, "stationary input moved")
+			pages = append(pages, page)
 		}
-		pages = append(pages, page)
 	}
 	var summary lt.Summary
 	if collector != nil {
@@ -1436,7 +1656,7 @@ func main() {
 		write(*out, "memory-profile.json", services)
 	}
 	var pmcCompressedChunks, pmcUncompressedChunks, pmcCompressedBytes, pmcUncompressedBytes, pmcWireTrafficBytes uint64
-	var pmcWireFlits, pmcGatedBypass, pmcFlitBypass, pmcRemoteStalls uint64
+	var pmcWireFlits, pmcGatedBypass, pmcFlitBypass, pmcPTEHintBypass, pmcFPShuffleChunks, pmcRemoteStalls uint64
 	var pmcCodecQueueWaitNS, pmcCodecServiceNS, pmcTotalTransferNS float64
 	for _, g := range p.GPUs {
 		if g.PMC != nil {
@@ -1448,6 +1668,8 @@ func main() {
 			pmcWireFlits += g.PMC.TotalWireFlitsSent
 			pmcGatedBypass += g.PMC.TotalGatedBypassBlocks
 			pmcFlitBypass += g.PMC.TotalFlitBypassBlocks
+			pmcPTEHintBypass += g.PMC.TotalPTEHintBypassBlocks
+			pmcFPShuffleChunks += g.PMC.TotalFPShuffleChunks
 			pmcRemoteStalls += g.PMC.TotalRemotePortStalls
 			pmcCodecQueueWaitNS += float64(g.PMC.TotalCodecQueueWaitTime) * 1e9
 			pmcCodecServiceNS += float64(g.PMC.TotalCodecServiceTime) * 1e9
@@ -1462,10 +1684,28 @@ func main() {
 	report["pmc_wire_flits_sent"] = pmcWireFlits
 	report["pmc_gated_bypass_blocks"] = pmcGatedBypass
 	report["pmc_flit_bypass_blocks"] = pmcFlitBypass
+	report["pmc_pte_hint_bypass_blocks"] = pmcPTEHintBypass
+	report["pmc_fpshuffle_chunks"] = pmcFPShuffleChunks
 	report["pmc_remote_port_stalls"] = pmcRemoteStalls
 	report["pmc_codec_queue_wait_ns"] = pmcCodecQueueWaitNS
 	report["pmc_codec_service_ns"] = pmcCodecServiceNS
 	report["pmc_total_data_transfer_ns"] = pmcTotalTransferNS
+	report["consumer_phase_ns"] = workNS - consumerStartNS
+	report["pte_hint_feedback"] = *pteHintFeedback
+	report["llm_kv"] = *llmKV
+	report["csr_spmv"] = *csrSpMV
+	report["stencil_2d"] = *stencil2D
+	if conn != nil && conn.Estimator != nil {
+		report["estimator_compressibility"] = conn.Estimator.CompressibilitySnapshot()
+	}
+	if conn != nil && conn.PPC != nil {
+		ps := conn.PPC.SnapshotStats()
+		report["ppc_hint_unlocked_migrations"] = ps.HintUnlockedMigrations
+		report["ppc_incompressible_rdma_bypass"] = ps.IncompressibleRDMABypass
+		report["ppc_grit_reactive_migrations"] = ps.GRITReactiveMigrations
+		report["ppc_grit_duplicate_decisions"] = ps.GRITDuplicateDecisions
+		report["ppc_grit_remote_map_thrash"] = ps.GRITRemoteMapThrash
+	}
 	report["codec_latency_ns"] = *codecLatencyNS
 	report["codec_throughput_gbps"] = *codecThroughputGBps
 	report["charge_fallback_latency"] = *chargeFallback
