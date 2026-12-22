@@ -169,23 +169,24 @@ func GenerateDataProfile(kind DataProfileKind, size int, ratio float64, defaultF
 		}
 
 	case ProfileMixedOversub:
-		// Mixed-compressibility oversubscription tensor:
-		// First half is incompressible random noise; second half is highly compressible block-sparse.
-		// Under tight VRAM quota, 2-bit PTE feedback bypasses the incompressible half to RDMA
-		// and reserves scarce HBM frames for the compressible half!
+		// Mixed-compressibility oversubscription tensor (50% compressible block-sparse,
+		// 50% incompressible random noise), interleaved at 64 KiB PTE-fragment granularity
+		// (16,384 floats = 16 pages per fragment). Under tight VRAM quota, the Compressed
+		// HBM Victim Pool packs the compressible half into ~0.25-frame extents and elastically
+		// reclaims the remaining full frames for the incompressible half!
 		r := rand.New(rand.NewSource(202706))
-		half := size / 2
 		for i := 0; i < size; i++ {
-			if i < half {
-				val := (r.Float32() - 0.5) * 100.0 + float32(r.Int31n(10000))*0.001
-				data[i] = val
-			} else {
-				blockIdx := (i - half) / 256
+			fragIdx := i / 16384 // 64 KiB = 16 pages = 16384 float32s
+			if fragIdx%2 == 0 {
+				blockIdx := i / 256
 				if blockIdx%8 == 0 {
 					data[i] = math.Float32frombits(uint32((i % 31) + 1))
 				} else {
 					data[i] = 0.0
 				}
+			} else {
+				val := (r.Float32() - 0.5) * 100.0 + float32(r.Int31n(10000))*0.001
+				data[i] = val
 			}
 		}
 

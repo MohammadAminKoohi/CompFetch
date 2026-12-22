@@ -13,21 +13,29 @@ type regionHintKey struct {
 	RegionVPN uint64 // 64 KiB aligned AMD GCN3/Vega PTE fragment (VPN >> 4, 16 pages)
 }
 
+type congestionSample struct {
+	Page  PageKey
+	TimeS float64
+}
+
 // Coordinator serializes logical proposals and preserves observed ownership.
 type Coordinator struct {
-	mu            sync.Mutex
-	cfg           Config
-	pages         map[PageKey]*record
-	regionHints   map[regionHintKey]uint8
-	paCache       map[PageKey]*gritPAEntry
-	paClock       uint64
-	capacities    map[int]*capacityState
-	requests      map[requestKey]requestRecord
-	terminals     map[string]terminal
-	ownerEvents   map[string]string
-	last          *mmp.Cause
-	serial, epoch uint64
-	stats         Stats
+	mu                sync.Mutex
+	cfg               Config
+	pages             map[PageKey]*record
+	regionHints       map[regionHintKey]uint8
+	regionExtents     map[regionHintKey]uint64
+	congestionWindow  map[int][]congestionSample
+	onVictimCompacted func(gpu int, page PageKey, compBytes int)
+	paCache           map[PageKey]*gritPAEntry
+	paClock           uint64
+	capacities        map[int]*capacityState
+	requests          map[requestKey]requestRecord
+	terminals         map[string]terminal
+	ownerEvents       map[string]string
+	last              *mmp.Cause
+	serial, epoch     uint64
+	stats             Stats
 }
 
 // New creates no assumed owners, counts, capacity or cost evidence.
@@ -53,6 +61,17 @@ func New(cfg Config) (*Coordinator, error) {
 		if cfg.Compressibility.IncompressibleScaleNum == 0 {
 			cfg.Compressibility.IncompressibleScaleNum = 200
 		}
+		if cfg.Compressibility.CongestionGateEnabled {
+			if cfg.Compressibility.CongestionMinPages == 0 {
+				cfg.Compressibility.CongestionMinPages = 8
+			}
+			if cfg.Compressibility.CongestionWindowS <= 0 {
+				cfg.Compressibility.CongestionWindowS = 1e-3
+			}
+		}
+	}
+	if cfg.CompressedPool.Enabled {
+		cfg.CompressedPool = normalizeCompressedPoolConfig(cfg.CompressedPool)
 	}
 	if cfg.Policy == "grit" {
 		if cfg.GRIT.FaultThreshold == 0 {
@@ -65,7 +84,7 @@ func New(cfg Config) (*Coordinator, error) {
 			cfg.GRIT.PACacheEntries = 64
 		}
 	}
-	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, paCache: map[PageKey]*gritPAEntry{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
+	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, regionExtents: map[regionHintKey]uint64{}, congestionWindow: map[int][]congestionSample{}, paCache: map[PageKey]*gritPAEntry{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
 }
 
 // RecordCompressibilityHint updates a page's causal 2-bit PTE compressibility
@@ -104,10 +123,63 @@ func (c *Coordinator) effectiveHintLocked(page PageKey) uint8 {
 	return HintUntested
 }
 
-func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8) Costs {
+func (c *Coordinator) recordCongestionPageLocked(gpu int, page PageKey, nowS float64) {
+	if !c.cfg.Compressibility.CongestionGateEnabled {
+		return
+	}
+	win := c.congestionWindow[gpu]
+	winS := c.cfg.Compressibility.CongestionWindowS
+	if winS <= 0 {
+		winS = 100e-6
+	}
+	cutoff := nowS - winS
+	keep := 0
+	for keep < len(win) && win[keep].TimeS < cutoff {
+		keep++
+	}
+	if keep > 0 {
+		win = win[keep:]
+	}
+	win = append(win, congestionSample{Page: page, TimeS: nowS})
+	c.congestionWindow[gpu] = win
+}
+
+func (c *Coordinator) isRequesterCongestedLocked(gpu int, nowS float64) bool {
+	if !c.cfg.Compressibility.CongestionGateEnabled {
+		return true
+	}
+	win := c.congestionWindow[gpu]
+	winS := c.cfg.Compressibility.CongestionWindowS
+	if winS <= 0 {
+		winS = 100e-6
+	}
+	cutoff := nowS - winS
+	keep := 0
+	for keep < len(win) && win[keep].TimeS < cutoff {
+		keep++
+	}
+	if keep > 0 {
+		win = win[keep:]
+		c.congestionWindow[gpu] = win
+	}
+	minPages := c.cfg.Compressibility.CongestionMinPages
+	if minPages == 0 {
+		minPages = 4
+	}
+	distinct := make(map[PageKey]struct{}, len(win))
+	for _, s := range win {
+		distinct[s.Page] = struct{}{}
+		if uint64(len(distinct)) >= minPages {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8, congested bool) (Costs, bool) {
 	eff := base
 	if !c.cfg.Compressibility.Enabled || hint == HintUntested {
-		return eff
+		return eff, false
 	}
 	den := c.cfg.Compressibility.ScaleDen
 	if den == 0 {
@@ -115,12 +187,18 @@ func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8) Costs {
 	}
 	switch hint {
 	case HintHigh:
+		if !congested {
+			return eff, true
+		}
 		scaled := base.Migration.Value * c.cfg.Compressibility.HighScaleNum / den
 		if scaled == 0 {
 			scaled = 1
 		}
 		eff.Migration.Value = scaled
 	case HintModerate:
+		if !congested {
+			return eff, true
+		}
 		scaled := base.Migration.Value * c.cfg.Compressibility.ModerateScaleNum / den
 		if scaled == 0 {
 			scaled = 1
@@ -135,7 +213,7 @@ func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8) Costs {
 			eff.Migration.Value = scaled
 		}
 	}
-	return eff
+	return eff, false
 }
 func (c *Coordinator) gpu(g int) bool {
 	for _, v := range c.cfg.GPUs {
@@ -243,7 +321,11 @@ func (c *Coordinator) SetCapacity(v Capacity) error {
 	if old := c.capacities[v.GPU]; old != nil && old.Reserved > 0 {
 		return fmt.Errorf("capacity has pending reservations")
 	}
-	c.capacities[v.GPU] = &capacityState{Capacity: clone(v)}
+	cs := &capacityState{Capacity: clone(v)}
+	if c.cfg.CompressedPool.Enabled && v.FreePages != nil {
+		cs.pool = newPoolState(c.cfg.CompressedPool, *v.FreePages)
+	}
+	c.capacities[v.GPU] = cs
 	c.ownerEvents[id] = fp
 	c.last = &v.Cause
 	return nil
@@ -378,6 +460,17 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 	}
 	c.stats.DuplicatePages += duplicates
 	c.last = &stamp
+	// Pre-populate the 89-FF sliding-window Congestion Gate with all remote
+	// pages present in this prediction batch so sustained stride bursts open
+	// immediately while tiny short bursts stay gated.
+	if c.cfg.Compressibility.CongestionGateEnabled {
+		for _, entry := range entries {
+			page := PageKey{p.PID, entry.VPN}
+			if r := c.pages[page]; r == nil || r.Owner == nil || *r.Owner != p.GPU {
+				c.recordCongestionPageLocked(p.GPU, page, p.TimeS)
+			}
+		}
+	}
 	for _, entry := range entries {
 		page := PageKey{p.PID, entry.VPN}
 		r := c.page(page)
@@ -467,7 +560,11 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			}
 		}
 		hint := c.effectiveHintLocked(r.Page)
-		effectiveCosts := c.effectiveCostsForHint(*c.cfg.Costs, hint)
+		congested := c.isRequesterCongestedLocked(requester, cause.TimeS)
+		effectiveCosts, costGateBypassed := c.effectiveCostsForHint(*c.cfg.Costs, hint, congested)
+		if costGateBypassed && destination != owner {
+			c.stats.PTECostGateBypassed++
+		}
 		if c.cfg.Compressibility.Enabled {
 			d.CompressibilityHint = hint
 			d.EffectiveMigrationCost = effectiveCosts.Migration.Value
@@ -502,13 +599,13 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			}
 			// Closed-loop 2-bit PTE feedback: if this page is still Untested (00),
 			// uncompressed migration was not profitable, BUT compressed migration
-			// (under HintHigh) WOULD be profitable, install MapRemotePTEOnly now
-			// and retain a causal waiter in the same 64 KiB PTE fragment to
-			// re-evaluate Equation 2 once the first RDMA DataReadyRsp resolves the
-			// 2-bit hint (00 -> 01/10/11).
+			// (under HintHigh) WOULD be profitable (and the Congestion Gate is open),
+			// install MapRemotePTEOnly now and retain a causal waiter in the same
+			// 64 KiB PTE fragment to re-evaluate Equation 2 once the first RDMA
+			// DataReadyRsp resolves the 2-bit hint (00 -> 01/10/11).
 			awaitHint := false
-			if c.cfg.Compressibility.Enabled && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>9) == (req.Event.VPN>>9) {
-				highCosts := c.effectiveCostsForHint(*c.cfg.Costs, HintHigh)
+			if c.cfg.Compressibility.Enabled && congested && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>9) == (req.Event.VPN>>9) {
+				highCosts, _ := c.effectiveCostsForHint(*c.cfg.Costs, HintHigh, true)
 				if _, highProfitable, _ := Equation2(highCosts, *r.Demands[owner].Value, highest); highProfitable {
 					awaitHint = true
 				}
@@ -535,8 +632,43 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 	if capacity == nil || capacity.FreePages == nil {
 		return finish(Defer, "unknown_capacity")
 	}
-	if *capacity.FreePages <= capacity.Reserved {
-		return finish(Reject, "out_of_capacity")
+	if capacity.pool != nil {
+		hint := c.effectiveHintLocked(r.Page)
+		fragExt := c.effectiveFragmentExtentsLocked(r.Page)
+		reserveExt := capacity.pool.reserveExtentsForPage(hint, fragExt)
+		if !capacity.pool.canAdmit(reserveExt, hint) {
+			// If physical HBM has unsettled in-flight migrations (whose actual
+			// compressed extent counts have not yet been measured/committed) OR
+			// this page is still Untested (00), install MapRemotePTEOnly now and
+			// park a causal waiter to re-evaluate once pending migrations settle
+			// or the first returning 64 B RDMA line resolves compressibility.
+			if queue && owner != 0 && requester != owner && (hint == HintUntested || len(capacity.pool.pending) > 0) {
+				if status := c.mappingStatus(requester); status == "" {
+					d.To = owner
+					reasonWait := "pool_await_capacity"
+					if hint == HintUntested {
+						reasonWait = "pool_await_compressibility_hint"
+					}
+					dec := c.propose(r, d, MapRemotePTEOnly, reasonWait, finish)
+					if dec.Action == MapRemotePTEOnly {
+						r.Waiting = append(r.Waiting, req)
+						r.AwaitingCapacityGPU = destination
+						if hint == HintUntested {
+							r.AwaitingHint = true
+						} else {
+							r.AwaitingCapacity = true
+						}
+					}
+					return dec
+				}
+			}
+			return finish(Reject, "out_of_capacity")
+		}
+		d.ReservedExtents = reserveExt
+	} else {
+		if *capacity.FreePages <= capacity.Reserved {
+			return finish(Reject, "out_of_capacity")
+		}
 	}
 	if status := c.mappingStatus(requester); status != "" {
 		if status == "mapping_unsupported" {
@@ -566,6 +698,15 @@ func (c *Coordinator) propose(r *record, d Decision, a Action, reason string, fi
 	d.Reason = reason
 	if a == Migrate {
 		c.capacities[d.To].Reserved++
+		if p := c.capacities[d.To].pool; p != nil {
+			res := d.ReservedExtents
+			if res == 0 {
+				res = p.cfg.ExtentsPerFrame
+				d.ReservedExtents = res
+			}
+			p.reservedExtents += res
+			p.pending[d.ID] = pendingPoolReservation{Page: d.Request.Page, ReservedExt: res}
+		}
 		c.stats.MigrationProposals++
 	} else {
 		c.stats.MappingProposals++
@@ -598,10 +739,25 @@ func (c *Coordinator) HasPending(k PageKey) bool {
 	if r.Pending != nil {
 		return true
 	}
-	// If waiting solely for causal 2-bit PTE/fragment hint resolution from the
+	// If waiting for causal 2-bit PTE/fragment hint resolution from the
 	// returning RDMA response, stay parked until hint transitions away from 00.
 	if r.AwaitingHint && c.effectiveHintLocked(k) == HintUntested {
 		return true
+	}
+	// If waiting for unsettled in-flight migrations to settle into compressed
+	// HBM extents (either directly via AwaitingCapacity or after AwaitingHint
+	// resolves under pool pressure), stay parked while pending migrations exist
+	// and capacity is not yet available. Once either capacity opens OR all
+	// pending migrations complete (len(pending)==0), wake immediately.
+	if r.AwaitingCapacity || (r.AwaitingHint && r.AwaitingCapacityGPU > 0) {
+		if cap := c.capacities[r.AwaitingCapacityGPU]; cap != nil && cap.pool != nil && len(cap.pool.pending) > 0 {
+			hint := c.effectiveHintLocked(k)
+			fragExt := c.effectiveFragmentExtentsLocked(k)
+			reserveExt := cap.pool.reserveExtentsForPage(hint, fragExt)
+			if !cap.pool.canAdmit(reserveExt, hint) {
+				return true
+			}
+		}
 	}
 	return false
 }

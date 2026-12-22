@@ -26,6 +26,7 @@ type Config struct {
 	PID                         vm.PID
 	MaxActions, MaxObservations int
 	Audit                       io.Writer
+	LookupPageCompBytes         func(pid vm.PID, vaddr uint64) int // optional actual lossless compressed bytes from PMC
 }
 type Audit struct {
 	ObservedThrough   uint64 `json:",omitempty"` // last actual P3 record before this native audit
@@ -292,7 +293,7 @@ func (x *Executor) accept(frozen pipeline.Handoff, d ppc.Decision, original *vm.
 	x.queue = append(x.queue, op)
 	if q.Kind == "map" {
 		x.queuedMaps++
-		if state.AwaitingHint && len(state.Waiting) > 0 {
+		if (state.AwaitingHint || state.AwaitingCapacity) && len(state.Waiting) > 0 {
 			if err := x.retain(frozen, d); err != nil {
 				return err
 			}
@@ -438,6 +439,9 @@ func (x *Executor) complete(op *operation, r *vm.PageActionRsp) error {
 		}
 	}
 	o := ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "success", Cause: x.cause(op.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: r.Epoch != nil && r.Epoch.SourceReleased, RequesterMapped: q.Kind == "map" || q.Requester != q.Destination}
+	if q.Kind == "migrate" && x.cfg.LookupPageCompBytes != nil {
+		o.CompressedBytes = x.cfg.LookupPageCompBytes(q.PID, q.VAddr)
+	}
 
 	result, e := x.c.Outcome(o)
 	if e != nil {

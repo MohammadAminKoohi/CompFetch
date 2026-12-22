@@ -59,11 +59,37 @@ const (
 // feedback in LIBRA's Equation 2 cost-benefit decision.
 type CompressibilityConfig struct {
 	Enabled                    bool
-	ModerateScaleNum           uint64 // default 55 (0.55x C_mig for HintModerate 10)
-	HighScaleNum               uint64 // default 25 (0.25x C_mig for HintHigh 11)
-	IncompressibleScaleNum     uint64 // default 200 (2.00x C_mig for HintIncompressible 01 when bypassing)
-	ScaleDen                   uint64 // default 100
-	BypassIncompressibleToRDMA bool   // raise threshold on HintIncompressible (01) to prefer Direct RDMA
+	ModerateScaleNum           uint64  // default 50 (0.50x C_mig for HintModerate 10)
+	HighScaleNum               uint64  // default 25 (0.25x C_mig for HintHigh 11)
+	IncompressibleScaleNum     uint64  // default 200 (2.00x C_mig for HintIncompressible 01 when bypassing)
+	ScaleDen                   uint64  // default 100
+	BypassIncompressibleToRDMA bool    // raise threshold on HintIncompressible (01) to prefer Direct RDMA
+	CongestionGateEnabled      bool    // couple 89-FF Congestion Gate to 2-bit PTE C_mig lowering
+	CongestionMinPages         uint64  // min distinct remote pages per requester GPU in sliding window (default 4)
+	CongestionWindowS          float64 // sliding window in seconds (default 100e-6 = 100 us)
+}
+
+// CompressedPoolConfig configures the Unified CompFetch-SDMA Local HBM
+// Compressed Victim Pool + Elastic Reclamation under strict Equal-Total-VRAM parity.
+type CompressedPoolConfig struct {
+	Enabled              bool
+	ExtentBytes          uint64 // sub-page HBM extent granularity (default 512 B)
+	ExtentsPerFrame      uint64 // extents per 4 KiB physical HBM frame (default 8)
+	MinCompressedExtents uint64 // minimum extents for a compressed page (default 2 = 1 KiB = 0.25 frame)
+	StagingFrames        uint64 // double-buffered unpack staging frames deducted when pool active (default 2)
+	MetadataBytesPerPage uint64 // extent-directory metadata per compressed page (default 16 B)
+}
+
+// DefaultCompressedPoolConfig returns calibrated 512 B extent pool parameters.
+func DefaultCompressedPoolConfig() CompressedPoolConfig {
+	return CompressedPoolConfig{
+		Enabled:              true,
+		ExtentBytes:          512,
+		ExtentsPerFrame:      8,
+		MinCompressedExtents: 2,
+		StagingFrames:        2,
+		MetadataBytesPerPage: 16,
+	}
 }
 
 // DefaultCompressibilityConfig returns calibrated closed-loop 2-bit PTE feedback parameters.
@@ -106,6 +132,7 @@ type Config struct {
 	Costs                             *Costs
 	Policy                            string // "" or "libra" (default), or "grit" (HPCA '24 baseline)
 	Compressibility                   CompressibilityConfig
+	CompressedPool                    CompressedPoolConfig
 	GRIT                              GRITConfig
 }
 
@@ -156,6 +183,7 @@ type Capacity struct {
 type capacityState struct {
 	Capacity
 	Reserved uint64
+	pool     *poolState
 }
 
 // Estimate keeps unknown distinct from known zero and preserves its provenance.
@@ -211,6 +239,7 @@ type Decision struct {
 	UsedSourceEvidence     *Estimate `json:"used_source_evidence,omitempty"`
 	CompressibilityHint    uint8     `json:"compressibility_hint,omitempty"`
 	EffectiveMigrationCost uint64    `json:"effective_migration_cost,omitempty"`
+	ReservedExtents        uint64    `json:"reserved_extents,omitempty"`
 }
 
 // Batch is the exact multi-page handoff result, with duplicate requests explicit.
@@ -232,6 +261,7 @@ type Outcome struct {
 	From, To                        int
 	Evidence                        string
 	SourceReleased, RequesterMapped bool
+	CompressedBytes                 int // optional actual lossless compressed payload bytes from SDMA filter
 }
 
 // OutcomeResult distinguishes success from stale/duplicate acknowledgements.
@@ -255,10 +285,12 @@ type PageState struct {
 	PhysicalRequest            string `json:",omitempty"` // native admission, not a new decision.
 	CompressibilityHint        uint8  `json:"compressibility_hint,omitempty"`
 	AwaitingHint               bool   `json:"awaiting_hint,omitempty"`
+	AwaitingCapacity           bool   `json:"awaiting_capacity,omitempty"`
+	AwaitingCapacityGPU        int    `json:"awaiting_capacity_gpu,omitempty"`
 }
 
 // Stats permits conservation checks without treating proposals as migrations.
-type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting, HintUnlockedMigrations, IncompressibleRDMABypass, GRITReactiveMigrations, GRITDuplicateDecisions, GRITRemoteMapThrash uint64 }
+type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting, HintUnlockedMigrations, IncompressibleRDMABypass, PTECostGateBypassed, GRITReactiveMigrations, GRITDuplicateDecisions, GRITRemoteMapThrash, PoolVictimsCompacted, PoolElasticUncompFallbacks uint64 }
 type record struct{ PageState }
 type requestRecord struct {
 	Fingerprint string
