@@ -53,8 +53,8 @@ func TestWorkloadProfiles(t *testing.T) {
 
 func TestWorkloadsConfig(t *testing.T) {
 	cases := WorkloadCases()
-	if len(cases) != 8 {
-		t.Fatalf("expected 8 workload cases, got %d", len(cases))
+	if len(cases) != 11 {
+		t.Fatalf("expected 11 workload cases, got %d", len(cases))
 	}
 
 	regimes := map[string]int{}

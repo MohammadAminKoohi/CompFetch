@@ -141,7 +141,7 @@ def run_one(case_name: str, regime: str, variant: str, out_path: Path, timeout: 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=3, help="Parallel worker count (default: 3)")
-    parser.add_argument("--timeout", type=int, default=360, help="Per-run timeout in seconds (default: 360)")
+    parser.add_argument("--timeout", type=int, default=900, help="Per-run timeout in seconds (default: 900)")
     parser.add_argument("--force", action="store_true", help="Re-run even if verified JSON exists")
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR, help="Output directory for JSONs")
     parser.add_argument("--case", type=str, default=None, help="Optional filter for a single case name")

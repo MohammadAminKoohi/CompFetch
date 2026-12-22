@@ -100,24 +100,56 @@ INLINE uint lookup(const __local uint *ltags,uint slots,uint page,uint lane) {
     ulong m=ballot(lane<slots&&tag==page);
     return m?first(m):~0u;
 }
-INLINE uint victim(__local uint *lstate,uint slots,uint protect,uint stream_window) {
-    uint slot=lget(lstate,VICTIM);
-    if(slot>=slots)slot=0;
-    for(uint k=0;k<slots;k++){
-        uint busy=(slot==protect);
-        for(uint w=0;w<stream_window;w++){
-            if(lget(lstate,INFLIGHT_PAGE+w)!=~0u&&lget(lstate,INFLIGHT_SLOT+w)==slot)busy=1;
-        }
-        for(uint c=0;c<4u;c++){
-            if(lget(lstate,OCQ_INFLIGHT_PAGE+c)!=~0u&&lget(lstate,OCQ_INFLIGHT_SLOT+c)==slot)busy=1;
-        }
-        if(!busy)break;
-        slot++;if(slot==slots)slot=0;
+INLINE uint find_inflight_page(const __local uint *lstate,uint stream_window,uint page,uint lane) {
+    uint pg=lane<stream_window?lstate[INFLIGHT_PAGE+lane]:~0u;
+    ulong m=ballot(lane<stream_window&&pg==page);
+    return m?first(m):~0u;
+}
+INLINE uint find_inflight_slot(const __local uint *lstate,uint stream_window,uint slot,uint skip_w,uint lane) {
+    uint pg=lane<stream_window?lstate[INFLIGHT_PAGE+lane]:~0u;
+    uint sl=lane<stream_window?lstate[INFLIGHT_SLOT+lane]:~0u;
+    ulong m=ballot(lane<stream_window&&lane!=skip_w&&pg!=~0u&&sl==slot);
+    return m?first(m):~0u;
+}
+INLINE uint find_ocq_page(const __local uint *lstate,uint page,uint lane) {
+    uint pg=lane<4u?lstate[OCQ_INFLIGHT_PAGE+lane]:~0u;
+    ulong m=ballot(lane<4u&&pg==page);
+    return m?first(m):~0u;
+}
+INLINE uint find_ocq_slot(const __local uint *lstate,uint slot,uint lane) {
+    uint pg=lane<4u?lstate[OCQ_INFLIGHT_PAGE+lane]:~0u;
+    uint sl=lane<4u?lstate[OCQ_INFLIGHT_SLOT+lane]:~0u;
+    ulong m=ballot(lane<4u&&pg!=~0u&&sl==slot);
+    return m?first(m):~0u;
+}
+INLINE ulong shr64_s(ulong mask,uint sh) {ulong out;__asm("s_lshr_b64 %0, %1, %2":"=s"(out):"s"(mask),"s"(scalar(sh)):"scc");return out;}
+INLINE uint victim_wave(__local uint *lstate,uint slots,uint protect,uint stream_window,uint lane) {
+    uint start=lget(lstate,VICTIM);
+    if(start>=slots)start=0u;
+    uint wp=lane<stream_window?lstate[INFLIGHT_PAGE+lane]:~0u;
+    uint ws=lane<stream_window?lstate[INFLIGHT_SLOT+lane]:~0u;
+    uint cp=lane<4u?lstate[OCQ_INFLIGHT_PAGE+lane]:~0u;
+    uint cs=lane<4u?lstate[OCQ_INFLIGHT_SLOT+lane]:~0u;
+    uint w_busy=(wp!=~0u)?ws:~0u;
+    uint c_busy=(cp!=~0u)?cs:~0u;
+    uint w0=scalar(shuffle(w_busy,0u)),w1=scalar(shuffle(w_busy,1u));
+    uint w2=scalar(shuffle(w_busy,2u)),w3=scalar(shuffle(w_busy,3u));
+    uint c0=scalar(shuffle(c_busy,0u)),c1=scalar(shuffle(c_busy,1u));
+    uint c2=scalar(shuffle(c_busy,2u)),c3=scalar(shuffle(c_busy,3u));
+    uint busy=(lane==protect||lane==w0||lane==w1||lane==w2||lane==w3||lane==c0||lane==c1||lane==c2||lane==c3);
+    ulong free_mask=ballot(lane<slots&&!busy);
+    uint slot=start;
+    if(free_mask!=0ul){
+        ulong hi=shr64_s(free_mask,start);
+        slot=hi!=0ul?(start+first(hi)):first(free_mask);
+    }else if(slot==protect){
+        slot++;if(slot==slots)slot=0u;
     }
-    if(slot==protect){slot++;if(slot==slots)slot=0;}
-    uint next=slot+1;if(next==slots)next=0;
-    lstate[VICTIM]=next;
-    return slot;
+    if(lane==0){
+        uint next=slot+1u;if(next==slots)next=0u;
+        lstate[VICTIM]=next;
+    }
+    return scalar(slot);
 }
 INLINE void assign_frame(__local uint *lstate,__local uint *ltags,__local uint *lpf,uint slot,uint page,uint speculative) {
     if(lget(ltags,slot)!=~0u)lstate[EVICTIONS]=lget(lstate,EVICTIONS)+1u;
@@ -339,9 +371,7 @@ INLINE void wait_local_decode(__global uchar *dest_root,__local uint *lstate,uin
             if(ballot(lane<4u&&v!=3u)==0)break;
         }
     }
-    if(lane<4u)store_async(p,0u);
     if(lane==0)lstate[OCQ_INFLIGHT_PAGE+k]=~0u;
-    drain();
     lds_fence();
 }
 
@@ -444,13 +474,14 @@ INLINE uint enqueue_local_decode(__global uchar *dest_root,__global uchar *frame
     uint b0=scalar(sub_mask&1u),b1=scalar((sub_mask>>1)&1u),b2=scalar((sub_mask>>2)&1u),b3=scalar((sub_mask>>3)&1u);
     uint base_off=scalar(ext_start*4096u);
     uint fl_base=scalar((is_demand?FLAG_HIGH_PRIO:0u)+(FLAG_PROFILE+FLAG_SKIP_CRC+FLAG_LOCAL_DECODE));
+    __global uchar *dst_frame=frame_va(frames,pool_base,base_slots,slot);
+    uint seq_off=scalar(64u+(seq&15u)*128u);
     if(lane<16u){
         uint w=lane>>2u;
         uint q=lane&3u;
         uint sw=(w==0u)?s0:((w==1u)?s1:((w==2u)?s2:s3));
         uint sub_bit=(w==0u)?b0:((w==1u)?b1:((w==2u)?b2:b3));
         uint off=base_off+((w>=1u)?a0:0u)+((w>=2u)?a1:0u)+((w>=3u)?a2:0u);
-        __global uchar *dst_frame=frame_va(frames,pool_base,base_slots,slot);
         ulong src=(ulong)(pool_base+off);
         ulong dst=(ulong)(dst_frame+w*16384u);
         uint4 v=(uint4)(0u);
@@ -458,7 +489,7 @@ INLINE uint enqueue_local_decode(__global uchar *dest_root,__global uchar *frame
         else if(q==1u)v=(uint4)((uint)dst,(uint)(dst>>32),0u,0u);
         else if(q==2u)v=(uint4)(codec_id,sw,0u,sub_bit+fl_base);
         else v=(uint4)(0u,0u,1u,0u);
-        __global uchar *cmd=dest_root+mul_stride(w)+scalar(64u+(seq&15u)*128u);
+        __global uchar *cmd=dest_root+mul_stride(w)+seq_off;
         store4_async(cmd+q*16u,v);
     }
     drain();
@@ -662,45 +693,28 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
         slot=lookup(ltags,cur_slots,page,lane);
         if(slot==~0u&&eff_ext>0u)pool_idx=pool_lookup(pm_page,page,lane);
         uint is_hit=(slot!=~0u);
-        if(lane==0){
-            if(is_hit){
+        if(is_hit){
+            wait_w=find_inflight_page(lstate,stream_window,page,lane);
+            ocq_wait=find_ocq_page(lstate,page,lane);
+            if(lane==0){
                 lstate[HITS]=lget(lstate,HITS)+1u;
-                for(uint w=0;w<stream_window;w++){
-                    if(lget(lstate,INFLIGHT_PAGE+w)==page){wait_w=w;break;}
-                }
-                for(uint c=0;c<4u;c++){
-                    if(lget(lstate,OCQ_INFLIGHT_PAGE+c)==page){ocq_wait=c;break;}
-                }
                 if(lget(lpf,slot)){
                     lstate[USEFUL]=lget(lstate,USEFUL)+1u;lpf[slot]=0u;
                 }
-            }else{
+            }
+        }else{
+            slot=victim_wave(lstate,cur_slots,~0u,stream_window,lane);
+            wait_w=find_inflight_slot(lstate,stream_window,slot,~0u,lane);
+            ocq_wait=find_ocq_slot(lstate,slot,lane);
+            if(lane==0){
                 lstate[MISSES]=lget(lstate,MISSES)+1u;
-                if(eff_ext>0u){
-                    if(pool_idx!=~0u){
-                        slot=victim(lstate,cur_slots,~0u,stream_window);
-                        for(uint w=0;w<stream_window;w++){
-                            if(lget(lstate,INFLIGHT_PAGE+w)!=~0u&&lget(lstate,INFLIGHT_SLOT+w)==slot){wait_w=w;break;}
-                        }
-                        for(uint c=0;c<4u;c++){
-                            if(lget(lstate,OCQ_INFLIGHT_PAGE+c)!=~0u&&lget(lstate,OCQ_INFLIGHT_SLOT+c)==slot){ocq_wait=c;break;}
-                        }
-                        uint next_ocq_k=lget(lstate,OCQ_SEQ)&3u;
-                        if(lget(lstate,OCQ_INFLIGHT_PAGE+next_ocq_k)!=~0u)ocq_retire=next_ocq_k;
-                        assign_frame(lstate,ltags,lpf,slot,page,0u);
-                        action=2u;
-                    }else{
-                        lstate[POOL_MISSES]=lget(lstate,POOL_MISSES)+1u;
-                    }
-                }
-                if(action==0u){
-                    slot=victim(lstate,cur_slots,~0u,stream_window);
-                    for(uint w=0;w<stream_window;w++){
-                        if(lget(lstate,INFLIGHT_PAGE+w)!=~0u&&lget(lstate,INFLIGHT_SLOT+w)==slot){wait_w=w;break;}
-                    }
-                    for(uint c=0;c<4u;c++){
-                        if(lget(lstate,OCQ_INFLIGHT_PAGE+c)!=~0u&&lget(lstate,OCQ_INFLIGHT_SLOT+c)==slot){ocq_wait=c;break;}
-                    }
+                if(eff_ext>0u&&pool_idx!=~0u){
+                    uint next_ocq_k=lget(lstate,OCQ_SEQ)&3u;
+                    if(lget(lstate,OCQ_INFLIGHT_PAGE+next_ocq_k)!=~0u)ocq_retire=next_ocq_k;
+                    assign_frame(lstate,ltags,lpf,slot,page,0u);
+                    action=2u;
+                }else{
+                    if(eff_ext>0u)lstate[POOL_MISSES]=lget(lstate,POOL_MISSES)+1u;
                     uint next_seq=lget(lstate,TRANSFERS)+1u;
                     uint win_slot=mod_win(next_seq-1u,stream_window);
                     if(lget(lstate,INFLIGHT_PAGE+win_slot)!=~0u)retire_w=win_slot;
@@ -712,8 +726,8 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
         lds_fence();
         slot=scalar(slot);action=scalar(action);pool_idx=scalar(pool_idx);is_hit=scalar(is_hit);
         wait_w=scalar(wait_w);retire_w=scalar(retire_w);ocq_wait=scalar(ocq_wait);ocq_retire=scalar(ocq_retire);
-        retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,wait_w,retire_w,slots,pool_extents,helpers,adaptive,is_hit,lane);
-        wait_local_decode_pair(dest_root,lstate,ocq_wait,ocq_retire,is_hit,lane);
+        if(wait_w!=~0u||retire_w!=~0u)retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,wait_w,retire_w,slots,pool_extents,helpers,adaptive,is_hit,lane);
+        if(ocq_wait!=~0u||ocq_retire!=~0u)wait_local_decode_pair(dest_root,lstate,ocq_wait,ocq_retire,is_hit,lane);
         if(action==2u){
             uint ocq_k=enqueue_local_decode(dest_root,frames,pool_base,lstate,pm_start,pm_meta,pm_sub01,pm_sub23,slots,pool_idx,slot,page,1u,lane);
             wait_local_decode(dest_root,lstate,ocq_k,0u,lane);
@@ -763,46 +777,41 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
                     if(next_pg<0||next_pg>=(int)pages)break;
                     cur_slots=lget(lstate,ACTIVE_SLOTS);
                     eff_ext=lget(lstate,EFF_POOL_EXT);
-                    uint pf_action=0,pf_slot=0,pf_pool=~0u,pf_wait=~0u,pf_retire=~0u,pf_ocq_wait=~0u,pf_ocq_retire=~0u;
                     uint pf_hit=lookup(ltags,cur_slots,(uint)next_pg,lane);
-                    if(pf_hit==~0u&&eff_ext>0u)pf_pool=pool_lookup(pm_page,(uint)next_pg,lane);
-                    if(lane==0){
-                        if(pf_hit==~0u){
-                            if(pf_pool!=~0u){
-                                pf_slot=victim(lstate,cur_slots,slot,stream_window);
-                                for(uint w=0;w<stream_window;w++){
-                                    if(lget(lstate,INFLIGHT_PAGE+w)!=~0u&&lget(lstate,INFLIGHT_SLOT+w)==pf_slot){pf_wait=w;break;}
-                                }
-                                for(uint c=0;c<4u;c++){
-                                    if(lget(lstate,OCQ_INFLIGHT_PAGE+c)!=~0u&&lget(lstate,OCQ_INFLIGHT_SLOT+c)==pf_slot){pf_ocq_wait=c;break;}
-                                }
-                                uint next_ocq_k=lget(lstate,OCQ_SEQ)&3u;
-                                if(lget(lstate,OCQ_INFLIGHT_PAGE+next_ocq_k)!=~0u)pf_ocq_retire=next_ocq_k;
-                                assign_frame(lstate,ltags,lpf,pf_slot,(uint)next_pg,1u);
-                                lstate[ISSUED]=lget(lstate,ISSUED)+1u;
-                                pf_action=2u;
-                            }else{
-                                uint next_seq=lget(lstate,TRANSFERS)+1u;
-                                uint win_slot=mod_win(next_seq-1u,stream_window);
-                                if(lget(lstate,INFLIGHT_PAGE+win_slot)!=~0u)pf_retire=win_slot;
-                                pf_slot=victim(lstate,cur_slots,slot,stream_window);
-                                for(uint w=0;w<stream_window;w++){
-                                    if(w!=pf_retire&&lget(lstate,INFLIGHT_PAGE+w)!=~0u&&lget(lstate,INFLIGHT_SLOT+w)==pf_slot){pf_wait=w;break;}
-                                }
-                                for(uint c=0;c<4u;c++){
-                                    if(lget(lstate,OCQ_INFLIGHT_PAGE+c)!=~0u&&lget(lstate,OCQ_INFLIGHT_SLOT+c)==pf_slot){pf_ocq_wait=c;break;}
-                                }
-                                assign_frame(lstate,ltags,lpf,pf_slot,(uint)next_pg,1u);
-                                lstate[ISSUED]=lget(lstate,ISSUED)+1u;
-                                pf_action=1u;
-                            }
+                    if(pf_hit!=~0u)continue;
+                    uint pf_action=0,pf_slot=0,pf_pool=~0u,pf_wait=~0u,pf_retire=~0u,pf_ocq_wait=~0u,pf_ocq_retire=~0u;
+                    if(eff_ext>0u)pf_pool=pool_lookup(pm_page,(uint)next_pg,lane);
+                    pf_slot=victim_wave(lstate,cur_slots,slot,stream_window,lane);
+                    if(pf_pool!=~0u){
+                        pf_wait=find_inflight_slot(lstate,stream_window,pf_slot,~0u,lane);
+                        pf_ocq_wait=find_ocq_slot(lstate,pf_slot,lane);
+                        if(lane==0){
+                            uint next_ocq_k=lget(lstate,OCQ_SEQ)&3u;
+                            if(lget(lstate,OCQ_INFLIGHT_PAGE+next_ocq_k)!=~0u)pf_ocq_retire=next_ocq_k;
+                            assign_frame(lstate,ltags,lpf,pf_slot,(uint)next_pg,1u);
+                            lstate[ISSUED]=lget(lstate,ISSUED)+1u;
+                            pf_action=2u;
+                        }
+                    }else{
+                        if(lane==0){
+                            uint next_seq=lget(lstate,TRANSFERS)+1u;
+                            uint win_slot=mod_win(next_seq-1u,stream_window);
+                            if(lget(lstate,INFLIGHT_PAGE+win_slot)!=~0u)pf_retire=win_slot;
+                        }
+                        pf_retire=scalar(pf_retire);
+                        pf_wait=find_inflight_slot(lstate,stream_window,pf_slot,pf_retire,lane);
+                        pf_ocq_wait=find_ocq_slot(lstate,pf_slot,lane);
+                        if(lane==0){
+                            assign_frame(lstate,ltags,lpf,pf_slot,(uint)next_pg,1u);
+                            lstate[ISSUED]=lget(lstate,ISSUED)+1u;
+                            pf_action=1u;
                         }
                     }
                     lds_fence();
                     pf_action=scalar(pf_action);pf_slot=scalar(pf_slot);pf_pool=scalar(pf_pool);
                     pf_wait=scalar(pf_wait);pf_retire=scalar(pf_retire);pf_ocq_wait=scalar(pf_ocq_wait);pf_ocq_retire=scalar(pf_ocq_retire);
-                    retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,pf_wait,pf_retire,slots,pool_extents,helpers,adaptive,0u,lane);
-                    wait_local_decode_pair(dest_root,lstate,pf_ocq_wait,pf_ocq_retire,0u,lane);
+                    if(pf_wait!=~0u||pf_retire!=~0u)retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,pf_wait,pf_retire,slots,pool_extents,helpers,adaptive,0u,lane);
+                    if(pf_ocq_wait!=~0u||pf_ocq_retire!=~0u)wait_local_decode_pair(dest_root,lstate,pf_ocq_wait,pf_ocq_retire,0u,lane);
                     if(pf_action==2u){
                         enqueue_local_decode(dest_root,frames,pool_base,lstate,pm_start,pm_meta,pm_sub01,pm_sub23,slots,pf_pool,pf_slot,(uint)next_pg,0u,lane);
                     }else if(pf_action==1u){
@@ -822,17 +831,41 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
         if(lane==0)stamp(record+16u,clock_cycles());
         __global uchar *fptr=frame_va(frames,pool_base,slots,slot);
         uint acc=lane+1u;
-        for(uint step=0;step<256u;step+=4u){
+        for(uint step=0;step<256u;step+=16u){
             uint x0=load_async(fptr+(step+0u)*256u+lane*4u);
             uint x1=load_async(fptr+(step+1u)*256u+lane*4u);
             uint x2=load_async(fptr+(step+2u)*256u+lane*4u);
             uint x3=load_async(fptr+(step+3u)*256u+lane*4u);
+            uint x4=load_async(fptr+(step+4u)*256u+lane*4u);
+            uint x5=load_async(fptr+(step+5u)*256u+lane*4u);
+            uint x6=load_async(fptr+(step+6u)*256u+lane*4u);
+            uint x7=load_async(fptr+(step+7u)*256u+lane*4u);
+            uint x8=load_async(fptr+(step+8u)*256u+lane*4u);
+            uint x9=load_async(fptr+(step+9u)*256u+lane*4u);
+            uint xa=load_async(fptr+(step+10u)*256u+lane*4u);
+            uint xb=load_async(fptr+(step+11u)*256u+lane*4u);
+            uint xc=load_async(fptr+(step+12u)*256u+lane*4u);
+            uint xd=load_async(fptr+(step+13u)*256u+lane*4u);
+            uint xe=load_async(fptr+(step+14u)*256u+lane*4u);
+            uint xf=load_async(fptr+(step+15u)*256u+lane*4u);
             x0=ready(x0);
-            __asm volatile("":"+v"(x1),"+v"(x2),"+v"(x3):"v"(x0));
+            __asm volatile("":"+v"(x1),"+v"(x2),"+v"(x3),"+v"(x4),"+v"(x5),"+v"(x6),"+v"(x7),"+v"(x8),"+v"(x9),"+v"(xa),"+v"(xb),"+v"(xc),"+v"(xd),"+v"(xe),"+v"(xf):"v"(x0));
             acc=((acc<<5)|(acc>>27))+x0;
             acc=((acc<<5)|(acc>>27))+x1;
             acc=((acc<<5)|(acc>>27))+x2;
             acc=((acc<<5)|(acc>>27))+x3;
+            acc=((acc<<5)|(acc>>27))+x4;
+            acc=((acc<<5)|(acc>>27))+x5;
+            acc=((acc<<5)|(acc>>27))+x6;
+            acc=((acc<<5)|(acc>>27))+x7;
+            acc=((acc<<5)|(acc>>27))+x8;
+            acc=((acc<<5)|(acc>>27))+x9;
+            acc=((acc<<5)|(acc>>27))+xa;
+            acc=((acc<<5)|(acc>>27))+xb;
+            acc=((acc<<5)|(acc>>27))+xc;
+            acc=((acc<<5)|(acc>>27))+xd;
+            acc=((acc<<5)|(acc>>27))+xe;
+            acc=((acc<<5)|(acc>>27))+xf;
         }
         for(uint r=0;r<rounds;r++)acc=((acc<<5)|(acc>>27))*1664525u+1013904223u;
         store_async((__global uchar *)(results+access*64u+lane),acc);

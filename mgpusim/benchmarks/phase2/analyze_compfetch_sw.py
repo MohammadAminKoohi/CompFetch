@@ -47,9 +47,15 @@ def load_and_verify(results_dir: Path) -> dict[str, dict[str, dict]]:
     if not json_files:
         raise FileNotFoundError(f"No case__variant JSON files found in {results_dir}")
 
+    consumer_shas: set[str] = set()
+    codec_shas: set[str] = set()
     for path in json_files:
         artifact = json.loads(path.read_text())
         r = artifact.get("Result", artifact)
+        if r.get("ConsumerSHA256"):
+            consumer_shas.add(r["ConsumerSHA256"])
+        if r.get("CodecSHA256"):
+            codec_shas.add(r["CodecSHA256"])
         case_from_file, var_from_file = path.stem.split("__", 1)
         case_name = artifact.get("Case") or artifact.get("case") or case_from_file
         regime = artifact.get("Regime") or artifact.get("regime") or ""
@@ -89,6 +95,8 @@ def load_and_verify(results_dir: Path) -> dict[str, dict[str, dict]]:
         }
         by_case.setdefault(case_name, {})[variant] = entry
 
+    assert len(consumer_shas) == 1, f"Mixed ConsumerSHA256 across artifacts: {sorted(consumer_shas)}"
+    assert len(codec_shas) == 1, f"Mixed CodecSHA256 across artifacts: {sorted(codec_shas)}"
     return by_case
 
 

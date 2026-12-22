@@ -152,7 +152,8 @@ func irregularTrace(pages, length int, seed int64) []uint32 {
 	return out
 }
 
-// WorkloadCases returns all 8 paper evaluation cases across the 4 regimes.
+// WorkloadCases returns all 11 paper evaluation cases across the 4 regimes
+// (8 core cases + 3 scaled high-oversubscription / switch-contended cases).
 func WorkloadCases() []WorkloadCase {
 	return []WorkloadCase{
 		// Regime 1: Realistic PCIe Gen 3 (16 GB/s) & Gen 4 (32 GB/s) VRAM Oversubscription with Reuse
@@ -166,6 +167,18 @@ func WorkloadCases() []WorkloadCase {
 				WorkingPages: 48, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
 				ConsumerRounds: 64, LinkGBps: 16, HBMBanks: 16,
 				Trace: seqTrace([2]int{0, 47}, [2]int{0, 31}, [2]int{0, 31}, [2]int{0, 31}, [2]int{0, 31}),
+			},
+		},
+		{
+			Name:        "oversub-spmv-heavy-16g",
+			Regime:      "oversubscription",
+			Description: "PCIe Gen3 16 GB/s 253% VRAM oversubscription on iterative CSR SpMV tile (38 working pages vs 15 raw frames, 8 reuse epochs, 85% local HBM pool hits)",
+			Profile:     ProfileCSRSparse,
+			Base: ScenarioOptions{
+				Name: "oversub-spmv-heavy-16g", Mode: "adaptive", Pressure: "none",
+				WorkingPages: 38, Frames: 3, StreamWindow: 2, CompressedPoolExtents: 80,
+				ConsumerRounds: 64, LinkGBps: 16, HBMBanks: 16,
+				Trace: seqTrace([2]int{0, 37}, [2]int{0, 26}, [2]int{0, 26}, [2]int{0, 26}, [2]int{0, 26}, [2]int{0, 26}, [2]int{0, 26}, [2]int{0, 26}, [2]int{0, 26}),
 			},
 		},
 		{
@@ -205,6 +218,32 @@ func WorkloadCases() []WorkloadCase {
 				ConsumerRounds: 64, LinkGBps: 8, HBMBanks: 16,
 				PressureWaves: 16, PressureSteps: 64, PressureRounds: 256,
 				Trace: seqTrace([2]int{0, 39}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}),
+			},
+		},
+		{
+			Name:        "contended-spmv-4g",
+			Regime:      "contended",
+			Description: "Contended 4 GB/s PCIe link (4-GPU shared 16 GB/s switch = 4 GB/s/pair) with foreground compute co-run on iterative CSR SpMV tile (40 working pages, 7 reuse epochs)",
+			Profile:     ProfileCSRSparse,
+			Base: ScenarioOptions{
+				Name: "contended-spmv-4g", Mode: "adaptive", Pressure: "compute",
+				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
+				ConsumerRounds: 64, LinkGBps: 4, HBMBanks: 16,
+				PressureWaves: 16, PressureSteps: 64, PressureRounds: 256,
+				Trace: seqTrace([2]int{0, 39}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}),
+			},
+		},
+		{
+			Name:        "contended-stencil-8g",
+			Regime:      "contended",
+			Description: "Contended 8 GB/s PCIe link (2-GPU switch share) with foreground compute co-run on iterative 2D Stencil grid (40 working pages, 7 reuse epochs, BDI)",
+			Profile:     ProfileStencil2D,
+			Base: ScenarioOptions{
+				Name: "contended-stencil-8g", Mode: "bdi", Pressure: "compute",
+				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 128,
+				ConsumerRounds: 64, LinkGBps: 8, HBMBanks: 16,
+				PressureWaves: 16, PressureSteps: 64, PressureRounds: 256,
+				Trace: seqTrace([2]int{0, 39}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}, [2]int{0, 27}),
 			},
 		},
 		{

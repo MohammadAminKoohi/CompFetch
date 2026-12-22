@@ -1,0 +1,3932 @@
+{
+  "Case": "oversub-spmv-heavy-16g",
+  "Regime": "oversubscription",
+  "Variant": "compfetch-sw-dedicated",
+  "RawFrames": 15,
+  "CompFrames": 3,
+  "PoolExtents": 80,
+  "EqualVRAMBudget": 1441792,
+  "Result": {
+    "SourceHelperTimings": [
+      {
+        "Begin": 1384550,
+        "TransformEnd": 1392711,
+        "CRCEnd": 1393170,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 128,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1384576,
+        "TransformEnd": 1392734,
+        "CRCEnd": 1393193,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 129,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1384614,
+        "TransformEnd": 1392783,
+        "CRCEnd": 1393242,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 130,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1384583,
+        "TransformEnd": 1392741,
+        "CRCEnd": 1393200,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 131,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1427921,
+        "TransformEnd": 1436073,
+        "CRCEnd": 1436532,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 132,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1427941,
+        "TransformEnd": 1436093,
+        "CRCEnd": 1436552,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 133,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1427987,
+        "TransformEnd": 1436181,
+        "CRCEnd": 1436640,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 134,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1427949,
+        "TransformEnd": 1436117,
+        "CRCEnd": 1436576,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 135,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1465482,
+        "TransformEnd": 1473656,
+        "CRCEnd": 1474115,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 136,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1465498,
+        "TransformEnd": 1473678,
+        "CRCEnd": 1474137,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 137,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1465586,
+        "TransformEnd": 1473674,
+        "CRCEnd": 1474133,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 138,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1465532,
+        "TransformEnd": 1473666,
+        "CRCEnd": 1474125,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 139,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1504231,
+        "TransformEnd": 1512383,
+        "CRCEnd": 1512842,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 140,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1504242,
+        "TransformEnd": 1512403,
+        "CRCEnd": 1512862,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 141,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1504240,
+        "TransformEnd": 1512491,
+        "CRCEnd": 1512950,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 142,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1504241,
+        "TransformEnd": 1512427,
+        "CRCEnd": 1512886,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 143,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1542958,
+        "TransformEnd": 1551119,
+        "CRCEnd": 1551578,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 144,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1542976,
+        "TransformEnd": 1551142,
+        "CRCEnd": 1551601,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 145,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1543057,
+        "TransformEnd": 1551191,
+        "CRCEnd": 1551650,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 146,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1542998,
+        "TransformEnd": 1551149,
+        "CRCEnd": 1551608,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 147,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1581695,
+        "TransformEnd": 1589847,
+        "CRCEnd": 1590306,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 148,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1581713,
+        "TransformEnd": 1589867,
+        "CRCEnd": 1590326,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 149,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1581761,
+        "TransformEnd": 1589955,
+        "CRCEnd": 1590414,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 150,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1581720,
+        "TransformEnd": 1589891,
+        "CRCEnd": 1590350,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 151,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 976388,
+        "TransformEnd": 984612,
+        "CRCEnd": 985071,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 88,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 976419,
+        "TransformEnd": 984631,
+        "CRCEnd": 985090,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 89,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 976501,
+        "TransformEnd": 984582,
+        "CRCEnd": 985041,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 90,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 976439,
+        "TransformEnd": 984575,
+        "CRCEnd": 985034,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 91,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1015181,
+        "TransformEnd": 1023307,
+        "CRCEnd": 1023766,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 92,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1015199,
+        "TransformEnd": 1023330,
+        "CRCEnd": 1023789,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 93,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1015154,
+        "TransformEnd": 1023379,
+        "CRCEnd": 1023838,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 94,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1015146,
+        "TransformEnd": 1023337,
+        "CRCEnd": 1023796,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 95,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1055030,
+        "TransformEnd": 1063191,
+        "CRCEnd": 1063650,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 96,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1055061,
+        "TransformEnd": 1063214,
+        "CRCEnd": 1063673,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 97,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1055112,
+        "TransformEnd": 1063263,
+        "CRCEnd": 1063722,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 98,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1055063,
+        "TransformEnd": 1063221,
+        "CRCEnd": 1063680,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 99,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1094916,
+        "TransformEnd": 1103077,
+        "CRCEnd": 1103536,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 100,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1094944,
+        "TransformEnd": 1103100,
+        "CRCEnd": 1103559,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 101,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1094986,
+        "TransformEnd": 1103149,
+        "CRCEnd": 1103608,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 102,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1094953,
+        "TransformEnd": 1103107,
+        "CRCEnd": 1103566,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 103,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1135970,
+        "TransformEnd": 1144131,
+        "CRCEnd": 1144590,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 104,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1135982,
+        "TransformEnd": 1144154,
+        "CRCEnd": 1144613,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 105,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1136031,
+        "TransformEnd": 1144203,
+        "CRCEnd": 1144662,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 106,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1135998,
+        "TransformEnd": 1144161,
+        "CRCEnd": 1144620,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 107,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1177019,
+        "TransformEnd": 1185171,
+        "CRCEnd": 1185630,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 108,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1177036,
+        "TransformEnd": 1185191,
+        "CRCEnd": 1185650,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 109,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1177096,
+        "TransformEnd": 1185279,
+        "CRCEnd": 1185738,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 110,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1177055,
+        "TransformEnd": 1185215,
+        "CRCEnd": 1185674,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 111,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1218059,
+        "TransformEnd": 1226211,
+        "CRCEnd": 1226670,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 112,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1218076,
+        "TransformEnd": 1226231,
+        "CRCEnd": 1226690,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 113,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1218161,
+        "TransformEnd": 1226319,
+        "CRCEnd": 1226778,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 114,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1218104,
+        "TransformEnd": 1226255,
+        "CRCEnd": 1226714,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 115,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1259099,
+        "TransformEnd": 1267251,
+        "CRCEnd": 1267710,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 116,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1259116,
+        "TransformEnd": 1267271,
+        "CRCEnd": 1267730,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 117,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1259201,
+        "TransformEnd": 1267359,
+        "CRCEnd": 1267818,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 118,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1259144,
+        "TransformEnd": 1267295,
+        "CRCEnd": 1267754,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 119,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1300139,
+        "TransformEnd": 1308292,
+        "CRCEnd": 1308751,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 120,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1300156,
+        "TransformEnd": 1308318,
+        "CRCEnd": 1308777,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 121,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1300241,
+        "TransformEnd": 1308399,
+        "CRCEnd": 1308858,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 122,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1300184,
+        "TransformEnd": 1308335,
+        "CRCEnd": 1308794,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 123,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1342340,
+        "TransformEnd": 1350501,
+        "CRCEnd": 1350960,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 124,
+        "Size": 1536,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1342359,
+        "TransformEnd": 1350524,
+        "CRCEnd": 1350983,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 125,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1342440,
+        "TransformEnd": 1350573,
+        "CRCEnd": 1351032,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 126,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 1342383,
+        "TransformEnd": 1350531,
+        "CRCEnd": 1350990,
+        "Reserved": 0,
+        "Operation": 1,
+        "Sequence": 127,
+        "Size": 1540,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "DestinationHelperTimings": [
+      {
+        "Begin": 6367360,
+        "TransformEnd": 6372247,
+        "CRCEnd": 6372750,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 832,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6367306,
+        "TransformEnd": 6372193,
+        "CRCEnd": 6372696,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 833,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6366758,
+        "TransformEnd": 6371648,
+        "CRCEnd": 6372151,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 834,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6366693,
+        "TransformEnd": 6371583,
+        "CRCEnd": 6372086,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 835,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6389936,
+        "TransformEnd": 6394823,
+        "CRCEnd": 6395326,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 836,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6389882,
+        "TransformEnd": 6394769,
+        "CRCEnd": 6395272,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 837,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6389337,
+        "TransformEnd": 6394227,
+        "CRCEnd": 6394730,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 838,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6389272,
+        "TransformEnd": 6394162,
+        "CRCEnd": 6394665,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 839,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6412512,
+        "TransformEnd": 6417399,
+        "CRCEnd": 6417902,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 840,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6412458,
+        "TransformEnd": 6417345,
+        "CRCEnd": 6417848,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 841,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6411916,
+        "TransformEnd": 6416806,
+        "CRCEnd": 6417309,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 842,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6411851,
+        "TransformEnd": 6416741,
+        "CRCEnd": 6417244,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 843,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6435088,
+        "TransformEnd": 6439975,
+        "CRCEnd": 6440478,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 844,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6435034,
+        "TransformEnd": 6439921,
+        "CRCEnd": 6440424,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 845,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6435654,
+        "TransformEnd": 6440544,
+        "CRCEnd": 6441047,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 846,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6435589,
+        "TransformEnd": 6440479,
+        "CRCEnd": 6440982,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 847,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6457664,
+        "TransformEnd": 6462551,
+        "CRCEnd": 6463054,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 848,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6457610,
+        "TransformEnd": 6462497,
+        "CRCEnd": 6463000,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 849,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6458233,
+        "TransformEnd": 6463123,
+        "CRCEnd": 6463626,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 850,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6458168,
+        "TransformEnd": 6463058,
+        "CRCEnd": 6463561,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 851,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6480240,
+        "TransformEnd": 6485127,
+        "CRCEnd": 6485630,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 852,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6480186,
+        "TransformEnd": 6485073,
+        "CRCEnd": 6485576,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 853,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6480812,
+        "TransformEnd": 6485702,
+        "CRCEnd": 6486205,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 854,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6480747,
+        "TransformEnd": 6485637,
+        "CRCEnd": 6486140,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 855,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6502816,
+        "TransformEnd": 6507703,
+        "CRCEnd": 6508206,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 856,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6502762,
+        "TransformEnd": 6507649,
+        "CRCEnd": 6508152,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 857,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6503391,
+        "TransformEnd": 6508281,
+        "CRCEnd": 6508784,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 858,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6503326,
+        "TransformEnd": 6508216,
+        "CRCEnd": 6508719,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 859,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6525392,
+        "TransformEnd": 6530279,
+        "CRCEnd": 6530782,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 860,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6525338,
+        "TransformEnd": 6530225,
+        "CRCEnd": 6530728,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 861,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6525970,
+        "TransformEnd": 6530860,
+        "CRCEnd": 6531363,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 862,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6525905,
+        "TransformEnd": 6530795,
+        "CRCEnd": 6531298,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 863,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6547968,
+        "TransformEnd": 6552855,
+        "CRCEnd": 6553358,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 864,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6547914,
+        "TransformEnd": 6552801,
+        "CRCEnd": 6553304,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 865,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6548549,
+        "TransformEnd": 6553439,
+        "CRCEnd": 6553942,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 866,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6548484,
+        "TransformEnd": 6553374,
+        "CRCEnd": 6553877,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 867,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6570544,
+        "TransformEnd": 6575431,
+        "CRCEnd": 6575934,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 868,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6570490,
+        "TransformEnd": 6575377,
+        "CRCEnd": 6575880,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 869,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6571128,
+        "TransformEnd": 6576018,
+        "CRCEnd": 6576521,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 870,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6571063,
+        "TransformEnd": 6575953,
+        "CRCEnd": 6576456,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 871,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6593120,
+        "TransformEnd": 6598007,
+        "CRCEnd": 6598510,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 872,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6593066,
+        "TransformEnd": 6597953,
+        "CRCEnd": 6598456,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 873,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6593707,
+        "TransformEnd": 6598597,
+        "CRCEnd": 6599100,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 874,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6593642,
+        "TransformEnd": 6598532,
+        "CRCEnd": 6599035,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 875,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6616855,
+        "TransformEnd": 6621742,
+        "CRCEnd": 6622245,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 876,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6616801,
+        "TransformEnd": 6621688,
+        "CRCEnd": 6622191,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 877,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6616286,
+        "TransformEnd": 6621176,
+        "CRCEnd": 6621679,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 878,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6616221,
+        "TransformEnd": 6621111,
+        "CRCEnd": 6621614,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 879,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6639431,
+        "TransformEnd": 6644318,
+        "CRCEnd": 6644821,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 880,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6639377,
+        "TransformEnd": 6644264,
+        "CRCEnd": 6644767,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 881,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6638865,
+        "TransformEnd": 6643755,
+        "CRCEnd": 6644258,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 882,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6638800,
+        "TransformEnd": 6643690,
+        "CRCEnd": 6644193,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 883,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6662007,
+        "TransformEnd": 6666894,
+        "CRCEnd": 6667397,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 884,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6661953,
+        "TransformEnd": 6666840,
+        "CRCEnd": 6667343,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 885,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6661444,
+        "TransformEnd": 6666334,
+        "CRCEnd": 6666837,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 886,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6661379,
+        "TransformEnd": 6666269,
+        "CRCEnd": 6666772,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 887,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6684583,
+        "TransformEnd": 6689470,
+        "CRCEnd": 6689973,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 888,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6684529,
+        "TransformEnd": 6689416,
+        "CRCEnd": 6689919,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 889,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6684023,
+        "TransformEnd": 6688913,
+        "CRCEnd": 6689416,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 890,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6683958,
+        "TransformEnd": 6688848,
+        "CRCEnd": 6689351,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 891,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6707159,
+        "TransformEnd": 6712046,
+        "CRCEnd": 6712549,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 892,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6707105,
+        "TransformEnd": 6711992,
+        "CRCEnd": 6712495,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 893,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6706602,
+        "TransformEnd": 6711492,
+        "CRCEnd": 6711995,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 894,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "Begin": 6706537,
+        "TransformEnd": 6711427,
+        "CRCEnd": 6711930,
+        "Reserved": 0,
+        "Operation": 2,
+        "Sequence": 895,
+        "Size": 16384,
+        "Padding": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "Options": {
+      "Name": "oversub-spmv-heavy-16g/compfetch-sw-dedicated",
+      "Mode": "adaptive",
+      "Pressure": "none",
+      "WorkingPages": 38,
+      "Frames": 3,
+      "ConsumerRounds": 64,
+      "StreamWindow": 2,
+      "CompressedPoolExtents": 80,
+      "VerifyCRC": false,
+      "DedicatedHelperCUs": true,
+      "StridePrefetch": true,
+      "Trace": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26
+      ],
+      "LinkGBps": 16,
+      "HBMBanks": 16,
+      "AvailableVRAM": 1441792,
+      "PressureWaves": 0,
+      "PressureSteps": 0,
+      "PressureRounds": 0
+    },
+    "Protocol": "gpu-demand-paging-v3",
+    "Profile": "CSR_Sparse_Tile",
+    "ProfileSHA256": "87284f8de72fbedf9db042441af0bb2c7b0890dc613a7f39d2c6fa2a17420863",
+    "ConsumerSHA256": "7ed2d90ffed8e006e3b0e98b649dc63bb0fca51f1c5b834e879434149218edab",
+    "CodecSHA256": "a7d5ff48194da821ab38cdeeac680a9056a757efd2a6aab4cd500878b82f7dcb",
+    "SetupUS": 56.02,
+    "ApplicationUS": 6686.616,
+    "DriverUS": 6689.508,
+    "BackgroundUS": 0,
+    "JointUS": 6686.616,
+    "KernelResidentOverlapUS": 0,
+    "HostSeconds": 158.741165166,
+    "Misses": 27,
+    "Hits": 227,
+    "Evictions": 259,
+    "SourcePages": 38,
+    "DestinationPages": 38,
+    "PrefetchIssued": 235,
+    "PrefetchUseful": 227,
+    "PrefetchLate": 0,
+    "PrefetchUnused": 8,
+    "CompressedPoolHits": 224,
+    "CompressedPoolMisses": 3,
+    "CompressedPoolEvictions": 0,
+    "LocalDecodes": 224,
+    "PagingStateBytes": 88,
+    "PageTimings": [
+      {
+        "Begin": 65826,
+        "Ready": 112784,
+        "ConsumeBegin": 114348,
+        "ConsumeEnd": 130334
+      },
+      {
+        "Begin": 131354,
+        "Ready": 170205,
+        "ConsumeBegin": 171591,
+        "ConsumeEnd": 187124
+      },
+      {
+        "Begin": 187420,
+        "Ready": 226539,
+        "ConsumeBegin": 255558,
+        "ConsumeEnd": 271091
+      },
+      {
+        "Begin": 271387,
+        "Ready": 282132,
+        "ConsumeBegin": 295994,
+        "ConsumeEnd": 311527
+      },
+      {
+        "Begin": 311823,
+        "Ready": 320988,
+        "ConsumeBegin": 334850,
+        "ConsumeEnd": 350383
+      },
+      {
+        "Begin": 350679,
+        "Ready": 360112,
+        "ConsumeBegin": 373974,
+        "ConsumeEnd": 389507
+      },
+      {
+        "Begin": 389803,
+        "Ready": 399572,
+        "ConsumeBegin": 413434,
+        "ConsumeEnd": 428967
+      },
+      {
+        "Begin": 429263,
+        "Ready": 439356,
+        "ConsumeBegin": 453218,
+        "ConsumeEnd": 468751
+      },
+      {
+        "Begin": 469047,
+        "Ready": 479586,
+        "ConsumeBegin": 493981,
+        "ConsumeEnd": 509514
+      },
+      {
+        "Begin": 509810,
+        "Ready": 520563,
+        "ConsumeBegin": 534425,
+        "ConsumeEnd": 549958
+      },
+      {
+        "Begin": 550254,
+        "Ready": 561342,
+        "ConsumeBegin": 575204,
+        "ConsumeEnd": 590737
+      },
+      {
+        "Begin": 591033,
+        "Ready": 602446,
+        "ConsumeBegin": 616308,
+        "ConsumeEnd": 631841
+      },
+      {
+        "Begin": 632137,
+        "Ready": 643886,
+        "ConsumeBegin": 657760,
+        "ConsumeEnd": 673293
+      },
+      {
+        "Begin": 673589,
+        "Ready": 685662,
+        "ConsumeBegin": 699532,
+        "ConsumeEnd": 715065
+      },
+      {
+        "Begin": 715361,
+        "Ready": 727770,
+        "ConsumeBegin": 741632,
+        "ConsumeEnd": 757165
+      },
+      {
+        "Begin": 757461,
+        "Ready": 770194,
+        "ConsumeBegin": 784056,
+        "ConsumeEnd": 799589
+      },
+      {
+        "Begin": 799885,
+        "Ready": 807973,
+        "ConsumeBegin": 822370,
+        "ConsumeEnd": 837903
+      },
+      {
+        "Begin": 838199,
+        "Ready": 846501,
+        "ConsumeBegin": 860367,
+        "ConsumeEnd": 875900
+      },
+      {
+        "Begin": 876196,
+        "Ready": 884833,
+        "ConsumeBegin": 898695,
+        "ConsumeEnd": 914228
+      },
+      {
+        "Begin": 914524,
+        "Ready": 923486,
+        "ConsumeBegin": 937353,
+        "ConsumeEnd": 952886
+      },
+      {
+        "Begin": 953182,
+        "Ready": 962479,
+        "ConsumeBegin": 976341,
+        "ConsumeEnd": 991874
+      },
+      {
+        "Begin": 992170,
+        "Ready": 1001792,
+        "ConsumeBegin": 1015654,
+        "ConsumeEnd": 1031187
+      },
+      {
+        "Begin": 1031483,
+        "Ready": 1041441,
+        "ConsumeBegin": 1055303,
+        "ConsumeEnd": 1070836
+      },
+      {
+        "Begin": 1071132,
+        "Ready": 1081414,
+        "ConsumeBegin": 1095276,
+        "ConsumeEnd": 1110809
+      },
+      {
+        "Begin": 1111105,
+        "Ready": 1121833,
+        "ConsumeBegin": 1136226,
+        "ConsumeEnd": 1151759
+      },
+      {
+        "Begin": 1152055,
+        "Ready": 1162997,
+        "ConsumeBegin": 1176859,
+        "ConsumeEnd": 1192392
+      },
+      {
+        "Begin": 1192688,
+        "Ready": 1203965,
+        "ConsumeBegin": 1217827,
+        "ConsumeEnd": 1233360
+      },
+      {
+        "Begin": 1233656,
+        "Ready": 1245258,
+        "ConsumeBegin": 1259120,
+        "ConsumeEnd": 1274653
+      },
+      {
+        "Begin": 1274949,
+        "Ready": 1286887,
+        "ConsumeBegin": 1300749,
+        "ConsumeEnd": 1316282
+      },
+      {
+        "Begin": 1316578,
+        "Ready": 1328840,
+        "ConsumeBegin": 1342702,
+        "ConsumeEnd": 1358235
+      },
+      {
+        "Begin": 1358531,
+        "Ready": 1371129,
+        "ConsumeBegin": 1384991,
+        "ConsumeEnd": 1400524
+      },
+      {
+        "Begin": 1400820,
+        "Ready": 1413742,
+        "ConsumeBegin": 1427604,
+        "ConsumeEnd": 1443137
+      },
+      {
+        "Begin": 1443433,
+        "Ready": 1451710,
+        "ConsumeBegin": 1466103,
+        "ConsumeEnd": 1481636
+      },
+      {
+        "Begin": 1481932,
+        "Ready": 1490423,
+        "ConsumeBegin": 1504285,
+        "ConsumeEnd": 1519818
+      },
+      {
+        "Begin": 1520114,
+        "Ready": 1528940,
+        "ConsumeBegin": 1542802,
+        "ConsumeEnd": 1558335
+      },
+      {
+        "Begin": 1558631,
+        "Ready": 1567782,
+        "ConsumeBegin": 1581644,
+        "ConsumeEnd": 1597177
+      },
+      {
+        "Begin": 1597473,
+        "Ready": 1606960,
+        "ConsumeBegin": 1608441,
+        "ConsumeEnd": 1623974
+      },
+      {
+        "Begin": 1624270,
+        "Ready": 1634081,
+        "ConsumeBegin": 1635179,
+        "ConsumeEnd": 1650712
+      },
+      {
+        "Begin": 1651008,
+        "Ready": 1663049,
+        "ConsumeBegin": 1664164,
+        "ConsumeEnd": 1679697
+      },
+      {
+        "Begin": 1679993,
+        "Ready": 1691555,
+        "ConsumeBegin": 1692670,
+        "ConsumeEnd": 1708203
+      },
+      {
+        "Begin": 1708499,
+        "Ready": 1720070,
+        "ConsumeBegin": 1730058,
+        "ConsumeEnd": 1745591
+      },
+      {
+        "Begin": 1745887,
+        "Ready": 1747849,
+        "ConsumeBegin": 1753187,
+        "ConsumeEnd": 1768720
+      },
+      {
+        "Begin": 1769016,
+        "Ready": 1770857,
+        "ConsumeBegin": 1776195,
+        "ConsumeEnd": 1791728
+      },
+      {
+        "Begin": 1792024,
+        "Ready": 1793860,
+        "ConsumeBegin": 1799198,
+        "ConsumeEnd": 1814731
+      },
+      {
+        "Begin": 1815027,
+        "Ready": 1816869,
+        "ConsumeBegin": 1822207,
+        "ConsumeEnd": 1837740
+      },
+      {
+        "Begin": 1838036,
+        "Ready": 1839872,
+        "ConsumeBegin": 1845210,
+        "ConsumeEnd": 1860743
+      },
+      {
+        "Begin": 1861039,
+        "Ready": 1862881,
+        "ConsumeBegin": 1868219,
+        "ConsumeEnd": 1883752
+      },
+      {
+        "Begin": 1884048,
+        "Ready": 1885884,
+        "ConsumeBegin": 1891222,
+        "ConsumeEnd": 1906755
+      },
+      {
+        "Begin": 1907051,
+        "Ready": 1908893,
+        "ConsumeBegin": 1914762,
+        "ConsumeEnd": 1930295
+      },
+      {
+        "Begin": 1930591,
+        "Ready": 1932427,
+        "ConsumeBegin": 1937765,
+        "ConsumeEnd": 1953298
+      },
+      {
+        "Begin": 1953594,
+        "Ready": 1955435,
+        "ConsumeBegin": 1960773,
+        "ConsumeEnd": 1976306
+      },
+      {
+        "Begin": 1976602,
+        "Ready": 1978438,
+        "ConsumeBegin": 1983776,
+        "ConsumeEnd": 1999309
+      },
+      {
+        "Begin": 1999605,
+        "Ready": 2001447,
+        "ConsumeBegin": 2006785,
+        "ConsumeEnd": 2022318
+      },
+      {
+        "Begin": 2022614,
+        "Ready": 2024450,
+        "ConsumeBegin": 2029788,
+        "ConsumeEnd": 2045321
+      },
+      {
+        "Begin": 2045617,
+        "Ready": 2047459,
+        "ConsumeBegin": 2052797,
+        "ConsumeEnd": 2068330
+      },
+      {
+        "Begin": 2068626,
+        "Ready": 2070462,
+        "ConsumeBegin": 2075800,
+        "ConsumeEnd": 2091333
+      },
+      {
+        "Begin": 2091629,
+        "Ready": 2093471,
+        "ConsumeBegin": 2099340,
+        "ConsumeEnd": 2114873
+      },
+      {
+        "Begin": 2115169,
+        "Ready": 2117005,
+        "ConsumeBegin": 2122343,
+        "ConsumeEnd": 2137876
+      },
+      {
+        "Begin": 2138172,
+        "Ready": 2140013,
+        "ConsumeBegin": 2145351,
+        "ConsumeEnd": 2160884
+      },
+      {
+        "Begin": 2161180,
+        "Ready": 2163016,
+        "ConsumeBegin": 2168354,
+        "ConsumeEnd": 2183887
+      },
+      {
+        "Begin": 2184183,
+        "Ready": 2186025,
+        "ConsumeBegin": 2191363,
+        "ConsumeEnd": 2206896
+      },
+      {
+        "Begin": 2207192,
+        "Ready": 2209028,
+        "ConsumeBegin": 2214366,
+        "ConsumeEnd": 2229899
+      },
+      {
+        "Begin": 2230195,
+        "Ready": 2232037,
+        "ConsumeBegin": 2237375,
+        "ConsumeEnd": 2252908
+      },
+      {
+        "Begin": 2253204,
+        "Ready": 2255040,
+        "ConsumeBegin": 2260378,
+        "ConsumeEnd": 2275911
+      },
+      {
+        "Begin": 2276207,
+        "Ready": 2278049,
+        "ConsumeBegin": 2283918,
+        "ConsumeEnd": 2299451
+      },
+      {
+        "Begin": 2299747,
+        "Ready": 2311546,
+        "ConsumeBegin": 2312661,
+        "ConsumeEnd": 2328194
+      },
+      {
+        "Begin": 2328490,
+        "Ready": 2340094,
+        "ConsumeBegin": 2341209,
+        "ConsumeEnd": 2356742
+      },
+      {
+        "Begin": 2357038,
+        "Ready": 2369660,
+        "ConsumeBegin": 2379088,
+        "ConsumeEnd": 2394621
+      },
+      {
+        "Begin": 2394917,
+        "Ready": 2396759,
+        "ConsumeBegin": 2402053,
+        "ConsumeEnd": 2417586
+      },
+      {
+        "Begin": 2417882,
+        "Ready": 2419718,
+        "ConsumeBegin": 2425021,
+        "ConsumeEnd": 2440554
+      },
+      {
+        "Begin": 2440850,
+        "Ready": 2442691,
+        "ConsumeBegin": 2447985,
+        "ConsumeEnd": 2463518
+      },
+      {
+        "Begin": 2463814,
+        "Ready": 2465650,
+        "ConsumeBegin": 2470944,
+        "ConsumeEnd": 2486477
+      },
+      {
+        "Begin": 2486773,
+        "Ready": 2488615,
+        "ConsumeBegin": 2490647,
+        "ConsumeEnd": 2506180
+      },
+      {
+        "Begin": 2506476,
+        "Ready": 2508312,
+        "ConsumeBegin": 2513223,
+        "ConsumeEnd": 2528756
+      },
+      {
+        "Begin": 2529052,
+        "Ready": 2530893,
+        "ConsumeBegin": 2535804,
+        "ConsumeEnd": 2551337
+      },
+      {
+        "Begin": 2551633,
+        "Ready": 2553469,
+        "ConsumeBegin": 2558380,
+        "ConsumeEnd": 2573913
+      },
+      {
+        "Begin": 2574209,
+        "Ready": 2576051,
+        "ConsumeBegin": 2580962,
+        "ConsumeEnd": 2596495
+      },
+      {
+        "Begin": 2596791,
+        "Ready": 2598627,
+        "ConsumeBegin": 2603538,
+        "ConsumeEnd": 2619071
+      },
+      {
+        "Begin": 2619367,
+        "Ready": 2621209,
+        "ConsumeBegin": 2626120,
+        "ConsumeEnd": 2641653
+      },
+      {
+        "Begin": 2641949,
+        "Ready": 2643785,
+        "ConsumeBegin": 2648696,
+        "ConsumeEnd": 2664229
+      },
+      {
+        "Begin": 2664525,
+        "Ready": 2666367,
+        "ConsumeBegin": 2671809,
+        "ConsumeEnd": 2687342
+      },
+      {
+        "Begin": 2687638,
+        "Ready": 2689474,
+        "ConsumeBegin": 2694385,
+        "ConsumeEnd": 2709918
+      },
+      {
+        "Begin": 2710214,
+        "Ready": 2712055,
+        "ConsumeBegin": 2716966,
+        "ConsumeEnd": 2732499
+      },
+      {
+        "Begin": 2732795,
+        "Ready": 2734631,
+        "ConsumeBegin": 2739542,
+        "ConsumeEnd": 2755075
+      },
+      {
+        "Begin": 2755371,
+        "Ready": 2757213,
+        "ConsumeBegin": 2762124,
+        "ConsumeEnd": 2777657
+      },
+      {
+        "Begin": 2777953,
+        "Ready": 2779789,
+        "ConsumeBegin": 2784700,
+        "ConsumeEnd": 2800233
+      },
+      {
+        "Begin": 2800529,
+        "Ready": 2802371,
+        "ConsumeBegin": 2807282,
+        "ConsumeEnd": 2822815
+      },
+      {
+        "Begin": 2823111,
+        "Ready": 2824947,
+        "ConsumeBegin": 2829858,
+        "ConsumeEnd": 2845391
+      },
+      {
+        "Begin": 2845687,
+        "Ready": 2847529,
+        "ConsumeBegin": 2852971,
+        "ConsumeEnd": 2868504
+      },
+      {
+        "Begin": 2868800,
+        "Ready": 2870636,
+        "ConsumeBegin": 2875547,
+        "ConsumeEnd": 2891080
+      },
+      {
+        "Begin": 2891376,
+        "Ready": 2893217,
+        "ConsumeBegin": 2898128,
+        "ConsumeEnd": 2913661
+      },
+      {
+        "Begin": 2913957,
+        "Ready": 2915793,
+        "ConsumeBegin": 2920704,
+        "ConsumeEnd": 2936237
+      },
+      {
+        "Begin": 2936533,
+        "Ready": 2948581,
+        "ConsumeBegin": 2949696,
+        "ConsumeEnd": 2965229
+      },
+      {
+        "Begin": 2965525,
+        "Ready": 2976842,
+        "ConsumeBegin": 2977957,
+        "ConsumeEnd": 2993490
+      },
+      {
+        "Begin": 2993786,
+        "Ready": 3005384,
+        "ConsumeBegin": 3010836,
+        "ConsumeEnd": 3026369
+      },
+      {
+        "Begin": 3026665,
+        "Ready": 3028501,
+        "ConsumeBegin": 3033440,
+        "ConsumeEnd": 3048973
+      },
+      {
+        "Begin": 3049269,
+        "Ready": 3051111,
+        "ConsumeBegin": 3056553,
+        "ConsumeEnd": 3072086
+      },
+      {
+        "Begin": 3072382,
+        "Ready": 3074218,
+        "ConsumeBegin": 3079129,
+        "ConsumeEnd": 3094662
+      },
+      {
+        "Begin": 3094958,
+        "Ready": 3096799,
+        "ConsumeBegin": 3101710,
+        "ConsumeEnd": 3117243
+      },
+      {
+        "Begin": 3117539,
+        "Ready": 3119375,
+        "ConsumeBegin": 3124286,
+        "ConsumeEnd": 3139819
+      },
+      {
+        "Begin": 3140115,
+        "Ready": 3141957,
+        "ConsumeBegin": 3146868,
+        "ConsumeEnd": 3162401
+      },
+      {
+        "Begin": 3162697,
+        "Ready": 3164533,
+        "ConsumeBegin": 3169444,
+        "ConsumeEnd": 3184977
+      },
+      {
+        "Begin": 3185273,
+        "Ready": 3187115,
+        "ConsumeBegin": 3192026,
+        "ConsumeEnd": 3207559
+      },
+      {
+        "Begin": 3207855,
+        "Ready": 3209691,
+        "ConsumeBegin": 3214602,
+        "ConsumeEnd": 3230135
+      },
+      {
+        "Begin": 3230431,
+        "Ready": 3232273,
+        "ConsumeBegin": 3237715,
+        "ConsumeEnd": 3253248
+      },
+      {
+        "Begin": 3253544,
+        "Ready": 3255380,
+        "ConsumeBegin": 3260291,
+        "ConsumeEnd": 3275824
+      },
+      {
+        "Begin": 3276120,
+        "Ready": 3277961,
+        "ConsumeBegin": 3282872,
+        "ConsumeEnd": 3298405
+      },
+      {
+        "Begin": 3298701,
+        "Ready": 3300537,
+        "ConsumeBegin": 3305448,
+        "ConsumeEnd": 3320981
+      },
+      {
+        "Begin": 3321277,
+        "Ready": 3323119,
+        "ConsumeBegin": 3328030,
+        "ConsumeEnd": 3343563
+      },
+      {
+        "Begin": 3343859,
+        "Ready": 3345695,
+        "ConsumeBegin": 3350606,
+        "ConsumeEnd": 3366139
+      },
+      {
+        "Begin": 3366435,
+        "Ready": 3368277,
+        "ConsumeBegin": 3373188,
+        "ConsumeEnd": 3388721
+      },
+      {
+        "Begin": 3389017,
+        "Ready": 3390853,
+        "ConsumeBegin": 3395764,
+        "ConsumeEnd": 3411297
+      },
+      {
+        "Begin": 3411593,
+        "Ready": 3413435,
+        "ConsumeBegin": 3418877,
+        "ConsumeEnd": 3434410
+      },
+      {
+        "Begin": 3434706,
+        "Ready": 3436542,
+        "ConsumeBegin": 3441453,
+        "ConsumeEnd": 3456986
+      },
+      {
+        "Begin": 3457282,
+        "Ready": 3459123,
+        "ConsumeBegin": 3464034,
+        "ConsumeEnd": 3479567
+      },
+      {
+        "Begin": 3479863,
+        "Ready": 3481699,
+        "ConsumeBegin": 3486610,
+        "ConsumeEnd": 3502143
+      },
+      {
+        "Begin": 3502439,
+        "Ready": 3504281,
+        "ConsumeBegin": 3509192,
+        "ConsumeEnd": 3524725
+      },
+      {
+        "Begin": 3525021,
+        "Ready": 3526857,
+        "ConsumeBegin": 3531768,
+        "ConsumeEnd": 3547301
+      },
+      {
+        "Begin": 3547597,
+        "Ready": 3549439,
+        "ConsumeBegin": 3554350,
+        "ConsumeEnd": 3569883
+      },
+      {
+        "Begin": 3570179,
+        "Ready": 3581982,
+        "ConsumeBegin": 3583097,
+        "ConsumeEnd": 3598630
+      },
+      {
+        "Begin": 3598926,
+        "Ready": 3610496,
+        "ConsumeBegin": 3612142,
+        "ConsumeEnd": 3627675
+      },
+      {
+        "Begin": 3627971,
+        "Ready": 3640018,
+        "ConsumeBegin": 3645470,
+        "ConsumeEnd": 3661003
+      },
+      {
+        "Begin": 3661299,
+        "Ready": 3663141,
+        "ConsumeBegin": 3668080,
+        "ConsumeEnd": 3683613
+      },
+      {
+        "Begin": 3683909,
+        "Ready": 3685745,
+        "ConsumeBegin": 3690656,
+        "ConsumeEnd": 3706189
+      },
+      {
+        "Begin": 3706485,
+        "Ready": 3708327,
+        "ConsumeBegin": 3713238,
+        "ConsumeEnd": 3728771
+      },
+      {
+        "Begin": 3729067,
+        "Ready": 3730903,
+        "ConsumeBegin": 3735814,
+        "ConsumeEnd": 3751347
+      },
+      {
+        "Begin": 3751643,
+        "Ready": 3753485,
+        "ConsumeBegin": 3758396,
+        "ConsumeEnd": 3773929
+      },
+      {
+        "Begin": 3774225,
+        "Ready": 3776061,
+        "ConsumeBegin": 3780972,
+        "ConsumeEnd": 3796505
+      },
+      {
+        "Begin": 3796801,
+        "Ready": 3798643,
+        "ConsumeBegin": 3804085,
+        "ConsumeEnd": 3819618
+      },
+      {
+        "Begin": 3819914,
+        "Ready": 3821750,
+        "ConsumeBegin": 3826661,
+        "ConsumeEnd": 3842194
+      },
+      {
+        "Begin": 3842490,
+        "Ready": 3844331,
+        "ConsumeBegin": 3849242,
+        "ConsumeEnd": 3864775
+      },
+      {
+        "Begin": 3865071,
+        "Ready": 3866907,
+        "ConsumeBegin": 3871818,
+        "ConsumeEnd": 3887351
+      },
+      {
+        "Begin": 3887647,
+        "Ready": 3889489,
+        "ConsumeBegin": 3894400,
+        "ConsumeEnd": 3909933
+      },
+      {
+        "Begin": 3910229,
+        "Ready": 3912065,
+        "ConsumeBegin": 3916976,
+        "ConsumeEnd": 3932509
+      },
+      {
+        "Begin": 3932805,
+        "Ready": 3934647,
+        "ConsumeBegin": 3939558,
+        "ConsumeEnd": 3955091
+      },
+      {
+        "Begin": 3955387,
+        "Ready": 3957223,
+        "ConsumeBegin": 3962134,
+        "ConsumeEnd": 3977667
+      },
+      {
+        "Begin": 3977963,
+        "Ready": 3979805,
+        "ConsumeBegin": 3985247,
+        "ConsumeEnd": 4000780
+      },
+      {
+        "Begin": 4001076,
+        "Ready": 4002912,
+        "ConsumeBegin": 4007823,
+        "ConsumeEnd": 4023356
+      },
+      {
+        "Begin": 4023652,
+        "Ready": 4025493,
+        "ConsumeBegin": 4030404,
+        "ConsumeEnd": 4045937
+      },
+      {
+        "Begin": 4046233,
+        "Ready": 4048069,
+        "ConsumeBegin": 4052980,
+        "ConsumeEnd": 4068513
+      },
+      {
+        "Begin": 4068809,
+        "Ready": 4070651,
+        "ConsumeBegin": 4075562,
+        "ConsumeEnd": 4091095
+      },
+      {
+        "Begin": 4091391,
+        "Ready": 4093227,
+        "ConsumeBegin": 4098138,
+        "ConsumeEnd": 4113671
+      },
+      {
+        "Begin": 4113967,
+        "Ready": 4115809,
+        "ConsumeBegin": 4120720,
+        "ConsumeEnd": 4136253
+      },
+      {
+        "Begin": 4136549,
+        "Ready": 4138385,
+        "ConsumeBegin": 4143296,
+        "ConsumeEnd": 4158829
+      },
+      {
+        "Begin": 4159125,
+        "Ready": 4160967,
+        "ConsumeBegin": 4166413,
+        "ConsumeEnd": 4181946
+      },
+      {
+        "Begin": 4182242,
+        "Ready": 4184078,
+        "ConsumeBegin": 4188989,
+        "ConsumeEnd": 4204522
+      },
+      {
+        "Begin": 4204818,
+        "Ready": 4216622,
+        "ConsumeBegin": 4217737,
+        "ConsumeEnd": 4233270
+      },
+      {
+        "Begin": 4233566,
+        "Ready": 4245129,
+        "ConsumeBegin": 4246244,
+        "ConsumeEnd": 4261777
+      },
+      {
+        "Begin": 4262073,
+        "Ready": 4274379,
+        "ConsumeBegin": 4279831,
+        "ConsumeEnd": 4295364
+      },
+      {
+        "Begin": 4295660,
+        "Ready": 4297496,
+        "ConsumeBegin": 4302435,
+        "ConsumeEnd": 4317968
+      },
+      {
+        "Begin": 4318264,
+        "Ready": 4320105,
+        "ConsumeBegin": 4325016,
+        "ConsumeEnd": 4340549
+      },
+      {
+        "Begin": 4340845,
+        "Ready": 4342681,
+        "ConsumeBegin": 4347592,
+        "ConsumeEnd": 4363125
+      },
+      {
+        "Begin": 4363421,
+        "Ready": 4365263,
+        "ConsumeBegin": 4370705,
+        "ConsumeEnd": 4386238
+      },
+      {
+        "Begin": 4386534,
+        "Ready": 4388370,
+        "ConsumeBegin": 4393281,
+        "ConsumeEnd": 4408814
+      },
+      {
+        "Begin": 4409110,
+        "Ready": 4410951,
+        "ConsumeBegin": 4415862,
+        "ConsumeEnd": 4431395
+      },
+      {
+        "Begin": 4431691,
+        "Ready": 4433527,
+        "ConsumeBegin": 4438438,
+        "ConsumeEnd": 4453971
+      },
+      {
+        "Begin": 4454267,
+        "Ready": 4456109,
+        "ConsumeBegin": 4461020,
+        "ConsumeEnd": 4476553
+      },
+      {
+        "Begin": 4476849,
+        "Ready": 4478685,
+        "ConsumeBegin": 4483596,
+        "ConsumeEnd": 4499129
+      },
+      {
+        "Begin": 4499425,
+        "Ready": 4501267,
+        "ConsumeBegin": 4506178,
+        "ConsumeEnd": 4521711
+      },
+      {
+        "Begin": 4522007,
+        "Ready": 4523843,
+        "ConsumeBegin": 4528754,
+        "ConsumeEnd": 4544287
+      },
+      {
+        "Begin": 4544583,
+        "Ready": 4546425,
+        "ConsumeBegin": 4551867,
+        "ConsumeEnd": 4567400
+      },
+      {
+        "Begin": 4567696,
+        "Ready": 4569532,
+        "ConsumeBegin": 4574443,
+        "ConsumeEnd": 4589976
+      },
+      {
+        "Begin": 4590272,
+        "Ready": 4592113,
+        "ConsumeBegin": 4597024,
+        "ConsumeEnd": 4612557
+      },
+      {
+        "Begin": 4612853,
+        "Ready": 4614689,
+        "ConsumeBegin": 4619600,
+        "ConsumeEnd": 4635133
+      },
+      {
+        "Begin": 4635429,
+        "Ready": 4637271,
+        "ConsumeBegin": 4642182,
+        "ConsumeEnd": 4657715
+      },
+      {
+        "Begin": 4658011,
+        "Ready": 4659847,
+        "ConsumeBegin": 4664758,
+        "ConsumeEnd": 4680291
+      },
+      {
+        "Begin": 4680587,
+        "Ready": 4682429,
+        "ConsumeBegin": 4687340,
+        "ConsumeEnd": 4702873
+      },
+      {
+        "Begin": 4703169,
+        "Ready": 4705005,
+        "ConsumeBegin": 4709916,
+        "ConsumeEnd": 4725449
+      },
+      {
+        "Begin": 4725745,
+        "Ready": 4727587,
+        "ConsumeBegin": 4733029,
+        "ConsumeEnd": 4748562
+      },
+      {
+        "Begin": 4748858,
+        "Ready": 4750694,
+        "ConsumeBegin": 4755605,
+        "ConsumeEnd": 4771138
+      },
+      {
+        "Begin": 4771434,
+        "Ready": 4773275,
+        "ConsumeBegin": 4778186,
+        "ConsumeEnd": 4793719
+      },
+      {
+        "Begin": 4794015,
+        "Ready": 4795851,
+        "ConsumeBegin": 4800762,
+        "ConsumeEnd": 4816295
+      },
+      {
+        "Begin": 4816591,
+        "Ready": 4818433,
+        "ConsumeBegin": 4823344,
+        "ConsumeEnd": 4838877
+      },
+      {
+        "Begin": 4839173,
+        "Ready": 4851229,
+        "ConsumeBegin": 4852344,
+        "ConsumeEnd": 4867877
+      },
+      {
+        "Begin": 4868173,
+        "Ready": 4880476,
+        "ConsumeBegin": 4881591,
+        "ConsumeEnd": 4897124
+      },
+      {
+        "Begin": 4897420,
+        "Ready": 4909253,
+        "ConsumeBegin": 4914705,
+        "ConsumeEnd": 4930238
+      },
+      {
+        "Begin": 4930534,
+        "Ready": 4932375,
+        "ConsumeBegin": 4937847,
+        "ConsumeEnd": 4953380
+      },
+      {
+        "Begin": 4953676,
+        "Ready": 4955512,
+        "ConsumeBegin": 4960423,
+        "ConsumeEnd": 4975956
+      },
+      {
+        "Begin": 4976252,
+        "Ready": 4978093,
+        "ConsumeBegin": 4983004,
+        "ConsumeEnd": 4998537
+      },
+      {
+        "Begin": 4998833,
+        "Ready": 5000669,
+        "ConsumeBegin": 5005580,
+        "ConsumeEnd": 5021113
+      },
+      {
+        "Begin": 5021409,
+        "Ready": 5023251,
+        "ConsumeBegin": 5028162,
+        "ConsumeEnd": 5043695
+      },
+      {
+        "Begin": 5043991,
+        "Ready": 5045827,
+        "ConsumeBegin": 5050738,
+        "ConsumeEnd": 5066271
+      },
+      {
+        "Begin": 5066567,
+        "Ready": 5068409,
+        "ConsumeBegin": 5073320,
+        "ConsumeEnd": 5088853
+      },
+      {
+        "Begin": 5089149,
+        "Ready": 5090985,
+        "ConsumeBegin": 5095896,
+        "ConsumeEnd": 5111429
+      },
+      {
+        "Begin": 5111725,
+        "Ready": 5113567,
+        "ConsumeBegin": 5119009,
+        "ConsumeEnd": 5134542
+      },
+      {
+        "Begin": 5134838,
+        "Ready": 5136674,
+        "ConsumeBegin": 5141585,
+        "ConsumeEnd": 5157118
+      },
+      {
+        "Begin": 5157414,
+        "Ready": 5159255,
+        "ConsumeBegin": 5164166,
+        "ConsumeEnd": 5179699
+      },
+      {
+        "Begin": 5179995,
+        "Ready": 5181831,
+        "ConsumeBegin": 5186742,
+        "ConsumeEnd": 5202275
+      },
+      {
+        "Begin": 5202571,
+        "Ready": 5204413,
+        "ConsumeBegin": 5209324,
+        "ConsumeEnd": 5224857
+      },
+      {
+        "Begin": 5225153,
+        "Ready": 5226989,
+        "ConsumeBegin": 5231900,
+        "ConsumeEnd": 5247433
+      },
+      {
+        "Begin": 5247729,
+        "Ready": 5249571,
+        "ConsumeBegin": 5254482,
+        "ConsumeEnd": 5270015
+      },
+      {
+        "Begin": 5270311,
+        "Ready": 5272147,
+        "ConsumeBegin": 5277058,
+        "ConsumeEnd": 5292591
+      },
+      {
+        "Begin": 5292887,
+        "Ready": 5294729,
+        "ConsumeBegin": 5300171,
+        "ConsumeEnd": 5315704
+      },
+      {
+        "Begin": 5316000,
+        "Ready": 5317836,
+        "ConsumeBegin": 5322747,
+        "ConsumeEnd": 5338280
+      },
+      {
+        "Begin": 5338576,
+        "Ready": 5340417,
+        "ConsumeBegin": 5345328,
+        "ConsumeEnd": 5360861
+      },
+      {
+        "Begin": 5361157,
+        "Ready": 5362993,
+        "ConsumeBegin": 5367904,
+        "ConsumeEnd": 5383437
+      },
+      {
+        "Begin": 5383733,
+        "Ready": 5385575,
+        "ConsumeBegin": 5390486,
+        "ConsumeEnd": 5406019
+      },
+      {
+        "Begin": 5406315,
+        "Ready": 5408151,
+        "ConsumeBegin": 5413062,
+        "ConsumeEnd": 5428595
+      },
+      {
+        "Begin": 5428891,
+        "Ready": 5430733,
+        "ConsumeBegin": 5435644,
+        "ConsumeEnd": 5451177
+      },
+      {
+        "Begin": 5451473,
+        "Ready": 5453309,
+        "ConsumeBegin": 5458220,
+        "ConsumeEnd": 5473753
+      },
+      {
+        "Begin": 5474049,
+        "Ready": 5485874,
+        "ConsumeBegin": 5487520,
+        "ConsumeEnd": 5503053
+      },
+      {
+        "Begin": 5503349,
+        "Ready": 5515391,
+        "ConsumeBegin": 5516506,
+        "ConsumeEnd": 5532039
+      },
+      {
+        "Begin": 5532335,
+        "Ready": 5544641,
+        "ConsumeBegin": 5550093,
+        "ConsumeEnd": 5565626
+      },
+      {
+        "Begin": 5565922,
+        "Ready": 5567758,
+        "ConsumeBegin": 5572697,
+        "ConsumeEnd": 5588230
+      },
+      {
+        "Begin": 5588526,
+        "Ready": 5590367,
+        "ConsumeBegin": 5595278,
+        "ConsumeEnd": 5610811
+      },
+      {
+        "Begin": 5611107,
+        "Ready": 5612943,
+        "ConsumeBegin": 5617854,
+        "ConsumeEnd": 5633387
+      },
+      {
+        "Begin": 5633683,
+        "Ready": 5635525,
+        "ConsumeBegin": 5640436,
+        "ConsumeEnd": 5655969
+      },
+      {
+        "Begin": 5656265,
+        "Ready": 5658101,
+        "ConsumeBegin": 5663012,
+        "ConsumeEnd": 5678545
+      },
+      {
+        "Begin": 5678841,
+        "Ready": 5680683,
+        "ConsumeBegin": 5686125,
+        "ConsumeEnd": 5701658
+      },
+      {
+        "Begin": 5701954,
+        "Ready": 5703790,
+        "ConsumeBegin": 5708701,
+        "ConsumeEnd": 5724234
+      },
+      {
+        "Begin": 5724530,
+        "Ready": 5726371,
+        "ConsumeBegin": 5731282,
+        "ConsumeEnd": 5746815
+      },
+      {
+        "Begin": 5747111,
+        "Ready": 5748947,
+        "ConsumeBegin": 5753858,
+        "ConsumeEnd": 5769391
+      },
+      {
+        "Begin": 5769687,
+        "Ready": 5771529,
+        "ConsumeBegin": 5776440,
+        "ConsumeEnd": 5791973
+      },
+      {
+        "Begin": 5792269,
+        "Ready": 5794105,
+        "ConsumeBegin": 5799016,
+        "ConsumeEnd": 5814549
+      },
+      {
+        "Begin": 5814845,
+        "Ready": 5816687,
+        "ConsumeBegin": 5821598,
+        "ConsumeEnd": 5837131
+      },
+      {
+        "Begin": 5837427,
+        "Ready": 5839263,
+        "ConsumeBegin": 5844174,
+        "ConsumeEnd": 5859707
+      },
+      {
+        "Begin": 5860003,
+        "Ready": 5861845,
+        "ConsumeBegin": 5867287,
+        "ConsumeEnd": 5882820
+      },
+      {
+        "Begin": 5883116,
+        "Ready": 5884952,
+        "ConsumeBegin": 5889863,
+        "ConsumeEnd": 5905396
+      },
+      {
+        "Begin": 5905692,
+        "Ready": 5907533,
+        "ConsumeBegin": 5912444,
+        "ConsumeEnd": 5927977
+      },
+      {
+        "Begin": 5928273,
+        "Ready": 5930109,
+        "ConsumeBegin": 5935020,
+        "ConsumeEnd": 5950553
+      },
+      {
+        "Begin": 5950849,
+        "Ready": 5952691,
+        "ConsumeBegin": 5957602,
+        "ConsumeEnd": 5973135
+      },
+      {
+        "Begin": 5973431,
+        "Ready": 5975267,
+        "ConsumeBegin": 5980178,
+        "ConsumeEnd": 5995711
+      },
+      {
+        "Begin": 5996007,
+        "Ready": 5997849,
+        "ConsumeBegin": 6002760,
+        "ConsumeEnd": 6018293
+      },
+      {
+        "Begin": 6018589,
+        "Ready": 6020425,
+        "ConsumeBegin": 6025336,
+        "ConsumeEnd": 6040869
+      },
+      {
+        "Begin": 6041165,
+        "Ready": 6043007,
+        "ConsumeBegin": 6048449,
+        "ConsumeEnd": 6063982
+      },
+      {
+        "Begin": 6064278,
+        "Ready": 6066114,
+        "ConsumeBegin": 6071025,
+        "ConsumeEnd": 6086558
+      },
+      {
+        "Begin": 6086854,
+        "Ready": 6088695,
+        "ConsumeBegin": 6093606,
+        "ConsumeEnd": 6109139
+      },
+      {
+        "Begin": 6109435,
+        "Ready": 6121725,
+        "ConsumeBegin": 6122840,
+        "ConsumeEnd": 6138373
+      },
+      {
+        "Begin": 6138669,
+        "Ready": 6150727,
+        "ConsumeBegin": 6151842,
+        "ConsumeEnd": 6167375
+      },
+      {
+        "Begin": 6167671,
+        "Ready": 6179718,
+        "ConsumeBegin": 6185170,
+        "ConsumeEnd": 6200703
+      },
+      {
+        "Begin": 6200999,
+        "Ready": 6202841,
+        "ConsumeBegin": 6207780,
+        "ConsumeEnd": 6223313
+      },
+      {
+        "Begin": 6223609,
+        "Ready": 6225445,
+        "ConsumeBegin": 6230356,
+        "ConsumeEnd": 6245889
+      },
+      {
+        "Begin": 6246185,
+        "Ready": 6248027,
+        "ConsumeBegin": 6253469,
+        "ConsumeEnd": 6269002
+      },
+      {
+        "Begin": 6269298,
+        "Ready": 6271134,
+        "ConsumeBegin": 6276045,
+        "ConsumeEnd": 6291578
+      },
+      {
+        "Begin": 6291874,
+        "Ready": 6293715,
+        "ConsumeBegin": 6298626,
+        "ConsumeEnd": 6314159
+      },
+      {
+        "Begin": 6314455,
+        "Ready": 6316291,
+        "ConsumeBegin": 6321202,
+        "ConsumeEnd": 6336735
+      },
+      {
+        "Begin": 6337031,
+        "Ready": 6338873,
+        "ConsumeBegin": 6343784,
+        "ConsumeEnd": 6359317
+      },
+      {
+        "Begin": 6359613,
+        "Ready": 6361449,
+        "ConsumeBegin": 6366360,
+        "ConsumeEnd": 6381893
+      },
+      {
+        "Begin": 6382189,
+        "Ready": 6384031,
+        "ConsumeBegin": 6388942,
+        "ConsumeEnd": 6404475
+      },
+      {
+        "Begin": 6404771,
+        "Ready": 6406607,
+        "ConsumeBegin": 6411518,
+        "ConsumeEnd": 6427051
+      },
+      {
+        "Begin": 6427347,
+        "Ready": 6429189,
+        "ConsumeBegin": 6434631,
+        "ConsumeEnd": 6450164
+      },
+      {
+        "Begin": 6450460,
+        "Ready": 6452296,
+        "ConsumeBegin": 6457207,
+        "ConsumeEnd": 6472740
+      },
+      {
+        "Begin": 6473036,
+        "Ready": 6474877,
+        "ConsumeBegin": 6479788,
+        "ConsumeEnd": 6495321
+      },
+      {
+        "Begin": 6495617,
+        "Ready": 6497453,
+        "ConsumeBegin": 6502364,
+        "ConsumeEnd": 6517897
+      },
+      {
+        "Begin": 6518193,
+        "Ready": 6520035,
+        "ConsumeBegin": 6524946,
+        "ConsumeEnd": 6540479
+      },
+      {
+        "Begin": 6540775,
+        "Ready": 6542611,
+        "ConsumeBegin": 6547522,
+        "ConsumeEnd": 6563055
+      },
+      {
+        "Begin": 6563351,
+        "Ready": 6565193,
+        "ConsumeBegin": 6570104,
+        "ConsumeEnd": 6585637
+      },
+      {
+        "Begin": 6585933,
+        "Ready": 6587769,
+        "ConsumeBegin": 6592680,
+        "ConsumeEnd": 6608213
+      },
+      {
+        "Begin": 6608509,
+        "Ready": 6610351,
+        "ConsumeBegin": 6615793,
+        "ConsumeEnd": 6631326
+      },
+      {
+        "Begin": 6631622,
+        "Ready": 6633458,
+        "ConsumeBegin": 6638369,
+        "ConsumeEnd": 6653902
+      },
+      {
+        "Begin": 6654198,
+        "Ready": 6656039,
+        "ConsumeBegin": 6660950,
+        "ConsumeEnd": 6676483
+      },
+      {
+        "Begin": 6676779,
+        "Ready": 6678615,
+        "ConsumeBegin": 6683526,
+        "ConsumeEnd": 6699059
+      },
+      {
+        "Begin": 6699355,
+        "Ready": 6701197,
+        "ConsumeBegin": 6706108,
+        "ConsumeEnd": 6721641
+      },
+      {
+        "Begin": 6721937,
+        "Ready": 6723773,
+        "ConsumeBegin": 6724831,
+        "ConsumeEnd": 6740364
+      }
+    ],
+    "AcquireCycles": 1127552,
+    "PrefetchPublishCycles": 1525539,
+    "ConsumeCycles": 3945835,
+    "WorkingSetBytes": 2490368,
+    "AvailableVRAM": 1441792,
+    "ReservedVRAM": 4293525504,
+    "SourceAllocatedVRAM": 3014656,
+    "DestinationAllocatedVRAM": 1376256,
+    "ControllerSRAMBytes": 66240,
+    "Source": {
+      "QueueReadBytes": 1603116,
+      "QueueWriteBytes": 1512,
+      "PayloadReadBytes": 233928,
+      "PayloadWriteBytes": 0,
+      "LinkBytes": 316024,
+      "MaxMemoryOps": 15,
+      "MaxPackets": 21
+    },
+    "Destination": {
+      "QueueReadBytes": 950720,
+      "QueueWriteBytes": 23880,
+      "PayloadReadBytes": 0,
+      "PayloadWriteBytes": 233928,
+      "LinkBytes": 3040,
+      "MaxMemoryOps": 7,
+      "MaxPackets": 0
+    },
+    "HBM": {
+      "ReadRequests": 40531,
+      "WriteRequests": 0,
+      "ReadBytes": 2593984,
+      "WriteBytes": 0
+    },
+    "MaxDestinationHBMQueueOccupancy": 0.018218749999999995,
+    "PCIeDeclaredBytes": 369564,
+    "Instructions": 7292835,
+    "HelperInstructions": 6340938,
+    "ConsumerInstructions": 951897,
+    "BackgroundInstructions": 0,
+    "ConsumerCUs": 1,
+    "BackgroundCUs": 0,
+    "Verified": true
+  }
+}
