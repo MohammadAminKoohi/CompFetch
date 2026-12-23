@@ -1,6 +1,14 @@
 // sdma_flit_gate.v
 // Purely combinational (0-SRAM) PCIe 64-byte Flit-Aware Bypass Gate &
 // 2-bit PTE Compressibility Hint Generator.
+//
+// Literature Provenance:
+//   - MAG-Aware (Lal et al., IEEE CAL '20): memory-access-granularity / flit-aware bypass.
+//     Ref: docs/references/2020_CAL_MAG-Aware-Compression_Lal.pdf
+//   - HTC (Renz & Lal, CF '25): high-throughput GPU compression simplifications.
+//     Ref: docs/references/2025_CF_HighThroughputCompression_Renz.pdf
+//   - FinePack (Muthukrishnan et al., HPCA '23): PCIe transfer framing & packet quantization.
+//     Ref: docs/references/2023_HPCA_FinePack_Muthukrishnan.pdf
 // Exact flit formula matching mgpusim/timing/pagemigrationcontroller/pmc.go:
 //   raw_flits  = (raw_bytes  + 16 + 63) >> 6   (16 B raw TLP header)
 //   comp_flits = (comp_bytes + 20 + 63) >> 6   (20 B compressed TLP header + CRC)

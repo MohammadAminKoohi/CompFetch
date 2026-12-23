@@ -1,0 +1,21 @@
+PASS: T1_all_zero_64B_2B_hint11
+PASS: T1b_32B_single_beat_flit_bypass
+PASS: T2_sparse_zeromask_9B
+PASS: T3_stencil_bdi8_13B
+PASS: T4_stencil_bdi16_21B
+PASS: T5_fp32_exp_27B
+PASS: T6_fp32_exp_hi_21B
+PASS: T7_bf16_exp_20B
+PASS: T8_random_raw_bypass_hint01
+PASS: T9a_flit_cliff_64B_to_45B_bypass
+PASS: T9b_flit_cliff_64B_to_44B_accept
+PASS: T9c_flit_cliff_80B_to_71B_bypass
+PASS: T10_4KB_page_II1_1120B_18flits
+PASS: T11a_cong_light_3pages_bypass
+PASS: T11b_cong_4th_page_engages
+PASS: T11c_cong_decay_closes_gate
+============================================================
+SUMMARY: passed=364 failed=0 (round-trip beats checked=348)
+============================================================
+OVERALL: PASS
+/Users/amin/Desktop/MultiGpu-Simulator/hardware/sdma_filter/tb/tb_sdma_filter.v:410: $finish called at 721500 (1ps)

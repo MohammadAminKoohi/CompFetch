@@ -16,7 +16,8 @@ Central index for all explanations, agent guides, literature syntheses, reports,
 - **[agent/TRACK_B_ABI_AND_KERNELS.md](agent/TRACK_B_ABI_AND_KERNELS.md)** — Track B 128 B ABI, 64 KiB root page, persistent/consumer kernels, and Equal-Total-VRAM rules.
 - **[agent/WORKFLOWS_AND_PITFALLS.md](agent/WORKFLOWS_AND_PITFALLS.md)** — Verification tiers, ROCm 3.8 pass-bisect notes, and troubleshooting.
 
-## Literature Knowledge Base (`docs/knowledge-base/`)
+## Literature Knowledge Base & Curated Reference PDFs
+- **[references/README.md](references/README.md)** — **22 published reference PDFs** (`docs/references/`) + root [`LIBRA.pdf`](../LIBRA.pdf), mapped 1-to-1 to provenance comments across Go, Verilog-2001 RTL, and OpenCL `.cl` source files.
 - **[knowledge-base/README.md](knowledge-base/README.md)** — Entry point and cross-paper takeaways.
 - **[knowledge-base/micro27-rebuttal-matrix.md](knowledge-base/micro27-rebuttal-matrix.md)** — Anticipated MICRO 2027 reviewer critiques with verified counters.
 - **[knowledge-base/gpu-software-codecs.md](knowledge-base/gpu-software-codecs.md)** — Synthesis of GPU-executed compression literature (`CODAG`, `Gompresso`, etc.).

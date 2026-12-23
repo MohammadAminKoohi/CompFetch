@@ -1,5 +1,11 @@
 // Package physical implements a finite descriptor-fetch/DMA controller. Codec,
 // CRC and polling instructions execute on CUs; this component has no codec API.
+//
+// Literature Provenance (Track B Minimal 33,120 B SDMA Ring Frontend):
+//   - PADC (Lee et al., MICRO '08): demand-first HighPrio arbitration over prefetches.
+//     Ref: docs/references/2008_MICRO_PADC_Lee.pdf
+//   - HPAC (Ebrahimi et al., MICRO '09): link congestion telemetry (0xe008).
+//     Ref: docs/references/2009_MICRO_CoordinatedPrefetching_Ebrahimi.pdf
 package physical
 
 import (

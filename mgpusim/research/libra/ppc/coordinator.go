@@ -1,3 +1,8 @@
+// Literature Provenance:
+//   - LIBRA (Huang, Guo & Xu, ISCA '26): Equation 2 cost-aware multi-GPU page migration
+//     and prefetch coordinator. Extended here with closed-loop 2-bit PTE compressibility
+//     feedback and the coupled 89-FF congestion gate.
+//     Ref: LIBRA.pdf
 package ppc
 
 import (

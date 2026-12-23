@@ -1,3 +1,16 @@
+// Literature Provenance (Track A Inline Stateless SDMA Filter):
+//   - BDI (Pekhimenko et al., PACT '12): base + signed delta encoding.
+//     Ref: docs/references/2012_PACT_BDI_Pekhimenko.pdf
+//   - BPC (Kim et al., ISCA '16): floating-point byte/bit-plane grouping.
+//     Ref: docs/references/2016_ISCA_BPC_Kim.pdf
+//   - Falcon (Li et al., arXiv '25): FP32/BF16/FP16 exponent-byte separation.
+//     Ref: docs/references/2025_arXiv_Falcon_Li.pdf
+//   - HyComp (Arelakis et al., MICRO '15): parallel hybrid codec selection.
+//     Ref: docs/references/2015_MICRO_HyComp_Arelakis.pdf
+//   - MAG-Aware (Lal et al., IEEE CAL '20): flit-aware bypass gating.
+//     Ref: docs/references/2020_CAL_MAG-Aware-Compression_Lal.pdf
+//   - HTC (Renz & Lal, CF '25): 0-SRAM high-throughput GPU compression simplifications.
+//     Ref: docs/references/2025_CF_HighThroughputCompression_Renz.pdf
 package pagemigrationcontroller
 
 import (

@@ -1,3 +1,12 @@
+// Literature Provenance (Local HBM Compressed Victim Pool & Elastic Reclamation):
+//   - SMC (Nihaal, ICPP '24): selective memory compression for GPU VRAM oversubscription.
+//     Ref: docs/references/2024_ICPP_SMC_Nihaal.pdf
+//   - Base-Victim (Gaur, Alameldeen & Subramoney, ISCA '16): retaining evicted victims compressed locally.
+//     Ref: docs/references/2016_ISCA_BaseVictimCompression_Gaur.pdf
+//   - Buddy Compression (Choukse et al., ISCA '19): fixed-size extent packing (512 B extents).
+//     Ref: docs/references/2019_ISCA_Buddy-Compression_Choukse.pdf
+//   - LCP (Pekhimenko & Mutlu, MICRO '13): low-latency compressed page lookup metadata.
+//     Ref: docs/references/2013_MICRO_LCP_Pekhimenko.pdf
 package ppc
 
 import (

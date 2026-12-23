@@ -1,3 +1,10 @@
+// Literature Provenance (Adaptive Compression Admission & Selection Policy):
+//   - HyComp (Arelakis et al., MICRO '15): hybrid data-type-specific codec selection.
+//     Ref: docs/references/2015_MICRO_HyComp_Arelakis.pdf
+//   - Adaptive Cache Comp. (Alameldeen & Wood, ISCA '04): cost-benefit compression admission.
+//     Ref: docs/references/2004_ISCA_AdaptiveCacheCompression_Alameldeen.pdf
+//   - Toggle-Aware (Pekhimenko et al., HPCA '16): dynamic compression enable/bypass gating.
+//     Ref: docs/references/2016_HPCA_ToggleAwareCompression_Pekhimenko.pdf
 package compression
 
 import (

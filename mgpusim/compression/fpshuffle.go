@@ -1,3 +1,8 @@
+// Literature Provenance (FP-Shuffle Byte-Plane Codec):
+//   - BPC (Kim et al., ISCA '16): byte/bit-plane transpose for floating-point deltas.
+//     Ref: docs/references/2016_ISCA_BPC_Kim.pdf
+//   - Falcon (Li et al., arXiv '25): floating-point exponent separation for GPU tensors.
+//     Ref: docs/references/2025_arXiv_Falcon_Li.pdf
 package compression
 
 import (

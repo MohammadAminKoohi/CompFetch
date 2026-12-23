@@ -1,3 +1,6 @@
+// Literature Provenance (Block-Level Lossless Codecs — Zero-Mask & BDI):
+//   - BDI (Pekhimenko et al., PACT '12): Base-Delta-Immediate compression (base + signed deltas).
+//     Ref: docs/references/2012_PACT_BDI_Pekhimenko.pdf
 package compression
 
 import (

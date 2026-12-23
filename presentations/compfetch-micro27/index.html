@@ -858,6 +858,84 @@
       max-width: 56ch;
     }
 
+    .engine-row {
+      display: grid;
+      grid-template-columns: 118px minmax(0, 1fr) 54px;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      transition: border-color 180ms var(--ease-out), background 180ms var(--ease-out);
+    }
+    .engine-row.winner {
+      border-color: var(--accent-teal);
+      background: var(--accent-teal-soft);
+      color: var(--ink-primary);
+      font-weight: 700;
+    }
+    .engine-bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+    }
+    .engine-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--ink-muted);
+      transition: width 260ms var(--ease-out), background 180ms var(--ease-out);
+    }
+    .engine-row.winner .engine-bar-fill { background: var(--accent-teal); }
+
+    .ladder-step {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+      font-size: 0.74rem;
+      line-height: 1.3;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      color: inherit;
+      font-family: inherit;
+      transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out);
+    }
+    .ladder-step[aria-pressed="true"] {
+      border-color: var(--accent-indigo);
+      background: var(--accent-indigo-soft);
+    }
+    .ladder-badge {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .ladder-step[aria-pressed="true"] .ladder-badge {
+      border-color: var(--accent-indigo);
+      color: var(--accent-indigo);
+    }
+
+    .swim-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      fill: var(--ink-secondary);
+    }
+
     /* ================================================================
        5. NATIVE <dialog> OVERVIEW & <dialog popover="manual"> NOTES
           Following dialog + animate-to-from-top-layer guidance
@@ -1456,13 +1534,81 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 5: COMPRESSION ALGORITHMS (INTERACTIVE) ==================== -->
-    <section class="slide" data-slide="5" data-section="Compression" data-title="Compression Algorithms Deep Dive">
+    <!-- ==================== SLIDE 5: DYNAMIC CODEC SELECTION (NEW) ==================== -->
+    <section class="slide" data-slide="5" data-section="Dynamic Selection" data-title="How We Choose the Codec Dynamically">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">04 · Compression Algorithms</div>
+          <div class="eyebrow">04 · Dynamic Algorithm Selection — Zero Hardcoding</div>
+          <h2 class="slide-title">How Does CompFetch Choose Which Compression Algorithm to Run?</h2>
+          <p class="slide-subtitle">We do <strong>not</strong> hardcode one codec per app: Track A races all engines in parallel per 32 B beat, while Track B probes a 4-stage ladder at runtime.</p>
+        </div>
+        <span class="track-chip both">Interactive Chooser</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Track A: Parallel Winner-Takes-All -->
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:8px;padding:13px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="pill teal">Track A · sdma_filter_top.v</span>
+              <span class="mono" style="font-size:0.67rem;color:var(--ink-muted);">1-cycle parallel race · II=1</span>
+            </div>
+            <h3 style="margin:0;font-size:0.98rem;">Parallel "Winner-Takes-All" Hardware Selector</h3>
+            <p style="font-size:0.76rem;">Every incoming <strong>32 B beat</strong> fans out to <strong>all 5 stateless engines at once</strong>. A comparator picks the strictly smallest output (<span class="mono">best_bytes &lt; 32</span>).</p>
+
+            <div class="seg-group" role="group" aria-label="Choose sample 32-byte beat" style="align-self:flex-start;">
+              <button type="button" class="seg-btn" data-beat="csr" aria-pressed="true">Sparse CSR</button>
+              <button type="button" class="seg-btn" data-beat="stencil" aria-pressed="false">Int Stencil</button>
+              <button type="button" class="seg-btn" data-beat="bf16" aria-pressed="false">BF16 KV</button>
+              <button type="button" class="seg-btn" data-beat="random" aria-pressed="false">Random</button>
+            </div>
+
+            <div id="parallel-engines" style="display:flex;flex-direction:column;gap:4px;"></div>
+
+            <div id="parallel-verdict" class="card subtle compact" style="font-size:0.73rem;line-height:1.38;margin-top:auto;"></div>
+          </div>
+
+          <!-- Track B: 4-Stage Runtime Probe Ladder -->
+          <div class="card accent-indigo" style="display:flex;flex-direction:column;gap:8px;padding:13px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span class="pill indigo">Track B · scenarios.cl adaptive_update()</span>
+              <span class="mono" style="font-size:0.67rem;color:var(--ink-muted);">64 KiB runtime probe</span>
+            </div>
+            <h3 style="margin:0;font-size:0.98rem;">4-Stage Runtime Probe Ladder (Zero ASIC)</h3>
+            <p style="font-size:0.76rem;">A GPU can't run 5 SW codecs in parallel cheaply — so it tries them <strong>sequentially</strong> until compressed size ≤ <span class="mono">53,248 B</span> (saves ≥12 KiB with pool):</p>
+
+            <div style="display:flex;flex-direction:column;gap:5px;" role="group" aria-label="Track B adaptive stage stepper">
+              <button type="button" class="ladder-step" data-stage="0" aria-pressed="true">
+                <span class="ladder-badge">Stage 0</span>
+                <span><strong>Probe Zero-Mask</strong> (<span class="mono">ACTIVE_CODEC=1</span>) — cheapest at 24.9 µs. If ≤ 53,248 B, lock in! Else → Stage 1.</span>
+              </button>
+              <button type="button" class="ladder-step" data-stage="1" aria-pressed="false">
+                <span class="ladder-badge">Stage 1</span>
+                <span><strong>Probe BDI v2</strong> (<span class="mono">ACTIVE_CODEC=2</span>) — catches integer deltas &amp; stencils. If ≤ 53,248 B, lock in! Else → Stage 2.</span>
+              </button>
+              <button type="button" class="ladder-step" data-stage="2" aria-pressed="false">
+                <span class="ladder-badge">Stage 2</span>
+                <span><strong>Probe FP-Shuffle</strong> (<span class="mono">ACTIVE_CODEC=6</span>) — catches dense FP/BF16 LLM KV. If ≤ 53,248 B, lock in! Else → Stage 3.</span>
+              </button>
+              <button type="button" class="ladder-step" data-stage="3" aria-pressed="false">
+                <span class="ladder-badge">Stage 3</span>
+                <span><strong>Raw Bypass + Elastic Reclaim</strong> (<span class="mono">CODEC=0</span>) — returns pool pages to active frames; re-probes every <strong>32 transfers</strong>.</span>
+              </button>
+            </div>
+
+            <div id="stage-detail" class="card subtle compact" style="font-size:0.73rem;line-height:1.38;margin-top:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: COMPRESSION ALGORITHMS (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="6" data-section="Compression" data-title="Inside the 4 Zero-Dictionary Codecs">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">05 · Compression Algorithms</div>
           <h2 class="slide-title">Lightweight, Zero-Dictionary Codecs Tailored to GPU Tensors</h2>
-          <p class="slide-subtitle">Switch tabs to inspect real 32-byte beat layouts, alongside M3 8 GB/s wire-savings against Zero/BDI/LZ4.</p>
+          <p class="slide-subtitle">Now that you know how one is picked dynamically, inspect each 32-byte beat layout and M3 8 GB/s wire savings.</p>
         </div>
         <span class="track-chip both">Interactive Explorer</span>
       </div>
@@ -1521,11 +1667,84 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 6: GPU SW 7.1x FASTER ==================== -->
-    <section class="slide" data-slide="6" data-section="Compression" data-title="Making GPU Software Codecs 7.1x Faster">
+    <!-- ==================== SLIDE 7: LATENCY HIDING VIA PREFETCH & LIBRA (NEW) ==================== -->
+    <section class="slide" data-slide="7" data-section="Latency Hiding" data-title="How Prefetching & LIBRA Hide Latency">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">05 · Track B — CompFetch-SW Codec Engineering</div>
+          <div class="eyebrow">06 · Prefetching &amp; Latency Hiding</div>
+          <h2 class="slide-title">Yes — Fetching Sooner Hides Compression &amp; Decompression Latency</h2>
+          <p class="slide-subtitle">Track A overlaps 3 ns inline filtering with LIBRA proactive migration; Track B overlaps 25–59 µs SW codecs behind compute via <span class="mono">StreamWindow=4</span>.</p>
+        </div>
+        <span class="track-chip both">Interactive Timeline</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="align-items:stretch;">
+          <!-- Track A: Inline SDMA + LIBRA -->
+          <div class="card accent-teal" style="display:flex;flex-direction:column;gap:8px;padding:13px 16px;">
+            <span class="pill teal">Track A · Inline SDMA + LIBRA Proactive Migration</span>
+            <h3 style="margin:0;font-size:0.98rem;">3 ns Streaming + Earlier LIBRA Moves</h3>
+            <p style="font-size:0.76rem;">On Track A, compression runs <strong>on the wire path</strong> (3 ns RTL, 15 ns sim) — shrinking 4 KiB transfer time beats its own tiny pipeline delay, and LIBRA moves pages <strong>before</strong> compute stalls:</p>
+
+            <svg class="chart-svg" viewBox="0 0 520 182" role="img" aria-label="Track A timeline comparing raw 4 KiB transfer vs inline CompFetch-SDMA streaming plus LIBRA proactive migration">
+              <title>Track A Inline Compression and LIBRA Overlap Timeline</title>
+              <text x="8" y="20" class="swim-label">Stock T2 LIBRA (4 KiB raw @ 16 GB/s = 256 ns wire):</text>
+              <rect x="8" y="27" width="380" height="24" rx="5" fill="var(--accent-coral-soft)" stroke="var(--accent-coral)"/>
+              <text x="198" y="43" text-anchor="middle" fill="var(--accent-coral)" font-family="var(--font-mono)" font-size="9.5" font-weight="600">Raw PCIe Wire (256 ns + 16 B hdr)</text>
+              <rect x="394" y="27" width="116" height="24" rx="5" fill="var(--bg-subtle)" stroke="var(--border)"/>
+              <text x="452" y="43" text-anchor="middle" fill="var(--ink-secondary)" font-family="var(--font-mono)" font-size="9">GPU uses page</text>
+
+              <text x="8" y="76" class="swim-label">CompFetch-SDMA (3 ns enc / 2 ns dec, 4 KiB → ~1.1 KB):</text>
+              <rect x="8" y="83" width="22" height="24" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+              <text x="19" y="99" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="700">E</text>
+              <rect x="33" y="83" width="110" height="24" rx="5" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)"/>
+              <text x="88" y="99" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="9" font-weight="600">Wire (~70–90 ns)</text>
+              <rect x="146" y="83" width="18" height="24" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+              <text x="155" y="99" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="700">D</text>
+              <rect x="169" y="83" width="142" height="24" rx="5" fill="var(--accent-green-soft)" stroke="var(--accent-green)"/>
+              <text x="240" y="99" text-anchor="middle" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="9" font-weight="600">Done ~150 ns sooner!</text>
+
+              <text x="8" y="132" class="swim-label">LIBRA + 2-Bit PTE Hint (XRC4_BF16_KV @ 4–8 GB/s):</text>
+              <rect x="8" y="139" width="148" height="28" rx="5" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)"/>
+              <text x="82" y="157" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="8.6" font-weight="600">1st RDMA → tap sets 2'b11</text>
+              <path class="flow-dash fast" d="M 158 153 L 182 153" stroke="var(--accent-amber)" stroke-width="2.2"/>
+              <rect x="184" y="139" width="148" height="28" rx="5" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+              <text x="258" y="157" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8.6" font-weight="600">LIBRA C_mig → 0.25×</text>
+              <path class="flow-dash fast" d="M 334 153 L 358 153" stroke="var(--accent-teal)" stroke-width="2.2"/>
+              <rect x="360" y="139" width="150" height="28" rx="5" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)"/>
+              <text x="435" y="157" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="8.6" font-weight="600">100–103 migs (was 0!)</text>
+            </svg>
+
+            <div class="card subtle compact" style="font-size:0.73rem;line-height:1.4;margin-top:auto;">
+              <strong>Key distinction:</strong> Track A does <em>not</em> wait for a GPU kernel to compress — LIBRA still decides <strong>which</strong> pages to prefetch/migrate ahead of time, and our 2-bit PTE hint lowers LIBRA's cost threshold so compressible pages actually migrate sooner.
+            </div>
+          </div>
+
+          <!-- Track B: Interactive SW Prefetch Overlap Toggle -->
+          <div class="card accent-indigo" style="display:flex;flex-direction:column;gap:8px;padding:13px 16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="pill indigo">Track B · Software Prefetch Overlap</span>
+              <div class="seg-group" role="group" aria-label="Toggle software prefetch overlap">
+                <button type="button" class="seg-btn" data-swtl="demand" aria-pressed="false">No Prefetch</button>
+                <button type="button" class="seg-btn" data-swtl="prefetch" aria-pressed="true">With Prefetch</button>
+              </div>
+            </div>
+            <h3 style="margin:0;font-size:0.98rem;">Hiding 25–59 µs SW Codecs Behind Compute</h3>
+            <p style="font-size:0.76rem;">Toggle to see why <span class="mono">comp-demand</span> stalls, while <span class="mono">StreamWindow=4</span> prefetches Page <span class="mono">N+1..N+4</span> while CUs compute on Page <span class="mono">N</span>.</p>
+
+            <svg id="sw-timeline-svg" class="chart-svg" viewBox="0 0 520 182" role="img" aria-label="Interactive Track B swimlane timeline comparing serialized comp-demand versus overlapped CompFetch-SW prefetching"></svg>
+
+            <div id="sw-tl-note" class="card subtle compact" style="font-size:0.73rem;line-height:1.4;margin-top:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: GPU SW 7.1x FASTER ==================== -->
+    <section class="slide" data-slide="8" data-section="Compression" data-title="Making GPU Software Codecs 7.1x Faster">
+      <div class="slide-head">
+        <div>
+          <div class="eyebrow">07 · Track B — CompFetch-SW Codec Engineering</div>
           <h2 class="slide-title">Co-Designing GCN3 Kernels Cuts Software Codec Latency 7.1×</h2>
           <p class="slide-subtitle">100% compiled <span class="mono">gfx803</span> instructions (<span class="mono">persistent.hsaco</span>) with zero mocked delays and zero private-memory spills.</p>
         </div>
@@ -1587,11 +1806,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 7: PREFETCH & ARBITRATION (INTERACTIVE) ==================== -->
-    <section class="slide" data-slide="7" data-section="Prefetch & Control" data-title="Prefetching & Closed-Loop Arbitration">
+    <!-- ==================== SLIDE 9: PREFETCH & ARBITRATION (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="9" data-section="Prefetch & Control" data-title="Prefetching & Closed-Loop Arbitration">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">06 · Prefetching &amp; Control Loop</div>
+          <div class="eyebrow">08 · Prefetching &amp; Control Loop</div>
           <h2 class="slide-title">Two-Tier Arbitration: Demand-First SW Prefetch &amp; 2-Bit PTE Feedback</h2>
           <p class="slide-subtitle">Keep prefetch accurate on irregular apps while closing the loop between link compression and LIBRA's cost model.</p>
         </div>
@@ -1608,7 +1827,7 @@
             </div>
             <h3>CompFetch-SW Adaptive Stride Prefetcher</h3>
             <ul class="tight-list">
-              <li><strong><span class="mono">s_memtime</span> adaptive probing:</strong> Measures live remote fetch latency to pick <span class="mono">Zero</span>, <span class="mono">BDI</span>, <span class="mono">FP-Shuffle</span>, or <span class="mono">Raw</span> bypass without host hooks.</li>
+              <li><strong><span class="mono">adaptive_update()</span> runtime probe:</strong> Steps <span class="mono">Zero → BDI v2 → FP-Shuffle → Raw</span> by comparing compressed bytes vs. <span class="mono">53,248 B</span> (with <span class="mono">s_memtime</span> for live timing telemetry).</li>
               <li><strong>2-way feedback stride (<span class="mono">d=0..4</span>):</strong> Tracks recent page strides in wave registers; requires confirmation before issuing lookahead.</li>
               <li><strong><span class="mono">StreamWindow=4</span> + Demand-First <span class="mono">HighPrio</span>:</strong> Demands always preempt queued prefetches in the SDMA ring.</li>
               <li><strong><span class="mono">0xe008</span> congestion register:</strong> Throttles prefetch depth automatically when the link backs up.</li>
@@ -1670,11 +1889,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 8: HBM VICTIM POOL (INTERACTIVE) ==================== -->
-    <section class="slide" data-slide="8" data-section="Memory Hierarchy" data-title="Local HBM Compressed Victim Pool">
+    <!-- ==================== SLIDE 10: HBM VICTIM POOL (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="10" data-section="Memory Hierarchy" data-title="Local HBM Compressed Victim Pool">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">07 · Capacity Expansion &amp; Fairness</div>
+          <div class="eyebrow">09 · Capacity Expansion &amp; Fairness</div>
           <h2 class="slide-title">Local HBM Compressed Victim Pool Breaks the Frame Wall</h2>
           <p class="slide-subtitle">Evicted victims stay compacted inside local HBM — served with 0 PCIe bytes on hit — while incompressible pages elastically revert to full frames.</p>
         </div>
@@ -1753,11 +1972,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 9: PHYSICAL LAWS (INTERACTIVE FLIT) ==================== -->
-    <section class="slide" data-slide="9" data-section="Physical Laws" data-title="Two Empirical Physical Laws">
+    <!-- ==================== SLIDE 11: PHYSICAL LAWS (INTERACTIVE FLIT) ==================== -->
+    <section class="slide" data-slide="11" data-section="Physical Laws" data-title="Two Empirical Physical Laws">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">08 · Empirical Design Laws</div>
+          <div class="eyebrow">10 · Empirical Design Laws</div>
           <h2 class="slide-title">Two Physical Laws Govern Inline Link Compression</h2>
           <p class="slide-subtitle">Violating either throughput or PCIe flit granularity turns compression into a net slowdown.</p>
         </div>
@@ -1831,11 +2050,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 10: REAL HARDWARE COST (YOSYS) ==================== -->
-    <section class="slide" data-slide="10" data-section="Hardware Cost" data-title="Real RTL Synthesis & Area Cost">
+    <!-- ==================== SLIDE 12: REAL HARDWARE COST (YOSYS) ==================== -->
+    <section class="slide" data-slide="12" data-section="Hardware Cost" data-title="Real RTL Synthesis & Area Cost">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">09 · Silicon &amp; Verification Integrity</div>
+          <div class="eyebrow">11 · Silicon &amp; Verification Integrity</div>
           <h2 class="slide-title">Tiny Hardware Footprint Verified by <span class="mono">iverilog</span> &amp; <span class="mono">Yosys 0.72</span></h2>
           <p class="slide-subtitle">Generic gate-level synthesis confirms <strong>0 SRAM cells</strong> in Track A's filter; 7 nm numbers are explicitly labeled literature scaling.</p>
         </div>
@@ -1904,11 +2123,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 11: METHODOLOGY & FAIRNESS ==================== -->
-    <section class="slide" data-slide="11" data-section="Methodology" data-title="Methodology, Workloads & Fairness">
+    <!-- ==================== SLIDE 13: METHODOLOGY & FAIRNESS ==================== -->
+    <section class="slide" data-slide="13" data-section="Methodology" data-title="Methodology, Workloads & Fairness">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">10 · Experimental Rigor</div>
+          <div class="eyebrow">12 · Experimental Rigor</div>
           <h2 class="slide-title">Strictly Separated Tracks &amp; Equal-Total-VRAM Fairness</h2>
           <p class="slide-subtitle">We never mix Track A and Track B numbers, never mock delays, and charge every metadata/staging byte against the same HBM quota.</p>
         </div>
@@ -1962,11 +2181,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 12: TRACK A RESULTS (INTERACTIVE) ==================== -->
-    <section class="slide" data-slide="12" data-section="Results — Track A" data-title="Track A Results: CompFetch-SDMA vs GRIT & LIBRA">
+    <!-- ==================== SLIDE 14: TRACK A RESULTS (INTERACTIVE) ==================== -->
+    <section class="slide" data-slide="14" data-section="Results — Track A" data-title="Track A Results: CompFetch-SDMA vs GRIT & LIBRA">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">11 · Results — Track A (Unified CompFetch-SDMA)</div>
+          <div class="eyebrow">13 · Results — Track A (Unified CompFetch-SDMA)</div>
           <h2 class="slide-title">Consistent Wins Over RDMA, GRIT &amp; LIBRA on Oversubscribed Workloads</h2>
           <p class="slide-subtitle">Switch PCIe link speed to inspect per-workload speedups (O1) and exact geomeans — 5/5 wins vs both GRIT and LIBRA at 8 &amp; 16 GB/s.</p>
         </div>
@@ -2038,11 +2257,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 13: A1 ABLATION & M4 NEGATIVE CONTROLS ==================== -->
-    <section class="slide" data-slide="13" data-section="Results — Track A" data-title="Progressive Ablation & Safety Controls">
+    <!-- ==================== SLIDE 15: A1 ABLATION & M4 NEGATIVE CONTROLS ==================== -->
+    <section class="slide" data-slide="15" data-section="Results — Track A" data-title="Progressive Ablation & Safety Controls">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">12 · Attribution &amp; Safety — Track A</div>
+          <div class="eyebrow">14 · Attribution &amp; Safety — Track A</div>
           <h2 class="slide-title">Where Gains Come From (<span class="mono">A1</span>) &amp; Zero-Harm Controls (<span class="mono">M4</span>)</h2>
           <p class="slide-subtitle">Wire compression alone barely moves oversubscribed runtime — the 2-bit PTE loop and local HBM pool drive the speedup.</p>
         </div>
@@ -2100,11 +2319,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 14: TRACK B COMPFETCH-SW RESULTS ==================== -->
-    <section class="slide" data-slide="14" data-section="Results — Track B" data-title="Track B Results: Zero-ASIC CompFetch-SW">
+    <!-- ==================== SLIDE 16: TRACK B COMPFETCH-SW RESULTS ==================== -->
+    <section class="slide" data-slide="16" data-section="Results — Track B" data-title="Track B Results: Zero-ASIC CompFetch-SW">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">13 · Results — Track B (Zero-Codec-ASIC CompFetch-SW)</div>
+          <div class="eyebrow">15 · Results — Track B (Zero-Codec-ASIC CompFetch-SW)</div>
           <h2 class="slide-title">9/9 Positive Wins &amp; 96.5% Avg PCIe Wire Cut — Pure <span class="mono">gfx803</span> Software</h2>
           <p class="slide-subtitle">77/77 isolated CLI runs under strict Equal-Total-VRAM parity, zero mocked delays, and 105–224 local HBM decodes per case.</p>
         </div>
@@ -2178,11 +2397,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 15: HONEST CROSSOVERS & FUTURE WORK ==================== -->
-    <section class="slide" data-slide="15" data-section="Outlook" data-title="Honest Crossovers & Future Directions">
+    <!-- ==================== SLIDE 17: HONEST CROSSOVERS & FUTURE WORK ==================== -->
+    <section class="slide" data-slide="17" data-section="Outlook" data-title="Honest Crossovers & Future Directions">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">14 · Boundaries &amp; Roadmap</div>
+          <div class="eyebrow">16 · Boundaries &amp; Roadmap</div>
           <h2 class="slide-title">Transparent Crossovers &amp; Five Concrete Next Steps</h2>
           <p class="slide-subtitle">Strong science defines exactly where a mechanism wins, where it breaks even, and how to push the boundary further.</p>
         </div>
@@ -2222,11 +2441,11 @@
       </div>
     </section>
 
-    <!-- ==================== SLIDE 16: SUMMARY & TAKEAWAYS ==================== -->
-    <section class="slide" data-slide="16" data-section="Summary" data-title="Summary & Key Takeaways">
+    <!-- ==================== SLIDE 18: SUMMARY & TAKEAWAYS ==================== -->
+    <section class="slide" data-slide="18" data-section="Summary" data-title="Summary & Key Takeaways">
       <div class="slide-head">
         <div>
-          <div class="eyebrow">15 · Conclusion</div>
+          <div class="eyebrow">17 · Conclusion</div>
           <h2 class="slide-title">Summary: Minimal Hardware, Dual-Wall Relief, Rigorous Proof</h2>
           <p class="slide-subtitle">Unified CompFetch bridges the gap between heavyweight compression ASICs and slow commodity GPU-software codecs.</p>
         </div>
@@ -2267,7 +2486,7 @@
           </div>
           <div style="display:flex;gap:10px;">
             <button type="button" class="nav-btn" id="restart-btn">↺ Back to Slide 1</button>
-            <button type="button" class="nav-btn primary" id="open-overview-cta">Browse All 16 Slides</button>
+            <button type="button" class="nav-btn primary" id="open-overview-cta">Browse All 18 Slides</button>
           </div>
         </div>
       </div>
@@ -2283,7 +2502,7 @@
     <nav aria-label="Slide pagination" class="dot-nav" id="dot-nav"></nav>
     <div class="nav-controls">
       <button type="button" id="prev-btn" class="nav-btn" aria-label="Previous slide">← Prev</button>
-      <span id="slide-counter" class="slide-counter">1 / 16</span>
+      <span id="slide-counter" class="slide-counter">1 / 18</span>
       <button type="button" id="next-btn" class="nav-btn primary" aria-label="Next slide">Next →</button>
     </div>
   </footer>
@@ -2291,7 +2510,7 @@
   <!-- Native Modal Slide Overview Dialog -->
   <dialog id="overview-dialog" closedby="any" aria-labelledby="overview-title">
     <div class="overview-head">
-      <h1 id="overview-title">Slide Overview (16 Slides)</h1>
+      <h1 id="overview-title">Slide Overview (18 Slides)</h1>
       <button type="button" id="overview-close" class="tool-btn" autofocus>Close Esc</button>
     </div>
     <div id="overview-grid" class="overview-grid"></div>
@@ -2499,18 +2718,20 @@
         { time: "1:00", text: "Multi-GPU systems face a 16× to 128× bandwidth cliff between local HBM (>512 GB/s) and PCIe Gen3/Gen4 links (4–32 GB/s). At the same time, modern LLM KV-caches, sparse graphs, and stencils oversubscribe HBM by 200%–253%. Raw demand paging stalls compute units; raw prefetching just saturates the narrow link faster.", cue: "Highlight the 253% working-set bar overflowing local HBM on the right." },
         { time: "1:15", text: "Prior solutions each miss a crucial piece. GRIT thrashes 250 migrations on W7 Transpose (37.7× slower). LIBRA stalls at zero migrations on 4–8 GB/s BF16 KV-caches because its cost model assumes raw bytes. Wire-only compression leaves the HBM frame limit unchanged (0.98–1.04×). Heavyweight ASICs add SRAM dictionaries and invasive memory-controller edits, while naive single-wave GPU-SW codecs take 175–223 µs per 64 KiB page.", cue: "Scan across the 5 cards, then land on the bottom green row of the comparison matrix." },
         { time: "1:15", text: "Unified CompFetch combines four synergistic mechanisms across two clean tracks. Track A pairs a 0-SRAM inline SDMA filter with a coupled 89-FF congestion gate, 2-bit PTE feedback into LIBRA, and a 512 B-extent local HBM victim pool. Track B shows what commodity GPUs can achieve with zero codec ASIC using 4-SIMD persistent kernels over a 33.1 KB indirect SDMA ring.", cue: "Click Pillar 2 and Pillar 4 buttons briefly to show the interactive inspector update." },
-        { time: "1:30", text: "Here are our four lightweight codecs — zero LZ77 history dictionaries needed. Zero-Mask handles sparsity, Base-Implicit BDI v2 handles deltas, and our two float-aware designs handle LLM tensors. On the right, notice that on dense bf16-kv, fp32-kv, and fp16-kv, Zero, BDI, and LZ4 all get 0.0% wire savings — while our 0-SRAM stateless exponent-byte-shuffle saves 26.9% to 52.8%, with zero expansion on random data.", cue: "Click 'FP-Shuffle (SW)' and then 'Exp-Plane (0-SRAM)' tabs while narrating the byte layout." },
-        { time: "1:15", text: "Why does naive GPU software compression fail? Because it runs one wave per CU, interleaves headers, and burns cycles on redundant software CRC32. Upgrading to 4-SIMD wg=256 workgroups, header-first split layout with register-only ds_bpermute prefix sums, early <256 B fallback, and FLAG_SKIP_CRC drops Zero-Mask from 175.3 to 24.86 µs (7.1× faster) and BDI from 222.5 to 50.71 µs (4.4× faster) — with zero private-memory spills.", cue: "Point out the honest footnote about TransformEnd vs. E2E Skip-CRC speedups (1.06–2.33×)." },
-        { time: "1:15", text: "Compression alone must be coupled to prefetching and placement. On Track B, s_memtime probing, 2-way stride prefetching, and demand-first HighPrio arbitration achieve 212/219 useful prefetches on SpMV — and zero wasted prefetches on neg-irregular. On Track A, a passive RDMA egress tap sets a canonical 2-bit PTE hint gated by 89 flip-flops counting candidate evaluations in a 1 ms window.", cue: "Toggle between 'Light Burst (W4a)' and 'Cross-RC (BF16 KV)' and click 2'b01 vs 2'b11." },
+        { time: "1:30", text: "A critical question: how do we pick which compression algorithm to run — is it hardcoded? No! In Track A (sdma_filter_top.v), every single 32-byte beat fans out to ALL 5 stateless engines in parallel in 1 cycle; a combinational comparator picks the strictly smallest output (<32 B), and FlitAwareGate double-checks full-page flit savings. In Track B (scenarios.cl adaptive_update), a GPU probes sequentially: Stage 0 Zero-Mask → Stage 1 BDI v2 → Stage 2 FP-Shuffle against a 53,248 B threshold. If all three fail on random data, Stage 3 switches to Raw Bypass, triggers Elastic Reclamation, and re-probes every 32 transfers!", cue: "Click 'Sparse CSR' → 'Int Stencil' → 'BF16 KV' → 'Random' on the left, then click Stage 0 → 3 on the right." },
+        { time: "1:15", text: "Now that you know how the right codec is chosen dynamically, here is what each of our four lightweight codecs actually does — zero LZ77 history dictionaries needed. Notice on the M3 chart that on dense bf16-kv, fp32-kv, and fp16-kv, Zero, BDI, and LZ4 all score 0.0% wire savings — while our 0-SRAM stateless exponent-byte-shuffle saves 26.9% to 52.8%, with zero expansion on random data.", cue: "Click 'FP-Shuffle (SW)' and then 'Exp-Plane (0-SRAM)' tabs while narrating the byte layout." },
+        { time: "1:30", text: "Second critical question: does prefetching with LIBRA or our GPU prefetcher hide compression and decompression latency by fetching sooner? YES — in two distinct ways! On Track A, the inline filter runs at 3 ns in RTL (15 ns model), so shrinking wire time already finishes sooner — and LIBRA proactively migrates pages before compute stalls, unlocked by our 2-bit PTE hints (100–103 migs on BF16 KV where stock LIBRA migrated 0). On Track B, software encode+decode takes 25–59 µs — so without prefetch (comp-demand), every miss stalls the CU. With StreamWindow=4 prefetching, Page N+1 encodes, crosses PCIe (-96.5% wire), and decodes while the CU computes on Page N — delivering 1.21× to 1.82× speedup over comp-demand across all 9 positive cases!", cue: "Toggle Track B between 'No Prefetch' and 'With Prefetch' so the audience visually sees the stall vanish." },
+        { time: "1:10", text: "Why does naive GPU software compression fail? Because it runs one wave per CU, interleaves headers, and burns cycles on redundant software CRC32. Upgrading to 4-SIMD wg=256 workgroups, header-first split layout with register-only ds_bpermute prefix sums, early <256 B fallback, and FLAG_SKIP_CRC drops Zero-Mask from 175.3 to 24.86 µs (7.1× faster) and BDI from 222.5 to 50.71 µs (4.4× faster) — with zero private-memory spills.", cue: "Point out the honest footnote about TransformEnd vs. E2E Skip-CRC speedups (1.06–2.33×)." },
+        { time: "1:10", text: "Now zoom into how arbitration and feedback stay accurate. On Track B, adaptive_update() chooses the codec dynamically, 2-way stride prefetching (d=0..4) fetches ahead with demand-first HighPrio preemption, and 0xe008 congestion telemetry throttles depth — yielding 212/219 useful prefetches on SpMV and 0/0/0 wasted on neg-irregular. On Track A, a passive RDMA egress tap sets the 2-bit PTE hint gated by 89 flip-flops counting candidate evaluations in a 1 ms window.", cue: "Toggle between 'Light Burst (W4a)' and 'Cross-RC (BF16 KV)' and click 2'b01 vs 2'b11." },
         { time: "1:15", text: "To break the VRAM capacity wall, evicted victims stay compacted inside local HBM. When accessed again, they unpack locally with zero PCIe bytes — taking a real, synchronous 243–276 ns in Track A or an OCQ/IDQ wave-parallel decode in Track B. And when a page is incompressible (2'b01), Elastic Reclamation immediately returns it to full uncompressed frames with zero metadata overhead.", cue: "Switch mode buttons 1 → 2 → 3 to animate Active Hit, Pool Hit, and Elastic Reclamation." },
         { time: "1:15", text: "Two physical laws govern inline link compression. First, codec throughput must meet or exceed link bandwidth: dropping from 16 to 8 GB/s inline causes queueing collapse at 209.7 µs wait (0.906× slowdown). Second, 64 B transfers hit a 50% PCIe flit ceiling and cliff where 80 B → 71 B still burns two flits. Coalescing to 4,096 B plus a Flit-Aware Bypass Gate drops flits by 97% and queue wait to zero.", cue: "Drag the payload slider from 51 B down to 44 B to show BYPASS flip to ACCEPT live!" },
         { time: "1:15", text: "We wrote real Verilog-2001 RTL and verified 364/364 assertions in iverilog 13.0. Synthesizing with Yosys 0.72 confirms zero SRAM cells in the filter: 42,486 GE encoder, 28,399 GE decoder (70,885 GE bidir; 74,061 GE with CRC32). To be completely transparent: gate counts are Yosys-synthesized, while the <0.0018% 7 nm die area (even with 2× SoC margin) is literature-grounded scaling — not signed-off post-PnR silicon.", cue: "Emphasize the amber Evidence Honesty callout box at the bottom right." },
-        { time: "0:50", text: "Before showing results, note our rigor: Track A (235 runs) and Track B (77 runs) are never mixed. Every metadata byte, staging frame, helper .hsaco, and queue is charged inside the exact same destination VRAM budget as raw, GRIT, and LIBRA baselines — zero violations across all 312 runs.", cue: "Highlight the 4-tier ladder T0 → T1 → T2 → T3-Unified on the left." },
-        { time: "1:30", text: "Now the headline Track A results. On 200%–239% oversubscribed workloads at PCIe Gen3 x16 (16 GB/s), Unified CompFetch-SDMA achieves 1.640× vs T1 RDMA, 1.221× vs GRIT, and 1.245× vs LIBRA — winning 5 out of 5 workloads against both. At 8 GB/s, gains jump to 1.919× / 1.298× / 1.317×. And on classic W4a burst we beat LIBRA 2.43× while avoiding GRIT's 37.7× W7 Transpose thrashing.", cue: "Click '8 GB/s', then '16 GB/s', then '32 GB/s' to show link-rate scaling live." },
-        { time: "1:10", text: "Our A1 progressive ablation proves the synergy. Wire-only compression gets just 0.98×–1.04× on oversubscribed O1. Adding 2-bit PTE feedback immediately unlocks 1.64×–2.06× on starved Cross-RC BF16 KV. Adding the local HBM victim pool delivers the 1.13×–1.38× O1 jump. On the right, all 9 M4 negative controls pass: stationary stays +0.0000%, and oversubscribed random stays within +0.19%.", cue: "Point at the green highlighted N2_Oversub_Adv rows (0c/64u, 0 B metadata)." },
-        { time: "1:25", text: "Switching strictly to Track B — zero codec ASIC, 100% compiled gfx803 instructions. Across all 9 positive equal-VRAM regimes, CompFetch-SW beats BOTH Raw-Demand (1.315× geomean, up to 2.207× on contended-spmv-4g) AND Raw-Prefetch (1.171× geomean, up to 1.583×), cutting PCIe wire traffic by 94.3% to 98.4%. Even at 32 GB/s Gen4, oversub-llm-32g finishes ahead at 1.009×. And our FPShuffle ablation proves 1.67×–1.79× over Zero-Mask and BDI on LLM KV.", cue: "Hover over spmv-4g and llm-32g bars to show exact tooltip readouts." },
-        { time: "1:00", text: "Let's be transparent about operating boundaries. At 32 GB/s Gen4, Stencil2D crosses over to 0.907× vs GRIT because 418 synchronous local unpacks catch up to wire savings. On XRC4_BF16_KV at 4–8 GB/s, we double LIBRA but trail reactive GRIT by 7–10% due to LIBRA's delayed evaluation window. Looking ahead, five extensions stand out: dirty-page writeback re-encoding, 512-bit Gen5/NVLink scaling, OpenROAD ASAP7 post-PnR tapeout, a multi-GB ROCm/CUDA LLM prototype, and multi-tenant QoS.", cue: "Briefly gesture from the left boundary card to the 5-step roadmap." },
-        { time: "0:45", text: "To conclude: Unified CompFetch breaks both multi-GPU bandwidth and VRAM capacity walls with minimal hardware — either a 0-SRAM, <0.0018% inline SDMA filter or zero-ASIC 4-SIMD GPU software kernels. Every claim is backed by 312 verified Equal-Total-VRAM runs, 364/364 RTL simulation checks, and Yosys 0.72 synthesis. Thank you — I'm happy to take your questions!", cue: "Leave this slide up during Q&A; use the 'Overview' button to jump directly to any chart a reviewer asks about." }
+        { time: "0:45", text: "Before showing results, note our rigor: Track A (235 runs) and Track B (77 runs) are never mixed. Every metadata byte, staging frame, helper .hsaco, and queue is charged inside the exact same destination VRAM budget as raw, GRIT, and LIBRA baselines — zero violations across all 312 runs.", cue: "Highlight the 4-tier ladder T0 → T1 → T2 → T3-Unified on the left." },
+        { time: "1:25", text: "Now the headline Track A results. On 200%–239% oversubscribed workloads at PCIe Gen3 x16 (16 GB/s), Unified CompFetch-SDMA achieves 1.640× vs T1 RDMA, 1.221× vs GRIT, and 1.245× vs LIBRA — winning 5 out of 5 workloads against both. At 8 GB/s, gains jump to 1.919× / 1.298× / 1.317×. And on classic W4a burst we beat LIBRA 2.43× while avoiding GRIT's 37.7× W7 Transpose thrashing.", cue: "Click '8 GB/s', then '16 GB/s', then '32 GB/s' to show link-rate scaling live." },
+        { time: "1:05", text: "Our A1 progressive ablation proves the synergy. Wire-only compression gets just 0.98×–1.04× on oversubscribed O1. Adding 2-bit PTE feedback immediately unlocks 1.64×–2.06× on starved Cross-RC BF16 KV. Adding the local HBM victim pool delivers the 1.13×–1.38× O1 jump. On the right, all 9 M4 negative controls pass: stationary stays +0.0000%, and oversubscribed random stays within +0.19%.", cue: "Point at the green highlighted N2_Oversub_Adv rows (0c/64u, 0 B metadata)." },
+        { time: "1:20", text: "Switching strictly to Track B — zero codec ASIC, 100% compiled gfx803 instructions. Across all 9 positive equal-VRAM regimes, CompFetch-SW beats BOTH Raw-Demand (1.315× geomean, up to 2.207× on contended-spmv-4g) AND Raw-Prefetch (1.171× geomean, up to 1.583×), cutting PCIe wire traffic by 94.3% to 98.4%. Even at 32 GB/s Gen4, oversub-llm-32g finishes ahead at 1.009×. And our FPShuffle ablation proves 1.67×–1.79× over Zero-Mask and BDI on LLM KV.", cue: "Hover over spmv-4g and llm-32g bars to show exact tooltip readouts." },
+        { time: "0:55", text: "Let's be transparent about operating boundaries. At 32 GB/s Gen4, Stencil2D crosses over to 0.907× vs GRIT because 418 synchronous local unpacks catch up to wire savings. On XRC4_BF16_KV at 4–8 GB/s, we double LIBRA but trail reactive GRIT by 7–10% due to LIBRA's delayed evaluation window. Looking ahead, five extensions stand out: dirty-page writeback re-encoding, 512-bit Gen5/NVLink scaling, OpenROAD ASAP7 post-PnR tapeout, a multi-GB ROCm/CUDA LLM prototype, and multi-tenant QoS.", cue: "Briefly gesture from the left boundary card to the 5-step roadmap." },
+        { time: "0:40", text: "To conclude: Unified CompFetch dynamically picks the best codec, hides latency through prefetching and LIBRA proactive migration, and keeps victims compacted in local HBM with minimal hardware — either a 0-SRAM, <0.0018% inline SDMA filter or zero-ASIC 4-SIMD GPU software kernels. Every claim is backed by 312 verified runs, 364/364 RTL simulation checks, and Yosys 0.72 synthesis. Thank you — I'm happy to take your questions!", cue: "Leave this slide up during Q&A; use the 'Overview' button to jump directly to any chart a reviewer asks about." }
       ];
 
       /* ================================================================
@@ -2907,7 +3128,158 @@
         document.getElementById(id).addEventListener("click", () => selectPillar(map[id]));
       });
 
-      // Slide 5: Codec Explorer
+      // Slide 5: Dynamic Codec Selection (Track A Parallel Race + Track B 4-Stage Ladder)
+      const BEAT_RACES = {
+        csr: {
+          note: "<strong>Winner: Zero-Mask (9 B, -71.9%)</strong> — 6 of 8 words are zero. The comparator immediately drops Raw (32 B) and all other engines, and sets 2-bit PTE hint toward <span class='mono'>2'b11</span> when full-page flits shrink ≥60%.",
+          engines: [
+            { name: "Zero-Mask",     bytes: 9,  win: true },
+            { name: "BDI v2",        bytes: 21, win: false },
+            { name: "FP32-Shuf+BDI", bytes: 32, win: false },
+            { name: "FP32 Exp",      bytes: 28, win: false },
+            { name: "BF16/FP16 Exp", bytes: 24, win: false },
+            { name: "RAW Bypass",    bytes: 32, win: false }
+          ]
+        },
+        stencil: {
+          note: "<strong>Winner: BDI v2 (13 B, -59.4%)</strong> — nearby integer stencil values fit in 8-bit deltas from <span class='mono'>word[0]</span>. Zero-Mask sees no zeros (32 B) and loses the race automatically.",
+          engines: [
+            { name: "Zero-Mask",     bytes: 32, win: false },
+            { name: "BDI v2",        bytes: 13, win: true },
+            { name: "FP32-Shuf+BDI", bytes: 21, win: false },
+            { name: "FP32 Exp",      bytes: 22, win: false },
+            { name: "BF16/FP16 Exp", bytes: 27, win: false },
+            { name: "RAW Bypass",    bytes: 32, win: false }
+          ]
+        },
+        bf16: {
+          note: "<strong>Winner: BF16/FP16 Exp-Plane (20 B, -37.5%)</strong> — noisy random mantissas defeat Zero-Mask (32 B) and BDI (32 B), while exponent-byte-plane isolates the shared sign+exp MSB byte with <strong>0 SRAM</strong>.",
+          engines: [
+            { name: "Zero-Mask",     bytes: 32, win: false },
+            { name: "BDI v2",        bytes: 32, win: false },
+            { name: "FP32-Shuf+BDI", bytes: 27, win: false },
+            { name: "FP32 Exp",      bytes: 29, win: false },
+            { name: "BF16/FP16 Exp", bytes: 20, win: true },
+            { name: "RAW Bypass",    bytes: 32, win: false }
+          ]
+        },
+        random: {
+          note: "<strong>Winner: RAW Bypass (32 B, 0% expansion)</strong> — no engine beats 32 B (<span class='mono'>best_bytes &lt; 32</span> fails). FlitAwareGate bypasses compression, and the 2-bit PTE hint becomes <span class='mono'>2'b01</span> for <strong>0 ns</strong> future bypass.",
+          engines: [
+            { name: "Zero-Mask",     bytes: 32, win: false },
+            { name: "BDI v2",        bytes: 32, win: false },
+            { name: "FP32-Shuf+BDI", bytes: 32, win: false },
+            { name: "FP32 Exp",      bytes: 32, win: false },
+            { name: "BF16/FP16 Exp", bytes: 32, win: false },
+            { name: "RAW Bypass",    bytes: 32, win: true }
+          ]
+        }
+      };
+
+      const STAGE_DETAILS = [
+        "<strong>Stage 0 (Zero-Mask):</strong> Starts here because Zero-Mask is the fastest SW kernel (<span class='mono'>24.86 µs</span>). On sparse CSR/ReLU pages, compressed size lands well below <span class='mono'>53,248 B</span> (81.3% of 64 KiB) → immediately locks in <span class='mono'>STAGE=3</span> (no more switching!).",
+        "<strong>Stage 1 (BDI v2):</strong> Entered automatically after 1 poor Zero-Mask transfer. Catches integer stencils &amp; structured deltas (<span class='mono'>50.71 µs</span>) where Zero-Mask fails. Succeeds if ≤ <span class='mono'>53,248 B</span>; otherwise advances to Stage 2.",
+        "<strong>Stage 2 (CodecFPShuffle):</strong> Entered automatically if both Zero-Mask &amp; BDI fail — exactly what happens on dense <strong>BF16 LLM KV-caches</strong> (<span class='mono'>58.70 µs</span>, 5.33× compression). On <span class='mono'>contended-llm-4g</span> this unlocks 107 pool hits vs 0!",
+        "<strong>Stage 3 (Raw Bypass + Elastic Reclamation):</strong> If all 3 codecs miss <span class='mono'>53,248 B</span> (e.g., <span class='mono'>neg-random-16g</span>), sets <span class='mono'>ACTIVE_CODEC=0</span>, reclaims pool extents into active uncompressed frames (<span class='mono'>active_slots = base_slots + pool_extents/16</span>), and sets <span class='mono'>ADAPT_NEXT_PROBE = xfers + 32</span> so phase changes recover automatically!"
+      ];
+
+      function selectBeat(key) {
+        const d = BEAT_RACES[key];
+        document.querySelectorAll("[data-beat]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.beat === key)));
+        document.getElementById("parallel-engines").innerHTML = d.engines.map(e => {
+          const pct = Math.round((e.bytes / 32) * 100);
+          return `<div class="engine-row ${e.win ? "winner" : ""}">
+            <span>${e.name}</span>
+            <div class="engine-bar-track"><div class="engine-bar-fill" style="width:${pct}%"></div></div>
+            <span style="text-align:right;">${e.bytes} B${e.win ? " ✓" : ""}</span>
+          </div>`;
+        }).join("");
+        document.getElementById("parallel-verdict").innerHTML = d.note;
+      }
+      document.querySelectorAll("[data-beat]").forEach(b => b.addEventListener("click", () => selectBeat(b.dataset.beat)));
+
+      function selectStage(idx) {
+        document.querySelectorAll("[data-stage]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.stage) === idx)));
+        document.getElementById("stage-detail").innerHTML = STAGE_DETAILS[idx];
+      }
+      document.querySelectorAll("[data-stage]").forEach(b => b.addEventListener("click", () => selectStage(Number(b.dataset.stage))));
+
+      // Slide 7: Track B Latency-Hiding Swimlane Timeline
+      function setSWTimeline(mode) {
+        document.querySelectorAll("[data-swtl]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.swtl === mode)));
+        const svg = document.getElementById("sw-timeline-svg");
+        const note = document.getElementById("sw-tl-note");
+        if (mode === "demand") {
+          svg.innerHTML = `
+            <title>Serialized comp-demand timeline without prefetching</title>
+            <text x="8" y="22" class="swim-label">Consumer CU (stalls waiting on EVERY page miss):</text>
+            <rect x="8" y="30" width="90" height="28" rx="5" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)"/>
+            <text x="53" y="48" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="9" font-weight="600">Compute N</text>
+            <rect x="102" y="30" width="166" height="28" rx="5" fill="var(--accent-coral-soft)" stroke="var(--accent-coral)" stroke-dasharray="4 3"/>
+            <text x="185" y="48" text-anchor="middle" fill="var(--accent-coral)" font-family="var(--font-mono)" font-size="9" font-weight="700">CU STALL (wait N+1)</text>
+            <rect x="272" y="30" width="90" height="28" rx="5" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)"/>
+            <text x="317" y="48" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="9" font-weight="600">Compute N+1</text>
+            <rect x="366" y="30" width="144" height="28" rx="5" fill="var(--accent-coral-soft)" stroke="var(--accent-coral)" stroke-dasharray="4 3"/>
+            <text x="438" y="48" text-anchor="middle" fill="var(--accent-coral)" font-family="var(--font-mono)" font-size="9" font-weight="700">CU STALL (wait N+2)</text>
+
+            <text x="8" y="88" class="swim-label">Helper Waves + PCIe (serialized on critical path!):</text>
+            <rect x="102" y="96" width="58" height="26" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="131" y="113" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8.2" font-weight="600">Enc N+1</text>
+            <rect x="163" y="96" width="44" height="26" rx="4" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)"/>
+            <text x="185" y="113" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="8.2" font-weight="600">PCIe</text>
+            <rect x="210" y="96" width="58" height="26" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="239" y="113" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8.2" font-weight="600">Dec N+1</text>
+
+            <rect x="366" y="96" width="58" height="26" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="395" y="113" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8.2" font-weight="600">Enc N+2</text>
+            <rect x="427" y="96" width="44" height="26" rx="4" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)"/>
+            <text x="449" y="113" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="8.2" font-weight="600">PCIe</text>
+            <rect x="474" y="96" width="36" height="26" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="492" y="113" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="600">Dec</text>
+
+            <text x="8" y="156" class="swim-label">Result (Table 2, oversub-llm-32g): 12,095 µs — codec sits on critical path.</text>
+          `;
+          note.innerHTML = "<strong>Without prefetch (<span class='mono'>comp-demand</span>):</strong> Every page miss exposes the full 25–59 µs software encode + decode directly in front of the CU. That is why naive GPU-SW compression loses!";
+        } else {
+          svg.innerHTML = `
+            <title>Overlapped CompFetch-SW timeline with StreamWindow=4 prefetching and local pool hit</title>
+            <text x="8" y="22" class="swim-label">Consumer CU (almost continuous compute — stalls hidden!):</text>
+            <rect x="8" y="30" width="128" height="28" rx="5" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)"/>
+            <text x="72" y="48" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="9" font-weight="600">Compute N</text>
+            <rect x="140" y="30" width="128" height="28" rx="5" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)"/>
+            <text x="204" y="48" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="9" font-weight="600">Compute N+1</text>
+            <rect x="272" y="30" width="128" height="28" rx="5" fill="var(--accent-indigo-soft)" stroke="var(--accent-indigo)"/>
+            <text x="336" y="48" text-anchor="middle" fill="var(--accent-indigo)" font-family="var(--font-mono)" font-size="9" font-weight="600">Compute N+2</text>
+            <rect x="404" y="30" width="106" height="28" rx="5" fill="var(--accent-green-soft)" stroke="var(--accent-green)"/>
+            <text x="457" y="48" text-anchor="middle" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="8.6" font-weight="700">Done sooner!</text>
+
+            <text x="8" y="88" class="swim-label">Helper Waves + PCIe (StreamWindow=4 prefetches ahead!):</text>
+            <rect x="8" y="96" width="44" height="24" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="30" y="112" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="600">Enc+1</text>
+            <rect x="55" y="96" width="32" height="24" rx="4" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)"/>
+            <text x="71" y="112" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="7.6" font-weight="600">PCIe</text>
+            <rect x="90" y="96" width="44" height="24" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="112" y="112" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="600">Dec+1</text>
+
+            <rect x="140" y="96" width="44" height="24" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="162" y="112" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="600">Enc+2</text>
+            <rect x="187" y="96" width="32" height="24" rx="4" fill="var(--accent-teal-soft)" stroke="var(--accent-teal)"/>
+            <text x="203" y="112" text-anchor="middle" fill="var(--accent-teal)" font-family="var(--font-mono)" font-size="7.6" font-weight="600">PCIe</text>
+            <rect x="222" y="96" width="44" height="24" rx="4" fill="var(--accent-amber-soft)" stroke="var(--accent-amber)"/>
+            <text x="244" y="112" text-anchor="middle" fill="var(--accent-amber)" font-family="var(--font-mono)" font-size="8" font-weight="600">Dec+2</text>
+
+            <rect x="272" y="96" width="102" height="24" rx="4" fill="var(--accent-green-soft)" stroke="var(--accent-green)"/>
+            <text x="323" y="112" text-anchor="middle" fill="var(--accent-green)" font-family="var(--font-mono)" font-size="7.8" font-weight="600">Pool Hit: Dec Only</text>
+
+            <text x="8" y="148" class="swim-label">Result (Table 2, oversub-llm-32g): 12,095 → 6,645 µs (1.82×) just from prefetch;</text>
+            <text x="8" y="164" class="swim-label">5,127 µs total with HBM CompressedPool (0 PCIe B, 0 encode on repeat hits!).</text>
+          `;
+          note.innerHTML = "<strong>With CompFetch-SW Prefetch (<span class='mono'>StreamWindow=4</span>):</strong> Fetching ahead hides SW encode+decode behind compute — delivering <strong>1.21×–1.82×</strong> speedup over <span class='mono'>comp-demand</span> across all 9 positive cases (212/219 useful, 0 late on SpMV)!";
+        }
+      }
+      document.querySelectorAll("[data-swtl]").forEach(b => b.addEventListener("click", () => setSWTimeline(b.dataset.swtl)));
+
+      // Slide 6: Codec Explorer
       function selectCodec(key) {
         const c = CODECS[key];
         document.querySelectorAll("[data-codec]").forEach(btn => {
@@ -3239,6 +3611,9 @@
       });
 
       // Initialize all charts & widgets
+      selectBeat("csr");
+      selectStage(0);
+      setSWTimeline("prefetch");
       renderM3();
       renderCodecLatency();
       renderTPLaw();

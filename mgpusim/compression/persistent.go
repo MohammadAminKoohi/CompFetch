@@ -1,3 +1,18 @@
+// Literature Provenance (Track B 4-SIMD gfx803 Persistent Codec Kernels — kernels/persistent.cl):
+// Note: Placed in this Go loader rather than persistent.cl because persistent_test.go enforces
+//       SHA-256 parity between embedded persistent.cl and compiled persistent.hsaco.
+//   - CODAG (Park et al., arXiv '23): warp-parallel GPU decompression layout; eliminate s_waitcnt stalls.
+//     Ref: docs/references/2023_arXiv_CODAG_Park.pdf
+//   - Gompresso (Sitaridi et al., arXiv '16): SIMT prefix-sum compaction & coalesced metadata access.
+//     Ref: docs/references/2016_arXiv_Gompresso_Sitaridi.pdf
+//   - CABA (Vijaykumar et al., ISCA '15): assist warps reusing idle CU issue slots.
+//     Ref: docs/references/2015_ISCA_CABA_Vijaykumar.pdf
+//   - BDI (Pekhimenko et al., PACT '12): Base-Implicit bdi_v2 delta encoding.
+//     Ref: docs/references/2012_PACT_BDI_Pekhimenko.pdf
+//   - BPC (Kim et al., ISCA '16) & Falcon (Li et al., arXiv '25): register-only CodecFPShuffle.
+//     Ref: docs/references/2016_ISCA_BPC_Kim.pdf, docs/references/2025_arXiv_Falcon_Li.pdf
+//   - HTC (Renz & Lal, CF '25): header-first split layout for high-throughput GPU codecs.
+//     Ref: docs/references/2025_CF_HighThroughputCompression_Renz.pdf
 package compression
 
 import (

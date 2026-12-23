@@ -1,3 +1,22 @@
+// Literature Provenance (Track B Consumer, Adaptive Probe, Pool & Prefetch Kernel — gpu/scenarios.cl):
+// Note: Placed in this Go loader rather than scenarios.cl because scenarios_test.go enforces
+//       SHA-256 parity between embedded scenarios.cl and compiled scenarios.hsaco.
+//   - Adaptive Cache Comp. (Alameldeen & Wood, ISCA '04) & Toggle-Aware (Pekhimenko et al., HPCA '16):
+//     4-stage adaptive_update() probe ladder & Elastic Pool-to-Frame Reclamation.
+//     Ref: docs/references/2004_ISCA_AdaptiveCacheCompression_Alameldeen.pdf,
+//          docs/references/2016_HPCA_ToggleAwareCompression_Pekhimenko.pdf
+//   - SMC (Nihaal, ICPP '24), Base-Victim (Gaur et al., ISCA '16), Buddy Compression (Choukse et al., ISCA '19)
+//     & LCP (Pekhimenko & Mutlu, MICRO '13): 4 KiB-extent Bimodal CLOCK CompressedPool + local decode.
+//     Ref: docs/references/2024_ICPP_SMC_Nihaal.pdf, docs/references/2016_ISCA_BaseVictimCompression_Gaur.pdf,
+//          docs/references/2019_ISCA_Buddy-Compression_Choukse.pdf, docs/references/2013_MICRO_LCP_Pekhimenko.pdf
+//   - FDP (Srinath et al., HPCA '07): feedback-directed stride prefetch degree tuning (d=0..4).
+//     Ref: docs/references/2007_HPCA_FeedbackDirectedPrefetching_Srinath.pdf
+//   - PADC (Lee et al., MICRO '08): demand-first HighPrio arbitration over speculative prefetches.
+//     Ref: docs/references/2008_MICRO_PADC_Lee.pdf
+//   - HPAC (Ebrahimi et al., MICRO '09): congestion telemetry throttling (0xe008).
+//     Ref: docs/references/2009_MICRO_CoordinatedPrefetching_Ebrahimi.pdf
+//   - Comp.-Prefetch Interactions (Alameldeen & Wood, HPCA '07): overlapping SW codecs behind prefetch.
+//     Ref: docs/references/2007_HPCA_CompressionPrefetchInteractions_Alameldeen.pdf
 package phase2
 
 import (

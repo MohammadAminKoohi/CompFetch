@@ -1,6 +1,16 @@
 // sdma_filter_top.v
 // 3-stage pipelined stateless inline SDMA compression filter (0 SRAM).
 // Sustained throughput: 1 beat/cycle (256 bits = 32 B/cycle = 32 GB/s @ 1 GHz).
+//
+// Literature Provenance:
+//   - HyComp (Arelakis et al., MICRO '15): parallel hybrid codec selector (strictly smallest wins).
+//     Ref: docs/references/2015_MICRO_HyComp_Arelakis.pdf
+//   - HTC (Renz & Lal, CF '25): 0-SRAM combinational high-throughput simplifications.
+//     Ref: docs/references/2025_CF_HighThroughputCompression_Renz.pdf
+//   - MAG-Aware (Lal et al., IEEE CAL '20): PCIe flit-aware bypass gating.
+//     Ref: docs/references/2020_CAL_MAG-Aware-Compression_Lal.pdf
+//   - LIBRA (Huang, Guo & Xu, ISCA '26): closed-loop 2-bit PTE compressibility feedback.
+//     Ref: LIBRA.pdf
 // Core pipeline latency: 3 cycles (3 ns @ 1 GHz), leaving 12 ns headroom
 // inside Track A's 15 ns PMC pipeline latency budget.
 //

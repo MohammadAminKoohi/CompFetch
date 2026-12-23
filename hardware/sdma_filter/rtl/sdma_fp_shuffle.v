@@ -2,6 +2,14 @@
 // Purely combinational (0-SRAM) exponent-byte-shuffle + exponent-plane
 // delta-mask encoder/decoder for 256-bit (32 B/cycle) SDMA beats.
 //
+// Literature Provenance:
+//   - BPC (Kim et al., ISCA '16): byte/bit-plane grouping for floating-point deltas.
+//     Ref: docs/references/2016_ISCA_BPC_Kim.pdf
+//   - Falcon (Li et al., arXiv '25): FP32/BF16/FP16 exponent separation with noisy mantissas.
+//     Ref: docs/references/2025_arXiv_Falcon_Li.pdf
+//   - HyComp (Arelakis et al., MICRO '15): data-type-specific hybrid encoding.
+//     Ref: docs/references/2015_MICRO_HyComp_Arelakis.pdf
+//
 // 1. Wire-level permutations (0 logic gates):
 //    - FP32 4-lane byte transpose (mirrors mgpusim/compression/fpshuffle.go
 //      fpShuffle4; involution so encode == decode).

@@ -80,8 +80,8 @@ Full report: [hardware/sdma_filter/REPORT.md](hardware/sdma_filter/REPORT.md) ·
 | [docs/README.md](docs/README.md) | Unified documentation navigation hub |
 | [docs/COMPFETCH_EXPLAINED.md](docs/COMPFETCH_EXPLAINED.md) | Plain-English walkthrough of the unified idea, mechanisms, and honest disclosures |
 | [paper/main.pdf](paper/main.pdf) | MICRO 2027 LaTeX manuscript (12 pages, generated figures & bibliography) |
-| [presentations/compfetch-micro27/index.html](presentations/compfetch-micro27/index.html) | Interactive 16-slide HTML5 presentation (offline-ready, dark/light themes, live simulators) |
-| [presentations/compfetch-micro27/presenter_script.md](presentations/compfetch-micro27/presenter_script.md) | Companion ~18-min speaker script with timing, interaction cues, and Q&A defenses |
+| [presentations/compfetch-micro27/index.html](presentations/compfetch-micro27/index.html) | Interactive 18-slide HTML5 presentation (offline-ready, dark/light themes, dynamic codec chooser & latency-hiding timelines) |
+| [presentations/compfetch-micro27/presenter_script.md](presentations/compfetch-micro27/presenter_script.md) | Companion ~20-min speaker script with timing, interaction cues, and Q&A defenses |
 | [compfetch_sw_architecture.png](compfetch_sw_architecture.png) | High-res `CompFetch-SW` architecture board ([editable Excalidraw v2](compfetch_sw_architecture.excalidraw.json)) |
 | [results/micro27-tracka/REPORT.md](results/micro27-tracka/REPORT.md) | Track A 235-run evaluation report (`O1`, `X1`, `A1`, `M1`, `M3`, `M4`) |
 | [COMPFETCH_SW_PAPER_REPORT.md](COMPFETCH_SW_PAPER_REPORT.md) | Track B 77-run Equal-Total-VRAM report & `CodecFPShuffle` ablation |
@@ -90,6 +90,7 @@ Full report: [hardware/sdma_filter/REPORT.md](hardware/sdma_filter/REPORT.md) ·
 | [OPTIMAL_CONFIG_REPORT.md](OPTIMAL_CONFIG_REPORT.md) | Prior 104-run optimization & Cross-RC sweep |
 | [AGENT_HANDOFF.md](AGENT_HANDOFF.md) | Current repository handoff status & benchmark summary |
 | [AGENTS.md](AGENTS.md) | Agent rules, invariants, task-to-doc routing, and workspace skills (`.agents/skills/`) |
+| [docs/references/README.md](docs/references/README.md) | **22 curated published PDFs** (+ root [LIBRA.pdf](LIBRA.pdf)) mapped to code-level provenance comments |
 | [docs/knowledge-base/README.md](docs/knowledge-base/README.md) | Literature synthesis (CABA, CODAG, LIBRA, GRIT, etc.) & [rebuttal matrix](docs/knowledge-base/micro27-rebuttal-matrix.md) |
 | [docs/research-guide/README.md](docs/research-guide/README.md) | Deep MGPUSim v3 / Akita v3 internals guide & source atlases |
 

@@ -2,6 +2,23 @@
 
 All notable milestones in **MultiGpu-Simulator (`Unified CompFetch + LIBRA`)** are documented in chronological reverse order, grounded directly in repository commits and verified artifacts.
 
+## [2026-12-23] — Literature Provenance, Curated Reference PDFs & 18-Slide Deck Clarity Upgrade
+
+### Added
+- **Curated Reference PDFs (`docs/references/`)**: Copied the **22 published peer-reviewed & preprint PDFs** (~20 MB total; excluding the 88 MB local `PAPERS/` archive and anonymous under-review submissions) whose ideas or baselines are implemented in the repository, indexed in [`docs/references/README.md`](docs/references/README.md) alongside root [`LIBRA.pdf`](LIBRA.pdf).
+- **Source-Level Paper Provenance Comments** *(comments only — zero logic or `.hsaco` changes)*: Added standardized `Literature Provenance` header profiles referencing `docs/references/<file>.pdf` / `LIBRA.pdf` across:
+  - Track A RTL: `hardware/sdma_filter/rtl/{sdma_bdi_enc,sdma_fp_shuffle,sdma_flit_gate,sdma_congestion_gate,sdma_filter_top}.v`.
+  - Track A Simulator: `mgpusim/timing/pagemigrationcontroller/{sdma_filter,pmc,local_unpack}.go` and `mgpusim/research/libra/ppc/{coordinator,grit,compressed_pool}.go`.
+  - Track B Codecs, Kernel Loaders & Ring: `mgpusim/compression/{fpshuffle,blocks,policy,persistent}.go`, `mgpusim/benchmarks/phase2/scenarios.go`, and `mgpusim/timing/compression/physical/{controller,stream}.go` *(placed in `persistent.go`/`scenarios.go` instead of `.cl` to preserve embedded SHA-256 parity with `.hsaco` binaries)*.
+
+### Changed
+- **Presentation Clarity Upgrade (`presentations/compfetch-micro27/`)**: Expanded from 16 to **18 slides** with two new interactive explainers:
+  - **Slide 5 (*How We Choose the Codec Dynamically*):** Track A parallel 5-engine race (`sdma_filter_top.v`) + Track B 4-stage `adaptive_update()` runtime probe ladder (`Zero → BDI v2 → FP-Shuffle → Raw + Elastic Reclamation`, re-probing every 32 transfers).
+  - **Slide 7 (*How Prefetching & LIBRA Hide Latency*):** Track A inline 3 ns SDMA + LIBRA `0.25× C_mig` hint timeline + interactive Track B `No Prefetch` (`comp-demand`) vs. `With Prefetch` (`StreamWindow=4`) swimlane toggle.
+  - Updated `presenter_script.md`, `README.md`, and `docs/README.md` / root `README.md`.
+
+---
+
 ## [2026-12-22] — Interactive Presentation, Yosys Synthesis, Docs & Git Sync
 
 ### Added

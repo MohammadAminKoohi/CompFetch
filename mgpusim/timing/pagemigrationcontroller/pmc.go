@@ -1,3 +1,14 @@
+// Literature Provenance (Track A Inline PMC / SDMA Compression Path):
+//   - MAG-Aware (Lal et al., IEEE CAL '20): PCIe 64 B flit-aware bypass gate.
+//     Ref: docs/references/2020_CAL_MAG-Aware-Compression_Lal.pdf
+//   - FinePack (Muthukrishnan et al., HPCA '23): framing & packet-quantization accounting.
+//     Ref: docs/references/2023_HPCA_FinePack_Muthukrishnan.pdf
+//   - Adaptive Inter-GPU Comp. (Tavana et al., IPDPS '19): congestion-gated admission.
+//     Ref: docs/references/2019_IPDPS_Adaptive-Data-Compression_Tavana.pdf
+//   - Comp.-Prefetch Interactions (Alameldeen & Wood, HPCA '07): coordinating link compression & prefetch.
+//     Ref: docs/references/2007_HPCA_CompressionPrefetchInteractions_Alameldeen.pdf
+//   - LIBRA (Huang, Guo & Xu, ISCA '26): closed-loop 2-bit PTE compressibility feedback.
+//     Ref: LIBRA.pdf
 package pagemigrationcontroller
 
 import (

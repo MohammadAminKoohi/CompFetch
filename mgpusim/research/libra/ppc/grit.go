@@ -1,3 +1,7 @@
+// Literature Provenance:
+//   - GRIT (Wang et al., HPCA '24): fine-grained dynamic page placement baseline
+//     using Page-Access Cache (PA-Cache) and reactive migration.
+//     Ref: docs/references/2024_HPCA_GRIT_Wang.pdf
 package ppc
 
 import (

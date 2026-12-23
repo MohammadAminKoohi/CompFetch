@@ -1,6 +1,10 @@
 // sdma_bdi_enc.v
 // Purely combinational (0-SRAM) 256-bit (8 x 32-bit word) Base-Delta-Immediate
 // encoder & inverse decoder. Mirrors mgpusim/compression/dma_chunk.go:
+//
+// Literature Provenance:
+//   - BDI (Pekhimenko et al., PACT '12): base + signed 8/16-bit delta encoding.
+//     Ref: docs/references/2012_PACT_BDI_Pekhimenko.pdf
 //   base = word[0]
 //   mode 2'b00 (BDI-Zero): all deltas == 0          -> 1B tag + 4B base = 5B
 //   mode 2'b01 (BDI-8):    all deltas in [-128,127] -> 1B tag + 4B base + 8B = 13B

@@ -1,3 +1,12 @@
+// Literature Provenance (Track A Local HBM Compressed Victim Unpack):
+//   - SMC (Nihaal, ICPP '24): selective memory compression for GPU oversubscription.
+//     Ref: docs/references/2024_ICPP_SMC_Nihaal.pdf
+//   - Base-Victim (Gaur, Alameldeen & Subramoney, ISCA '16): compressed local victim retention.
+//     Ref: docs/references/2016_ISCA_BaseVictimCompression_Gaur.pdf
+//   - Buddy Compression (Choukse et al., ISCA '19): fixed-size extent packing in HBM.
+//     Ref: docs/references/2019_ISCA_Buddy-Compression_Choukse.pdf
+//   - LCP (Pekhimenko & Mutlu, MICRO '13): low-latency compressed page metadata & unpack.
+//     Ref: docs/references/2013_MICRO_LCP_Pekhimenko.pdf
 package pagemigrationcontroller
 
 import (

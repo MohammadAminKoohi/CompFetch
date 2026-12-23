@@ -2,6 +2,14 @@
 // Stateless (0-SRAM) sliding-window page-rate admission gate for inline SDMA.
 // Approximates a 100 us window at 1 GHz using 8 sub-window saturating counters
 // (12.5 us = 12,500 cycles per bucket). Total state: ~95 flip-flops, 0 SRAM.
+//
+// Literature Provenance:
+//   - Adaptive Inter-GPU Comp. (Tavana et al., IPDPS '19): congestion-gated admission on PCIe links.
+//     Ref: docs/references/2019_IPDPS_Adaptive-Data-Compression_Tavana.pdf
+//   - Toggle-Aware (Pekhimenko et al., HPCA '16): dynamic compression enable/bypass gating.
+//     Ref: docs/references/2016_HPCA_ToggleAwareCompression_Pekhimenko.pdf
+//   - HPAC (Ebrahimi et al., MICRO '09): congestion telemetry & coordinated gating.
+//     Ref: docs/references/2009_MICRO_CoordinatedPrefetching_Ebrahimi.pdf
 `timescale 1ns/1ps
 
 module sdma_congestion_gate #(

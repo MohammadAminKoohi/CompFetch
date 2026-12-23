@@ -1,3 +1,8 @@
+// Literature Provenance (Track B Streaming Ring & Congestion CSR):
+//   - PADC (Lee et al., MICRO '08): demand-first HighPrio queueing vs speculative prefetches.
+//     Ref: docs/references/2008_MICRO_PADC_Lee.pdf
+//   - HPAC (Ebrahimi et al., MICRO '09): CongestionOffset (0xe008) backpressure telemetry.
+//     Ref: docs/references/2009_MICRO_CoordinatedPrefetching_Ebrahimi.pdf
 package physical
 
 import "github.com/sarchlab/akita/v3/sim"
