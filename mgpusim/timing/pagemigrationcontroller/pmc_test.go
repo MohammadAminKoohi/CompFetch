@@ -257,6 +257,7 @@ var _ = Describe("PMC", func() {
 				Build()
 
 			pmc.reqIDToWriteAddressMap[req.ID] = 0x100
+			RemotePort.EXPECT().Name().Return("RemotePort").AnyTimes()
 
 			pmc.currentMigrationRequest = migrationReq
 			pmc.receivedDataFromAnothePMC = append(pmc.receivedDataFromAnothePMC, req)

@@ -5,7 +5,17 @@ import (
 	"github.com/sarchlab/akita/v3/sim"
 )
 
-// A PageMigrationReqToPMC asks the local GPU PMC to transfer a given page from another GPU PMC
+const (
+	// MaxMigrationBurstPages is the maximum number of 4 KiB pages packed into a
+	// single 64 KiB fragment migration burst.
+	MaxMigrationBurstPages = 16
+	// DefaultMigrationWireBudgetBytes is W_max = 16,384 B (256 x 64 B PCIe flits),
+	// bounding HoL queuing delay for multi-page fragment migration bursts.
+	DefaultMigrationWireBudgetBytes = 16384
+)
+
+// A PageMigrationReqToPMC asks the local GPU PMC to transfer a given page
+// (or 1..16 page fragment burst within W_max) from another GPU PMC.
 type PageMigrationReqToPMC struct {
 	Migration *vm.MigrationToken
 	sim.MsgMeta
@@ -13,6 +23,12 @@ type PageMigrationReqToPMC struct {
 	ToWriteToPhysicalAddress  uint64
 	PMCPortOfRemoteGPU        sim.Port
 	PageSize                  uint64
+	// Optional multi-page fragment burst fields (1..16 pages).
+	// When PageCount <= 1 and len(SourcePAddrs) == 0, behavior is single-page.
+	PageCount       int
+	SourcePAddrs    []uint64
+	DestPAddrs      []uint64
+	WireBudgetBytes uint64 // 0 uses PMC's MaxWireBudgetBytes (default 16,384 B)
 }
 
 // Meta returns the meta data associated with the message.
@@ -28,6 +44,10 @@ type PageMigrationReqToPMCBuilder struct {
 	ToWriteToPhyAddress  uint64
 	PMCPortOfRemoteGPU   sim.Port
 	PageSize             uint64
+	PageCount            int
+	SourcePAddrs         []uint64
+	DestPAddrs           []uint64
+	WireBudgetBytes      uint64
 }
 
 // WithSendTime sets the send time of the request to build.:w
@@ -68,11 +88,47 @@ func (b PageMigrationReqToPMCBuilder) WithPageSize(pageSize uint64) PageMigratio
 	return b
 }
 
-// WithPMCPortOfRemoteGPU sets the page size.
+// WithPMCPortOfRemoteGPU sets the remote PMC port.
 func (b PageMigrationReqToPMCBuilder) WithPMCPortOfRemoteGPU(
 	pmcPortOfRemoteGPU sim.Port,
 ) PageMigrationReqToPMCBuilder {
 	b.PMCPortOfRemoteGPU = pmcPortOfRemoteGPU
+	return b
+}
+
+// WithPageCount sets the number of pages in a multi-page fragment burst (1..16).
+func (b PageMigrationReqToPMCBuilder) WithPageCount(pageCount int) PageMigrationReqToPMCBuilder {
+	b.PageCount = pageCount
+	return b
+}
+
+// WithSourcePAddrs sets explicit per-page source physical addresses for a multi-page burst.
+func (b PageMigrationReqToPMCBuilder) WithSourcePAddrs(addrs []uint64) PageMigrationReqToPMCBuilder {
+	if addrs == nil {
+		b.SourcePAddrs = nil
+		return b
+	}
+	cp := make([]uint64, len(addrs))
+	copy(cp, addrs)
+	b.SourcePAddrs = cp
+	return b
+}
+
+// WithDestPAddrs sets explicit per-page destination physical addresses for a multi-page burst.
+func (b PageMigrationReqToPMCBuilder) WithDestPAddrs(addrs []uint64) PageMigrationReqToPMCBuilder {
+	if addrs == nil {
+		b.DestPAddrs = nil
+		return b
+	}
+	cp := make([]uint64, len(addrs))
+	copy(cp, addrs)
+	b.DestPAddrs = cp
+	return b
+}
+
+// WithWireBudgetBytes sets the W_max wire budget (in bytes) for this migration request.
+func (b PageMigrationReqToPMCBuilder) WithWireBudgetBytes(bytes uint64) PageMigrationReqToPMCBuilder {
+	b.WireBudgetBytes = bytes
 	return b
 }
 
@@ -87,6 +143,16 @@ func (b PageMigrationReqToPMCBuilder) Build() *PageMigrationReqToPMC {
 	r.ToWriteToPhysicalAddress = b.ToWriteToPhyAddress
 	r.PageSize = b.PageSize
 	r.PMCPortOfRemoteGPU = b.PMCPortOfRemoteGPU
+	r.PageCount = b.PageCount
+	if b.SourcePAddrs != nil {
+		r.SourcePAddrs = make([]uint64, len(b.SourcePAddrs))
+		copy(r.SourcePAddrs, b.SourcePAddrs)
+	}
+	if b.DestPAddrs != nil {
+		r.DestPAddrs = make([]uint64, len(b.DestPAddrs))
+		copy(r.DestPAddrs, b.DestPAddrs)
+	}
+	r.WireBudgetBytes = b.WireBudgetBytes
 	return r
 }
 

@@ -13,13 +13,79 @@ package pagemigrationcontroller
 
 import (
 	"log"
+	"math"
 	"reflect"
+	"sort"
 
 	"github.com/sarchlab/akita/v3/mem/mem"
 	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/mgpusim/v3/compression"
 )
+
+// LinkBWTelemetry mirrors the 48-FF hardware link-BW estimator per PCIe link:
+//   - 16-bit saturating flit counter (WindowFlits)
+//   - 16-bit saturating stall counter (WindowStalls)
+//   - 16-bit Q8.8 fixed-point EWMA effective BW register (EWMAQ88)
+//
+// Derived strictly from completed flit service time and remote-port stall cycles.
+type LinkBWTelemetry struct {
+	RemotePortName   string
+	WindowFlits      uint16
+	WindowStalls     uint16
+	EWMAQ88          uint16
+	TotalFlits       uint64
+	TotalBytes       uint64
+	TotalStalls      uint64
+	TotalServiceTime sim.VTimeInSec
+	Samples          uint64
+	EffectiveBWGBps  float64
+}
+
+func satAddU16(cur uint16, delta uint64) uint16 {
+	sum := uint64(cur) + delta
+	if sum > math.MaxUint16 {
+		return math.MaxUint16
+	}
+	return uint16(sum)
+}
+
+func (t *LinkBWTelemetry) recordFlitsAndBW(bytes, flits uint64, serviceTime sim.VTimeInSec) {
+	t.WindowFlits = satAddU16(t.WindowFlits, flits)
+	t.TotalFlits += flits
+	t.TotalBytes += bytes
+	if serviceTime <= 0 {
+		return
+	}
+	t.TotalServiceTime += serviceTime
+	instBW := float64(bytes) / (float64(serviceTime) * 1e9)
+	if instBW < 0.1 {
+		instBW = 0.1
+	} else if instBW > 255.996 {
+		instBW = 255.996
+	}
+	var ewma float64
+	if t.Samples == 0 {
+		ewma = instBW
+	} else {
+		// Hardware-friendly alpha = 1/4 shift-by-2 EWMA.
+		ewma = (3.0*t.EffectiveBWGBps + instBW) * 0.25
+	}
+	if ewma < 0 {
+		ewma = 0
+	} else if ewma > 255.996 {
+		ewma = 255.996
+	}
+	q := uint16(math.Round(ewma * 256.0))
+	t.EWMAQ88 = q
+	t.EffectiveBWGBps = float64(q) / 256.0
+	t.Samples++
+}
+
+func (t *LinkBWTelemetry) recordStall(cycles uint64) {
+	t.WindowStalls = satAddU16(t.WindowStalls, cycles)
+	t.TotalStalls += cycles
+}
 
 type sourceBlockState struct {
 	pullReqID       string
@@ -114,19 +180,50 @@ type PageMigrationController struct {
 	pageCompBytesAccum          int
 	pageHadCompressedBlock      bool
 
+	// Multi-page fragment burst & W_max wire budget state/telemetry
+	MaxWireBudgetBytes       uint64
+	TotalWireBudgetThrottles uint64
+	TotalMultiPageMigrations uint64
+	TotalPagesMigrated       uint64
+	PeakInFlightWireBytes    uint64
+	burstWireBudget          uint64
+	burstTotalBytes          uint64
+	burstInFlightBytes       uint64
+	burstEstBytesPerBlock    uint64
+	burstWireBytes           uint64
+	burstCompressedSamples   uint64
+	burstReqReserve          map[string]uint64
+
+	// Causal 48-FF per-link & aggregate link-BW telemetry (zero CLI oracle)
+	linkTelemetry       map[string]*LinkBWTelemetry
+	aggregateLinkTel    LinkBWTelemetry
+	pullSendTime        map[string]sim.VTimeInSec
+	pullRemoteName      map[string]string
+	pullStallCycles     map[string]uint64
+	rspFirstAttemptTime map[string]sim.VTimeInSec
+	rspStallCycles      map[string]uint64
+	lastLinkRecvTime    map[string]sim.VTimeInSec
+	lastLinkSendTime    map[string]sim.VTimeInSec
+
 	// Local HBM Compressed Victim Pool unpack/compaction engine & telemetry
-	TotalLocalUnpacks        uint64
-	TotalLocalCompactions    uint64
-	TotalLocalUnpackHBMBytes uint64
-	TotalLocalUnpackTime     sim.VTimeInSec
-	localUnpackQueue         []*localUnpackJob
-	localUnpackActive        []*localUnpackJob
-	localUnpackReadMap       map[string]*localUnpackRead
-	localUnpackWriteMap      map[string]*localUnpackWrite
-	localUnpackReadReqs      []*mem.ReadReq
-	localUnpackWriteReqs     []*mem.WriteReq
-	localUnpackReadDone      []*mem.DataReadyRsp
-	localUnpackWriteDone     []*mem.WriteDoneRsp
+	TotalLocalUnpacks           uint64
+	TotalLocalCompactions       uint64
+	TotalLocalUnpackHBMBytes    uint64
+	TotalLocalUnpackTime        sim.VTimeInSec
+	TotalLocalUnpackErrors      uint64
+	TotalLocalUnpackCRCErrors   uint64
+	TotalLocalUnpackPreemptions uint64
+	TotalLocalUnpackRejected    uint64
+	localUnpackNextSeq          uint64
+	localMemArbPreferLocal      bool
+	localUnpackQueue            []*localUnpackJob
+	localUnpackActive           []*localUnpackJob
+	localUnpackReadMap          map[string]*localUnpackRead
+	localUnpackWriteMap         map[string]*localUnpackWrite
+	localUnpackReadReqs         []*localUnpackReadReq
+	localUnpackWriteReqs        []*localUnpackWriteReq
+	localUnpackReadDone         []*mem.DataReadyRsp
+	localUnpackWriteDone        []*mem.WriteDoneRsp
 
 	DataTransferStartTime sim.VTimeInSec
 	DataTransferEndTime   sim.VTimeInSec
@@ -142,10 +239,9 @@ func (e *PageMigrationController) Tick(now sim.VTimeInSec) bool {
 	madeProgress := false
 
 	madeProgress = e.sendMigrationReqToAnotherPMC(now) || madeProgress
-	madeProgress = e.sendReadReqLocalMemPort(now) || madeProgress
+	madeProgress = e.arbitrateLocalMemPort(now) || madeProgress
 	madeProgress = e.sendMigrationCompleteRspToCtrlPort(now) || madeProgress
 	madeProgress = e.sendDataReadyRspToRequestingPMC(now) || madeProgress
-	madeProgress = e.sendWriteReqLocalMemPort(now) || madeProgress
 	madeProgress = e.processFromOutside(now) || madeProgress
 	madeProgress = e.processFromCtrlPort(now) || madeProgress
 	madeProgress = e.processFromMemCtrl(now) || madeProgress
@@ -231,47 +327,142 @@ func (e *PageMigrationController) processPageMigrationReqFromCtrlPort(
 		e.epochBytes = 0
 	}
 	destination := e.currentMigrationRequest.PMCPortOfRemoteGPU
-	pageSize := e.currentMigrationRequest.PageSize
-
-	//Break down each request into the data transfer size supported by PMC
-	numDataTransfersForPage := pageSize / e.onDemandPagingDataTransferSize
-	startingPhysicalAddress := e.currentMigrationRequest.ToReadFromPhysicalAddress
+	srcAddrs, dstAddrs, perPageSize, totalBytes, errMsg := e.resolveBurstPages(e.currentMigrationRequest)
+	if errMsg != "" {
+		ack := PageMigrationRspFromPMCBuilder{}.WithSendTime(now).WithSrc(e.ctrlPort).WithDst(e.currentMigrationRequest.Src).Build()
+		ack.Migration = e.currentMigrationRequest.Migration
+		ack.RespondTo = e.currentMigrationRequest.ID
+		ack.Failure = errMsg
+		e.toSendToCtrlPort = ack
+		e.isHandlingPageMigration = true
+		return true
+	}
 
 	// Each 64B DRAM write generates one WriteDoneRsp when super-blocks are enabled.
+	numDataTransfersForBurst := totalBytes / e.onDemandPagingDataTransferSize
 	if e.onDemandPagingDataTransferSize > 64 {
-		e.numDataRspPendingForPageMigration = int(pageSize / 64)
+		e.numDataRspPendingForPageMigration = int(totalBytes / 64)
 	} else {
-		e.numDataRspPendingForPageMigration = int(numDataTransfersForPage)
+		e.numDataRspPendingForPageMigration = int(numDataTransfersForBurst)
 	}
-	currentWriteAddress := e.currentMigrationRequest.ToWriteToPhysicalAddress
+
+	// Reset multi-page burst W_max wire budget state.
+	wMax := e.currentMigrationRequest.WireBudgetBytes
+	if wMax == 0 {
+		wMax = e.MaxWireBudgetBytes
+	}
+	e.burstWireBudget = wMax
+	e.burstTotalBytes = totalBytes
+	e.burstInFlightBytes = 0
+	e.burstEstBytesPerBlock = e.onDemandPagingDataTransferSize
+	e.burstWireBytes = 0
+	e.burstCompressedSamples = 0
+	e.burstReqReserve = make(map[string]uint64)
+
 	e.pageCompBytesAccum = 0
 	e.pageHadCompressedBlock = false
-	e.recordMigrationTime(now)
+	if len(srcAddrs) > 1 {
+		e.TotalMultiPageMigrations++
+	}
+	e.TotalPagesMigrated += uint64(len(srcAddrs))
 
-	for i := 0; i < int(numDataTransfersForPage); i++ {
-		reqBuilder := DataPullReqBuilder{}.
-			WithSendTime(now).
-			WithSrc(e.remotePort).
-			WithDst(destination).
-			WithDataTransferSize(e.onDemandPagingDataTransferSize).
-			WithReadFromPhyAddress(startingPhysicalAddress)
-		if e.CompressionEnabled {
-			reqBuilder = reqBuilder.WithCompressed(true)
+	blocksPerPage := perPageSize / e.onDemandPagingDataTransferSize
+	for p := 0; p < len(srcAddrs); p++ {
+		e.recordMigrationTime(now)
+		startingPhysicalAddress := srcAddrs[p]
+		currentWriteAddress := dstAddrs[p]
+		for i := 0; i < int(blocksPerPage); i++ {
+			reqBuilder := DataPullReqBuilder{}.
+				WithSendTime(now).
+				WithSrc(e.remotePort).
+				WithDst(destination).
+				WithDataTransferSize(e.onDemandPagingDataTransferSize).
+				WithReadFromPhyAddress(startingPhysicalAddress)
+			if e.CompressionEnabled {
+				reqBuilder = reqBuilder.WithCompressed(true)
+			}
+			req := reqBuilder.Build()
+			if e.Epochs != nil {
+				token := *e.currentMigrationRequest.Migration
+				req.Migration = &token
+			}
+			startingPhysicalAddress += e.onDemandPagingDataTransferSize
+			e.toPullFromAnotherPMC = append(e.toPullFromAnotherPMC, req)
+			e.reqIDToWriteAddressMap[req.ID] = currentWriteAddress
+			currentWriteAddress += e.onDemandPagingDataTransferSize
 		}
-		req := reqBuilder.Build()
-		if e.Epochs != nil {
-			token := *e.currentMigrationRequest.Migration
-			req.Migration = &token
-		}
-		startingPhysicalAddress = startingPhysicalAddress + e.onDemandPagingDataTransferSize
-		e.toPullFromAnotherPMC = append(e.toPullFromAnotherPMC, req)
-		e.reqIDToWriteAddressMap[req.ID] = currentWriteAddress
-		currentWriteAddress = currentWriteAddress + e.onDemandPagingDataTransferSize
 	}
 
 	e.isHandlingPageMigration = true
 
 	return true
+}
+
+func (e *PageMigrationController) resolveBurstPages(req *PageMigrationReqToPMC) (srcAddrs, dstAddrs []uint64, perPageSize, totalBytes uint64, errMsg string) {
+	if len(req.SourcePAddrs) > 0 || len(req.DestPAddrs) > 0 {
+		if len(req.SourcePAddrs) != len(req.DestPAddrs) {
+			return nil, nil, 0, 0, "mismatched SourcePAddrs and DestPAddrs lengths"
+		}
+		count := len(req.SourcePAddrs)
+		if count < 1 || count > MaxMigrationBurstPages {
+			return nil, nil, 0, 0, "invalid multi-page burst count"
+		}
+		if req.PageCount > 0 && req.PageCount != count {
+			return nil, nil, 0, 0, "PageCount does not match SourcePAddrs length"
+		}
+		switch {
+		case req.PageSize == 0:
+			perPageSize = LocalPageBytes
+		case req.PageSize == uint64(count)*LocalPageBytes:
+			perPageSize = LocalPageBytes
+		case req.PageSize == LocalPageBytes:
+			perPageSize = LocalPageBytes
+		case req.PageSize%uint64(count) == 0:
+			perPageSize = req.PageSize / uint64(count)
+		default:
+			perPageSize = req.PageSize
+		}
+		if perPageSize == 0 || perPageSize%e.onDemandPagingDataTransferSize != 0 {
+			return nil, nil, 0, 0, "invalid per-page size for transfer granularity"
+		}
+		srcAddrs = make([]uint64, count)
+		dstAddrs = make([]uint64, count)
+		copy(srcAddrs, req.SourcePAddrs)
+		copy(dstAddrs, req.DestPAddrs)
+		return srcAddrs, dstAddrs, perPageSize, uint64(count) * perPageSize, ""
+	}
+
+	if req.PageCount > 1 {
+		if req.PageCount > MaxMigrationBurstPages {
+			return nil, nil, 0, 0, "burst PageCount exceeds MaxMigrationBurstPages (16)"
+		}
+		switch {
+		case req.PageSize == 0:
+			perPageSize = LocalPageBytes
+		case req.PageSize > LocalPageBytes && req.PageSize%uint64(req.PageCount) == 0:
+			perPageSize = req.PageSize / uint64(req.PageCount)
+		default:
+			perPageSize = req.PageSize
+		}
+		if perPageSize == 0 || perPageSize%e.onDemandPagingDataTransferSize != 0 {
+			return nil, nil, 0, 0, "invalid per-page size for transfer granularity"
+		}
+		srcAddrs = make([]uint64, req.PageCount)
+		dstAddrs = make([]uint64, req.PageCount)
+		for i := 0; i < req.PageCount; i++ {
+			off := uint64(i) * perPageSize
+			srcAddrs[i] = req.ToReadFromPhysicalAddress + off
+			dstAddrs[i] = req.ToWriteToPhysicalAddress + off
+		}
+		return srcAddrs, dstAddrs, perPageSize, uint64(req.PageCount) * perPageSize, ""
+	}
+
+	// Single-page backwards compatibility when PageCount == 0 or 1.
+	perPageSize = req.PageSize
+	if perPageSize == 0 || perPageSize%e.onDemandPagingDataTransferSize != 0 {
+		return nil, nil, 0, 0, "invalid page size for transfer granularity"
+	}
+	return []uint64{req.ToReadFromPhysicalAddress}, []uint64{req.ToWriteToPhysicalAddress}, perPageSize, perPageSize, ""
 }
 
 func (e *PageMigrationController) sendMigrationReqToAnotherPMC(
@@ -286,21 +477,53 @@ func (e *PageMigrationController) sendMigrationReqToAnotherPMC(
 
 	for i := 0; i < len(e.toPullFromAnotherPMC); i++ {
 		sendPacket := e.toPullFromAnotherPMC[i]
+		// Enforce W_max wire budget across outstanding pulls in this burst.
+		if e.burstWireBudget > 0 && e.burstInFlightBytes > 0 {
+			est := e.burstEstBytesPerBlock
+			if est == 0 {
+				est = e.onDemandPagingDataTransferSize
+			}
+			if e.burstInFlightBytes+est > e.burstWireBudget {
+				e.TotalWireBudgetThrottles++
+				newInPullFromAnotherPMC = append(newInPullFromAnotherPMC, sendPacket)
+				continue
+			}
+		}
+
+		dstName := portNameOrDefault(sendPacket.Dst)
 		sendPacket.SendTime = now
 		sendErr := e.remotePort.Send(sendPacket)
 		if sendErr == nil {
 			madeProgress = true
+			if e.burstWireBudget > 0 {
+				est := e.burstEstBytesPerBlock
+				if est == 0 {
+					est = e.onDemandPagingDataTransferSize
+				}
+				e.burstInFlightBytes += est
+				if e.burstInFlightBytes > e.PeakInFlightWireBytes {
+					e.PeakInFlightWireBytes = e.burstInFlightBytes
+				}
+				e.burstReqReserve[sendPacket.ID] = est
+			}
+			e.pullSendTime[sendPacket.ID] = now
+			e.pullRemoteName[sendPacket.ID] = dstName
 			if e.Epochs != nil {
 				e.epochPullSent[sendPacket.ID] = true
 			}
 		} else {
 			e.TotalRemotePortStalls++
+			e.pullStallCycles[sendPacket.ID]++
+			e.recordLinkStall(dstName, 1)
 			newInPullFromAnotherPMC = append(
 				newInPullFromAnotherPMC, sendPacket)
 		}
 	}
 
 	e.toPullFromAnotherPMC = newInPullFromAnotherPMC
+	if len(e.toPullFromAnotherPMC) > 0 {
+		e.TickLater(now)
+	}
 	return madeProgress
 }
 
@@ -626,15 +849,38 @@ func (e *PageMigrationController) sendDataReadyRspToRequestingPMC(
 			newInToSendRspToAnotherPMC = append(newInToSendRspToAnotherPMC, sendPacket)
 			continue
 		}
+		if _, seen := e.rspFirstAttemptTime[sendPacket.ID]; !seen {
+			e.rspFirstAttemptTime[sendPacket.ID] = now
+		}
+		dstName := portNameOrDefault(sendPacket.Dst)
 		sendPacket.SendTime = now
 		sendErr := e.remotePort.Send(sendPacket)
 		if sendErr == nil {
 			madeProgress = true
+			firstAttempt := e.rspFirstAttemptTime[sendPacket.ID]
+			stalls := e.rspStallCycles[sendPacket.ID]
+			delete(e.rspFirstAttemptTime, sendPacket.ID)
+			delete(e.rspStallCycles, sendPacket.ID)
+			flits := uint64((sendPacket.TrafficBytes + 63) / 64)
+			if stalls > 0 {
+				var dt sim.VTimeInSec
+				if prev, ok := e.lastLinkSendTime[dstName]; ok && now > prev && firstAttempt <= prev {
+					dt = now - prev
+				} else if now > firstAttempt {
+					dt = now - firstAttempt
+				}
+				e.recordLinkFlitsAndBW(dstName, uint64(sendPacket.TrafficBytes), flits, dt)
+			} else {
+				e.recordLinkFlitsAndBW(dstName, uint64(sendPacket.TrafficBytes), flits, 0)
+			}
+			e.lastLinkSendTime[dstName] = now
 			if p := e.sourcePulls[sendPacket.ID]; p != nil {
 				p.responded = true
 			}
 		} else {
 			e.TotalRemotePortStalls++
+			e.rspStallCycles[sendPacket.ID]++
+			e.recordLinkStall(dstName, 1)
 			newInToSendRspToAnotherPMC = append(newInToSendRspToAnotherPMC, sendPacket)
 		}
 	}
@@ -679,6 +925,71 @@ func (e *PageMigrationController) processDataPullRsp(
 		}
 		data := packet.Data
 		writeSendTime := now
+
+		// Release W_max in-flight credit and causally refine block wire estimate.
+		if res, ok := e.burstReqReserve[packet.ID]; ok {
+			if e.burstInFlightBytes >= res {
+				e.burstInFlightBytes -= res
+			} else {
+				e.burstInFlightBytes = 0
+			}
+			delete(e.burstReqReserve, packet.ID)
+		}
+		if packet.TrafficBytes > 0 {
+			e.burstWireBytes += uint64(packet.TrafficBytes)
+		}
+		if e.burstWireBudget > 0 && len(packet.Data) > 0 {
+			obs := uint64(len(packet.Data))
+			if obs < 64 {
+				obs = 64
+			}
+			if obs > e.onDemandPagingDataTransferSize {
+				obs = e.onDemandPagingDataTransferSize
+			}
+			if e.burstCompressedSamples == 0 {
+				e.burstEstBytesPerBlock = obs
+			} else {
+				e.burstEstBytesPerBlock = (3*e.burstEstBytesPerBlock + obs + 3) / 4
+			}
+			e.burstCompressedSamples++
+		}
+
+		// Record causal 48-FF link-BW sample from completed flit service time.
+		remoteName := e.pullRemoteName[packet.ID]
+		if remoteName == "" {
+			remoteName = portNameOrDefault(packet.Src)
+		}
+		pullSent, hasPullSent := e.pullSendTime[packet.ID]
+		pullStalls := e.pullStallCycles[packet.ID]
+		delete(e.pullSendTime, packet.ID)
+		delete(e.pullRemoteName, packet.ID)
+		delete(e.pullStallCycles, packet.ID)
+		trafficBytes := uint64(packet.TrafficBytes)
+		if trafficBytes == 0 {
+			trafficBytes = uint64(len(packet.Data))
+		}
+		flits := (trafficBytes + 63) / 64
+		recvTime := now
+		if packet.RecvTime > packet.SendTime {
+			recvTime = packet.RecvTime
+		}
+		var serviceTime sim.VTimeInSec
+		if prevRecv, ok := e.lastLinkRecvTime[remoteName]; ok && hasPullSent && pullSent <= prevRecv && recvTime > prevRecv {
+			serviceTime = recvTime - prevRecv
+		} else if recvTime > packet.SendTime && (packet.SendTime > 0 || hasPullSent) {
+			serviceTime = recvTime - packet.SendTime
+			if pullStalls > 0 {
+				serviceTime += sim.VTimeInSec(pullStalls) * sim.GHz.Period()
+			}
+		} else if hasPullSent && recvTime > pullSent {
+			serviceTime = recvTime - pullSent
+			if pullStalls > 0 {
+				serviceTime += sim.VTimeInSec(pullStalls) * sim.GHz.Period()
+			}
+		}
+		e.lastLinkRecvTime[remoteName] = recvTime
+		e.recordLinkFlitsAndBW(remoteName, trafficBytes, flits, serviceTime)
+
 		if packet.Compressed {
 			e.pageCompBytesAccum += len(packet.Data)
 			e.pageHadCompressedBlock = true
@@ -818,7 +1129,11 @@ func (e *PageMigrationController) processWriteDoneRspFromMemCtrl(
 			Build()
 
 		if e.Epochs != nil {
-			if e.currentMigrationRequest == nil || e.epochBytes != e.currentMigrationRequest.PageSize || len(e.epochWrites) != 0 || len(e.reqIDToWriteAddressMap) != 0 || len(e.epochPullSent) != 0 {
+			expectedBytes := e.currentMigrationRequest.PageSize
+			if e.burstTotalBytes > 0 {
+				expectedBytes = e.burstTotalBytes
+			}
+			if e.currentMigrationRequest == nil || e.epochBytes != expectedBytes || len(e.epochWrites) != 0 || len(e.reqIDToWriteAddressMap) != 0 || len(e.epochPullSent) != 0 {
 				e.RejectedEpochPackets++
 				return true
 			}
@@ -851,10 +1166,192 @@ func (e *PageMigrationController) sendMigrationCompleteRspToCtrlPort(
 		e.isHandlingPageMigration = false
 		e.currentMigrationRequest = nil
 		e.toSendToCtrlPort = nil
+		e.burstInFlightBytes = 0
+		e.burstTotalBytes = 0
 		return true
 	}
 
 	return false
+}
+
+func (e *PageMigrationController) hasReadyRemoteLocalMemBeat(now sim.VTimeInSec) bool {
+	for _, req := range e.writeReqLocalMemPort {
+		if req.SendTime <= now {
+			return true
+		}
+	}
+	return len(e.toSendLocalMemPort) > 0
+}
+
+func (e *PageMigrationController) sendSingleRemoteLocalMemBeat(now sim.VTimeInSec) bool {
+	for i, req := range e.writeReqLocalMemPort {
+		if req.SendTime > now {
+			continue
+		}
+		req.SendTime = now
+		if err := e.localMemPort.Send(req); err == nil {
+			if e.Epochs != nil {
+				w := e.epochWrites[req.ID]
+				w.sent = true
+				e.epochWrites[req.ID] = w
+			}
+			e.writeReqLocalMemPort = append(e.writeReqLocalMemPort[:i], e.writeReqLocalMemPort[i+1:]...)
+			return true
+		}
+		return false
+	}
+
+	for i, sendPacket := range e.toSendLocalMemPort {
+		sendPacket.SendTime = now
+		if err := e.localMemPort.Send(sendPacket); err == nil {
+			if p := e.sourcePulls[sendPacket.ID]; p != nil {
+				p.sent = true
+			} else if info, ok := e.subReadMap[sendPacket.ID]; ok {
+				if p := e.sourcePulls[info.block.pullReqID]; p != nil {
+					p.sent = true
+				}
+			}
+			e.toSendLocalMemPort = append(e.toSendLocalMemPort[:i], e.toSendLocalMemPort[i+1:]...)
+			return true
+		}
+		return false
+	}
+	return false
+}
+
+// arbitrateLocalMemPort shares localMemPort per beat between remote migration
+// reads/writes and local HBM compact/unpack jobs (alternating when both ready;
+// Demand strictly beats Speculative within local jobs).
+func (e *PageMigrationController) arbitrateLocalMemPort(now sim.VTimeInSec) bool {
+	remoteReady := e.hasReadyRemoteLocalMemBeat(now)
+	localReady := e.hasReadyLocalUnpackBeat(now)
+
+	madeProgress := false
+	if remoteReady && localReady {
+		if e.localMemArbPreferLocal {
+			if e.sendNextLocalUnpackBeat(now) {
+				madeProgress = true
+				e.localMemArbPreferLocal = false
+			} else if e.sendSingleRemoteLocalMemBeat(now) {
+				madeProgress = true
+				e.localMemArbPreferLocal = true
+			}
+		} else {
+			if e.sendSingleRemoteLocalMemBeat(now) {
+				madeProgress = true
+				e.localMemArbPreferLocal = true
+			} else if e.sendNextLocalUnpackBeat(now) {
+				madeProgress = true
+				e.localMemArbPreferLocal = false
+			}
+		}
+	} else if localReady {
+		madeProgress = e.sendNextLocalUnpackBeat(now)
+		if madeProgress {
+			e.localMemArbPreferLocal = false
+		}
+	} else if remoteReady {
+		madeProgress = e.sendSingleRemoteLocalMemBeat(now)
+		if madeProgress {
+			e.localMemArbPreferLocal = true
+		}
+	}
+
+	if len(e.writeReqLocalMemPort) > 0 || len(e.toSendLocalMemPort) > 0 ||
+		len(e.localUnpackWriteReqs) > 0 || len(e.localUnpackReadReqs) > 0 {
+		e.TickLater(now)
+	}
+	return madeProgress
+}
+
+func portNameOrDefault(p sim.Port) string {
+	if p == nil {
+		return "unknown"
+	}
+	name := p.Name()
+	if name == "" {
+		return "unknown"
+	}
+	return name
+}
+
+func (e *PageMigrationController) getOrCreateLinkTelemetry(remotePortName string) *LinkBWTelemetry {
+	if e.linkTelemetry == nil {
+		e.linkTelemetry = make(map[string]*LinkBWTelemetry)
+	}
+	tel, ok := e.linkTelemetry[remotePortName]
+	if !ok {
+		tel = &LinkBWTelemetry{RemotePortName: remotePortName}
+		e.linkTelemetry[remotePortName] = tel
+	}
+	return tel
+}
+
+func (e *PageMigrationController) recordLinkFlitsAndBW(remotePortName string, bytes, flits uint64, serviceTime sim.VTimeInSec) {
+	tel := e.getOrCreateLinkTelemetry(remotePortName)
+	tel.recordFlitsAndBW(bytes, flits, serviceTime)
+	e.aggregateLinkTel.recordFlitsAndBW(bytes, flits, serviceTime)
+}
+
+func (e *PageMigrationController) recordLinkStall(remotePortName string, cycles uint64) {
+	tel := e.getOrCreateLinkTelemetry(remotePortName)
+	tel.recordStall(cycles)
+	e.aggregateLinkTel.recordStall(cycles)
+}
+
+// ObservedEffectiveBWGBps returns the causal 48-FF EWMA effective link bandwidth
+// (in GB/s) derived strictly from completed flit service times and remote-port
+// stall cycles. Returns 0.0 until at least one timed transfer sample completes.
+func (e *PageMigrationController) ObservedEffectiveBWGBps() float64 {
+	if e.aggregateLinkTel.Samples == 0 {
+		return 0.0
+	}
+	return e.aggregateLinkTel.EffectiveBWGBps
+}
+
+// ObservedLinkEffectiveBWGBps returns the causal 48-FF EWMA effective bandwidth
+// (in GB/s) for a specific remote PMC port name. Returns 0.0 if unsampled.
+func (e *PageMigrationController) ObservedLinkEffectiveBWGBps(remotePortName string) float64 {
+	tel, ok := e.linkTelemetry[remotePortName]
+	if !ok || tel.Samples == 0 {
+		return 0.0
+	}
+	return tel.EffectiveBWGBps
+}
+
+// AggregateLinkBWTelemetry returns a snapshot of the aggregate 48-FF telemetry
+// register state.
+func (e *PageMigrationController) AggregateLinkBWTelemetry() LinkBWTelemetry {
+	return e.aggregateLinkTel
+}
+
+// LinkBWTelemetrySnapshot returns per-link 48-FF telemetry snapshots in
+// deterministic sorted order by RemotePortName.
+func (e *PageMigrationController) LinkBWTelemetrySnapshot() []LinkBWTelemetry {
+	if len(e.linkTelemetry) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(e.linkTelemetry))
+	for name := range e.linkTelemetry {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out := make([]LinkBWTelemetry, len(names))
+	for i, name := range names {
+		out[i] = *e.linkTelemetry[name]
+	}
+	return out
+}
+
+// ResetLinkBWWindow clears the 16-bit saturating window counters while
+// preserving the causal EWMA register and lifetime totals.
+func (e *PageMigrationController) ResetLinkBWWindow() {
+	e.aggregateLinkTel.WindowFlits = 0
+	e.aggregateLinkTel.WindowStalls = 0
+	for _, tel := range e.linkTelemetry {
+		tel.WindowFlits = 0
+		tel.WindowStalls = 0
+	}
 }
 
 // SetTransferBlockBytes sets the PMC transfer/compression block granularity
@@ -964,6 +1461,16 @@ func NewPageMigrationController(
 	e.subReadMap = make(map[string]subReadInfo)
 	e.localUnpackReadMap = make(map[string]*localUnpackRead)
 	e.localUnpackWriteMap = make(map[string]*localUnpackWrite)
+	e.burstReqReserve = make(map[string]uint64)
+	e.linkTelemetry = make(map[string]*LinkBWTelemetry)
+	e.pullSendTime = make(map[string]sim.VTimeInSec)
+	e.pullRemoteName = make(map[string]string)
+	e.pullStallCycles = make(map[string]uint64)
+	e.rspFirstAttemptTime = make(map[string]sim.VTimeInSec)
+	e.rspStallCycles = make(map[string]uint64)
+	e.lastLinkRecvTime = make(map[string]sim.VTimeInSec)
+	e.lastLinkSendTime = make(map[string]sim.VTimeInSec)
+	e.MaxWireBudgetBytes = DefaultMigrationWireBudgetBytes
 	e.CongestionWindowNS = 100000
 	e.CongestionMinPages = 4
 

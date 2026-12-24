@@ -3,9 +3,12 @@ package pagemigrationcontroller
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"testing"
 
+	"github.com/sarchlab/akita/v3/mem/idealmemcontroller"
 	"github.com/sarchlab/akita/v3/mem/mem"
+	"github.com/sarchlab/akita/v3/noc/networking/pcie"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/mgpusim/v3/compression"
 )
@@ -272,6 +275,316 @@ func TestPMCCongestionGateSlidingWindowDecay(t *testing.T) {
 	pmc.recordMigrationTime(400e-6)
 	if len(pmc.recentMigrationTimes) != 1 {
 		t.Fatalf("expected recordMigrationTime to prune stale entry, got %d", len(pmc.recentMigrationTimes))
+	}
+}
+
+type burstHarness struct {
+	engine    sim.Engine
+	srcDRAM   *idealmemcontroller.Comp
+	dstDRAM   *idealmemcontroller.Comp
+	srcPMC    *PageMigrationController
+	dstPMC    *PageMigrationController
+	ctrlDrain *dummyDrainReceiver
+}
+
+func newBurstHarness(cyclesPerFlit int, compressed bool) *burstHarness {
+	engine := sim.NewSerialEngine()
+	srcDRAM := idealmemcontroller.MakeBuilder().WithNewStorage(16 * mem.MB).WithEngine(engine).WithFreq(1 * sim.GHz).WithLatency(8).Build("BurstSrcHBM")
+	dstDRAM := idealmemcontroller.MakeBuilder().WithNewStorage(16 * mem.MB).WithEngine(engine).WithFreq(1 * sim.GHz).WithLatency(8).Build("BurstDstHBM")
+	srcFinder := &mem.SingleLowModuleFinder{LowModule: srcDRAM.GetPortByName("Top")}
+	dstFinder := &mem.SingleLowModuleFinder{LowModule: dstDRAM.GetPortByName("Top")}
+
+	srcPMC := NewPageMigrationController("BurstSrcPMC", engine, srcFinder, nil)
+	dstPMC := NewPageMigrationController("BurstDstPMC", engine, dstFinder, nil)
+	for _, p := range []*PageMigrationController{srcPMC, dstPMC} {
+		p.SetTransferBlockBytes(4096)
+		p.CompressionEnabled = compressed
+		p.CompressionCodec = "adaptive"
+		p.CompressionLatency = 15e-9
+		p.DecompressionLatency = 15e-9
+		p.CompressionThroughputGBps = 32.0
+		p.DecompressionThroughputGBps = 32.0
+	}
+
+	srcMemConn := sim.NewDirectConnection("BurstSrcMemConn", engine, 1*sim.GHz)
+	srcMemConn.PlugIn(srcPMC.GetPortByName("LocalMem"), 16)
+	srcMemConn.PlugIn(srcDRAM.GetPortByName("Top"), 16)
+
+	dstMemConn := sim.NewDirectConnection("BurstDstMemConn", engine, 1*sim.GHz)
+	dstMemConn.PlugIn(dstPMC.GetPortByName("LocalMem"), 16)
+	dstMemConn.PlugIn(dstDRAM.GetPortByName("Top"), 16)
+
+	ctrlDrain := newDummyDrainReceiver("BurstCtrlDrain", engine, 1*sim.GHz)
+	ctrlConn := sim.NewDirectConnection("BurstCtrlConn", engine, 1*sim.GHz)
+	ctrlConn.PlugIn(dstPMC.GetPortByName("Control"), 8)
+	ctrlConn.PlugIn(ctrlDrain.port, 8)
+
+	pcieConn := pcie.NewConnector().
+		WithEngine(engine).
+		WithVersion(3, 16).
+		WithSwitchLatency(0).
+		WithRateLimitedLinks(cyclesPerFlit)
+	pcieConn.CreateNetwork("BurstPCIe")
+	root := pcieConn.AddRootComplex([]sim.Port{srcPMC.GetPortByName("Remote")})
+	sw := pcieConn.AddSwitch(root)
+	pcieConn.PlugInDevice(sw, []sim.Port{dstPMC.GetPortByName("Remote")})
+	pcieConn.EstablishRoute()
+
+	return &burstHarness{
+		engine:    engine,
+		srcDRAM:   srcDRAM,
+		dstDRAM:   dstDRAM,
+		srcPMC:    srcPMC,
+		dstPMC:    dstPMC,
+		ctrlDrain: ctrlDrain,
+	}
+}
+
+func (h *burstHarness) runMigration(t *testing.T, req *PageMigrationReqToPMC) sim.VTimeInSec {
+	t.Helper()
+	if err := h.ctrlDrain.port.Send(req); err != nil {
+		t.Fatalf("failed to send migration request: %v", err)
+	}
+	h.srcPMC.TickLater(0)
+	h.dstPMC.TickLater(0)
+	h.ctrlDrain.TickLater(0)
+	if err := h.engine.Run(); err != nil {
+		t.Fatalf("engine run failed: %v", err)
+	}
+	if len(h.ctrlDrain.received) != 1 {
+		t.Fatalf("expected 1 completion rsp, got %d", len(h.ctrlDrain.received))
+	}
+	rsp := h.ctrlDrain.received[0].(*PageMigrationRspFromPMC)
+	if rsp.Failure != "" {
+		t.Fatalf("migration failed unexpectedly: %s", rsp.Failure)
+	}
+	return h.engine.CurrentTime()
+}
+
+func TestPMCMultiPageFragmentBurstAndWireBudget(t *testing.T) {
+	t.Run("contiguous_4page_uncompressed_within_Wmax", func(t *testing.T) {
+		h := newBurstHarness(4, false)
+		pages := make([][]byte, 4)
+		for i := range pages {
+			pages[i] = makeIncompressibleTestPage(byte(10 + i))
+			writeStorageBytes(t, h.srcDRAM, uint64(0x10000+i*4096), pages[i])
+		}
+		req := PageMigrationReqToPMCBuilder{}.
+			WithSrc(h.ctrlDrain.port).
+			WithDst(h.dstPMC.GetPortByName("Control")).
+			WithReadFrom(0x10000).
+			WithWriteTo(0x40000).
+			WithPageSize(4 * LocalPageBytes).
+			WithPageCount(4).
+			WithPMCPortOfRemoteGPU(h.srcPMC.GetPortByName("Remote")).
+			Build()
+		h.runMigration(t, req)
+
+		for i := range pages {
+			got := readStorageBytes(t, h.dstDRAM, uint64(0x40000+i*4096), LocalPageBytes)
+			if !bytes.Equal(got, pages[i]) {
+				t.Fatalf("page %d bytes mismatch", i)
+			}
+		}
+		if h.dstPMC.PeakInFlightWireBytes > DefaultMigrationWireBudgetBytes {
+			t.Fatalf("PeakInFlightWireBytes %d exceeded W_max %d", h.dstPMC.PeakInFlightWireBytes, DefaultMigrationWireBudgetBytes)
+		}
+		if h.dstPMC.TotalMultiPageMigrations != 1 || h.dstPMC.TotalPagesMigrated != 4 {
+			t.Fatalf("expected 1 multi-page migration / 4 pages, got %d / %d",
+				h.dstPMC.TotalMultiPageMigrations, h.dstPMC.TotalPagesMigrated)
+		}
+	})
+
+	t.Run("scattered_8page_uncompressed_throttled_and_deterministic", func(t *testing.T) {
+		runOnce := func() (sim.VTimeInSec, uint64, uint64, uint64) {
+			h := newBurstHarness(4, false)
+			srcAddrs := make([]uint64, 8)
+			dstAddrs := make([]uint64, 8)
+			pages := make([][]byte, 8)
+			for i := 0; i < 8; i++ {
+				srcAddrs[i] = uint64(0x10000 + i*0x3000)
+				dstAddrs[i] = uint64(0x80000 + (7-i)*0x2000)
+				pages[i] = makeIncompressibleTestPage(byte(40 + i))
+				writeStorageBytes(t, h.srcDRAM, srcAddrs[i], pages[i])
+			}
+			req := PageMigrationReqToPMCBuilder{}.
+				WithSrc(h.ctrlDrain.port).
+				WithDst(h.dstPMC.GetPortByName("Control")).
+				WithReadFrom(srcAddrs[0]).
+				WithWriteTo(dstAddrs[0]).
+				WithPageSize(8 * LocalPageBytes).
+				WithPageCount(8).
+				WithSourcePAddrs(srcAddrs).
+				WithDestPAddrs(dstAddrs).
+				WithPMCPortOfRemoteGPU(h.srcPMC.GetPortByName("Remote")).
+				Build()
+			doneAt := h.runMigration(t, req)
+			for i := 0; i < 8; i++ {
+				if !bytes.Equal(readStorageBytes(t, h.dstDRAM, dstAddrs[i], LocalPageBytes), pages[i]) {
+					t.Fatalf("scattered page %d mismatch", i)
+				}
+			}
+			return doneAt, h.dstPMC.PeakInFlightWireBytes, h.dstPMC.TotalWireBudgetThrottles, h.srcPMC.TotalWireTrafficBytes
+		}
+
+		t1, p1, th1, w1 := runOnce()
+		t2, p2, th2, w2 := runOnce()
+		if p1 > DefaultMigrationWireBudgetBytes {
+			t.Fatalf("PeakInFlightWireBytes %d exceeded W_max %d", p1, DefaultMigrationWireBudgetBytes)
+		}
+		if th1 == 0 {
+			t.Fatalf("expected W_max=16 KiB wire budget to throttle 32 KiB uncompressed burst")
+		}
+		if t1 != t2 || p1 != p2 || th1 != th2 || w1 != w2 {
+			t.Fatalf("non-deterministic multi-page burst: run1=(%v,%d,%d,%d) run2=(%v,%d,%d,%d)",
+				t1, p1, th1, w1, t2, p2, th2, w2)
+		}
+	})
+
+	t.Run("16page_compressed_fragment_burst", func(t *testing.T) {
+		h := newBurstHarness(4, true)
+		srcAddrs := make([]uint64, 16)
+		dstAddrs := make([]uint64, 16)
+		pages := make([][]byte, 16)
+		for i := 0; i < 16; i++ {
+			srcAddrs[i] = uint64(0x10000 + i*0x2000)
+			dstAddrs[i] = uint64(0x90000 + i*0x2000)
+			pages[i] = makeCompressibleTestPage(uint32(0x7000 + i*16))
+			writeStorageBytes(t, h.srcDRAM, srcAddrs[i], pages[i])
+		}
+		req := PageMigrationReqToPMCBuilder{}.
+			WithSrc(h.ctrlDrain.port).
+			WithDst(h.dstPMC.GetPortByName("Control")).
+			WithReadFrom(srcAddrs[0]).
+			WithWriteTo(dstAddrs[0]).
+			WithPageSize(16 * LocalPageBytes).
+			WithPageCount(16).
+			WithSourcePAddrs(srcAddrs).
+			WithDestPAddrs(dstAddrs).
+			WithPMCPortOfRemoteGPU(h.srcPMC.GetPortByName("Remote")).
+			Build()
+		h.runMigration(t, req)
+		for i := 0; i < 16; i++ {
+			if !bytes.Equal(readStorageBytes(t, h.dstDRAM, dstAddrs[i], LocalPageBytes), pages[i]) {
+				t.Fatalf("compressed burst page %d mismatch", i)
+			}
+		}
+		if h.dstPMC.PeakInFlightWireBytes > DefaultMigrationWireBudgetBytes {
+			t.Fatalf("PeakInFlightWireBytes %d exceeded W_max %d", h.dstPMC.PeakInFlightWireBytes, DefaultMigrationWireBudgetBytes)
+		}
+		if h.srcPMC.TotalWireTrafficBytes >= 16*LocalPageBytes {
+			t.Fatalf("expected compressed 16-page wire traffic < 64 KiB, got %d B", h.srcPMC.TotalWireTrafficBytes)
+		}
+		if h.dstPMC.TotalMultiPageMigrations != 1 || h.dstPMC.TotalPagesMigrated != 16 {
+			t.Fatalf("expected 1 multi-page migration / 16 pages, got %d / %d",
+				h.dstPMC.TotalMultiPageMigrations, h.dstPMC.TotalPagesMigrated)
+		}
+	})
+
+	t.Run("single_page_backwards_compat", func(t *testing.T) {
+		for _, pageCount := range []int{0, 1} {
+			h := newBurstHarness(4, false)
+			orig := makeIncompressibleTestPage(byte(90 + pageCount))
+			writeStorageBytes(t, h.srcDRAM, 0x10000, orig)
+			req := PageMigrationReqToPMCBuilder{}.
+				WithSrc(h.ctrlDrain.port).
+				WithDst(h.dstPMC.GetPortByName("Control")).
+				WithReadFrom(0x10000).
+				WithWriteTo(0x20000).
+				WithPageSize(LocalPageBytes).
+				WithPageCount(pageCount).
+				WithPMCPortOfRemoteGPU(h.srcPMC.GetPortByName("Remote")).
+				Build()
+			h.runMigration(t, req)
+			if !bytes.Equal(readStorageBytes(t, h.dstDRAM, 0x20000, LocalPageBytes), orig) {
+				t.Fatalf("single-page compat mismatch for PageCount=%d", pageCount)
+			}
+			if h.dstPMC.TotalMultiPageMigrations != 0 || h.dstPMC.TotalPagesMigrated != 1 {
+				t.Fatalf("unexpected counters for PageCount=%d: multi=%d pages=%d",
+					pageCount, h.dstPMC.TotalMultiPageMigrations, h.dstPMC.TotalPagesMigrated)
+			}
+		}
+	})
+}
+
+func TestPMCCausalLinkBWTelemetry(t *testing.T) {
+	// Before any completed transfer, telemetry reports 0.0 (zero CLI link-flag oracle).
+	engine := sim.NewSerialEngine()
+	fresh := NewPageMigrationController("FreshPMC", engine, new(mem.SingleLowModuleFinder), nil)
+	if got := fresh.ObservedEffectiveBWGBps(); got != 0.0 {
+		t.Fatalf("expected 0.0 GB/s before any sample, got %.3f", got)
+	}
+
+	// Measure causal effective BW on two distinct PCIe link rates:
+	//   fast: 4 cycles / 64 B flit (~16 GB/s)
+	//   slow: 16 cycles / 64 B flit (~4 GB/s)
+	measure := func(cyclesPerFlit int) (*PageMigrationController, float64) {
+		h := newBurstHarness(cyclesPerFlit, false)
+		for i := 0; i < 4; i++ {
+			writeStorageBytes(t, h.srcDRAM, uint64(0x10000+i*4096), makeIncompressibleTestPage(byte(1+i)))
+		}
+		req := PageMigrationReqToPMCBuilder{}.
+			WithSrc(h.ctrlDrain.port).
+			WithDst(h.dstPMC.GetPortByName("Control")).
+			WithReadFrom(0x10000).
+			WithWriteTo(0x40000).
+			WithPageSize(4 * LocalPageBytes).
+			WithPageCount(4).
+			WithPMCPortOfRemoteGPU(h.srcPMC.GetPortByName("Remote")).
+			Build()
+		h.runMigration(t, req)
+		return h.dstPMC, h.dstPMC.ObservedEffectiveBWGBps()
+	}
+
+	fastPMC, fastBW := measure(4)
+	slowPMC, slowBW := measure(16)
+	t.Logf("Causal 48-FF BW telemetry: fast(4cyc/flit)=%.2f GB/s, slow(16cyc/flit)=%.2f GB/s", fastBW, slowBW)
+	if fastBW <= 0 || slowBW <= 0 {
+		t.Fatalf("expected positive observed BW, got fast=%.2f slow=%.2f", fastBW, slowBW)
+	}
+	if fastBW <= slowBW*2.0 {
+		t.Fatalf("expected fast link BW (%.2f) > 2x slow link BW (%.2f)", fastBW, slowBW)
+	}
+
+	agg := fastPMC.AggregateLinkBWTelemetry()
+	if agg.TotalFlits == 0 || agg.EWMAQ88 == 0 || agg.Samples == 0 {
+		t.Fatalf("expected populated 48-FF telemetry registers, got %+v", agg)
+	}
+	snap := fastPMC.LinkBWTelemetrySnapshot()
+	if len(snap) != 1 || fastPMC.ObservedLinkEffectiveBWGBps(snap[0].RemotePortName) != fastBW {
+		t.Fatalf("unexpected per-link snapshot: %+v", snap)
+	}
+
+	// Verify stall injection causally lowers ObservedEffectiveBWGBps() and saturates uint16.
+	stallPMC := NewPageMigrationController("StallPMC", engine, new(mem.SingleLowModuleFinder), nil)
+	remotePort := sim.NewLimitNumMsgPort(nil, 1, "RemoteLink")
+	stallPMC.recordLinkFlitsAndBW(remotePort.Name(), 4112, 65, 250e-9)
+	bwNoStall := stallPMC.ObservedEffectiveBWGBps()
+	stallPMC.recordLinkStall(remotePort.Name(), math.MaxUint16+500)
+	if got := stallPMC.AggregateLinkBWTelemetry().WindowStalls; got != math.MaxUint16 {
+		t.Fatalf("expected saturating 16-bit WindowStalls=%d, got %d", math.MaxUint16, got)
+	}
+	stallPMC.recordLinkFlitsAndBW(remotePort.Name(), 4112, 65, 1000e-9)
+	bwWithStall := stallPMC.ObservedEffectiveBWGBps()
+	if bwWithStall >= bwNoStall {
+		t.Fatalf("expected stalled service time to lower EWMA BW: before=%.2f after=%.2f", bwNoStall, bwWithStall)
+	}
+
+	// ResetLinkBWWindow clears 16-bit window counters while preserving EWMA & totals.
+	ewmaBefore := stallPMC.AggregateLinkBWTelemetry().EWMAQ88
+	totalStallsBefore := stallPMC.AggregateLinkBWTelemetry().TotalStalls
+	stallPMC.ResetLinkBWWindow()
+	afterReset := stallPMC.AggregateLinkBWTelemetry()
+	if afterReset.WindowFlits != 0 || afterReset.WindowStalls != 0 {
+		t.Fatalf("expected reset window counters to be 0, got %+v", afterReset)
+	}
+	if afterReset.EWMAQ88 != ewmaBefore || afterReset.TotalStalls != totalStallsBefore {
+		t.Fatalf("ResetLinkBWWindow must preserve EWMA and lifetime totals: %+v", afterReset)
+	}
+
+	// Suppress unused warning on slowPMC.
+	if slowPMC.ObservedEffectiveBWGBps() != slowBW {
+		t.Fatalf("inconsistent getter result")
 	}
 }
 
