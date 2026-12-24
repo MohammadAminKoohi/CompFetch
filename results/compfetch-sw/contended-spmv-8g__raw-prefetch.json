@@ -172,25 +172,25 @@
     },
     "Protocol": "gpu-demand-paging-v3",
     "Profile": "CSR_Sparse_Tile",
-    "ProfileSHA256": "87284f8de72fbedf9db042441af0bb2c7b0890dc613a7f39d2c6fa2a17420863",
-    "ConsumerSHA256": "7ed2d90ffed8e006e3b0e98b649dc63bb0fca51f1c5b834e879434149218edab",
+    "ProfileSHA256": "65af1bfa5dce49d86197d7cce7524bc8def589cb818838d8dd208f4e024ffc12",
+    "ConsumerSHA256": "690471785910e3b7da38e94e774c003a41125da3402ff7a07081d593408fb830",
     "CodecSHA256": "a7d5ff48194da821ab38cdeeac680a9056a757efd2a6aab4cd500878b82f7dcb",
-    "SetupUS": 58.818,
-    "ApplicationUS": 4853.012,
-    "DriverUS": 4854.526,
-    "BackgroundUS": 46.260999999999996,
-    "JointUS": 4853.0599999999995,
+    "SetupUS": 58.9,
+    "ApplicationUS": 3920.7520000000004,
+    "DriverUS": 3922.2660000000005,
+    "BackgroundUS": 46.214999999999996,
+    "JointUS": 3920.8,
     "KernelResidentOverlapUS": 0,
-    "HostSeconds": 52.550076917,
-    "Misses": 18,
-    "Hits": 122,
-    "Evictions": 130,
-    "SourcePages": 149,
-    "DestinationPages": 149,
-    "PrefetchIssued": 131,
-    "PrefetchUseful": 122,
+    "HostSeconds": 55.431960167,
+    "Misses": 13,
+    "Hits": 127,
+    "Evictions": 57,
+    "SourcePages": 76,
+    "DestinationPages": 76,
+    "PrefetchIssued": 63,
+    "PrefetchUseful": 61,
     "PrefetchLate": 0,
-    "PrefetchUnused": 9,
+    "PrefetchUnused": 2,
     "CompressedPoolHits": 0,
     "CompressedPoolMisses": 0,
     "CompressedPoolEvictions": 0,
@@ -198,849 +198,849 @@
     "PagingStateBytes": 216,
     "PageTimings": [
       {
-        "Begin": 68968,
-        "Ready": 102419,
-        "ConsumeBegin": 104012,
-        "ConsumeEnd": 120340
+        "Begin": 68744,
+        "Ready": 103185,
+        "ConsumeBegin": 104810,
+        "ConsumeEnd": 121112
       },
       {
-        "Begin": 121384,
-        "Ready": 150129,
-        "ConsumeBegin": 151515,
-        "ConsumeEnd": 167535
+        "Begin": 122136,
+        "Ready": 151078,
+        "ConsumeBegin": 152566,
+        "ConsumeEnd": 168556
       },
       {
-        "Begin": 167831,
-        "Ready": 196351,
-        "ConsumeBegin": 235394,
-        "ConsumeEnd": 251419
+        "Begin": 168832,
+        "Ready": 197934,
+        "ConsumeBegin": 237840,
+        "ConsumeEnd": 253834
       },
       {
-        "Begin": 251715,
-        "Ready": 254200,
-        "ConsumeBegin": 267493,
-        "ConsumeEnd": 283520
+        "Begin": 254110,
+        "Ready": 256653,
+        "ConsumeBegin": 270584,
+        "ConsumeEnd": 286577
       },
       {
-        "Begin": 283816,
-        "Ready": 285757,
-        "ConsumeBegin": 299050,
-        "ConsumeEnd": 315077
+        "Begin": 286853,
+        "Ready": 288841,
+        "ConsumeBegin": 302663,
+        "ConsumeEnd": 318657
       },
       {
-        "Begin": 315373,
-        "Ready": 317309,
-        "ConsumeBegin": 330602,
-        "ConsumeEnd": 346626
+        "Begin": 318933,
+        "Ready": 320916,
+        "ConsumeBegin": 334738,
+        "ConsumeEnd": 350733
       },
       {
-        "Begin": 346922,
-        "Ready": 348863,
-        "ConsumeBegin": 362156,
-        "ConsumeEnd": 378181
+        "Begin": 351009,
+        "Ready": 352997,
+        "ConsumeBegin": 366819,
+        "ConsumeEnd": 382813
       },
       {
-        "Begin": 378477,
-        "Ready": 380413,
-        "ConsumeBegin": 393706,
-        "ConsumeEnd": 409732
+        "Begin": 383089,
+        "Ready": 385072,
+        "ConsumeBegin": 398894,
+        "ConsumeEnd": 414888
       },
       {
-        "Begin": 410028,
-        "Ready": 411969,
-        "ConsumeBegin": 425794,
-        "ConsumeEnd": 441818
+        "Begin": 415164,
+        "Ready": 417153,
+        "ConsumeBegin": 431490,
+        "ConsumeEnd": 447483
       },
       {
-        "Begin": 442114,
-        "Ready": 444050,
-        "ConsumeBegin": 457343,
-        "ConsumeEnd": 473368
+        "Begin": 447759,
+        "Ready": 449742,
+        "ConsumeBegin": 463564,
+        "ConsumeEnd": 479558
       },
       {
-        "Begin": 473664,
-        "Ready": 475605,
-        "ConsumeBegin": 488898,
-        "ConsumeEnd": 504923
+        "Begin": 479834,
+        "Ready": 481823,
+        "ConsumeBegin": 495645,
+        "ConsumeEnd": 511636
       },
       {
-        "Begin": 505219,
-        "Ready": 507155,
-        "ConsumeBegin": 520448,
-        "ConsumeEnd": 536470
+        "Begin": 511912,
+        "Ready": 513895,
+        "ConsumeBegin": 527717,
+        "ConsumeEnd": 543710
       },
       {
-        "Begin": 536766,
-        "Ready": 538707,
-        "ConsumeBegin": 552000,
-        "ConsumeEnd": 568027
+        "Begin": 543986,
+        "Ready": 545975,
+        "ConsumeBegin": 559797,
+        "ConsumeEnd": 575787
       },
       {
-        "Begin": 568323,
-        "Ready": 570259,
-        "ConsumeBegin": 583552,
-        "ConsumeEnd": 599578
+        "Begin": 576063,
+        "Ready": 578046,
+        "ConsumeBegin": 591868,
+        "ConsumeEnd": 607865
       },
       {
-        "Begin": 599874,
-        "Ready": 601815,
-        "ConsumeBegin": 615118,
-        "ConsumeEnd": 631144
+        "Begin": 608141,
+        "Ready": 610129,
+        "ConsumeBegin": 623951,
+        "ConsumeEnd": 639946
       },
       {
-        "Begin": 631440,
-        "Ready": 633376,
-        "ConsumeBegin": 646669,
-        "ConsumeEnd": 662690
+        "Begin": 640222,
+        "Ready": 642205,
+        "ConsumeBegin": 656027,
+        "ConsumeEnd": 672023
       },
       {
-        "Begin": 662986,
-        "Ready": 664927,
-        "ConsumeBegin": 678751,
-        "ConsumeEnd": 694774
+        "Begin": 672299,
+        "Ready": 674287,
+        "ConsumeBegin": 688624,
+        "ConsumeEnd": 704620
       },
       {
-        "Begin": 695070,
-        "Ready": 697006,
-        "ConsumeBegin": 710343,
-        "ConsumeEnd": 726369
+        "Begin": 704896,
+        "Ready": 706879,
+        "ConsumeBegin": 722496,
+        "ConsumeEnd": 738488
       },
       {
-        "Begin": 726665,
-        "Ready": 728607,
-        "ConsumeBegin": 741944,
-        "ConsumeEnd": 757969
+        "Begin": 738764,
+        "Ready": 740753,
+        "ConsumeBegin": 755700,
+        "ConsumeEnd": 771690
       },
       {
-        "Begin": 758265,
-        "Ready": 760201,
-        "ConsumeBegin": 773547,
-        "ConsumeEnd": 789080
+        "Begin": 771966,
+        "Ready": 773949,
+        "ConsumeBegin": 788587,
+        "ConsumeEnd": 804090
       },
       {
-        "Begin": 789376,
-        "Ready": 791317,
-        "ConsumeBegin": 804654,
-        "ConsumeEnd": 820187
+        "Begin": 804366,
+        "Ready": 806355,
+        "ConsumeBegin": 821611,
+        "ConsumeEnd": 837114
       },
       {
-        "Begin": 820483,
-        "Ready": 822419,
-        "ConsumeBegin": 835768,
-        "ConsumeEnd": 851301
+        "Begin": 837390,
+        "Ready": 839373,
+        "ConsumeBegin": 854320,
+        "ConsumeEnd": 869823
       },
       {
-        "Begin": 851597,
-        "Ready": 853539,
-        "ConsumeBegin": 866876,
-        "ConsumeEnd": 882409
+        "Begin": 870099,
+        "Ready": 872087,
+        "ConsumeBegin": 886725,
+        "ConsumeEnd": 902228
       },
       {
-        "Begin": 882705,
-        "Ready": 884641,
-        "ConsumeBegin": 897978,
-        "ConsumeEnd": 913511
+        "Begin": 902504,
+        "Ready": 904487,
+        "ConsumeBegin": 919743,
+        "ConsumeEnd": 935246
       },
       {
-        "Begin": 913807,
-        "Ready": 915749,
-        "ConsumeBegin": 929617,
-        "ConsumeEnd": 945150
+        "Begin": 935522,
+        "Ready": 937511,
+        "ConsumeBegin": 952973,
+        "ConsumeEnd": 968476
       },
       {
-        "Begin": 945446,
-        "Ready": 947382,
-        "ConsumeBegin": 960719,
-        "ConsumeEnd": 976252
+        "Begin": 968752,
+        "Ready": 970735,
+        "ConsumeBegin": 985373,
+        "ConsumeEnd": 1000876
       },
       {
-        "Begin": 976548,
-        "Ready": 978489,
-        "ConsumeBegin": 991826,
-        "ConsumeEnd": 1007359
+        "Begin": 1001152,
+        "Ready": 1003141,
+        "ConsumeBegin": 1018397,
+        "ConsumeEnd": 1033900
       },
       {
-        "Begin": 1007655,
-        "Ready": 1009591,
-        "ConsumeBegin": 1022928,
-        "ConsumeEnd": 1038461
+        "Begin": 1034176,
+        "Ready": 1036159,
+        "ConsumeBegin": 1051106,
+        "ConsumeEnd": 1066609
       },
       {
-        "Begin": 1038757,
-        "Ready": 1040699,
-        "ConsumeBegin": 1054036,
-        "ConsumeEnd": 1069569
+        "Begin": 1066885,
+        "Ready": 1068873,
+        "ConsumeBegin": 1083511,
+        "ConsumeEnd": 1099014
       },
       {
-        "Begin": 1069865,
-        "Ready": 1071801,
-        "ConsumeBegin": 1085138,
-        "ConsumeEnd": 1100671
+        "Begin": 1099290,
+        "Ready": 1101273,
+        "ConsumeBegin": 1116534,
+        "ConsumeEnd": 1132037
       },
       {
-        "Begin": 1100967,
-        "Ready": 1102909,
-        "ConsumeBegin": 1116246,
-        "ConsumeEnd": 1131779
+        "Begin": 1132313,
+        "Ready": 1134301,
+        "ConsumeBegin": 1149248,
+        "ConsumeEnd": 1164751
       },
       {
-        "Begin": 1132075,
-        "Ready": 1134011,
-        "ConsumeBegin": 1147356,
-        "ConsumeEnd": 1162889
+        "Begin": 1165027,
+        "Ready": 1167010,
+        "ConsumeBegin": 1181648,
+        "ConsumeEnd": 1197151
       },
       {
-        "Begin": 1163185,
-        "Ready": 1165127,
-        "ConsumeBegin": 1178995,
-        "ConsumeEnd": 1194528
+        "Begin": 1197427,
+        "Ready": 1199415,
+        "ConsumeBegin": 1214515,
+        "ConsumeEnd": 1230018
       },
       {
-        "Begin": 1194824,
-        "Ready": 1196760,
-        "ConsumeBegin": 1210097,
-        "ConsumeEnd": 1225630
+        "Begin": 1230294,
+        "Ready": 1232277,
+        "ConsumeBegin": 1247224,
+        "ConsumeEnd": 1262727
       },
       {
-        "Begin": 1225926,
-        "Ready": 1227867,
-        "ConsumeBegin": 1241204,
-        "ConsumeEnd": 1256737
+        "Begin": 1263003,
+        "Ready": 1264991,
+        "ConsumeBegin": 1280247,
+        "ConsumeEnd": 1295750
       },
       {
-        "Begin": 1257033,
-        "Ready": 1258969,
-        "ConsumeBegin": 1272306,
-        "ConsumeEnd": 1287839
+        "Begin": 1296026,
+        "Ready": 1298009,
+        "ConsumeBegin": 1312655,
+        "ConsumeEnd": 1328158
       },
       {
-        "Begin": 1288135,
-        "Ready": 1290077,
-        "ConsumeBegin": 1303414,
-        "ConsumeEnd": 1318947
+        "Begin": 1328434,
+        "Ready": 1330423,
+        "ConsumeBegin": 1345370,
+        "ConsumeEnd": 1360873
       },
       {
-        "Begin": 1319243,
-        "Ready": 1321179,
-        "ConsumeBegin": 1334516,
-        "ConsumeEnd": 1350049
+        "Begin": 1361149,
+        "Ready": 1363132,
+        "ConsumeBegin": 1378388,
+        "ConsumeEnd": 1393891
       },
       {
-        "Begin": 1350345,
-        "Ready": 1352287,
-        "ConsumeBegin": 1353768,
-        "ConsumeEnd": 1369301
+        "Begin": 1394167,
+        "Ready": 1396155,
+        "ConsumeBegin": 1397706,
+        "ConsumeEnd": 1413209
       },
       {
-        "Begin": 1369597,
-        "Ready": 1371533,
-        "ConsumeBegin": 1372631,
-        "ConsumeEnd": 1388164
+        "Begin": 1413485,
+        "Ready": 1415468,
+        "ConsumeBegin": 1416634,
+        "ConsumeEnd": 1432137
       },
       {
-        "Begin": 1388460,
-        "Ready": 1417221,
-        "ConsumeBegin": 1418867,
-        "ConsumeEnd": 1434400
+        "Begin": 1432413,
+        "Ready": 1433745,
+        "ConsumeBegin": 1435406,
+        "ConsumeEnd": 1450909
       },
       {
-        "Begin": 1434696,
-        "Ready": 1463445,
-        "ConsumeBegin": 1464560,
-        "ConsumeEnd": 1480093
+        "Begin": 1451185,
+        "Ready": 1480678,
+        "ConsumeBegin": 1481824,
+        "ConsumeEnd": 1497327
       },
       {
-        "Begin": 1480389,
-        "Ready": 1509144,
-        "ConsumeBegin": 1545471,
-        "ConsumeEnd": 1561004
+        "Begin": 1497603,
+        "Ready": 1526876,
+        "ConsumeBegin": 1541688,
+        "ConsumeEnd": 1557191
       },
       {
-        "Begin": 1561300,
-        "Ready": 1563236,
-        "ConsumeBegin": 1576741,
-        "ConsumeEnd": 1592274
+        "Begin": 1557467,
+        "Ready": 1559450,
+        "ConsumeBegin": 1561445,
+        "ConsumeEnd": 1576948
       },
       {
-        "Begin": 1592570,
-        "Ready": 1594511,
-        "ConsumeBegin": 1608016,
-        "ConsumeEnd": 1623549
+        "Begin": 1577224,
+        "Ready": 1578557,
+        "ConsumeBegin": 1580552,
+        "ConsumeEnd": 1596055
       },
       {
-        "Begin": 1623845,
-        "Ready": 1625781,
-        "ConsumeBegin": 1639296,
-        "ConsumeEnd": 1654829
+        "Begin": 1596331,
+        "Ready": 1597658,
+        "ConsumeBegin": 1599653,
+        "ConsumeEnd": 1615156
       },
       {
-        "Begin": 1655125,
-        "Ready": 1657067,
-        "ConsumeBegin": 1670572,
-        "ConsumeEnd": 1686105
+        "Begin": 1615432,
+        "Ready": 1616765,
+        "ConsumeBegin": 1618760,
+        "ConsumeEnd": 1634263
       },
       {
-        "Begin": 1686401,
-        "Ready": 1688337,
-        "ConsumeBegin": 1701842,
-        "ConsumeEnd": 1717375
+        "Begin": 1634539,
+        "Ready": 1635866,
+        "ConsumeBegin": 1637861,
+        "ConsumeEnd": 1653364
       },
       {
-        "Begin": 1717671,
-        "Ready": 1719613,
-        "ConsumeBegin": 1733649,
-        "ConsumeEnd": 1749182
+        "Begin": 1653640,
+        "Ready": 1654973,
+        "ConsumeBegin": 1657483,
+        "ConsumeEnd": 1672986
       },
       {
-        "Begin": 1749478,
-        "Ready": 1751414,
-        "ConsumeBegin": 1764919,
-        "ConsumeEnd": 1780452
+        "Begin": 1673262,
+        "Ready": 1674589,
+        "ConsumeBegin": 1676584,
+        "ConsumeEnd": 1692087
       },
       {
-        "Begin": 1780748,
-        "Ready": 1782689,
-        "ConsumeBegin": 1796205,
-        "ConsumeEnd": 1811738
+        "Begin": 1692363,
+        "Ready": 1693695,
+        "ConsumeBegin": 1695690,
+        "ConsumeEnd": 1711193
       },
       {
-        "Begin": 1812034,
-        "Ready": 1813970,
-        "ConsumeBegin": 1827475,
-        "ConsumeEnd": 1843008
+        "Begin": 1711469,
+        "Ready": 1712796,
+        "ConsumeBegin": 1714791,
+        "ConsumeEnd": 1730294
       },
       {
-        "Begin": 1843304,
-        "Ready": 1845245,
-        "ConsumeBegin": 1858750,
-        "ConsumeEnd": 1874283
+        "Begin": 1730570,
+        "Ready": 1731903,
+        "ConsumeBegin": 1733898,
+        "ConsumeEnd": 1749401
       },
       {
-        "Begin": 1874579,
-        "Ready": 1876515,
-        "ConsumeBegin": 1890030,
-        "ConsumeEnd": 1905563
+        "Begin": 1749677,
+        "Ready": 1751004,
+        "ConsumeBegin": 1752999,
+        "ConsumeEnd": 1768502
       },
       {
-        "Begin": 1905859,
-        "Ready": 1907801,
-        "ConsumeBegin": 1921306,
-        "ConsumeEnd": 1936839
+        "Begin": 1768778,
+        "Ready": 1770111,
+        "ConsumeBegin": 1784454,
+        "ConsumeEnd": 1799957
       },
       {
-        "Begin": 1937135,
-        "Ready": 1939071,
-        "ConsumeBegin": 1952576,
-        "ConsumeEnd": 1968109
+        "Begin": 1800233,
+        "Ready": 1801560,
+        "ConsumeBegin": 1816681,
+        "ConsumeEnd": 1832184
       },
       {
-        "Begin": 1968405,
-        "Ready": 1970347,
-        "ConsumeBegin": 1984383,
-        "ConsumeEnd": 1999916
+        "Begin": 1832460,
+        "Ready": 1834449,
+        "ConsumeBegin": 1850394,
+        "ConsumeEnd": 1865897
       },
       {
-        "Begin": 2000212,
-        "Ready": 2002148,
-        "ConsumeBegin": 2015655,
-        "ConsumeEnd": 2031188
+        "Begin": 1866173,
+        "Ready": 1868156,
+        "ConsumeBegin": 1882968,
+        "ConsumeEnd": 1898471
       },
       {
-        "Begin": 2031484,
-        "Ready": 2033425,
-        "ConsumeBegin": 2046930,
-        "ConsumeEnd": 2062463
+        "Begin": 1898747,
+        "Ready": 1900735,
+        "ConsumeBegin": 1915856,
+        "ConsumeEnd": 1931359
       },
       {
-        "Begin": 2062759,
-        "Ready": 2064695,
-        "ConsumeBegin": 2078200,
-        "ConsumeEnd": 2093733
+        "Begin": 1931635,
+        "Ready": 1933618,
+        "ConsumeBegin": 1949048,
+        "ConsumeEnd": 1964551
       },
       {
-        "Begin": 2094029,
-        "Ready": 2122577,
-        "ConsumeBegin": 2123692,
-        "ConsumeEnd": 2139225
+        "Begin": 1964827,
+        "Ready": 1966159,
+        "ConsumeBegin": 1967305,
+        "ConsumeEnd": 1982808
       },
       {
-        "Begin": 2139521,
-        "Ready": 2168270,
-        "ConsumeBegin": 2169385,
-        "ConsumeEnd": 2184918
+        "Begin": 1983084,
+        "Ready": 2013129,
+        "ConsumeBegin": 2014275,
+        "ConsumeEnd": 2029778
       },
       {
-        "Begin": 2185214,
-        "Ready": 2214599,
-        "ConsumeBegin": 2251950,
-        "ConsumeEnd": 2267483
+        "Begin": 2030054,
+        "Ready": 2059917,
+        "ConsumeBegin": 2076050,
+        "ConsumeEnd": 2091553
       },
       {
-        "Begin": 2267779,
-        "Ready": 2269715,
-        "ConsumeBegin": 2283220,
-        "ConsumeEnd": 2298753
+        "Begin": 2091829,
+        "Ready": 2093812,
+        "ConsumeBegin": 2095807,
+        "ConsumeEnd": 2111310
       },
       {
-        "Begin": 2299049,
-        "Ready": 2300991,
-        "ConsumeBegin": 2315027,
-        "ConsumeEnd": 2330560
+        "Begin": 2111586,
+        "Ready": 2112919,
+        "ConsumeBegin": 2115429,
+        "ConsumeEnd": 2130932
       },
       {
-        "Begin": 2330856,
-        "Ready": 2332792,
-        "ConsumeBegin": 2346297,
-        "ConsumeEnd": 2361830
+        "Begin": 2131208,
+        "Ready": 2132535,
+        "ConsumeBegin": 2134530,
+        "ConsumeEnd": 2150033
       },
       {
-        "Begin": 2362126,
-        "Ready": 2364067,
-        "ConsumeBegin": 2377572,
-        "ConsumeEnd": 2393105
+        "Begin": 2150309,
+        "Ready": 2151641,
+        "ConsumeBegin": 2153636,
+        "ConsumeEnd": 2169139
       },
       {
-        "Begin": 2393401,
-        "Ready": 2395337,
-        "ConsumeBegin": 2408842,
-        "ConsumeEnd": 2424375
+        "Begin": 2169415,
+        "Ready": 2170742,
+        "ConsumeBegin": 2172737,
+        "ConsumeEnd": 2188240
       },
       {
-        "Begin": 2424671,
-        "Ready": 2426613,
-        "ConsumeBegin": 2440118,
-        "ConsumeEnd": 2455651
+        "Begin": 2188516,
+        "Ready": 2189849,
+        "ConsumeBegin": 2191844,
+        "ConsumeEnd": 2207347
       },
       {
-        "Begin": 2455947,
-        "Ready": 2457883,
-        "ConsumeBegin": 2471388,
-        "ConsumeEnd": 2486921
+        "Begin": 2207623,
+        "Ready": 2208950,
+        "ConsumeBegin": 2210945,
+        "ConsumeEnd": 2226448
       },
       {
-        "Begin": 2487217,
-        "Ready": 2489159,
-        "ConsumeBegin": 2502671,
-        "ConsumeEnd": 2518204
+        "Begin": 2226724,
+        "Ready": 2228057,
+        "ConsumeBegin": 2230052,
+        "ConsumeEnd": 2245555
       },
       {
-        "Begin": 2518500,
-        "Ready": 2520436,
-        "ConsumeBegin": 2533941,
-        "ConsumeEnd": 2549474
+        "Begin": 2245831,
+        "Ready": 2247158,
+        "ConsumeBegin": 2249153,
+        "ConsumeEnd": 2264656
       },
       {
-        "Begin": 2549770,
-        "Ready": 2551711,
-        "ConsumeBegin": 2565758,
-        "ConsumeEnd": 2581291
+        "Begin": 2264932,
+        "Ready": 2266265,
+        "ConsumeBegin": 2268596,
+        "ConsumeEnd": 2284099
       },
       {
-        "Begin": 2581587,
-        "Ready": 2583523,
-        "ConsumeBegin": 2597028,
-        "ConsumeEnd": 2612561
+        "Begin": 2284375,
+        "Ready": 2285702,
+        "ConsumeBegin": 2300676,
+        "ConsumeEnd": 2316179
       },
       {
-        "Begin": 2612857,
-        "Ready": 2614799,
-        "ConsumeBegin": 2628304,
-        "ConsumeEnd": 2643837
+        "Begin": 2316455,
+        "Ready": 2317787,
+        "ConsumeBegin": 2332599,
+        "ConsumeEnd": 2348102
       },
       {
-        "Begin": 2644133,
-        "Ready": 2646069,
-        "ConsumeBegin": 2659596,
-        "ConsumeEnd": 2675129
+        "Begin": 2348378,
+        "Ready": 2350361,
+        "ConsumeBegin": 2369399,
+        "ConsumeEnd": 2384902
       },
       {
-        "Begin": 2675425,
-        "Ready": 2677367,
-        "ConsumeBegin": 2690894,
-        "ConsumeEnd": 2706427
+        "Begin": 2385178,
+        "Ready": 2387167,
+        "ConsumeBegin": 2402288,
+        "ConsumeEnd": 2417791
       },
       {
-        "Begin": 2706723,
-        "Ready": 2708659,
-        "ConsumeBegin": 2722164,
-        "ConsumeEnd": 2737697
+        "Begin": 2418067,
+        "Ready": 2420050,
+        "ConsumeBegin": 2434862,
+        "ConsumeEnd": 2450365
       },
       {
-        "Begin": 2737993,
-        "Ready": 2739935,
-        "ConsumeBegin": 2753440,
-        "ConsumeEnd": 2768973
+        "Begin": 2450641,
+        "Ready": 2452629,
+        "ConsumeBegin": 2454624,
+        "ConsumeEnd": 2470127
       },
       {
-        "Begin": 2769269,
-        "Ready": 2771205,
-        "ConsumeBegin": 2784710,
-        "ConsumeEnd": 2800243
+        "Begin": 2470403,
+        "Ready": 2472386,
+        "ConsumeBegin": 2474381,
+        "ConsumeEnd": 2489884
       },
       {
-        "Begin": 2800539,
-        "Ready": 2829294,
-        "ConsumeBegin": 2830940,
-        "ConsumeEnd": 2846473
+        "Begin": 2490160,
+        "Ready": 2491493,
+        "ConsumeBegin": 2493154,
+        "ConsumeEnd": 2508657
       },
       {
-        "Begin": 2846769,
-        "Ready": 2875518,
-        "ConsumeBegin": 2876633,
-        "ConsumeEnd": 2892166
+        "Begin": 2508933,
+        "Ready": 2538342,
+        "ConsumeBegin": 2539488,
+        "ConsumeEnd": 2554991
       },
       {
-        "Begin": 2892462,
-        "Ready": 2921847,
-        "ConsumeBegin": 2958809,
-        "ConsumeEnd": 2974342
+        "Begin": 2555267,
+        "Ready": 2584681,
+        "ConsumeBegin": 2599802,
+        "ConsumeEnd": 2615305
       },
       {
-        "Begin": 2974638,
-        "Ready": 2976574,
-        "ConsumeBegin": 2990083,
-        "ConsumeEnd": 3005616
+        "Begin": 2615581,
+        "Ready": 2617564,
+        "ConsumeBegin": 2619559,
+        "ConsumeEnd": 2635062
       },
       {
-        "Begin": 3005912,
-        "Ready": 3007853,
-        "ConsumeBegin": 3021358,
-        "ConsumeEnd": 3036891
+        "Begin": 2635338,
+        "Ready": 2636671,
+        "ConsumeBegin": 2638666,
+        "ConsumeEnd": 2654169
       },
       {
-        "Begin": 3037187,
-        "Ready": 3039123,
-        "ConsumeBegin": 3052628,
-        "ConsumeEnd": 3068161
+        "Begin": 2654445,
+        "Ready": 2655772,
+        "ConsumeBegin": 2657767,
+        "ConsumeEnd": 2673270
       },
       {
-        "Begin": 3068457,
-        "Ready": 3070399,
-        "ConsumeBegin": 3083906,
-        "ConsumeEnd": 3099439
+        "Begin": 2673546,
+        "Ready": 2674879,
+        "ConsumeBegin": 2676874,
+        "ConsumeEnd": 2692377
       },
       {
-        "Begin": 3099735,
-        "Ready": 3101671,
-        "ConsumeBegin": 3115176,
-        "ConsumeEnd": 3130709
+        "Begin": 2692653,
+        "Ready": 2693980,
+        "ConsumeBegin": 2695975,
+        "ConsumeEnd": 2711478
       },
       {
-        "Begin": 3131005,
-        "Ready": 3132947,
-        "ConsumeBegin": 3146992,
-        "ConsumeEnd": 3162525
+        "Begin": 2711754,
+        "Ready": 2713087,
+        "ConsumeBegin": 2715597,
+        "ConsumeEnd": 2731100
       },
       {
-        "Begin": 3162821,
-        "Ready": 3164757,
-        "ConsumeBegin": 3178262,
-        "ConsumeEnd": 3193795
+        "Begin": 2731376,
+        "Ready": 2732703,
+        "ConsumeBegin": 2734698,
+        "ConsumeEnd": 2750201
       },
       {
-        "Begin": 3194091,
-        "Ready": 3196033,
-        "ConsumeBegin": 3209538,
-        "ConsumeEnd": 3225071
+        "Begin": 2750477,
+        "Ready": 2751809,
+        "ConsumeBegin": 2753804,
+        "ConsumeEnd": 2769307
       },
       {
-        "Begin": 3225367,
-        "Ready": 3227303,
-        "ConsumeBegin": 3240808,
-        "ConsumeEnd": 3256341
+        "Begin": 2769583,
+        "Ready": 2770910,
+        "ConsumeBegin": 2772905,
+        "ConsumeEnd": 2788408
       },
       {
-        "Begin": 3256637,
-        "Ready": 3258579,
-        "ConsumeBegin": 3272084,
-        "ConsumeEnd": 3287617
+        "Begin": 2788684,
+        "Ready": 2790017,
+        "ConsumeBegin": 2792012,
+        "ConsumeEnd": 2807515
       },
       {
-        "Begin": 3287913,
-        "Ready": 3289849,
-        "ConsumeBegin": 3303354,
-        "ConsumeEnd": 3318887
+        "Begin": 2807791,
+        "Ready": 2809118,
+        "ConsumeBegin": 2823461,
+        "ConsumeEnd": 2838964
       },
       {
-        "Begin": 3319183,
-        "Ready": 3321125,
-        "ConsumeBegin": 3334630,
-        "ConsumeEnd": 3350163
+        "Begin": 2839240,
+        "Ready": 2840573,
+        "ConsumeBegin": 2855385,
+        "ConsumeEnd": 2870888
       },
       {
-        "Begin": 3350459,
-        "Ready": 3352395,
-        "ConsumeBegin": 3365922,
-        "ConsumeEnd": 3381455
+        "Begin": 2871164,
+        "Ready": 2873147,
+        "ConsumeBegin": 2875142,
+        "ConsumeEnd": 2890645
       },
       {
-        "Begin": 3381751,
-        "Ready": 3383693,
-        "ConsumeBegin": 3397751,
-        "ConsumeEnd": 3413284
+        "Begin": 2890921,
+        "Ready": 2892909,
+        "ConsumeBegin": 2908545,
+        "ConsumeEnd": 2924048
       },
       {
-        "Begin": 3413580,
-        "Ready": 3415516,
-        "ConsumeBegin": 3429021,
-        "ConsumeEnd": 3444554
+        "Begin": 2924324,
+        "Ready": 2925651,
+        "ConsumeBegin": 2940463,
+        "ConsumeEnd": 2955966
       },
       {
-        "Begin": 3444850,
-        "Ready": 3446791,
-        "ConsumeBegin": 3460296,
-        "ConsumeEnd": 3475829
+        "Begin": 2956242,
+        "Ready": 2958231,
+        "ConsumeBegin": 2960226,
+        "ConsumeEnd": 2975729
       },
       {
-        "Begin": 3476125,
-        "Ready": 3478061,
-        "ConsumeBegin": 3491568,
-        "ConsumeEnd": 3507101
+        "Begin": 2976005,
+        "Ready": 2977988,
+        "ConsumeBegin": 2979983,
+        "ConsumeEnd": 2995486
       },
       {
-        "Begin": 3507397,
-        "Ready": 3536154,
-        "ConsumeBegin": 3537269,
-        "ConsumeEnd": 3552802
+        "Begin": 2995762,
+        "Ready": 2997095,
+        "ConsumeBegin": 2998241,
+        "ConsumeEnd": 3013744
       },
       {
-        "Begin": 3553098,
-        "Ready": 3581847,
-        "ConsumeBegin": 3582962,
-        "ConsumeEnd": 3598495
+        "Begin": 3014020,
+        "Ready": 3043225,
+        "ConsumeBegin": 3044371,
+        "ConsumeEnd": 3059874
       },
       {
-        "Begin": 3598791,
-        "Ready": 3628177,
-        "ConsumeBegin": 3665165,
-        "ConsumeEnd": 3680698
+        "Begin": 3060150,
+        "Ready": 3089565,
+        "ConsumeBegin": 3104106,
+        "ConsumeEnd": 3119609
       },
       {
-        "Begin": 3680994,
-        "Ready": 3682930,
-        "ConsumeBegin": 3696439,
-        "ConsumeEnd": 3711972
+        "Begin": 3119885,
+        "Ready": 3121868,
+        "ConsumeBegin": 3123863,
+        "ConsumeEnd": 3139366
       },
       {
-        "Begin": 3712268,
-        "Ready": 3714209,
-        "ConsumeBegin": 3728245,
-        "ConsumeEnd": 3743778
+        "Begin": 3139642,
+        "Ready": 3140975,
+        "ConsumeBegin": 3143485,
+        "ConsumeEnd": 3158988
       },
       {
-        "Begin": 3744074,
-        "Ready": 3746010,
-        "ConsumeBegin": 3759515,
-        "ConsumeEnd": 3775048
+        "Begin": 3159264,
+        "Ready": 3160591,
+        "ConsumeBegin": 3162586,
+        "ConsumeEnd": 3178089
       },
       {
-        "Begin": 3775344,
-        "Ready": 3777285,
-        "ConsumeBegin": 3790790,
-        "ConsumeEnd": 3806323
+        "Begin": 3178365,
+        "Ready": 3179697,
+        "ConsumeBegin": 3181692,
+        "ConsumeEnd": 3197195
       },
       {
-        "Begin": 3806619,
-        "Ready": 3808555,
-        "ConsumeBegin": 3822060,
-        "ConsumeEnd": 3837593
+        "Begin": 3197471,
+        "Ready": 3198798,
+        "ConsumeBegin": 3200793,
+        "ConsumeEnd": 3216296
       },
       {
-        "Begin": 3837889,
-        "Ready": 3839831,
-        "ConsumeBegin": 3853336,
-        "ConsumeEnd": 3868869
+        "Begin": 3216572,
+        "Ready": 3217905,
+        "ConsumeBegin": 3219900,
+        "ConsumeEnd": 3235403
       },
       {
-        "Begin": 3869165,
-        "Ready": 3871101,
-        "ConsumeBegin": 3884616,
-        "ConsumeEnd": 3900149
+        "Begin": 3235679,
+        "Ready": 3237006,
+        "ConsumeBegin": 3239001,
+        "ConsumeEnd": 3254504
       },
       {
-        "Begin": 3900445,
-        "Ready": 3902387,
-        "ConsumeBegin": 3915892,
-        "ConsumeEnd": 3931425
+        "Begin": 3254780,
+        "Ready": 3256113,
+        "ConsumeBegin": 3258108,
+        "ConsumeEnd": 3273611
       },
       {
-        "Begin": 3931721,
-        "Ready": 3933657,
-        "ConsumeBegin": 3947173,
-        "ConsumeEnd": 3962706
+        "Begin": 3273887,
+        "Ready": 3275214,
+        "ConsumeBegin": 3277209,
+        "ConsumeEnd": 3292712
       },
       {
-        "Begin": 3963002,
-        "Ready": 3964943,
-        "ConsumeBegin": 3978979,
-        "ConsumeEnd": 3994512
+        "Begin": 3292988,
+        "Ready": 3294321,
+        "ConsumeBegin": 3296652,
+        "ConsumeEnd": 3312155
       },
       {
-        "Begin": 3994808,
-        "Ready": 3996744,
-        "ConsumeBegin": 4010249,
-        "ConsumeEnd": 4025782
+        "Begin": 3312431,
+        "Ready": 3313758,
+        "ConsumeBegin": 3328101,
+        "ConsumeEnd": 3343604
       },
       {
-        "Begin": 4026078,
-        "Ready": 4028019,
-        "ConsumeBegin": 4041535,
-        "ConsumeEnd": 4057068
+        "Begin": 3343880,
+        "Ready": 3345213,
+        "ConsumeBegin": 3360337,
+        "ConsumeEnd": 3375840
       },
       {
-        "Begin": 4057364,
-        "Ready": 4059300,
-        "ConsumeBegin": 4072827,
-        "ConsumeEnd": 4088360
+        "Begin": 3376116,
+        "Ready": 3378099,
+        "ConsumeBegin": 3380094,
+        "ConsumeEnd": 3395597
       },
       {
-        "Begin": 4088656,
-        "Ready": 4090597,
-        "ConsumeBegin": 4104124,
-        "ConsumeEnd": 4119657
+        "Begin": 3395873,
+        "Ready": 3397861,
+        "ConsumeBegin": 3399856,
+        "ConsumeEnd": 3415359
       },
       {
-        "Begin": 4119953,
-        "Ready": 4121889,
-        "ConsumeBegin": 4135394,
-        "ConsumeEnd": 4150927
+        "Begin": 3415635,
+        "Ready": 3416962,
+        "ConsumeBegin": 3431305,
+        "ConsumeEnd": 3446808
       },
       {
-        "Begin": 4151223,
-        "Ready": 4153165,
-        "ConsumeBegin": 4166670,
-        "ConsumeEnd": 4182203
+        "Begin": 3447084,
+        "Ready": 3448417,
+        "ConsumeBegin": 3450412,
+        "ConsumeEnd": 3465915
       },
       {
-        "Begin": 4182499,
-        "Ready": 4184435,
-        "ConsumeBegin": 4197940,
-        "ConsumeEnd": 4213473
+        "Begin": 3466191,
+        "Ready": 3468174,
+        "ConsumeBegin": 3470169,
+        "ConsumeEnd": 3485672
       },
       {
-        "Begin": 4213769,
-        "Ready": 4242524,
-        "ConsumeBegin": 4244170,
-        "ConsumeEnd": 4259703
+        "Begin": 3485948,
+        "Ready": 3487281,
+        "ConsumeBegin": 3488942,
+        "ConsumeEnd": 3504445
       },
       {
-        "Begin": 4259999,
-        "Ready": 4288542,
-        "ConsumeBegin": 4289657,
-        "ConsumeEnd": 4305190
+        "Begin": 3504721,
+        "Ready": 3533920,
+        "ConsumeBegin": 3535066,
+        "ConsumeEnd": 3550569
       },
       {
-        "Begin": 4305486,
-        "Ready": 4334871,
-        "ConsumeBegin": 4371842,
-        "ConsumeEnd": 4387375
+        "Begin": 3550845,
+        "Ready": 3580259,
+        "ConsumeBegin": 3595071,
+        "ConsumeEnd": 3610574
       },
       {
-        "Begin": 4387671,
-        "Ready": 4389607,
-        "ConsumeBegin": 4403112,
-        "ConsumeEnd": 4418645
+        "Begin": 3610850,
+        "Ready": 3612833,
+        "ConsumeBegin": 3614828,
+        "ConsumeEnd": 3630331
       },
       {
-        "Begin": 4418941,
-        "Ready": 4420883,
-        "ConsumeBegin": 4434388,
-        "ConsumeEnd": 4449921
+        "Begin": 3630607,
+        "Ready": 3631939,
+        "ConsumeBegin": 3633934,
+        "ConsumeEnd": 3649437
       },
       {
-        "Begin": 4450217,
-        "Ready": 4452153,
-        "ConsumeBegin": 4465658,
-        "ConsumeEnd": 4481191
+        "Begin": 3649713,
+        "Ready": 3651040,
+        "ConsumeBegin": 3653035,
+        "ConsumeEnd": 3668538
       },
       {
-        "Begin": 4481487,
-        "Ready": 4483429,
-        "ConsumeBegin": 4496934,
-        "ConsumeEnd": 4512467
+        "Begin": 3668814,
+        "Ready": 3670147,
+        "ConsumeBegin": 3672142,
+        "ConsumeEnd": 3687645
       },
       {
-        "Begin": 4512763,
-        "Ready": 4514699,
-        "ConsumeBegin": 4528204,
-        "ConsumeEnd": 4543737
+        "Begin": 3687921,
+        "Ready": 3689248,
+        "ConsumeBegin": 3691243,
+        "ConsumeEnd": 3706746
       },
       {
-        "Begin": 4544033,
-        "Ready": 4545985,
-        "ConsumeBegin": 4560021,
-        "ConsumeEnd": 4575554
+        "Begin": 3707022,
+        "Ready": 3708355,
+        "ConsumeBegin": 3710865,
+        "ConsumeEnd": 3726368
       },
       {
-        "Begin": 4575850,
-        "Ready": 4577786,
-        "ConsumeBegin": 4591291,
-        "ConsumeEnd": 4606824
+        "Begin": 3726644,
+        "Ready": 3727971,
+        "ConsumeBegin": 3729966,
+        "ConsumeEnd": 3745469
       },
       {
-        "Begin": 4607120,
-        "Ready": 4609071,
-        "ConsumeBegin": 4622576,
-        "ConsumeEnd": 4638109
+        "Begin": 3745745,
+        "Ready": 3747077,
+        "ConsumeBegin": 3749072,
+        "ConsumeEnd": 3764575
       },
       {
-        "Begin": 4638405,
-        "Ready": 4640341,
-        "ConsumeBegin": 4653846,
-        "ConsumeEnd": 4669379
+        "Begin": 3764851,
+        "Ready": 3766178,
+        "ConsumeBegin": 3768173,
+        "ConsumeEnd": 3783676
       },
       {
-        "Begin": 4669675,
-        "Ready": 4671617,
-        "ConsumeBegin": 4685122,
-        "ConsumeEnd": 4700655
+        "Begin": 3783952,
+        "Ready": 3785285,
+        "ConsumeBegin": 3787280,
+        "ConsumeEnd": 3802783
       },
       {
-        "Begin": 4700951,
-        "Ready": 4702887,
-        "ConsumeBegin": 4716392,
-        "ConsumeEnd": 4731925
+        "Begin": 3803059,
+        "Ready": 3804386,
+        "ConsumeBegin": 3818729,
+        "ConsumeEnd": 3834232
       },
       {
-        "Begin": 4732221,
-        "Ready": 4734163,
-        "ConsumeBegin": 4747668,
-        "ConsumeEnd": 4763201
+        "Begin": 3834508,
+        "Ready": 3835841,
+        "ConsumeBegin": 3850963,
+        "ConsumeEnd": 3866466
       },
       {
-        "Begin": 4763497,
-        "Ready": 4765433,
-        "ConsumeBegin": 4778964,
-        "ConsumeEnd": 4794497
+        "Begin": 3866742,
+        "Ready": 3868725,
+        "ConsumeBegin": 3870720,
+        "ConsumeEnd": 3886223
       },
       {
-        "Begin": 4794793,
-        "Ready": 4796735,
-        "ConsumeBegin": 4810793,
-        "ConsumeEnd": 4826326
+        "Begin": 3886499,
+        "Ready": 3888487,
+        "ConsumeBegin": 3890997,
+        "ConsumeEnd": 3906500
       },
       {
-        "Begin": 4826622,
-        "Ready": 4828558,
-        "ConsumeBegin": 4842063,
-        "ConsumeEnd": 4857596
+        "Begin": 3906776,
+        "Ready": 3908103,
+        "ConsumeBegin": 3922453,
+        "ConsumeEnd": 3937956
       },
       {
-        "Begin": 4857892,
-        "Ready": 4859833,
-        "ConsumeBegin": 4873338,
-        "ConsumeEnd": 4888871
+        "Begin": 3938232,
+        "Ready": 3939565,
+        "ConsumeBegin": 3941560,
+        "ConsumeEnd": 3957063
       },
       {
-        "Begin": 4889167,
-        "Ready": 4891103,
-        "ConsumeBegin": 4892161,
-        "ConsumeEnd": 4907694
+        "Begin": 3957339,
+        "Ready": 3959322,
+        "ConsumeBegin": 3960410,
+        "ConsumeEnd": 3975913
       }
     ],
-    "AcquireCycles": 761211,
-    "PrefetchPublishCycles": 1851358,
-    "ConsumeCycles": 2184265,
+    "AcquireCycles": 596674,
+    "PrefetchPublishCycles": 1091337,
+    "ConsumeCycles": 2180046,
     "WorkingSetBytes": 2621440,
     "AvailableVRAM": 2228224,
     "ReservedVRAM": 4292739072,
@@ -1048,34 +1048,34 @@
     "DestinationAllocatedVRAM": 2162688,
     "ControllerSRAMBytes": 66240,
     "Source": {
-      "QueueReadBytes": 318356,
-      "QueueWriteBytes": 3816,
-      "PayloadReadBytes": 9764864,
+      "QueueReadBytes": 234492,
+      "QueueWriteBytes": 1768,
+      "PayloadReadBytes": 4980736,
       "PayloadWriteBytes": 0,
-      "LinkBytes": 12291920,
+      "LinkBytes": 6269712,
       "MaxMemoryOps": 64,
-      "MaxPackets": 55
+      "MaxPackets": 56
     },
     "Destination": {
       "QueueReadBytes": 0,
-      "QueueWriteBytes": 12516,
+      "QueueWriteBytes": 6384,
       "PayloadReadBytes": 0,
-      "PayloadWriteBytes": 9764864,
-      "LinkBytes": 11920,
+      "PayloadWriteBytes": 4980736,
+      "LinkBytes": 6080,
       "MaxMemoryOps": 2,
       "MaxPackets": 0
     },
     "HBM": {
-      "ReadRequests": 68034,
+      "ReadRequests": 48623,
       "WriteRequests": 0,
-      "ReadBytes": 4354176,
+      "ReadBytes": 3111872,
       "WriteBytes": 0
     },
-    "MaxDestinationHBMQueueOccupancy": 0.026632031250000018,
-    "PCIeDeclaredBytes": 12439040,
-    "Instructions": 716015,
+    "MaxDestinationHBMQueueOccupancy": 0.025232031250000127,
+    "PCIeDeclaredBytes": 6345292,
+    "Instructions": 600052,
     "HelperInstructions": 0,
-    "ConsumerInstructions": 648719,
+    "ConsumerInstructions": 532756,
     "BackgroundInstructions": 67296,
     "ConsumerCUs": 1,
     "BackgroundCUs": 4,
