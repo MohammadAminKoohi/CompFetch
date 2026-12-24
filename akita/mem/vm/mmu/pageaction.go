@@ -103,7 +103,26 @@ func (m *MMU) parsePageAction(now sim.VTimeInSec) bool {
 			return true
 		}
 	} else if q.Kind == "migrate" {
-		if !p.Unified || p.IsPinned || q.Destination == p.DeviceID || m.Epochs.Active() != nil {
+		vaddrs := q.TargetVAddrs()
+		if !p.Unified || p.IsPinned || q.Destination == p.DeviceID {
+			return reject("unsupported_or_conflicting_migration")
+		}
+		if len(vaddrs) > 1 {
+			if _, _, err := vm.FragmentPageMask(vaddrs); err != nil {
+				return reject("invalid_fragment_batch")
+			}
+			for _, va := range vaddrs {
+				bp, _, bfound := vm.LookupPageBinding(m.pageTable, q.PID, va)
+				if !bfound || !bp.Valid || !bp.Unified || bp.IsPinned || bp.IsMigrating || bp.DeviceID != p.DeviceID || bp.PageSize != 4096 {
+					return reject("stale_or_unsupported_batch_page")
+				}
+			}
+		}
+		participants := q.Participants
+		if len(participants) == 0 {
+			participants = m.Epochs.ScopedParticipants(p.DeviceID, q.Destination, q.PID, vaddrs)
+		}
+		if err := m.Epochs.CheckDisjoint(participants, q.PID, vaddrs); err != nil {
 			return reject("unsupported_or_conflicting_migration")
 		}
 		if q.Destination != q.Requester && (m.Visibility == nil || !m.Visibility.HandlesUnified(q.PID, q.VAddr)) {

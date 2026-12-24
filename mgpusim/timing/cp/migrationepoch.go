@@ -31,17 +31,29 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 		return true
 	}
 	v := q.MigrationControlInfo()
-	a := p.MigrationEpochs.Active()
+	var aStage string
+	var aTokenValid bool
+	var aReady bool
+	var aToken = p.epochToken
+	if v.Migration != nil {
+		if a := p.MigrationEpochs.ActiveForToken(*v.Migration); a != nil {
+			aStage = a.Stage
+			aTokenValid = true
+			_, aReady = a.Times["early_receivers_ready"]
+			tok := a.Token
+			aToken = &tok
+		}
+	}
 	want := map[string]string{"page_close": "reserved", "page_drain": "reserved", "page_flush": "drained", "closure": "reserved", "drain": "reserved", "shootdown": "drained", "copy": "copy_started", "gpu_restart": "copy_complete", "rdma_restart": "gpu_restarted", "early_receivers": "isolated", "early_gpu_restart": "isolated", "early_rdma_restart": "isolated"}[stage]
-	stageOK := a != nil && a.Stage == want
+	stageOK := aTokenValid && aStage == want
 	// P9B changes the allowed global stage, never the identity/phase checks
 	// below and never the separate early-restart protocol.
-	if stage == "rdma_restart" && !p.MigrationEpochs.EarlyRestartEnabled() && p.MigrationEpochs.RestartOverlapEnabled() && a != nil && a.Stage == "copy_complete" {
+	if stage == "rdma_restart" && !p.MigrationEpochs.EarlyRestartEnabled() && p.MigrationEpochs.RestartOverlapEnabled() && aTokenValid && aStage == "copy_complete" {
 		stageOK = true
 	}
-	if stage == "early_gpu_restart" && a != nil {
-		stageOK = a.Stage == "isolated" || a.Stage == "copy_started" || a.Stage == "copy_complete"
-		if _, ready := a.Times["early_receivers_ready"]; !ready {
+	if stage == "early_gpu_restart" && aTokenValid {
+		stageOK = aStage == "isolated" || aStage == "copy_started" || aStage == "copy_complete"
+		if !aReady {
 			stageOK = false
 		}
 	}
@@ -71,7 +83,7 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 	if stage == "closure" && !p.MigrationEpochs.PhysicalQuiescenceEnabled() {
 		stageOK = false
 	}
-	if !p.MigrationEpochs.PageSelectiveEnabled() && p.MigrationEpochs.PhysicalQuiescenceEnabled() && (stage == "drain" || stage == "shootdown") && (!p.producerClosed || a == nil || p.epochToken == nil || *p.epochToken != a.Token) {
+	if !p.MigrationEpochs.PageSelectiveEnabled() && p.MigrationEpochs.PhysicalQuiescenceEnabled() && (stage == "drain" || stage == "shootdown") && (!p.producerClosed || !aTokenValid || p.epochToken == nil || *p.epochToken != *aToken) {
 		stageOK = false
 	}
 
@@ -79,19 +91,19 @@ func (p *CommandProcessor) beginEpochCommand(now sim.VTimeInSec, stage string, q
 	if v.PageSelective != p.MigrationEpochs.PageSelectiveEnabled() || selectiveStage != (v.PageSelective && stage != "copy") || v.PageSelective && (q.Meta().Src != p.Driver || q.Meta().Dst != p.ToDriver) {
 		stageOK = false
 	}
-	if v.Migration == nil || a == nil || a.Token != *v.Migration || !stageOK || q.Meta().ID == "" {
+	if v.Migration == nil || !aTokenValid || *aToken != *v.Migration || !stageOK || q.Meta().ID == "" {
 		p.RejectedEpochControls++
 		p.ToDriver.Retrieve(now)
 		return false
 	}
-	if p.epochToken == nil || *p.epochToken != a.Token {
+	if p.epochToken == nil || *p.epochToken != *aToken {
 		if len(p.epochExpected) > 0 {
 			p.RejectedEpochControls++
 			p.ToDriver.Retrieve(now)
 			return false
 		}
 		p.producerClosed = false
-		t := a.Token
+		t := *aToken
 		p.epochToken = &t
 		p.epochParents = map[string]epochCommand{}
 	}

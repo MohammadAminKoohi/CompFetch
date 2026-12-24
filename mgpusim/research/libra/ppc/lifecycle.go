@@ -15,7 +15,7 @@ func (c *Coordinator) RecordPhysicalAdmission(page PageKey, decision, native str
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r := c.pages[page]
-	if r == nil || r.Pending == nil || r.Pending.ID != decision || (r.Pending.Action != Migrate && r.Pending.Action != MapRemotePTEOnly) || r.Pending.From == nil || *r.Pending.From != from || r.Pending.To != to || native == "" {
+	if r == nil || r.Pending == nil || r.Pending.ID != decision || (r.Pending.Action != Migrate && r.Pending.Action != MapRemotePTEOnly && r.Pending.Action != PromoteLocalPool && r.Pending.Action != DemoteLocalPool) || r.Pending.From == nil || *r.Pending.From != from || r.Pending.To != to || native == "" {
 		return fmt.Errorf("native admission does not match original proposal")
 	}
 	if r.PhysicalRequest != "" {
@@ -61,9 +61,19 @@ func (c *Coordinator) InvalidateMonitor(t mmp.MonitorToken, cause mmp.Cause) err
 }
 
 func (c *Coordinator) release(d *Decision) {
-	if d.Action == Migrate {
-		c.capacities[d.To].Reserved--
-		if p := c.capacities[d.To].pool; p != nil {
+	switch d.Action {
+	case Migrate:
+		cap := c.capacities[d.To]
+		if cap.Reserved > 0 {
+			cap.Reserved--
+		}
+		if d.EvictVictim != nil && cap.evictReserved != nil {
+			if vic, ok := cap.evictReserved[d.ID]; ok {
+				delete(cap.evictReserved, d.ID)
+				delete(cap.evictVictims, vic)
+			}
+		}
+		if p := cap.pool; p != nil {
 			res := d.ReservedExtents
 			if res == 0 {
 				res = p.cfg.ExtentsPerFrame
@@ -74,6 +84,10 @@ func (c *Coordinator) release(d *Decision) {
 				p.reservedExtents = 0
 			}
 			delete(p.pending, d.ID)
+		}
+	case PromoteLocalPool:
+		if cap := c.capacities[d.To]; cap != nil && cap.pool != nil {
+			delete(cap.pool.pendingPromotes, d.ID)
 		}
 	}
 }
@@ -133,7 +147,7 @@ func (c *Coordinator) Resolve(o Outcome) (OutcomeResult, error) {
 			if cap.Reserved == 0 {
 				return OutcomeResult{}, fmt.Errorf("inconsistent destination reservation")
 			}
-		} else if cap == nil || cap.FreePages == nil || *cap.FreePages == 0 || cap.Reserved == 0 {
+		} else if cap == nil || cap.FreePages == nil || cap.Reserved == 0 || (*cap.FreePages == 0 && d.EvictVictim == nil) {
 			return OutcomeResult{}, fmt.Errorf("inconsistent destination reservation")
 		}
 	}
@@ -144,13 +158,20 @@ func (c *Coordinator) Resolve(o Outcome) (OutcomeResult, error) {
 	switch o.Status {
 	case "success":
 		c.stats.Confirmed++
-		if d.Action == Migrate {
+		switch d.Action {
+		case Migrate:
 			cap := c.capacities[d.To]
 			if cap.pool != nil {
 				victims, elastic := cap.pool.commitPage(o.Page, o.CompressedBytes)
 				compactedVictims = victims
 				victimGPU = d.To
 				c.stats.PoolVictimsCompacted += uint64(len(victims))
+				for _, v := range victims {
+					if vr := c.pages[v.Page]; vr != nil {
+						vr.PoolResident = true
+					}
+				}
+				r.PoolResident = cap.pool.isPoolResident(o.Page)
 				if elastic {
 					c.stats.PoolElasticUncompFallbacks++
 				}
@@ -169,22 +190,96 @@ func (c *Coordinator) Resolve(o Outcome) (OutcomeResult, error) {
 						}
 					}
 				}
+			} else if d.EvictVictim != nil {
+				// Fair baseline eviction swap: 1 resident victim evicted to HomeOwner (or CPU 0),
+				// 1 incoming page admitted into destination -> net FreePages delta == 0.
+				if vr := c.pages[*d.EvictVictim]; vr != nil && vr.Owner != nil && *vr.Owner == d.To {
+					backOwner := 0
+					if vr.HomeOwner != nil && *vr.HomeOwner != d.To {
+						backOwner = *vr.HomeOwner
+					}
+					vr.Owner = &backOwner
+					vr.OwnerEvidence = o.Evidence + ":evicted_victim"
+					if vr.Revision < math.MaxUint64 {
+						vr.Revision++
+					}
+					vr.RecentMigration = true
+					vr.RecentUse = false
+					vr.HotBit = false
+					vr.PoolResident = false
+					vr.Mappings = map[int]uint64{}
+					if backOwner != 0 {
+						if bCap := c.capacities[backOwner]; bCap != nil && bCap.FreePages != nil && *bCap.FreePages < math.MaxUint64 {
+							*bCap.FreePages++
+						}
+					}
+				}
+				if o.SourceReleased && o.From != 0 {
+					if srcCap := c.capacities[o.From]; srcCap != nil && srcCap.FreePages != nil {
+						*srcCap.FreePages++
+					}
+				}
+				r.PoolResident = false
 			} else {
 				*cap.FreePages--
 				if o.SourceReleased && o.From != 0 {
 					*c.capacities[o.From].FreePages++
 				}
+				r.PoolResident = false
 			}
 			owner := d.To
 			r.Owner = &owner
 			r.OwnerEvidence = o.Evidence
 			r.Revision++
 			r.RecentMigration = true
+			r.HotBit = false
 			r.Mappings = map[int]uint64{}
 			if o.RequesterMapped {
 				r.Mappings[d.Request.Event.GPU] = r.Revision
 			}
-		} else {
+		case PromoteLocalPool:
+			cap := c.capacities[d.To]
+			if cap != nil && cap.pool != nil {
+				victims, ok := cap.pool.promotePage(o.Page, d.PromoteKind)
+				if ok {
+					compactedVictims = victims
+					victimGPU = d.To
+					c.stats.PoolVictimsCompacted += uint64(len(victims))
+					c.stats.PoolDemotions += uint64(len(victims))
+					if d.PromoteKind == PromoteSpeculative {
+						c.stats.PoolPromotionsSpeculative++
+					} else {
+						c.stats.PoolPromotionsDemand++
+					}
+					for _, v := range victims {
+						if vr := c.pages[v.Page]; vr != nil {
+							vr.PoolResident = true
+						}
+					}
+					r.PoolResident = false
+					r.HotBit = true
+					if cap.FreePages != nil {
+						*cap.FreePages = cap.pool.freeExtents() / cap.pool.cfg.ExtentsPerFrame
+					}
+				}
+			}
+		case DemoteLocalPool:
+			cap := c.capacities[d.To]
+			if cap != nil && cap.pool != nil {
+				compBytes := o.CompressedBytes
+				if compBytes <= 0 {
+					compBytes = d.CompressedBytes
+				}
+				if cap.pool.demotePage(o.Page, compBytes) {
+					r.PoolResident = true
+					c.stats.PoolVictimsCompacted++
+					c.stats.PoolDemotions++
+					if cap.FreePages != nil {
+						*cap.FreePages = cap.pool.freeExtents() / cap.pool.cfg.ExtentsPerFrame
+					}
+				}
+			}
+		default:
 			r.Mappings[d.Request.Event.GPU] = r.Revision
 		}
 	case "failure":
@@ -267,7 +362,10 @@ func (c *Coordinator) Maintenance(epoch uint64, s mmp.Cause) error {
 		}
 		r.RecentMigration = false
 		r.RecentUse = false
-		if !previousUse && r.Pending == nil && len(r.Waiting) == 0 {
+		if !previousUse {
+			r.HotBit = false
+		}
+		if !previousUse && r.Pending == nil && len(r.Waiting) == 0 && !r.PoolResident {
 			delete(c.pages, k)
 		}
 	}
@@ -385,6 +483,8 @@ func (c *Coordinator) Reset() {
 	c.paTable = map[PageKey]*gritPAEntry{}
 	c.gritNeighborHints = map[neighborGroupKey]gritScheme{}
 	c.paClock = 0
+	c.gritClockHand = 0
+	c.observedLinkBW = map[int]float64{}
 	c.capacities = map[int]*capacityState{}
 	c.requests = map[requestKey]requestRecord{}
 	c.terminals = map[string]terminal{}

@@ -263,6 +263,7 @@ type Validator struct {
 	completed     map[string]bool
 	epochs        map[uint64]Record
 	lastEpoch     uint64
+	maxConcurrent int
 	visibility    map[string]Record
 	previousID    uint64
 	previousTime  float64
@@ -272,7 +273,19 @@ type Validator struct {
 }
 
 func NewValidator() *Validator {
-	return &Validator{completed: map[string]bool{}, visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]rootIdentity{}, walks: map[string]Record{}, downstream: map[string]bool{}}
+	return NewConcurrentValidator(2)
+}
+
+// NewConcurrentValidator creates a trace validator permitting up to
+// maxConcurrent (1 or 2) strictly disjoint concurrent migration epochs.
+func NewConcurrentValidator(maxConcurrent int) *Validator {
+	if maxConcurrent < 1 {
+		maxConcurrent = 1
+	}
+	if maxConcurrent > 2 {
+		maxConcurrent = 2
+	}
+	return &Validator{completed: map[string]bool{}, maxConcurrent: maxConcurrent, visibility: map[string]Record{}, active: map[string]Record{}, roots: map[string]rootIdentity{}, walks: map[string]Record{}, downstream: map[string]bool{}}
 }
 func (v *Validator) Finish() error {
 	if len(v.epochs) > 0 {

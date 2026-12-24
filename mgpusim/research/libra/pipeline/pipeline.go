@@ -209,6 +209,48 @@ func (c *Connection) PageCompressibilityHint(page ppc.PageKey) uint8 {
 	}
 	return ppc.HintUntested
 }
+
+// SetObservedLinkBW updates the causally observed effective link bandwidth
+// (GB/s) for a GPU inside PPC's unit-fixed link-BW break-even gate.
+func (c *Connection) SetObservedLinkBW(gpu int, bwGBps float64) {
+	if !c.cfg.Enabled || c.PPC == nil {
+		return
+	}
+	c.PPC.SetObservedLinkBW(gpu, bwGBps)
+}
+
+// IsPoolResident reports whether page currently resides compressed in GPU's NoDup pool P.
+func (c *Connection) IsPoolResident(gpu int, page ppc.PageKey) bool {
+	if !c.cfg.Enabled || c.PPC == nil {
+		return false
+	}
+	return c.PPC.IsPoolResident(gpu, page)
+}
+
+// TouchLocalPage refreshes CLOCK/HotBit state for a resident page hit on gpu.
+func (c *Connection) TouchLocalPage(gpu int, page ppc.PageKey) {
+	if !c.cfg.Enabled || c.PPC == nil {
+		return
+	}
+	c.PPC.TouchLocalPage(gpu, page)
+}
+
+// SetPagePinned pins or unpins an active-wave page in GPU's active window U.
+func (c *Connection) SetPagePinned(gpu int, page ppc.PageKey, pinned bool) {
+	if !c.cfg.Enabled || c.PPC == nil {
+		return
+	}
+	c.PPC.SetPagePinned(gpu, page, pinned)
+}
+
+// FormFragmentBatches groups Migrate decisions into contiguous 64 KiB-fragment
+// batches within W_max = 16,384 B.
+func (c *Connection) FormFragmentBatches(decisions []ppc.Decision) []ppc.MigrationBatch {
+	if !c.cfg.Enabled || c.PPC == nil {
+		return nil
+	}
+	return c.PPC.FormFragmentBatches(decisions)
+}
 func (c *Connection) Capacity(v ppc.Capacity) error {
 	if !c.cfg.Enabled {
 		return nil

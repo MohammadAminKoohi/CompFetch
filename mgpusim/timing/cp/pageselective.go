@@ -25,9 +25,10 @@ func (p *CommandProcessor) processPageControl(now sim.VTimeInSec, q *protocol.Sh
 	p.currShootdownRequest = q
 	p.shootDownInProcess = true
 	k := *q.Migration
+	vaddrs := k.BatchVAddrs()
 	if q.ProducerClosure {
 		for _, port := range p.TLBs {
-			r := tlb.FlushReqBuilder{}.WithSrc(p.ToTLBs).WithDst(port).WithSendTime(now).WithPID(k.PID).WithVAddrs([]uint64{k.VAddr}).Build()
+			r := tlb.FlushReqBuilder{}.WithSrc(p.ToTLBs).WithDst(port).WithSendTime(now).WithPID(k.PID).WithVAddrs(vaddrs).Build()
 			v := k
 			r.PageScope = &v
 			p.trackEpochControl(r)
@@ -47,6 +48,43 @@ func (p *CommandProcessor) processPageControl(now sim.VTimeInSec, q *protocol.Sh
 		}
 	}
 	p.ToDriver.Retrieve(now)
+	return true
+}
+
+// ProcessLocalPoolFlush executes a single-GPU local CP -> TLB + L1/L2 page
+// flush for an on-die local pool frame swap with 0 PCIe/RDMA messages.
+func (p *CommandProcessor) ProcessLocalPoolFlush(now sim.VTimeInSec, q *protocol.LocalPoolFlushReq) bool {
+	if p.shootDownInProcess || p.currFlushRequest != nil || q == nil || len(q.VAddr) == 0 {
+		return false
+	}
+	// Issue local TLB + L1/L2 invalidations directly (0 RDMA/PCIe messages).
+	for _, port := range p.TLBs {
+		r := tlb.FlushReqBuilder{}.WithSrc(p.ToTLBs).WithDst(port).WithSendTime(now).WithPID(q.PID).WithVAddrs(q.VAddr).Build()
+		r.Correlate = true
+		p.toTLBsSender.Send(r)
+		p.numTLBAck++
+	}
+	for _, group := range [][]sim.Port{p.L1VCaches, p.L1SCaches, p.L1ICaches, p.L2Caches} {
+		for _, port := range group {
+			r := cache.FlushReqBuilder{}.WithSrc(p.ToCaches).WithDst(port).WithSendTime(now).Build()
+			r.InvalidateAllCachelines = false
+			p.toCachesSender.Send(r)
+			p.numCacheACK++
+		}
+	}
+	p.ToDriver.Retrieve(now)
+	return true
+}
+
+// FinishLocalPoolFlush sends a LocalPoolFlushRsp back to the driver once the
+// single-GPU local TLB+L1/L2 flush completes (0 PCIe/RDMA messages).
+func (p *CommandProcessor) FinishLocalPoolFlush(now sim.VTimeInSec, req *protocol.LocalPoolFlushReq, failure string) bool {
+	if !p.toDriverSender.CanSend(1) {
+		return false
+	}
+	rsp := protocol.NewLocalPoolFlushRsp(now, p.ToDriver, p.Driver, req)
+	rsp.Failure = failure
+	p.toDriverSender.Send(rsp)
 	return true
 }
 func (p *CommandProcessor) pageControlDone(now sim.VTimeInSec, stage string) {

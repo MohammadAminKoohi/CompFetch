@@ -186,6 +186,9 @@ type PageMigrationReqToDriver struct {
 	CurrPageHostGPU   uint64
 	PageSize          uint64
 	RespondToTop      bool
+	VAddrs            []uint64 `json:",omitempty"`
+	PageMask          uint16   `json:",omitempty"`
+	Participants      []uint64 `json:",omitempty"`
 }
 
 // Meta returns the meta data associated with the message.
@@ -212,10 +215,12 @@ type PageMigrationRspFromDriver struct {
 	Fault     string
 	sim.MsgMeta
 
-	StartTime sim.VTimeInSec
-	EndTime   sim.VTimeInSec
-	VAddr     []uint64
-	RspToTop  bool
+	StartTime    sim.VTimeInSec
+	EndTime      sim.VTimeInSec
+	VAddr        []uint64
+	RspToTop     bool
+	PageMask     uint16   `json:",omitempty"`
+	Participants []uint64 `json:",omitempty"`
 }
 
 // Meta returns the meta data associated with the message.

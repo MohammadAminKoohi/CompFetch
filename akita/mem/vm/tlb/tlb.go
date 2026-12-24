@@ -39,6 +39,7 @@ type TLB struct {
 	visibilityTokens    map[string]*vm.VisibilityToken
 	translationObserved bool
 	pageFlushToken      *vm.MigrationToken
+	pageFlushTokens     map[string]vm.MigrationToken
 }
 
 // CanEnableVisibility forbids activation over pre-existing translations/MSHRs.
@@ -105,8 +106,8 @@ func (tlb *TLB) respondMSHREntry(now sim.VTimeInSec) bool {
 		Build()
 	rspToTop.Mapping = mshrEntry.mapping
 	if tlb.Epochs != nil && (tlb.Visibility == nil || page.Unified) && mshrEntry.fault == "" && !tlb.Epochs.ValidateMapping(req, page, mshrEntry.mapping) {
-		a := tlb.Epochs.Active()
-		if a != nil && a.Token.PID == req.PID && a.Token.VAddr == req.VAddr {
+		a := tlb.Epochs.ActiveForPage(req.PID, req.VAddr)
+		if a != nil && a.Token.PID == req.PID && a.Token.ContainsVAddr(req.VAddr) {
 			return false
 		}
 		rspToTop.Fault = "stale_epoch_mapping"

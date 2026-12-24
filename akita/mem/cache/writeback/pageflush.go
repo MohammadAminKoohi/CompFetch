@@ -28,7 +28,7 @@ func (c *Cache) validPageScope(k *vm.MigrationToken) bool {
 	if k == nil || k.Validate() != nil || c.pageEpochs == nil {
 		return false
 	}
-	a := c.pageEpochs.Active()
+	a := c.pageEpochs.ActiveForToken(*k)
 	return a != nil && a.Token == *k && a.Stage == "drained"
 }
 

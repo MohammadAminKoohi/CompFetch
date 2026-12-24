@@ -7,14 +7,25 @@ import (
 	"github.com/sarchlab/akita/v3/sim"
 )
 
-// A page-local invalidation is not a physical-retirement ACK. The existing
-// native authority and actual-send fence must still close the target binding.
+// A page-local (or 64 KiB-fragment batch) invalidation is not a
+// physical-retirement ACK. The existing native authority and actual-send fence
+// must still close the target binding(s).
 func (t *TLB) handlePageFlush(now sim.VTimeInSec, q *FlushReq) bool {
 	r := FlushRspBuilder{}.WithSrc(t.controlPort).WithDst(q.Src).WithSendTime(now).Build()
 	r.RespondTo = q.ID
-	valid := t.Epochs != nil && q.Correlate && q.PageScope.Validate() == nil && q.PID == q.PageScope.PID && len(q.VAddr) == 1 && q.VAddr[0] == q.PageScope.VAddr
+	valid := t.Epochs != nil && q.Correlate && q.PageScope != nil && q.PageScope.Validate() == nil && q.PID == q.PageScope.PID && len(q.VAddr) == q.PageScope.PageCount()
 	if valid {
-		a := t.Epochs.Active()
+		seen := make(map[uint64]bool, len(q.VAddr))
+		for _, va := range q.VAddr {
+			if seen[va] || !q.PageScope.ContainsVAddr(va) {
+				valid = false
+				break
+			}
+			seen[va] = true
+		}
+	}
+	if valid {
+		a := t.Epochs.ActiveForToken(*q.PageScope)
 		valid = a != nil && a.Token == *q.PageScope && (a.Stage == "admitted" || a.Stage == "reserved" || a.Stage == "drained")
 	}
 	if !valid {
@@ -26,19 +37,25 @@ func (t *TLB) handlePageFlush(now sim.VTimeInSec, q *FlushReq) bool {
 	if t.controlPort.Send(r) != nil {
 		return false
 	}
-	key := fmt.Sprintf("%d:%d", k.PID, k.VAddr)
 	t.pageFlushToken = &k
-	delete(t.epochMappings, key)
-	delete(t.visibilityTokens, key)
-	for slot, value := range t.epochWayKeys {
-		if value == key {
-			delete(t.epochWayKeys, slot)
-		}
+	if t.pageFlushTokens == nil {
+		t.pageFlushTokens = map[string]vm.MigrationToken{}
 	}
-	set := t.Sets[t.vAddrToSetID(k.VAddr)]
-	if way, page, found := set.Lookup(k.PID, k.VAddr); found {
-		page.Valid = false
-		set.Update(way, page)
+	for _, va := range q.VAddr {
+		key := fmt.Sprintf("%d:%d", k.PID, va)
+		t.pageFlushTokens[key] = k
+		delete(t.epochMappings, key)
+		delete(t.visibilityTokens, key)
+		for slot, value := range t.epochWayKeys {
+			if value == key {
+				delete(t.epochWayKeys, slot)
+			}
+		}
+		set := t.Sets[t.vAddrToSetID(va)]
+		if way, page, found := set.Lookup(k.PID, va); found {
+			page.Valid = false
+			set.Update(way, page)
+		}
 	}
 	return true
 }
@@ -47,5 +64,18 @@ func (t *TLB) scopedPage(pid vm.PID, va uint64) bool {
 	// Delayed replies can outlive several successive page controls. The
 	// native-bound selective protocol retains logical attempts for every page;
 	// a last-VA marker alone cannot identify all older pending lifetimes.
-	return t.Epochs != nil && (t.Epochs.PageSelectiveEnabled() || t.pageFlushToken != nil && t.pageFlushToken.PID == pid && t.pageFlushToken.VAddr == va)
+	if t.Epochs == nil {
+		return false
+	}
+	if t.Epochs.PageSelectiveEnabled() {
+		return true
+	}
+	if t.pageFlushToken != nil && t.pageFlushToken.PID == pid && t.pageFlushToken.ContainsVAddr(va) {
+		return true
+	}
+	if t.pageFlushTokens != nil {
+		_, ok := t.pageFlushTokens[fmt.Sprintf("%d:%d", pid, va)]
+		return ok
+	}
+	return false
 }

@@ -8,6 +8,8 @@ package ppc
 import (
 	"fmt"
 	"math"
+	"math/big"
+	"sort"
 	"sync"
 
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
@@ -31,11 +33,14 @@ type Coordinator struct {
 	regionHints       map[regionHintKey]uint8
 	regionExtents     map[regionHintKey]uint64
 	congestionWindow  map[int][]congestionSample
+	observedLinkBW    map[int]float64
 	onVictimCompacted func(gpu int, page PageKey, compBytes int)
+	onHintWake        func(page PageKey, hint uint8)
 	paCache           map[PageKey]*gritPAEntry
 	paTable           map[PageKey]*gritPAEntry
 	gritNeighborHints map[neighborGroupKey]gritScheme
 	paClock           uint64
+	gritClockHand     int
 	capacities        map[int]*capacityState
 	requests          map[requestKey]requestRecord
 	terminals         map[string]terminal
@@ -70,15 +75,52 @@ func New(cfg Config) (*Coordinator, error) {
 		}
 		if cfg.Compressibility.CongestionGateEnabled {
 			if cfg.Compressibility.CongestionMinPages == 0 {
-				cfg.Compressibility.CongestionMinPages = 8
+				cfg.Compressibility.CongestionMinPages = 4
 			}
 			if cfg.Compressibility.CongestionWindowS <= 0 {
-				cfg.Compressibility.CongestionWindowS = 1e-3
+				cfg.Compressibility.CongestionWindowS = 100e-6
 			}
+		}
+		if cfg.Compressibility.ReferenceLinkBWGBps <= 0 {
+			cfg.Compressibility.ReferenceLinkBWGBps = 16.0
+		}
+		if cfg.Compressibility.BaseCtrlLatencyNS == 0 {
+			cfg.Compressibility.BaseCtrlLatencyNS = 3000
+		}
+		if cfg.Compressibility.BaseRTTNS == 0 {
+			cfg.Compressibility.BaseRTTNS = 500
+		}
+		if cfg.Compressibility.BaseLocalCopyNS == 0 {
+			cfg.Compressibility.BaseLocalCopyNS = 250
+		}
+		if cfg.Compressibility.ConcurrencyPairs <= 0 {
+			cfg.Compressibility.ConcurrencyPairs = 1
 		}
 	}
 	if cfg.CompressedPool.Enabled {
 		cfg.CompressedPool = normalizeCompressedPoolConfig(cfg.CompressedPool)
+	}
+	if cfg.Batch.Enabled {
+		if cfg.Batch.WireBudgetBytes == 0 {
+			cfg.Batch.WireBudgetBytes = DefaultWireBudgetBytes
+		}
+		if cfg.Batch.MaxBatchPages <= 0 {
+			if cfg.Batch.UncompressedOnly {
+				cfg.Batch.MaxBatchPages = 4
+			} else {
+				cfg.Batch.MaxBatchPages = 16
+			}
+		}
+	}
+	if cfg.Eviction.Enabled {
+		if cfg.Eviction.EvictCostNS == 0 && cfg.Costs != nil {
+			cfg.Eviction.EvictCostNS = cfg.Costs.Migration.Value
+		} else if cfg.Eviction.EvictCostNS == 0 {
+			cfg.Eviction.EvictCostNS = 4648
+		}
+		if cfg.Eviction.ThrashLimit == 0 {
+			cfg.Eviction.ThrashLimit = 2
+		}
 	}
 	if cfg.Policy == "grit" {
 		if cfg.GRIT.FaultThreshold == 0 {
@@ -94,24 +136,107 @@ func New(cfg Config) (*Coordinator, error) {
 			cfg.GRIT.PACacheEntries = 64
 		}
 	}
-	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, regionExtents: map[regionHintKey]uint64{}, congestionWindow: map[int][]congestionSample{}, paCache: map[PageKey]*gritPAEntry{}, paTable: map[PageKey]*gritPAEntry{}, gritNeighborHints: map[neighborGroupKey]gritScheme{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
+	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, regionExtents: map[regionHintKey]uint64{}, congestionWindow: map[int][]congestionSample{}, observedLinkBW: map[int]float64{}, paCache: map[PageKey]*gritPAEntry{}, paTable: map[PageKey]*gritPAEntry{}, gritNeighborHints: map[neighborGroupKey]gritScheme{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
+}
+
+// SetObservedLinkBW updates the causally observed effective link bandwidth
+// (in GB/s) for a GPU, used by the unit-fixed link-BW break-even gate when
+// Compressibility.LinkBWGateEnabled is true.
+func (c *Coordinator) SetObservedLinkBW(gpu int, bwGBps float64) {
+	if !c.gpu(gpu) || bwGBps <= 0 || math.IsNaN(bwGBps) || math.IsInf(bwGBps, 0) {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.observedLinkBW == nil {
+		c.observedLinkBW = map[int]float64{}
+	}
+	c.observedLinkBW[gpu] = bwGBps
+}
+
+// ObservedLinkBW returns the causally recorded effective link bandwidth for gpu.
+func (c *Coordinator) ObservedLinkBW(gpu int) (float64, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.observedLinkBW == nil {
+		return 0, false
+	}
+	bw, ok := c.observedLinkBW[gpu]
+	return bw, ok && bw > 0
+}
+
+// SetHintWakeHook registers an optional callback fired with every sibling page
+// in the same 64 KiB fragment (VPN >> 4) that becomes ready to Resume immediately
+// upon RecordCompressibilityHint resolving the fragment's 2-bit hint.
+func (c *Coordinator) SetHintWakeHook(fn func(page PageKey, hint uint8)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.onHintWake = fn
+}
+
+// AwaitingHintSiblings returns all pages in the same 64 KiB fragment (VPN >> 4)
+// that are currently waiting on AwaitingHint and have no active Pending proposal,
+// sorted deterministically by (PID, VPN).
+func (c *Coordinator) AwaitingHintSiblings(page PageKey) []PageKey {
+	if !c.validPage(page) {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	frag := page.VPN >> 4
+	var out []PageKey
+	for _, k := range c.sortedPages() {
+		if k.PID != page.PID || (k.VPN>>4) != frag {
+			continue
+		}
+		r := c.pages[k]
+		if r != nil && r.Pending == nil && r.AwaitingHint {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // RecordCompressibilityHint updates a page's causal 2-bit PTE compressibility
 // hint and its enclosing 64 KiB fragment (VPN >> 4) prior from real inline SDMA/RDMA observation.
+// Any AwaitingHint siblings in the same 64 KiB fragment are woken immediately once resolved.
 func (c *Coordinator) RecordCompressibilityHint(page PageKey, hint uint8) {
 	if !c.validPage(page) || hint > HintHigh {
 		return
 	}
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if r := c.pages[page]; r != nil {
 		r.CompressibilityHint = hint
 	} else if len(c.pages) < c.cfg.MaxPages {
 		c.page(page).CompressibilityHint = hint
 	}
+	var woken []PageKey
 	if hint != HintUntested {
-		c.regionHints[regionHintKey{PID: page.PID, RegionVPN: page.VPN >> 4}] = hint
+		frag := page.VPN >> 4
+		c.regionHints[regionHintKey{PID: page.PID, RegionVPN: frag}] = hint
+		for _, k := range c.sortedPages() {
+			if k.PID != page.PID || (k.VPN>>4) != frag {
+				continue
+			}
+			sib := c.pages[k]
+			if sib == nil || !sib.AwaitingHint {
+				continue
+			}
+			sib.AwaitingHint = false
+			if sib.AwaitingCapacityGPU > 0 {
+				sib.AwaitingCapacity = true
+			}
+			if !c.hasPendingLocked(k) {
+				woken = append(woken, k)
+			}
+		}
+	}
+	wakeHook := c.onHintWake
+	c.mu.Unlock()
+	if wakeHook != nil {
+		for _, k := range woken {
+			wakeHook(k, hint)
+		}
 	}
 }
 
@@ -225,6 +350,309 @@ func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8, congested bo
 	}
 	return eff, false
 }
+
+func (c *Coordinator) effectiveCostsForLinkAndHint(base Costs, page PageKey, gpu int, hint uint8, congested bool) (Costs, bool) {
+	if !c.cfg.Compressibility.LinkBWGateEnabled {
+		return c.effectiveCostsForHint(base, hint, congested)
+	}
+	eff := base
+	refBW := c.cfg.Compressibility.ReferenceLinkBWGBps
+	if refBW <= 0 {
+		refBW = 16.0
+	}
+	bw := refBW
+	if c.observedLinkBW != nil {
+		if obs := c.observedLinkBW[gpu]; obs > 0 {
+			bw = obs
+		}
+	}
+	if bw < 0.5 {
+		bw = 0.5
+	}
+	// CRITICAL unit fix (#138): r.Demands is MMAT counts (0..255), NOT 64B cache-line
+	// RDMA demands. Scale calibrated C_rem(BW_eff) = C_rem_ref * (16 / BW_eff) ns/count.
+	scaledRem := uint64(math.Round(float64(base.Remote.Value) * (refBW / bw)))
+	if scaledRem == 0 {
+		scaledRem = 1
+	}
+	eff.Remote.Value = scaledRem
+
+	if !c.cfg.Compressibility.Enabled {
+		return eff, false
+	}
+
+	den := c.cfg.Compressibility.ScaleDen
+	if den == 0 {
+		den = 100
+	}
+	batchB, wireBytes, _ := c.maxBatchForFragmentLocked(page)
+	if batchB < 1 {
+		batchB = 1
+	}
+	tCtrl := float64(c.cfg.Compressibility.BaseCtrlLatencyNS)
+	if tCtrl == 0 {
+		tCtrl = 3000
+	}
+	tRTT := float64(c.cfg.Compressibility.BaseRTTNS)
+	if tRTT == 0 {
+		tRTT = 500
+	}
+	tLocal := float64(c.cfg.Compressibility.BaseLocalCopyNS)
+	if tLocal == 0 {
+		tLocal = 250
+	}
+	pairs := float64(c.cfg.Compressibility.ConcurrencyPairs)
+	if pairs < 1 {
+		pairs = 1
+	}
+	// Uncompressed/baseline C_mig(BW_eff, B=1) for congestion-gated bypass.
+	rawWireNS := 4096.0 / bw
+	cMigRaw := (tCtrl+tRTT)/pairs + tLocal/pairs + rawWireNS
+	if cMigRaw < 1 {
+		cMigRaw = 1
+	}
+
+	switch hint {
+	case HintHigh, HintModerate:
+		if !congested {
+			eff.Migration.Value = uint64(math.Round(cMigRaw))
+			return eff, true
+		}
+		wireNS := float64(wireBytes) / bw
+		cMig := (tCtrl+tRTT)/(float64(batchB)*pairs) + tLocal/pairs + wireNS
+		if cMig < 1 {
+			cMig = 1
+		}
+		eff.Migration.Value = uint64(math.Round(cMig))
+	case HintIncompressible:
+		cMig := cMigRaw
+		if c.cfg.Compressibility.BypassIncompressibleToRDMA {
+			cMig = cMigRaw * float64(c.cfg.Compressibility.IncompressibleScaleNum) / float64(den)
+			if cMig < cMigRaw {
+				cMig = cMigRaw
+			}
+		}
+		eff.Migration.Value = uint64(math.Round(cMig))
+	default:
+		// HintUntested: scale uncompressed transfer cost by effective link BW and batch B.
+		wireNS := 4096.0 / bw
+		cMig := (tCtrl+tRTT)/(float64(batchB)*pairs) + tLocal/pairs + wireNS
+		if cMig < 1 {
+			cMig = 1
+		}
+		eff.Migration.Value = uint64(math.Round(cMig))
+	}
+	return eff, false
+}
+
+// maxBatchForFragmentLocked computes the wire-budgeted batch size B for page's
+// 64 KiB PTE fragment (VPN >> 4) under W_max (default 16,384 B):
+//   - GRIT: B = 1
+//   - Fair T2+Batch (UncompressedOnly): B <= 4 (4,096 B/pg)
+//   - T3 (2-bit hint / measured extent): B = 4..16
+func (c *Coordinator) maxBatchForFragmentLocked(page PageKey) (maxB int, estBytesPerPage uint64, hint uint8) {
+	hint = c.effectiveHintLocked(page)
+	if c.cfg.Policy == "grit" {
+		return 1, 4096, hint
+	}
+	if !c.cfg.Batch.Enabled {
+		return 1, 4096, hint
+	}
+	wMax := c.cfg.Batch.WireBudgetBytes
+	if wMax == 0 {
+		wMax = DefaultWireBudgetBytes
+	}
+	hardCap := c.cfg.Batch.MaxBatchPages
+	if hardCap <= 0 {
+		if c.cfg.Batch.UncompressedOnly {
+			hardCap = 4
+		} else {
+			hardCap = 16
+		}
+	}
+	if c.cfg.Batch.UncompressedOnly || !c.cfg.Compressibility.Enabled {
+		estBytesPerPage = 4096
+		b := int(wMax / estBytesPerPage)
+		if b < 1 {
+			b = 1
+		}
+		if b > hardCap {
+			b = hardCap
+		}
+		return b, estBytesPerPage, hint
+	}
+	if fragExt := c.effectiveFragmentExtentsLocked(page); fragExt > 0 {
+		estBytesPerPage = fragExt * 512
+		if estBytesPerPage < 512 {
+			estBytesPerPage = 512
+		}
+		if estBytesPerPage > 4096 {
+			estBytesPerPage = 4096
+		}
+	} else {
+		switch hint {
+		case HintHigh:
+			estBytesPerPage = 1024 // B = 16 at W_max = 16,384 B
+		case HintModerate:
+			estBytesPerPage = 2048 // B = 8 at W_max = 16,384 B
+		default:
+			estBytesPerPage = 4096 // B = 4 at W_max = 16,384 B
+		}
+	}
+	b := int(wMax / estBytesPerPage)
+	if b < 1 {
+		b = 1
+	}
+	if b > hardCap {
+		b = hardCap
+	}
+	return b, estBytesPerPage, hint
+}
+
+// MaxBatchSizeForPage returns the wire-budgeted batch size B for page's
+// 64 KiB fragment (VPN >> 4): B=1 for GRIT, B<=4 for T2+Batch, B=4..16 for T3.
+func (c *Coordinator) MaxBatchSizeForPage(page PageKey) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b, _, _ := c.maxBatchForFragmentLocked(page)
+	return b
+}
+
+// FormFragmentBatches groups Migrate decisions into contiguous 64 KiB-fragment
+// (VPN >> 4) MigrationBatches within W_max = 16,384 B in strictly deterministic order.
+func (c *Coordinator) FormFragmentBatches(decisions []Decision) []MigrationBatch {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.formFragmentBatchesLocked(decisions)
+}
+
+func (c *Coordinator) formFragmentBatchesLocked(decisions []Decision) []MigrationBatch {
+	type migItem struct {
+		d    Decision
+		frag uint64
+		from int
+	}
+	var items []migItem
+	for _, d := range decisions {
+		if d.Action != Migrate {
+			continue
+		}
+		from := 0
+		if d.From != nil {
+			from = *d.From
+		}
+		items = append(items, migItem{d: d, frag: d.Request.Page.VPN >> 4, from: from})
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	sort.Slice(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		if a.d.Request.Page.PID != b.d.Request.Page.PID {
+			return a.d.Request.Page.PID < b.d.Request.Page.PID
+		}
+		if a.frag != b.frag {
+			return a.frag < b.frag
+		}
+		if a.from != b.from {
+			return a.from < b.from
+		}
+		if a.d.To != b.d.To {
+			return a.d.To < b.d.To
+		}
+		return a.d.Request.Page.VPN < b.d.Request.Page.VPN
+	})
+
+	wMax := c.cfg.Batch.WireBudgetBytes
+	if wMax == 0 {
+		wMax = DefaultWireBudgetBytes
+	}
+
+	var batches []MigrationBatch
+	var cur *MigrationBatch
+	var curMaxB int
+	var curEstPerPage uint64
+	var curLastVPN uint64
+
+	flush := func() {
+		if cur != nil {
+			cur.BatchSize = len(cur.Pages)
+			batches = append(batches, *cur)
+			cur = nil
+		}
+	}
+
+	for _, it := range items {
+		pk := it.d.Request.Page
+		maxB, estPerPage, hint := c.maxBatchForFragmentLocked(pk)
+		canExtend := cur != nil &&
+			cur.PID == pk.PID &&
+			cur.FragmentVPN == it.frag &&
+			cur.From == it.from &&
+			cur.To == it.d.To &&
+			pk.VPN == curLastVPN+1 &&
+			len(cur.Pages) < curMaxB &&
+			cur.EstimatedBytes+curEstPerPage <= wMax
+		if !canExtend {
+			flush()
+			cur = &MigrationBatch{
+				PID:         pk.PID,
+				FragmentVPN: it.frag,
+				From:        it.from,
+				To:          it.d.To,
+				Hint:        hint,
+			}
+			curMaxB = maxB
+			curEstPerPage = estPerPage
+		}
+		cur.Pages = append(cur.Pages, pk)
+		cur.DecisionIDs = append(cur.DecisionIDs, it.d.ID)
+		cur.PageMask |= uint16(1) << (pk.VPN & 0xF)
+		cur.EstimatedBytes += curEstPerPage
+		curLastVPN = pk.VPN
+	}
+	flush()
+	return batches
+}
+
+// PlanFragmentBatch plans a contiguous 64 KiB-fragment batch starting from anchor
+// among candidate pages within W_max = 16,384 B.
+func (c *Coordinator) PlanFragmentBatch(anchor PageKey, candidates []PageKey) MigrationBatch {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	frag := anchor.VPN >> 4
+	maxB, estPerPage, hint := c.maxBatchForFragmentLocked(anchor)
+	wMax := c.cfg.Batch.WireBudgetBytes
+	if wMax == 0 {
+		wMax = DefaultWireBudgetBytes
+	}
+	unique := make(map[PageKey]struct{}, len(candidates)+1)
+	unique[anchor] = struct{}{}
+	for _, k := range candidates {
+		if k.PID == anchor.PID && (k.VPN>>4) == frag {
+			unique[k] = struct{}{}
+		}
+	}
+	sorted := make([]PageKey, 0, len(unique))
+	for k := range unique {
+		sorted = append(sorted, k)
+	}
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].VPN < sorted[j].VPN })
+	mb := MigrationBatch{PID: anchor.PID, FragmentVPN: frag, Hint: hint}
+	for _, k := range sorted {
+		if len(mb.Pages) >= maxB || mb.EstimatedBytes+estPerPage > wMax {
+			break
+		}
+		if len(mb.Pages) > 0 && k.VPN != mb.Pages[len(mb.Pages)-1].VPN+1 {
+			continue
+		}
+		mb.Pages = append(mb.Pages, k)
+		mb.PageMask |= uint16(1) << (k.VPN & 0xF)
+		mb.EstimatedBytes += estPerPage
+	}
+	mb.BatchSize = len(mb.Pages)
+	return mb
+}
 func (c *Coordinator) gpu(g int) bool {
 	for _, v := range c.cfg.GPUs {
 		if v == g {
@@ -300,6 +728,9 @@ func (c *Coordinator) RecordOwner(o Ownership) error {
 		}
 	}
 	r.Owner = ownerCopy(o.Owner)
+	if r.HomeOwner == nil && o.Owner != nil {
+		r.HomeOwner = ownerCopy(o.Owner)
+	}
 	r.OwnerEvidence = o.Evidence
 	r.RecentUse = true
 	c.ownerEvents[eventID] = fp
@@ -502,6 +933,21 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 		d := c.decide(r, req, stamp, true)
 		out.Entries = append(out.Entries, d)
 	}
+	if c.cfg.Batch.Enabled && len(out.Entries) > 0 {
+		out.MigrationBatches = c.formFragmentBatchesLocked(out.Entries)
+		byID := make(map[string]MigrationBatch, len(out.Entries))
+		for _, mb := range out.MigrationBatches {
+			for _, id := range mb.DecisionIDs {
+				byID[id] = mb
+			}
+		}
+		for i := range out.Entries {
+			if mb, ok := byID[out.Entries[i].ID]; ok {
+				out.Entries[i].BatchSize = mb.BatchSize
+				out.Entries[i].FragmentMask = mb.PageMask
+			}
+		}
+	}
 	c.requests[key] = requestRecord{Fingerprint: fp, Batch: clone(out)}
 	return clone(out), nil
 }
@@ -544,8 +990,41 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 	}
 	requester := req.Event.GPU
 	owner := *r.Owner
+	// MMP Stride-Driven Async Local Unpack Policy: when a PoolResident page on
+	// requester is targeted by an MMP stride prediction (Speculative, cap <= 2)
+	// or a demand access (Demand), emit PromoteLocalPool to move it P -> U (NoDup).
+	if owner == requester {
+		if cap := c.capacities[requester]; cap != nil && cap.pool != nil && cap.pool.isPoolResident(r.Page) {
+			entry := cap.pool.entries[r.Page]
+			kind := PromoteDemand
+			reasonProm := "pool_promote_demand"
+			if req.Speculative {
+				kind = PromoteSpeculative
+				reasonProm = "pool_promote_speculative"
+				if cap.pool.speculativeInFlight() >= cap.pool.cfg.MaxSpeculativeUnpacks {
+					cap.pool.speculativeCapped++
+					c.stats.PoolSpeculativeCapped++
+					return finish(NoOp, "pool_speculative_cap_reached")
+				}
+			}
+			d.To = requester
+			d.PromoteKind = kind
+			d.CompressedBytes = entry.CompressedBytes
+			if vic := cap.pool.peekCompressibleVictimExcluding(r.Page); vic != nil {
+				vk := vic.Page
+				d.DemoteVictim = &vk
+			}
+			return c.propose(r, d, PromoteLocalPool, reasonProm, finish)
+		}
+		if cap := c.capacities[requester]; cap != nil && cap.pool != nil {
+			cap.pool.touch(r.Page)
+		}
+		r.HotBit = true
+	}
 	destination := requester
 	reason := "cpu_first_touch_logical"
+	var effCosts Costs
+	var highestDemand uint64
 	if owner != 0 {
 		// LIBRA Sec. IV-C2: missing (nil) source or requester estimates default
 		// to 0 during Equation 2 evaluation instead of deferring indefinitely.
@@ -573,13 +1052,15 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 				destination = g
 			}
 		}
+		highestDemand = highest
 		hint := c.effectiveHintLocked(r.Page)
 		congested := c.isRequesterCongestedLocked(requester, cause.TimeS)
-		effectiveCosts, costGateBypassed := c.effectiveCostsForHint(*c.cfg.Costs, hint, congested)
+		effectiveCosts, costGateBypassed := c.effectiveCostsForLinkAndHint(*c.cfg.Costs, r.Page, requester, hint, congested)
+		effCosts = effectiveCosts
 		if costGateBypassed && destination != owner {
 			c.stats.PTECostGateBypassed++
 		}
-		if c.cfg.Compressibility.Enabled {
+		if c.cfg.Compressibility.Enabled || c.cfg.Compressibility.LinkBWGateEnabled {
 			d.CompressibilityHint = hint
 			d.EffectiveMigrationCost = effectiveCosts.Migration.Value
 		}
@@ -619,7 +1100,7 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			// DataReadyRsp resolves the 2-bit hint (00 -> 01/10/11).
 			awaitHint := false
 			if c.cfg.Compressibility.Enabled && congested && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>4) == (req.Event.VPN>>4) {
-				highCosts, _ := c.effectiveCostsForHint(*c.cfg.Costs, HintHigh, true)
+				highCosts, _ := c.effectiveCostsForLinkAndHint(*c.cfg.Costs, r.Page, requester, HintHigh, true)
 				if _, highProfitable, _ := Equation2(highCosts, ownerCount, highest); highProfitable {
 					awaitHint = true
 				}
@@ -681,7 +1162,35 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 		d.ReservedExtents = reserveExt
 	} else {
 		if *capacity.FreePages <= capacity.Reserved {
-			return finish(Reject, "out_of_capacity")
+			// Fair T2 cost-aware eviction when pool is disabled and FreePages == 0:
+			// (N_new - N_vic) * C_rem > C_evict + C_mig && !RecentMigration
+			if c.cfg.Eviction.Enabled && owner != 0 && destination == requester && c.cfg.Costs != nil {
+				cEvict := c.cfg.Eviction.EvictCostNS
+				if cEvict == 0 {
+					cEvict = c.cfg.Costs.Migration.Value
+				}
+				if c.cfg.Compressibility.LinkBWGateEnabled && effCosts.Remote.Value > 0 && c.cfg.Costs.Remote.Value > 0 {
+					refBW := c.cfg.Compressibility.ReferenceLinkBWGBps
+					if refBW <= 0 {
+						refBW = 16.0
+					}
+					bw := refBW
+					if c.observedLinkBW != nil && c.observedLinkBW[requester] > 0 {
+						bw = c.observedLinkBW[requester]
+					}
+					cEvict = uint64(math.Round(float64(cEvict) * (refBW / bw)))
+				}
+				if vic := c.findT2EvictVictimLocked(destination, r.Page, highestDemand, effCosts.Remote.Value, cEvict, effCosts.Migration.Value); vic != nil {
+					vk := *vic
+					d.EvictVictim = &vk
+					c.stats.T2Evictions++
+					reason = "benefit_exceeds_cost_evict"
+				} else {
+					return finish(Reject, "out_of_capacity")
+				}
+			} else {
+				return finish(Reject, "out_of_capacity")
+			}
 		}
 	}
 	if status := c.mappingStatus(requester); status != "" {
@@ -702,6 +1211,51 @@ func (c *Coordinator) mappingStatus(g int) string {
 	}
 	return ""
 }
+func (c *Coordinator) findT2EvictVictimLocked(gpu int, incoming PageKey, nNew, cRem, cEvict, cMig uint64) *PageKey {
+	cap := c.capacities[gpu]
+	if cap == nil {
+		return nil
+	}
+	var best *PageKey
+	var bestDem uint64
+	var bestRecent bool
+	for _, k := range c.sortedPages() {
+		if k == incoming {
+			continue
+		}
+		vr := c.pages[k]
+		if vr == nil || vr.Owner == nil || *vr.Owner != gpu || vr.Pending != nil || vr.RecentMigration {
+			continue
+		}
+		if cap.evictVictims != nil {
+			if _, taken := cap.evictVictims[k]; taken {
+				continue
+			}
+		}
+		var nVic uint64
+		if v := vr.Demands[gpu].Value; v != nil {
+			nVic = *v
+		}
+		if nNew <= nVic {
+			continue
+		}
+		// Exact wide arithmetic: (N_new - N_vic) * C_rem > C_evict + C_mig
+		diff := new(big.Int).SetUint64(nNew - nVic)
+		benefit := new(big.Int).Mul(diff, new(big.Int).SetUint64(cRem))
+		cost := new(big.Int).Add(new(big.Int).SetUint64(cEvict), new(big.Int).SetUint64(cMig))
+		if benefit.Cmp(cost) <= 0 {
+			continue
+		}
+		if best == nil || nVic < bestDem || (nVic == bestDem && bestRecent && !vr.RecentUse) {
+			kc := k
+			best = &kc
+			bestDem = nVic
+			bestRecent = vr.RecentUse
+		}
+	}
+	return best
+}
+
 func (c *Coordinator) propose(r *record, d Decision, a Action, reason string, finish func(Action, string) Decision) Decision {
 	if c.serial == math.MaxUint64 || int(c.stats.Proposals) >= c.cfg.MaxActions {
 		return finish(Reject, "decision_capacity_exhausted")
@@ -710,9 +1264,19 @@ func (c *Coordinator) propose(r *record, d Decision, a Action, reason string, fi
 	d.ID = fmt.Sprintf("ppc-%d", c.serial)
 	d.Action = a
 	d.Reason = reason
-	if a == Migrate {
-		c.capacities[d.To].Reserved++
-		if p := c.capacities[d.To].pool; p != nil {
+	switch a {
+	case Migrate:
+		cap := c.capacities[d.To]
+		cap.Reserved++
+		if d.EvictVictim != nil {
+			if cap.evictReserved == nil {
+				cap.evictReserved = map[string]PageKey{}
+				cap.evictVictims = map[PageKey]string{}
+			}
+			cap.evictReserved[d.ID] = *d.EvictVictim
+			cap.evictVictims[*d.EvictVictim] = d.ID
+		}
+		if p := cap.pool; p != nil {
 			res := d.ReservedExtents
 			if res == 0 {
 				res = p.cfg.ExtentsPerFrame
@@ -722,7 +1286,13 @@ func (c *Coordinator) propose(r *record, d Decision, a Action, reason string, fi
 			p.pending[d.ID] = pendingPoolReservation{Page: d.Request.Page, ReservedExt: res}
 		}
 		c.stats.MigrationProposals++
-	} else {
+	case PromoteLocalPool:
+		if cap := c.capacities[d.To]; cap != nil && cap.pool != nil {
+			cap.pool.pendingPromotes[d.ID] = d.PromoteKind
+		}
+	case DemoteLocalPool:
+		// No extra capacity reservation needed; demotion only shrinks footprint.
+	default:
 		c.stats.MappingProposals++
 	}
 	r.Pending = &d
@@ -746,6 +1316,10 @@ func (c *Coordinator) Snapshot(k PageKey) (PageState, bool) {
 func (c *Coordinator) HasPending(k PageKey) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.hasPendingLocked(k)
+}
+
+func (c *Coordinator) hasPendingLocked(k PageKey) bool {
 	r := c.pages[k]
 	if r == nil {
 		return false

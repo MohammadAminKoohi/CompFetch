@@ -359,6 +359,11 @@ type PageMigrationReqToCP struct {
 	ToWriteToPhysicalAddress  uint64
 	DestinationPMCPort        sim.Port
 	PageSize                  uint64
+	BatchVAddrs               []uint64
+	SourcePAddrs              []uint64
+	DestPAddrs                []uint64
+	PageMask                  uint16
+	WireBudgetBytes           uint64
 }
 
 // Meta returns the meta data associated with the message.
@@ -430,4 +435,79 @@ func NewRDMARestartRspToDriver(
 	cmd.Src = src
 	cmd.Dst = dst
 	return cmd
+}
+
+// LocalPoolFlushReq requests a single-GPU local CP -> TLB + L1/L2 page flush
+// for an on-die local pool demote/promote frame swap (0 PCIe/RDMA messages).
+type LocalPoolFlushReq struct {
+	sim.MsgMeta
+	GPU      uint64
+	PID      vm.PID
+	VAddr    []uint64
+	OldPAddr uint64
+	NewPAddr uint64
+	Op       string // "demote" or "promote"
+	EpochID  uint64
+	Extent   uint64
+}
+
+func (m *LocalPoolFlushReq) Meta() *sim.MsgMeta { return &m.MsgMeta }
+
+func NewLocalPoolFlushReq(
+	time sim.VTimeInSec,
+	src, dst sim.Port,
+	gpu uint64,
+	pid vm.PID,
+	vAddr []uint64,
+	op string,
+) *LocalPoolFlushReq {
+	cmd := &LocalPoolFlushReq{
+		GPU:   gpu,
+		PID:   pid,
+		VAddr: append([]uint64(nil), vAddr...),
+		Op:    op,
+	}
+	cmd.ID = sim.GetIDGenerator().Generate()
+	cmd.SendTime = time
+	cmd.Src = src
+	cmd.Dst = dst
+	return cmd
+}
+
+// LocalPoolFlushRsp acknowledges completion of a single-GPU local TLB+L1/L2
+// page flush for an on-die pool frame swap.
+type LocalPoolFlushRsp struct {
+	sim.MsgMeta
+	RespondTo string
+	GPU       uint64
+	PID       vm.PID
+	VAddr     []uint64
+	Op        string
+	EpochID   uint64
+	Extent    uint64
+	Failure   string
+}
+
+func (m *LocalPoolFlushRsp) Meta() *sim.MsgMeta { return &m.MsgMeta }
+func (m *LocalPoolFlushRsp) GetRspTo() string   { return m.RespondTo }
+
+func NewLocalPoolFlushRsp(
+	time sim.VTimeInSec,
+	src, dst sim.Port,
+	req *LocalPoolFlushReq,
+) *LocalPoolFlushRsp {
+	rsp := &LocalPoolFlushRsp{
+		RespondTo: req.ID,
+		GPU:       req.GPU,
+		PID:       req.PID,
+		VAddr:     append([]uint64(nil), req.VAddr...),
+		Op:        req.Op,
+		EpochID:   req.EpochID,
+		Extent:    req.Extent,
+	}
+	rsp.ID = sim.GetIDGenerator().Generate()
+	rsp.SendTime = time
+	rsp.Src = src
+	rsp.Dst = dst
+	return rsp
 }
