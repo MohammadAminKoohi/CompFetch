@@ -33,6 +33,8 @@ type Coordinator struct {
 	congestionWindow  map[int][]congestionSample
 	onVictimCompacted func(gpu int, page PageKey, compBytes int)
 	paCache           map[PageKey]*gritPAEntry
+	paTable           map[PageKey]*gritPAEntry
+	gritNeighborHints map[neighborGroupKey]gritScheme
 	paClock           uint64
 	capacities        map[int]*capacityState
 	requests          map[requestKey]requestRecord
@@ -80,20 +82,23 @@ func New(cfg Config) (*Coordinator, error) {
 	}
 	if cfg.Policy == "grit" {
 		if cfg.GRIT.FaultThreshold == 0 {
-			cfg.GRIT.FaultThreshold = 1
+			cfg.GRIT.FaultThreshold = 4
 		}
-		if cfg.GRIT.ThrashLimit == 0 {
-			cfg.GRIT.ThrashLimit = 2
+		if cfg.GRIT.AccessCounterThreshold == 0 {
+			cfg.GRIT.AccessCounterThreshold = 256
+		}
+		if cfg.GRIT.NeighborGroupPages == 0 {
+			cfg.GRIT.NeighborGroupPages = 8
 		}
 		if cfg.GRIT.PACacheEntries <= 0 {
 			cfg.GRIT.PACacheEntries = 64
 		}
 	}
-	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, regionExtents: map[regionHintKey]uint64{}, congestionWindow: map[int][]congestionSample{}, paCache: map[PageKey]*gritPAEntry{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
+	return &Coordinator{cfg: cfg, pages: map[PageKey]*record{}, regionHints: map[regionHintKey]uint8{}, regionExtents: map[regionHintKey]uint64{}, congestionWindow: map[int][]congestionSample{}, paCache: map[PageKey]*gritPAEntry{}, paTable: map[PageKey]*gritPAEntry{}, gritNeighborHints: map[neighborGroupKey]gritScheme{}, capacities: map[int]*capacityState{}, requests: map[requestKey]requestRecord{}, terminals: map[string]terminal{}, ownerEvents: map[string]string{}}, nil
 }
 
 // RecordCompressibilityHint updates a page's causal 2-bit PTE compressibility
-// hint and its enclosing 2 MiB PDE prior from real inline SDMA/RDMA observation.
+// hint and its enclosing 64 KiB fragment (VPN >> 4) prior from real inline SDMA/RDMA observation.
 func (c *Coordinator) RecordCompressibilityHint(page PageKey, hint uint8) {
 	if !c.validPage(page) || hint > HintHigh {
 		return
@@ -111,7 +116,7 @@ func (c *Coordinator) RecordCompressibilityHint(page PageKey, hint uint8) {
 }
 
 // EffectiveCompressibilityHint returns the causal 2-bit PTE hint for page,
-// falling back to the enclosing 2 MiB PDE prior when the PTE is Untested (00).
+// falling back to the enclosing 64 KiB fragment (VPN >> 4) prior when the PTE is Untested (00).
 func (c *Coordinator) EffectiveCompressibilityHint(page PageKey) uint8 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -534,19 +539,20 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 		}
 		return finish(Defer, "pending_action")
 	}
-	requester := req.Event.GPU
-	if r.Demands[requester].Value == nil {
-		return finish(Defer, "insufficient_requester_estimate")
-	}
 	if r.Owner == nil {
 		return finish(Defer, "unknown_owner")
 	}
+	requester := req.Event.GPU
 	owner := *r.Owner
 	destination := requester
 	reason := "cpu_first_touch_logical"
 	if owner != 0 {
-		if r.Demands[owner].Value == nil {
-			return finish(Defer, "insufficient_source_estimate")
+		// LIBRA Sec. IV-C2: missing (nil) source or requester estimates default
+		// to 0 during Equation 2 evaluation instead of deferring indefinitely.
+		// Stored Demands entries retain nil to preserve unknown-vs-zero provenance.
+		var ownerCount uint64
+		if v := r.Demands[owner].Value; v != nil {
+			ownerCount = *v
 		}
 		if estimate := r.Demands[owner]; estimate.Monitor != nil && estimate.Monitor.Label.NativeLocal() {
 			receipt := clone(estimate)
@@ -556,11 +562,14 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			return finish(Defer, "unknown_cost")
 		}
 		destination = owner
-		highest := *r.Demands[owner].Value
+		highest := ownerCount
 		for _, g := range c.cfg.GPUs {
-			v := r.Demands[g].Value
-			if v != nil && (*v > highest || (*v == highest && destination != owner && g < destination)) {
-				highest = *v
+			var v uint64
+			if p := r.Demands[g].Value; p != nil {
+				v = *p
+			}
+			if v > highest || (v == highest && destination != owner && g < destination) {
+				highest = v
 				destination = g
 			}
 		}
@@ -574,8 +583,8 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			d.CompressibilityHint = hint
 			d.EffectiveMigrationCost = effectiveCosts.Migration.Value
 		}
-		_, baseProfitable, _ := Equation2(*c.cfg.Costs, *r.Demands[owner].Value, highest)
-		benefit, profitable, _ := Equation2(effectiveCosts, *r.Demands[owner].Value, highest)
+		_, baseProfitable, _ := Equation2(*c.cfg.Costs, ownerCount, highest)
+		benefit, profitable, _ := Equation2(effectiveCosts, ownerCount, highest)
 		d.Benefit = benefit
 		d.CostUnit = c.cfg.Costs.Remote.Unit
 		if destination != owner && profitable && !r.RecentMigration {
@@ -606,12 +615,12 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			// uncompressed migration was not profitable, BUT compressed migration
 			// (under HintHigh) WOULD be profitable (and the Congestion Gate is open),
 			// install MapRemotePTEOnly now and retain a causal waiter in the same
-			// 64 KiB PTE fragment to re-evaluate Equation 2 once the first RDMA
+			// 64 KiB fragment (VPN >> 4) to re-evaluate Equation 2 once the first RDMA
 			// DataReadyRsp resolves the 2-bit hint (00 -> 01/10/11).
 			awaitHint := false
-			if c.cfg.Compressibility.Enabled && congested && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>9) == (req.Event.VPN>>9) {
+			if c.cfg.Compressibility.Enabled && congested && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>4) == (req.Event.VPN>>4) {
 				highCosts, _ := c.effectiveCostsForHint(*c.cfg.Costs, HintHigh, true)
-				if _, highProfitable, _ := Equation2(highCosts, *r.Demands[owner].Value, highest); highProfitable {
+				if _, highProfitable, _ := Equation2(highCosts, ownerCount, highest); highProfitable {
 					awaitHint = true
 				}
 			}

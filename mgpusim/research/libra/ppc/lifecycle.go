@@ -40,7 +40,8 @@ func (c *Coordinator) InvalidateMonitor(t mmp.MonitorToken, cause mmp.Cause) err
 	if err := c.order(cause); err != nil {
 		return err
 	}
-	for _, r := range c.pages {
+	for _, k := range c.sortedPages() {
+		r := c.pages[k]
 		changed := false
 		for gpu, estimate := range r.Demands {
 			if estimate.Monitor != nil && estimate.Monitor.Token == t {
@@ -346,6 +347,16 @@ func (c *Coordinator) ResetProcess(pid uint64, s mmp.Cause) error {
 			delete(c.paCache, k)
 		}
 	}
+	for k := range c.paTable {
+		if k.PID == pid {
+			delete(c.paTable, k)
+		}
+	}
+	for k := range c.gritNeighborHints {
+		if k.PID == pid {
+			delete(c.gritNeighborHints, k)
+		}
+	}
 	c.last = &s
 	return nil
 }
@@ -371,6 +382,8 @@ func (c *Coordinator) Reset() {
 	c.regionExtents = map[regionHintKey]uint64{}
 	c.congestionWindow = map[int][]congestionSample{}
 	c.paCache = map[PageKey]*gritPAEntry{}
+	c.paTable = map[PageKey]*gritPAEntry{}
+	c.gritNeighborHints = map[neighborGroupKey]gritScheme{}
 	c.paClock = 0
 	c.capacities = map[int]*capacityState{}
 	c.requests = map[requestKey]requestRecord{}

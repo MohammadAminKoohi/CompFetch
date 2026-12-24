@@ -104,21 +104,24 @@ func DefaultCompressibilityConfig() CompressibilityConfig {
 	}
 }
 
-// GRITConfig configures the reactive GRIT (HPCA '24) migrate-vs-duplicate baseline.
+// GRITConfig configures the reactive GRIT (HPCA '24) page placement baseline.
 type GRITConfig struct {
-	FaultThreshold   uint64 // remote fault count to trigger reactive migration (default 1)
-	ThrashLimit      uint64 // max ping-pong migrations before pinning to remote-map (default 2)
-	PACacheEntries   int    // bounded PA-Cache table size (default 64 entries, ~352 B)
-	AllowDuplicateRO bool   // allow reactive read-only duplication when capacity permits
+	FaultThreshold         uint64 // remote fault count to trigger reactive decision (default 4, HPCA '24 Sec. V-B & Fig. 21)
+	AccessCounterThreshold uint64 // write/access counter threshold for migration gating (default 256, HPCA '24 Table I)
+	NeighborGroupPages     uint64 // neighboring-aware prediction group size in 4 KiB pages (default 8, HPCA '24 Sec. V-D)
+	ThrashLimit            uint64 // deprecated legacy field retained for backwards compatibility; ignored by GRIT
+	PACacheEntries         int    // bounded PA-Cache table size (default 64 entries, ~352 B; evictions write back to paTable)
+	AllowDuplicateRO       bool   // legacy flag retained for backwards compatibility; single-owner MMU uses non-destructive MapRemotePTEOnly
 }
 
 // DefaultGRITConfig returns faithful GRIT (HPCA '24) PA-Cache parameters.
 func DefaultGRITConfig() GRITConfig {
 	return GRITConfig{
-		FaultThreshold:   1,
-		ThrashLimit:      2,
-		PACacheEntries:   64,
-		AllowDuplicateRO: true,
+		FaultThreshold:         4,
+		AccessCounterThreshold: 256,
+		NeighborGroupPages:     8,
+		PACacheEntries:         64,
+		AllowDuplicateRO:       false,
 	}
 }
 

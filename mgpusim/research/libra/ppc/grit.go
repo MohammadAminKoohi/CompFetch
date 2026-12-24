@@ -1,74 +1,232 @@
 // Literature Provenance:
 //   - GRIT (Wang et al., HPCA '24): fine-grained dynamic page placement baseline
-//     using Page-Access Cache (PA-Cache) and reactive migration.
+//     using Page-Access Cache (PA-Cache) backed by PA-Table, R/W-aware scheme
+//     selection, access-counter-gated migration, and 8-page neighboring-aware
+//     prediction.
 //     Ref: docs/references/2024_HPCA_GRIT_Wang.pdf
+//
+// Modeling Limitations (explicitly documented):
+//  1. Single-owner MMU adaptation: the underlying MGPUSim/Akita page table has
+//     a single physical owner per page, so multi-reader read-only duplication
+//     cannot install two independent resident copies. Read-only multi-reader
+//     pages therefore use non-destructive shared remote mapping
+//     (MapRemotePTEOnly, reason "grit_ro_shared_remote_map") rather than
+//     emitting a destructive Migrate labeled as a duplicate copy.
+//  2. Missing R/W flag on mmp.Event / mmp.Cause: neither mmp.Event nor
+//     mmp.Cause carries a read/write access-type bit. Untagged demand faults
+//     are therefore tracked conservatively without fabricating write counts:
+//     if multiple distinct GPUs read the page with no observed writes (via
+//     RecordGRITAccess), it uses shared remote mapping; if only a single
+//     remote requester accesses the page with no write counts available, it
+//     falls back to fault-triggered reactive migration after FaultThreshold
+//     (default 4) remote faults. When write counts are supplied via
+//     RecordGRITAccess, migration is gated on single-dominant-writer status
+//     and AccessCounterThreshold (default 256).
+//  3. Complete independence from LIBRA: decideGRIT never reads r.Demands
+//     (MMAT estimates) and never attaches UsedSourceEvidence.
 package ppc
 
 import (
+	"math"
+
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
 )
 
-// gritPAEntry models a single Page-Access Cache (PA-Cache) entry from GRIT (HPCA '24).
-// Hardware footprint: ~352 B (64 entries tracking fault/access/sharing state).
+type gritScheme uint8
+
+const (
+	gritSchemeUnclassified gritScheme = iota
+	gritSchemeRemoteMap               // read-only multi-reader or contended shared remote mapping
+	gritSchemeMigrate                 // access-counter-gated or fault-triggered migration
+)
+
+type neighborGroupKey struct {
+	PID     uint64
+	BaseVPN uint64 // aligned base VPN for NeighborGroupPages (default 8-page group)
+}
+
+// gritPAEntry models a single Page-Access Cache (PA-Cache) / PA-Table entry
+// from GRIT (HPCA '24). Hardware footprint of the 64-entry PA-Cache is ~352 B;
+// evicted entries are written back to the backing paTable instead of discarded.
 type gritPAEntry struct {
 	Page           PageKey
 	RemoteFaults   map[int]uint64
+	WriteCounts    map[int]uint64
+	AccessCounts   map[int]uint64
 	Readers        map[int]bool
-	DuplicatedOn   map[int]bool
+	Writers        map[int]bool
+	HasWrite       bool
+	Scheme         gritScheme
+	SchemeHint     gritScheme
 	MigrationCount uint64
 	LastTick       uint64
 }
 
+func pageKeyLess(a, b PageKey) bool {
+	if a.PID != b.PID {
+		return a.PID < b.PID
+	}
+	return a.VPN < b.VPN
+}
+
+func (c *Coordinator) neighborGroupRange(page PageKey) (uint64, uint64) {
+	groupPages := c.cfg.GRIT.NeighborGroupPages
+	if groupPages == 0 {
+		groupPages = 8
+	}
+	if groupPages&(groupPages-1) == 0 {
+		return page.VPN &^ (groupPages - 1), groupPages
+	}
+	return (page.VPN / groupPages) * groupPages, groupPages
+}
+
+func (c *Coordinator) neighborHintLocked(page PageKey) gritScheme {
+	if c.gritNeighborHints == nil {
+		return gritSchemeUnclassified
+	}
+	base, _ := c.neighborGroupRange(page)
+	return c.gritNeighborHints[neighborGroupKey{PID: page.PID, BaseVPN: base}]
+}
+
+func (c *Coordinator) propagateNeighborSchemeLocked(page PageKey, scheme gritScheme) {
+	if scheme == gritSchemeUnclassified {
+		return
+	}
+	base, groupPages := c.neighborGroupRange(page)
+	if c.gritNeighborHints == nil {
+		c.gritNeighborHints = map[neighborGroupKey]gritScheme{}
+	}
+	c.gritNeighborHints[neighborGroupKey{PID: page.PID, BaseVPN: base}] = scheme
+	end := base + groupPages
+	if end < base {
+		end = math.MaxUint64
+	}
+	for k, e := range c.paCache {
+		if k.PID == page.PID && k.VPN >= base && k.VPN < end && k.VPN != page.VPN {
+			e.SchemeHint = scheme
+		}
+	}
+	for k, e := range c.paTable {
+		if k.PID == page.PID && k.VPN >= base && k.VPN < end && k.VPN != page.VPN {
+			e.SchemeHint = scheme
+		}
+	}
+}
+
 func (c *Coordinator) lookupOrInsertPA(page PageKey) *gritPAEntry {
+	if c.paCache == nil {
+		c.paCache = map[PageKey]*gritPAEntry{}
+	}
+	if c.paTable == nil {
+		c.paTable = map[PageKey]*gritPAEntry{}
+	}
 	c.paClock++
 	if e, ok := c.paCache[page]; ok {
 		e.LastTick = c.paClock
 		return e
 	}
-	// Evict LRU entry if bounded PA-Cache is full.
-	if len(c.paCache) >= c.cfg.GRIT.PACacheEntries {
+	// Evict LRU entry if bounded PA-Cache is full, writing state back to paTable.
+	maxEntries := c.cfg.GRIT.PACacheEntries
+	if maxEntries <= 0 {
+		maxEntries = 64
+	}
+	if len(c.paCache) >= maxEntries {
 		var victim PageKey
-		var oldest uint64
+		var victimEntry *gritPAEntry
 		first := true
 		for k, v := range c.paCache {
-			if first || v.LastTick < oldest {
-				oldest = v.LastTick
+			if first || v.LastTick < victimEntry.LastTick ||
+				(v.LastTick == victimEntry.LastTick && pageKeyLess(k, victim)) {
 				victim = k
+				victimEntry = v
 				first = false
 			}
 		}
+		c.paTable[victim] = victimEntry
 		delete(c.paCache, victim)
+	}
+	// Reload previously evicted entry from backing paTable to preserve tracking state.
+	if e, ok := c.paTable[page]; ok {
+		delete(c.paTable, page)
+		e.LastTick = c.paClock
+		if e.SchemeHint == gritSchemeUnclassified {
+			e.SchemeHint = c.neighborHintLocked(page)
+		}
+		c.paCache[page] = e
+		return e
 	}
 	e := &gritPAEntry{
 		Page:         page,
 		RemoteFaults: map[int]uint64{},
+		WriteCounts:  map[int]uint64{},
+		AccessCounts: map[int]uint64{},
 		Readers:      map[int]bool{},
-		DuplicatedOn: map[int]bool{},
+		Writers:      map[int]bool{},
+		SchemeHint:   c.neighborHintLocked(page),
 		LastTick:     c.paClock,
 	}
 	c.paCache[page] = e
 	return e
 }
 
-// decideGRIT implements the faithful GRIT (HPCA '24) reactive migrate-vs-duplicate
-// uncompressed page placement baseline on the exact same native DemandVisibility
-// and MigrationEpochs hardware as LIBRA and CompFetch-SDMA.
+// RecordGRITAccess records optional R/W-aware access telemetry directly into
+// GRIT's independent PA-Cache / PA-Table without consulting or mutating LIBRA's
+// MMAT Demands. Use when an upstream trace/hook provides read/write intent.
+func (c *Coordinator) RecordGRITAccess(page PageKey, gpu int, isWrite bool, count uint64) {
+	if !c.validPage(page) || !c.gpu(gpu) || count == 0 {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	pa := c.lookupOrInsertPA(page)
+	pa.AccessCounts[gpu] += count
+	if isWrite {
+		pa.HasWrite = true
+		pa.Writers[gpu] = true
+		pa.WriteCounts[gpu] += count
+	} else {
+		pa.Readers[gpu] = true
+	}
+}
+
+func (c *Coordinator) isDominantWriter(pa *gritPAEntry, requester int) bool {
+	reqWrites := pa.WriteCounts[requester]
+	if reqWrites == 0 {
+		return false
+	}
+	for gpu, w := range pa.WriteCounts {
+		if gpu != requester && w >= reqWrites {
+			return false
+		}
+	}
+	return true
+}
+
+// decideGRIT implements the faithful GRIT (HPCA '24) reactive page placement
+// baseline on the exact same native DemandVisibility and MigrationEpochs
+// hardware as LIBRA and CompFetch-SDMA, completely independent of LIBRA's
+// MMAT estimates and InvalidateMonitor.
 //
 // Key GRIT architectural properties preserved:
 //  1. Reactive only: ignores speculative stride prefetch candidates (no MMP lookahead).
-//  2. Uncompressed transfers: transfers full 4 KiB uncompressed pages on migration/duplication.
-//  3. Bounded PA-Cache: tracks per-page remote faults, multi-reader sharing, and ping-pong thrashing.
-//  4. Migrate-vs-Duplicate-vs-RemoteMap:
-//     - Active owner contention or ping-pong thrash >= ThrashLimit -> MapRemotePTEOnly
-//     - Multi-reader RO handoff with free capacity -> Duplicate (uncompressed 4 KiB copy)
-//     - Exclusive / dominant requester at FaultThreshold -> Reactive Migrate (uncompressed 4 KiB copy)
+//  2. Uncompressed transfers: transfers full 4 KiB uncompressed pages on migration.
+//  3. Bounded 64-entry PA-Cache backed by paTable: LRU evictions write state back.
+//  4. R/W-aware scheme selection after FaultThreshold (default 4) remote faults:
+//     - Read-only multi-reader pages -> non-destructive MapRemotePTEOnly
+//       (single-owner MMU adaptation; never emits a destructive duplicate Migrate).
+//     - Written pages -> single-dominant-writer + AccessCounterThreshold (256)
+//       gated Migrate (otherwise shared MapRemotePTEOnly).
+//     - Untagged single-requester pages (no R/W flag on mmp.Event/mmp.Cause) ->
+//       fault-triggered reactive Migrate after FaultThreshold (4) remote faults.
+//  5. 8-page Neighboring-Aware Prediction (groupBase = VPN &^ (groupPages-1)):
+//     once a page transitions scheme, neighboring entries in paCache/paTable
+//     and future lookups in that group inherit the hint deterministically.
 func (c *Coordinator) decideGRIT(r *record, req Request, cause mmp.Cause, queue bool) Decision {
 	c.stats.Evaluations++
 	d := Decision{
-		Request:               req,
-		Cause:                 cause,
-		From:                  ownerCopy(r.Owner),
-		UsedRequesterEstimate: countCopy(r.Demands[req.Event.GPU].Value),
+		Request: req,
+		Cause:   cause,
+		From:    ownerCopy(r.Owner),
 	}
 	d.To = -1
 	if r.Owner != nil {
@@ -114,55 +272,21 @@ func (c *Coordinator) decideGRIT(r *record, req Request, cause mmp.Cause, queue 
 
 	pa := c.lookupOrInsertPA(r.Page)
 	pa.RemoteFaults[requester]++
+	pa.AccessCounts[requester]++
+	// Note: mmp.Event and mmp.Cause carry no read/write flag. Track the actual
+	// faulting GPU in Readers without blindly marking owner as a reader, so
+	// multi-reader RO classification reflects observed sharing (or explicit
+	// RecordGRITAccess calls).
 	pa.Readers[requester] = true
-	if owner != 0 {
-		pa.Readers[owner] = true
-	}
 
-	// CPU first-touch: migrate directly to requesting GPU.
-	if owner == 0 {
-		d.To = requester
-		capacity := c.capacities[requester]
-		if capacity == nil || capacity.FreePages == nil {
-			return finish(Defer, "unknown_capacity")
-		}
-		if *capacity.FreePages <= capacity.Reserved {
-			return finish(Reject, "out_of_capacity")
-		}
-		if status := c.mappingStatus(requester); status != "" {
-			if status == "mapping_unsupported" {
-				return finish(Reject, status)
-			}
-			return finish(Defer, status)
-		}
-		pa.MigrationCount++
-		c.stats.GRITReactiveMigrations++
-		return c.propose(r, d, Migrate, "grit_first_touch_migrate", finish)
+	faultThreshold := c.cfg.GRIT.FaultThreshold
+	if faultThreshold == 0 {
+		faultThreshold = 4
 	}
-
-	// Evaluate owner activity and thrashing state from PA-Cache + local owner counter.
-	var ownerCount uint64
-	if r.Demands[owner].Value != nil {
-		ownerCount = *r.Demands[owner].Value
+	accessThreshold := c.cfg.GRIT.AccessCounterThreshold
+	if accessThreshold == 0 {
+		accessThreshold = 256
 	}
-	var reqCount uint64
-	hasReqCount := r.Demands[requester].Value != nil
-	if hasReqCount {
-		reqCount = *r.Demands[requester].Value
-	}
-	if estimate := r.Demands[owner]; estimate.Monitor != nil && estimate.Monitor.Label.NativeLocal() {
-		receipt := clone(estimate)
-		d.UsedSourceEvidence = &receipt
-	}
-
-	ownerDominates := false
-	if hasReqCount && ownerCount > 0 && ownerCount >= reqCount {
-		ownerDominates = true
-	} else if !hasReqCount && ownerCount > 16 {
-		// Active producer/owner continuing to access page (e.g. N1_owner_continues).
-		ownerDominates = true
-	}
-	thrashing := r.RecentMigration || pa.MigrationCount >= c.cfg.GRIT.ThrashLimit
 
 	remoteMapFallback := func(reason string) Decision {
 		if r.Mappings[requester] == r.Revision && r.Revision != 0 {
@@ -179,49 +303,86 @@ func (c *Coordinator) decideGRIT(r *record, req Request, cause mmp.Cause, queue 
 		return c.propose(r, d, MapRemotePTEOnly, reason, finish)
 	}
 
-	if ownerDominates || thrashing {
-		// Multi-reader RO duplication: if multiple distinct consumers are reading a
-		// read-only page whose owner is NOT actively contending (ownerDominates==false),
-		// GRIT duplicates an uncompressed copy if destination capacity permits.
-		if !ownerDominates && c.cfg.GRIT.AllowDuplicateRO && len(pa.Readers) >= 2 && !pa.DuplicatedOn[requester] && !r.RecentMigration {
-			capacity := c.capacities[requester]
-			if capacity != nil && capacity.FreePages != nil && *capacity.FreePages > capacity.Reserved {
-				if status := c.mappingStatus(requester); status == "" {
-					d.To = requester
-					pa.DuplicatedOn[requester] = true
-					c.stats.GRITDuplicateDecisions++
-					return c.propose(r, d, Migrate, "grit_ro_duplicate_copy", finish)
-				}
-			}
+	migratePage := func(reason string) Decision {
+		d.To = requester
+		capacity := c.capacities[requester]
+		if capacity == nil || capacity.FreePages == nil {
+			return finish(Defer, "unknown_capacity")
 		}
-		reason := "grit_contended_remote_map"
-		if thrashing {
-			reason = "grit_thrash_remote_map"
+		if *capacity.FreePages <= capacity.Reserved {
+			// Under VRAM oversubscription/capacity exhaustion, GRIT falls back to remote-map.
+			return remoteMapFallback("grit_capacity_remote_map")
+		}
+		if status := c.mappingStatus(requester); status != "" {
+			if status == "mapping_unsupported" {
+				return finish(Reject, status)
+			}
+			return finish(Defer, status)
+		}
+		pa.MigrationCount++
+		pa.Scheme = gritSchemeMigrate
+		c.propagateNeighborSchemeLocked(r.Page, gritSchemeMigrate)
+		c.stats.GRITReactiveMigrations++
+		return c.propose(r, d, Migrate, reason, finish)
+	}
+
+	// CPU first-touch: migrate directly to requesting GPU.
+	if owner == 0 {
+		return migratePage("grit_first_touch_migrate")
+	}
+
+	multiReaderRO := !pa.HasWrite && len(pa.Readers) >= 2
+
+	// Direct multi-reader read-only evidence takes priority over neighbor hints
+	// after FaultThreshold (or immediately if the page/neighbor already classifies as remote-map).
+	if multiReaderRO && (pa.RemoteFaults[requester] >= faultThreshold || pa.Scheme == gritSchemeRemoteMap || pa.SchemeHint == gritSchemeRemoteMap) {
+		pa.Scheme = gritSchemeRemoteMap
+		c.propagateNeighborSchemeLocked(r.Page, gritSchemeRemoteMap)
+		reason := "grit_ro_shared_remote_map"
+		if pa.RemoteFaults[requester] < faultThreshold && pa.SchemeHint == gritSchemeRemoteMap {
+			reason = "grit_neighbor_shared_remote_map"
 		}
 		return remoteMapFallback(reason)
 	}
 
-	if pa.RemoteFaults[requester] < c.cfg.GRIT.FaultThreshold {
+	// Neighboring-Aware Prediction (HPCA '24 Sec. V-D): apply inherited hint
+	// from the enclosing 8-page group for unclassified pages.
+	if pa.Scheme == gritSchemeUnclassified && pa.SchemeHint != gritSchemeUnclassified {
+		switch pa.SchemeHint {
+		case gritSchemeRemoteMap:
+			if !pa.HasWrite {
+				pa.Scheme = gritSchemeRemoteMap
+				return remoteMapFallback("grit_neighbor_shared_remote_map")
+			}
+		case gritSchemeMigrate:
+			if !pa.HasWrite {
+				return migratePage("grit_neighbor_migrate")
+			}
+			if c.isDominantWriter(pa, requester) && pa.WriteCounts[requester] >= accessThreshold {
+				return migratePage("grit_neighbor_migrate")
+			}
+		}
+	}
+
+	// Wait until FaultThreshold (default 4) remote faults before classifying.
+	if pa.RemoteFaults[requester] < faultThreshold {
 		return remoteMapFallback("grit_below_fault_threshold")
 	}
 
-	// Reactive uncompressed 4 KiB page migration.
-	d.To = requester
-	capacity := c.capacities[requester]
-	if capacity == nil || capacity.FreePages == nil {
-		return finish(Defer, "unknown_capacity")
-	}
-	if *capacity.FreePages <= capacity.Reserved {
-		// Under VRAM oversubscription/capacity exhaustion, GRIT falls back to remote-map.
-		return remoteMapFallback("grit_capacity_remote_map")
-	}
-	if status := c.mappingStatus(requester); status != "" {
-		if status == "mapping_unsupported" {
-			return finish(Reject, status)
+	// Written pages: access-counter-gated migration for single dominant writer.
+	if pa.HasWrite {
+		if !c.isDominantWriter(pa, requester) {
+			pa.Scheme = gritSchemeRemoteMap
+			c.propagateNeighborSchemeLocked(r.Page, gritSchemeRemoteMap)
+			return remoteMapFallback("grit_writer_contended_remote_map")
 		}
-		return finish(Defer, status)
+		if pa.WriteCounts[requester] < accessThreshold {
+			return remoteMapFallback("grit_write_below_access_threshold")
+		}
+		return migratePage("grit_reactive_migrate")
 	}
-	pa.MigrationCount++
-	c.stats.GRITReactiveMigrations++
-	return c.propose(r, d, Migrate, "grit_reactive_migrate", finish)
+
+	// Untagged single-requester page (no R/W flag in mmp.Event / mmp.Cause):
+	// conservative fault-triggered reactive uncompressed 4 KiB migration.
+	return migratePage("grit_reactive_migrate")
 }

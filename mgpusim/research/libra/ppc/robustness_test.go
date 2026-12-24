@@ -25,7 +25,7 @@ func TestPPCBoundsProvenanceAndInvalidInput(t *testing.T) {
 		c := configured(t)
 		p := prediction(1, 7, 100, nil, 2)
 		d := submit(t, c, p)
-		if d.Action != Defer || d.Reason != "insufficient_requester_estimate" || state(t, c, PageKey{7, 100}).Demands[1].Value != nil {
+		if d.Action != Defer || d.Reason != "unknown_owner" || state(t, c, PageKey{7, 100}).Demands[1].Value != nil {
 			t.Fatal(d)
 		}
 	})

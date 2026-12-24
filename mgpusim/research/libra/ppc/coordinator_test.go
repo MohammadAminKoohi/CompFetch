@@ -101,7 +101,7 @@ func TestDecisionCases(t *testing.T) {
 		cost              uint64
 		action            Action
 		reason            string
-	}{{"profitable", 1, ptr(uint64(4)), ptr(uint64(28)), 4648, Migrate, "benefit_exceeds_cost"}, {"unprofitable", 1, ptr(uint64(4)), ptr(uint64(10)), 4648, MapRemotePTEOnly, "not_profitable"}, {"equality", 1, ptr(uint64(4)), ptr(uint64(14)), 3700, MapRemotePTEOnly, "not_profitable"}, {"owner_highest", 1, ptr(uint64(28)), ptr(uint64(4)), 4648, MapRemotePTEOnly, "owner_has_highest_demand"}, {"source_unknown", 1, nil, ptr(uint64(28)), 4648, Defer, "insufficient_source_estimate"}, {"requester_unknown", 1, ptr(uint64(4)), nil, 4648, Defer, "insufficient_requester_estimate"}, {"known_zero", 1, ptr(uint64(0)), ptr(uint64(28)), 4648, Migrate, "benefit_exceeds_cost"}} {
+	}{{"profitable", 1, ptr(uint64(4)), ptr(uint64(28)), 4648, Migrate, "benefit_exceeds_cost"}, {"unprofitable", 1, ptr(uint64(4)), ptr(uint64(10)), 4648, MapRemotePTEOnly, "not_profitable"}, {"equality", 1, ptr(uint64(4)), ptr(uint64(14)), 3700, MapRemotePTEOnly, "not_profitable"}, {"owner_highest", 1, ptr(uint64(28)), ptr(uint64(4)), 4648, MapRemotePTEOnly, "owner_has_highest_demand"}, {"source_unknown_init0", 1, nil, ptr(uint64(28)), 4648, Migrate, "benefit_exceeds_cost"}, {"requester_unknown_init0", 1, ptr(uint64(4)), nil, 4648, MapRemotePTEOnly, "owner_has_highest_demand"}, {"both_unknown_init0", 1, nil, nil, 4648, MapRemotePTEOnly, "owner_has_highest_demand"}, {"known_zero", 1, ptr(uint64(0)), ptr(uint64(28)), 4648, Migrate, "benefit_exceeds_cost"}} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := configured(t)
 			c.cfg.Costs.Migration.Value = tc.cost
@@ -127,6 +127,19 @@ func TestDecisionCases(t *testing.T) {
 		completed(t, c, d, 3, "success")
 		if *state(t, c, k).Owner != 2 {
 			t.Fatal("confirmation not applied")
+		}
+		conserved(t, c)
+	})
+	t.Run("cpu_first_touch_nil_estimate", func(t *testing.T) {
+		c := configured(t)
+		k := PageKey{7, 101}
+		own(t, c, k, 0, 1)
+		d := submit(t, c, prediction(2, 7, 101, nil, 2))
+		if d.Action != Migrate || d.Reason != "cpu_first_touch_logical" || d.To != 2 || *state(t, c, k).Owner != 0 {
+			t.Fatal("CPU first-touch must migrate even with nil requester estimate", d)
+		}
+		if state(t, c, k).Demands[2].Value != nil {
+			t.Fatal("nil requester estimate provenance must remain nil")
 		}
 		conserved(t, c)
 	})
@@ -314,7 +327,11 @@ func TestCapacityMaintenanceAndReset(t *testing.T) {
 		k := PageKey{7, 100}
 		own(t, c, k, 1, 1)
 		submit(t, c, prediction(1, 7, 100, ptr(uint64(8)), 2))
-		submit(t, c, prediction(2, 7, 100, nil, 3))
+		d := submit(t, c, prediction(2, 7, 100, nil, 3))
+		if d.Action != MapRemotePTEOnly {
+			t.Fatal(d)
+		}
+		completed(t, c, d, 3, "success")
 		c.Maintenance(1, cause("m1", 4))
 		s := state(t, c, k)
 		if *s.Demands[1].Value != 4 || s.Demands[2].Value != nil || s.RecentUse {
@@ -324,7 +341,7 @@ func TestCapacityMaintenanceAndReset(t *testing.T) {
 		if _, ok := c.Snapshot(k); ok {
 			t.Fatal("unused record not evicted")
 		}
-		d := submit(t, c, prediction(2, 7, 100, ptr(uint64(28)), 6))
+		d = submit(t, c, prediction(2, 7, 100, ptr(uint64(28)), 6))
 		if d.Action != Defer || d.Reason != "unknown_owner" {
 			t.Fatal(d)
 		}

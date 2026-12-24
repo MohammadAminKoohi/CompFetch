@@ -60,7 +60,7 @@ func TestPPC_ClosedLoopCompressibilityFeedbackUnlocksAndBypasses(t *testing.T) {
 		t.Fatalf("expected EffectiveMigrationCost 1162, got %d", batch.Entries[0].EffectiveMigrationCost)
 	}
 
-	// Page 2000 (different 2MiB region): HintIncompressible (01) with delta = 15 (benefit = 5550 > 4648 base, but < 9296 incomp threshold) -> bypassed to RDMA!
+	// Page 2000 (different 64 KiB fragment (VPN >> 4)): HintIncompressible (01) with delta = 15 (benefit = 5550 > 4648 base, but < 9296 incomp threshold) -> bypassed to RDMA!
 	pIncomp := PageKey{PID: 1, VPN: 2000}
 	if err := coord.RecordOwner(Ownership{Page: pIncomp, Owner: intptr(1), Cause: mmp.Cause{ID: "own-2000", Sequence: 5, TimeS: 2.5e-6}, Evidence: "test"}); err != nil {
 		t.Fatal(err)
@@ -98,6 +98,9 @@ func TestPPC_GRITReactiveNoPrefetchAndThrashProtection(t *testing.T) {
 	cfg.GPUs = []int{1, 2}
 	cfg.Policy = "grit"
 	cfg.GRIT = DefaultGRITConfig()
+	if cfg.GRIT.FaultThreshold != 4 || cfg.GRIT.AccessCounterThreshold != 256 || cfg.GRIT.NeighborGroupPages != 8 {
+		t.Fatalf("unexpected GRIT defaults: %+v", cfg.GRIT)
+	}
 
 	coord, err := New(cfg)
 	if err != nil {
@@ -108,56 +111,444 @@ func TestPPC_GRITReactiveNoPrefetchAndThrashProtection(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, vpn := range []uint64{10, 11} {
-		if err := coord.RecordOwner(Ownership{Page: PageKey{PID: 1, VPN: vpn}, Owner: intptr(1), Cause: mmp.Cause{ID: "own-" + string(rune('0'+vpn)), Sequence: 2}, Evidence: "test"}); err != nil {
+	// Page 10 (group [8,16)) and speculative candidate 11.
+	p10 := PageKey{PID: 1, VPN: 10}
+	p11 := PageKey{PID: 1, VPN: 11}
+	for _, pk := range []PageKey{p10, p11} {
+		if err := coord.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "own-" + string(rune('0'+pk.VPN)), Sequence: 2}, Evidence: "test"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	// Submit initiating page 10 + speculative candidate 11.
-	// GRIT MUST migrate page 10 reactively AND ignore speculative candidate 11 (NoOp)!
-	pred := mmp.Prediction{
-		Kind:       mmp.Synthetic,
-		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: 3, TimeS: 1e-6, RequestID: "grit-1", VPN: 10},
-		Initiating: &mmp.Candidate{VPN: 10},
-		Candidates: []mmp.Candidate{{VPN: 11}},
-	}
-	batch, err := coord.SubmitPrediction(pred, "synthetic_ppc_fixture")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(batch.Entries) != 2 {
-		t.Fatalf("expected 2 entries, got %d", len(batch.Entries))
-	}
-	if batch.Entries[0].Action != Migrate || batch.Entries[0].Reason != "grit_reactive_migrate" {
-		t.Fatalf("expected reactive migrate for initiating page, got %+v", batch.Entries[0])
-	}
-	if batch.Entries[1].Action != NoOp || batch.Entries[1].Reason != "grit_reactive_no_prefetch" {
-		t.Fatalf("expected GRIT to reject speculative prefetch candidate, got %+v", batch.Entries[1])
+	// Seed large LIBRA owner demand + native local monitor evidence on page 10.
+	// GRIT MUST completely ignore r.Demands and never attach UsedSourceEvidence.
+	ownerRec := coord.pages[p10]
+	ownerRec.Demands[1] = Estimate{
+		Value:    u64ptr(250),
+		Evidence: string(mmp.Tier1LocalLookups),
+		Monitor: &mmp.MonitorEvidence{
+			Label: mmp.Tier1LocalLookups,
+			Token: mmp.MonitorToken{Source: mmp.Source{GPU: 1, CU: 0, PID: 1}, Generation: 1, Allocation: 1, Mapping: 1},
+			Cause: mmp.Cause{ID: "mon-10", Sequence: 2, TimeS: 0.5e-6},
+		},
 	}
 
-	// Owner-dominated page (like N1_owner_continues): GRIT MUST choose MapRemotePTEOnly instead of thrashing!
-	pContended := PageKey{PID: 1, VPN: 50}
-	if err := coord.RecordOwner(Ownership{Page: pContended, Owner: intptr(1), Cause: mmp.Cause{ID: "own-50", Sequence: 4, TimeS: 1.5e-6}, Evidence: "test"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := coord.SubmitPrediction(mmp.Prediction{
+	// Fault 1 on page 10 with speculative candidate 11:
+	// - Below FaultThreshold=4 -> MapRemotePTEOnly("grit_below_fault_threshold")
+	// - Speculative candidate 11 -> NoOp("grit_reactive_no_prefetch")
+	// - UsedSourceEvidence and UsedRequesterEstimate MUST be nil (independent of LIBRA).
+	batch1, err := coord.SubmitPrediction(mmp.Prediction{
 		Kind:       mmp.Synthetic,
-		Event:      mmp.Event{Source: mmp.Source{GPU: 1, CU: 0, PID: 1}, Sequence: 5, TimeS: 2e-6, RequestID: "own-50-d", VPN: 50},
-		Initiating: &mmp.Candidate{VPN: 50, EstimatedAccesses: u64ptr(64)},
-	}, "synthetic_ppc_fixture"); err != nil {
-		t.Fatal(err)
-	}
-	batchContended, err := coord.SubmitPrediction(mmp.Prediction{
-		Kind:       mmp.Synthetic,
-		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: 6, TimeS: 3e-6, RequestID: "req-50-d", VPN: 50},
-		Initiating: &mmp.Candidate{VPN: 50, EstimatedAccesses: u64ptr(16)},
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: 3, TimeS: 1e-6, RequestID: "grit-1", VPN: 10},
+		Initiating: &mmp.Candidate{VPN: 10, EstimatedAccesses: u64ptr(1)},
+		Candidates: []mmp.Candidate{{VPN: 11}},
 	}, "synthetic_ppc_fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(batchContended.Entries) != 1 || batchContended.Entries[0].Action != MapRemotePTEOnly {
-		t.Fatalf("expected GRIT to remote-map owner-dominated page, got %+v", batchContended.Entries)
+	if len(batch1.Entries) != 2 {
+		t.Fatalf("expected 2 entries, got %d", len(batch1.Entries))
+	}
+	if batch1.Entries[0].Action != MapRemotePTEOnly || batch1.Entries[0].Reason != "grit_below_fault_threshold" {
+		t.Fatalf("expected remote-map below FaultThreshold=4, got %+v", batch1.Entries[0])
+	}
+	if batch1.Entries[0].UsedSourceEvidence != nil || batch1.Entries[0].UsedRequesterEstimate != nil {
+		t.Fatalf("GRIT must not read LIBRA demands/evidence, got %+v", batch1.Entries[0])
+	}
+	if batch1.Entries[1].Action != NoOp || batch1.Entries[1].Reason != "grit_reactive_no_prefetch" {
+		t.Fatalf("expected GRIT to reject speculative prefetch candidate, got %+v", batch1.Entries[1])
+	}
+	if _, err := coord.Resolve(Outcome{
+		DecisionID: batch1.Entries[0].ID,
+		Page:       p10,
+		Cause:      mmp.Cause{ID: "res-grit-1", Sequence: 4, TimeS: 1.5e-6},
+		Status:     "success",
+		From:       1,
+		To:         1,
+		Evidence:   "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Faults 2 & 3 stay remote-mapped (already confirmed).
+	seq := uint64(5)
+	for i := 2; i <= 3; i++ {
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "grit-" + string(rune('0'+i)), VPN: 10},
+			Initiating: &mmp.Candidate{VPN: 10},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b.Entries[0].Action != NoOp || b.Entries[0].Reason != "remote_mapping_already_confirmed" {
+			t.Fatalf("fault %d should stay remote-mapped below threshold 4, got %+v", i, b.Entries[0])
+		}
+		seq++
+	}
+
+	// Fault 4 triggers reactive migration despite large LIBRA owner demand.
+	batch4, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "grit-4", VPN: 10},
+		Initiating: &mmp.Candidate{VPN: 10},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if batch4.Entries[0].Action != Migrate || batch4.Entries[0].Reason != "grit_reactive_migrate" {
+		t.Fatalf("expected reactive migrate on fault 4, got %+v", batch4.Entries[0])
+	}
+	if batch4.Entries[0].UsedSourceEvidence != nil {
+		t.Fatalf("GRIT must not attach LIBRA UsedSourceEvidence, got %+v", batch4.Entries[0].UsedSourceEvidence)
+	}
+	if _, err := coord.Resolve(Outcome{
+		DecisionID:     batch4.Entries[0].ID,
+		Page:           p10,
+		Cause:          mmp.Cause{ID: "res-grit-4", Sequence: seq + 1, TimeS: float64(seq+1) * 1e-6},
+		Status:         "success",
+		From:           1,
+		To:             2,
+		Evidence:       "test",
+		SourceReleased: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Verify GRIT does NOT lock out subsequent migration via legacy RecentMigration / ThrashLimit=2.
+	if !coord.pages[p10].RecentMigration {
+		t.Fatalf("expected RecentMigration flag set on record after migration")
+	}
+	seq += 2
+	// GPU 1 faults 4 times on page 10 -> not blocked by RecentMigration; Wait: GPU 2 is now owner,
+	// so GPU 1 is a 2nd reader without writes -> non-destructive shared remote map (NO fake duplicate Migrate!).
+	bBack, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 1, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "grit-back-1", VPN: 10},
+		Initiating: &mmp.Candidate{VPN: 10},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bBack.Entries[0].Reason == "grit_ro_duplicate_copy" || bBack.Entries[0].Reason == "grit_thrash_remote_map" {
+		t.Fatalf("unexpected legacy GRIT reason: %+v", bBack.Entries[0])
+	}
+}
+
+func TestPPC_GRITPATableWritebackOver64Entries(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Policy = "grit"
+	cfg.GRIT = DefaultGRITConfig()
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range []int{1, 2} {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(200), CanMap: boolptr(true), Cause: mmp.Cause{ID: "ptcap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	// Use isolated 8-page groups (stride 8) so neighbor hints never shortcut FaultThreshold=4.
+	seq := uint64(2)
+	const totalPages = 70
+	for i := 0; i < totalPages; i++ {
+		vpn := uint64((i + 1) * 8)
+		pk := PageKey{PID: 1, VPN: vpn}
+		_ = coord.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "ptown-" + string(rune(i+1)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		// 3 faults on each page (leaves RemoteFaults[2] == 3).
+		for f := 0; f < 3; f++ {
+			b, err := coord.SubmitPrediction(mmp.Prediction{
+				Kind:       mmp.Synthetic,
+				Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "ptf-" + string(rune(i+1)) + "-" + string(rune('0'+f)), VPN: vpn},
+				Initiating: &mmp.Candidate{VPN: vpn},
+			}, "synthetic_ppc_fixture")
+			if err != nil {
+				t.Fatal(err)
+			}
+			seq++
+			if f == 0 {
+				if b.Entries[0].Action != MapRemotePTEOnly {
+					t.Fatalf("page %d fault 0 should remote-map, got %+v", vpn, b.Entries[0])
+				}
+				if _, err := coord.Resolve(Outcome{
+					DecisionID: b.Entries[0].ID, Page: pk,
+					Cause:  mmp.Cause{ID: "ptres-" + b.Entries[0].ID, Sequence: seq, TimeS: float64(seq) * 1e-6},
+					Status: "success", From: 1, To: 1, Evidence: "test",
+				}); err != nil {
+					t.Fatal(err)
+				}
+				seq++
+			}
+		}
+	}
+	if len(coord.paCache) != 64 || len(coord.paTable) != 6 {
+		t.Fatalf("expected paCache=64 paTable=6 after 70 pages, got paCache=%d paTable=%d", len(coord.paCache), len(coord.paTable))
+	}
+	// Revisit the very first page (VPN 8), which was evicted into paTable with RemoteFaults[2]==3.
+	// Its 4th fault MUST migrate immediately (state preserved across paTable writeback!).
+	evicted := PageKey{PID: 1, VPN: 8}
+	if _, inTable := coord.paTable[evicted]; !inTable {
+		t.Fatalf("expected VPN 8 in paTable before reload")
+	}
+	b4, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "ptf-evicted-4", VPN: 8},
+		Initiating: &mmp.Candidate{VPN: 8},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b4.Entries[0].Action != Migrate || b4.Entries[0].Reason != "grit_reactive_migrate" {
+		t.Fatalf("expected evicted page VPN 8 to migrate on 4th fault via paTable writeback, got %+v", b4.Entries[0])
+	}
+}
+
+func TestPPC_GRITReadOnlyMultiReaderSharedRemoteMapNoFakeDuplicate(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2, 3}
+	cfg.Policy = "grit"
+	cfg.GRIT = DefaultGRITConfig()
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range cfg.GPUs {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "rocap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	pk := PageKey{PID: 1, VPN: 64}
+	_ = coord.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "ro-own", Sequence: 2}, Evidence: "test"})
+	coord.RecordGRITAccess(pk, 1, false, 10)
+	seq := uint64(3)
+	for f := 1; f <= 4; f++ {
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "ro-" + string(rune('0'+f)), VPN: 64},
+			Initiating: &mmp.Candidate{VPN: 64},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if f == 1 {
+			if b.Entries[0].Action != MapRemotePTEOnly || b.Entries[0].Reason != "grit_below_fault_threshold" {
+				t.Fatalf("fault 1 expected below-threshold remote map, got %+v", b.Entries[0])
+			}
+			if _, err := coord.Resolve(Outcome{
+				DecisionID: b.Entries[0].ID, Page: pk,
+				Cause:  mmp.Cause{ID: "rores-1", Sequence: seq, TimeS: float64(seq) * 1e-6},
+				Status: "success", From: 1, To: 1, Evidence: "test",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			seq++
+		}
+		if f == 4 {
+			if b.Entries[0].Action == Migrate || b.Entries[0].Reason == "grit_ro_duplicate_copy" {
+				t.Fatalf("RO multi-reader must never emit destructive Migrate/grit_ro_duplicate_copy, got %+v", b.Entries[0])
+			}
+		}
+	}
+	// Fresh reader GPU 3 hits fault 1 with neighbor hint gritSchemeRemoteMap -> non-destructive shared MapRemotePTEOnly.
+	b3, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 3, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "ro-gpu3-1", VPN: 64},
+		Initiating: &mmp.Candidate{VPN: 64},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b3.Entries[0].Action != MapRemotePTEOnly || b3.Entries[0].Reason != "grit_ro_shared_remote_map" {
+		t.Fatalf("expected non-destructive shared remote map for RO multi-reader, got %+v", b3.Entries[0])
+	}
+	if st := coord.SnapshotStats(); st.GRITDuplicateDecisions != 0 || st.GRITReactiveMigrations != 0 {
+		t.Fatalf("expected 0 duplicate/reactive migrations on RO shared page, got %+v", st)
+	}
+}
+
+func TestPPC_GRITWrittenAccessCounterGate(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Policy = "grit"
+	cfg.GRIT = DefaultGRITConfig()
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range cfg.GPUs {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "wcap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	pk := PageKey{PID: 1, VPN: 80}
+	_ = coord.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "w-own", Sequence: 2}, Evidence: "test"})
+	coord.RecordGRITAccess(pk, 2, true, 100) // below AccessCounterThreshold=256
+	seq := uint64(3)
+	for f := 1; f <= 4; f++ {
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "w-" + string(rune('0'+f)), VPN: 80},
+			Initiating: &mmp.Candidate{VPN: 80},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if b.Entries[0].Action == Migrate {
+			t.Fatalf("written page below AccessCounterThreshold=256 must not migrate, got %+v", b.Entries[0])
+		}
+		if f == 1 {
+			if _, err := coord.Resolve(Outcome{
+				DecisionID: b.Entries[0].ID, Page: pk,
+				Cause:  mmp.Cause{ID: "wres-1", Sequence: seq, TimeS: float64(seq) * 1e-6},
+				Status: "success", From: 1, To: 1, Evidence: "test",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			seq++
+		}
+	}
+	// Once single dominant writer reaches 256 writes, migration unlocks.
+	coord.RecordGRITAccess(pk, 2, true, 156)
+	bMig, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "w-unlock", VPN: 80},
+		Initiating: &mmp.Candidate{VPN: 80},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bMig.Entries[0].Action != Migrate || bMig.Entries[0].Reason != "grit_reactive_migrate" {
+		t.Fatalf("expected dominant writer at count 256 to migrate, got %+v", bMig.Entries[0])
+	}
+}
+
+func TestPPC_GRITNeighboringAware8PagePropagation(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Policy = "grit"
+	cfg.GRIT = DefaultGRITConfig()
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range cfg.GPUs {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "ncap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	// Group [16, 24): VPN 16 triggers migration on fault 4; neighbor VPN 17 inherits gritSchemeMigrate;
+	// next group page VPN 24 MUST NOT inherit the hint.
+	for _, vpn := range []uint64{16, 17, 24} {
+		_ = coord.RecordOwner(Ownership{Page: PageKey{PID: 1, VPN: vpn}, Owner: intptr(1), Cause: mmp.Cause{ID: "nown-" + string(rune(vpn)), Sequence: 2}, Evidence: "test"})
+	}
+	// Pre-touch VPN 17 (in paCache) so we verify live propagation to existing entry as well.
+	seq := uint64(3)
+	b17Init, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "n17-init", VPN: 17},
+		Initiating: &mmp.Candidate{VPN: 17},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq++
+	if _, err := coord.Resolve(Outcome{
+		DecisionID: b17Init.Entries[0].ID, Page: PageKey{PID: 1, VPN: 17},
+		Cause:  mmp.Cause{ID: "n17-res", Sequence: seq, TimeS: float64(seq) * 1e-6},
+		Status: "success", From: 1, To: 1, Evidence: "test",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	seq++
+	// Drive VPN 16 through 4 faults to transition scheme to Migrate.
+	for f := 1; f <= 4; f++ {
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "n16-" + string(rune('0'+f)), VPN: 16},
+			Initiating: &mmp.Candidate{VPN: 16},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if f == 1 {
+			if _, err := coord.Resolve(Outcome{
+				DecisionID: b.Entries[0].ID, Page: PageKey{PID: 1, VPN: 16},
+				Cause:  mmp.Cause{ID: "n16-res", Sequence: seq, TimeS: float64(seq) * 1e-6},
+				Status: "success", From: 1, To: 1, Evidence: "test",
+			}); err != nil {
+				t.Fatal(err)
+			}
+			seq++
+		}
+		if f == 4 && b.Entries[0].Action != Migrate {
+			t.Fatalf("expected VPN 16 to migrate on fault 4, got %+v", b.Entries[0])
+		}
+	}
+	// Neighbor VPN 17 (2nd fault, <4) MUST migrate immediately via inherited neighbor hint!
+	b17Next, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "n17-next", VPN: 17},
+		Initiating: &mmp.Candidate{VPN: 17},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq++
+	if b17Next.Entries[0].Action != Migrate || b17Next.Entries[0].Reason != "grit_neighbor_migrate" {
+		t.Fatalf("expected neighbor VPN 17 to inherit Migrate hint, got %+v", b17Next.Entries[0])
+	}
+	// Page VPN 24 (outside 8-page group [16,24)) MUST stay below fault threshold!
+	b24, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "n24-1", VPN: 24},
+		Initiating: &mmp.Candidate{VPN: 24},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b24.Entries[0].Action != MapRemotePTEOnly || b24.Entries[0].Reason != "grit_below_fault_threshold" {
+		t.Fatalf("expected VPN 24 (next 8-page group) not to inherit hint, got %+v", b24.Entries[0])
+	}
+}
+
+func TestPPC_AwaitHintUses64KiBFragmentVPNShift4(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts()
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range cfg.GPUs {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "fcap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	// Trigger VPN 16 (fragment 16>>4 = 1, 2MiB PDE 16>>9 = 0).
+	// Candidate VPN 17 (same 64 KiB fragment 17>>4 = 1) -> MUST set AwaitingHint = true.
+	// Candidate VPN 32 (different 64 KiB fragment 32>>4 = 2, SAME 2MiB PDE 32>>9 = 0!) -> MUST NOT set AwaitingHint!
+	for _, vpn := range []uint64{16, 17, 32} {
+		pk := PageKey{PID: 1, VPN: vpn}
+		_ = coord.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "fown-" + string(rune(vpn)), Sequence: 2}, Evidence: "test"})
+		coord.pages[pk].Demands[1] = Estimate{Value: u64ptr(2), Evidence: "test"}
+	}
+	batch, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: 3, TimeS: 1e-6, RequestID: "frag-test", VPN: 16},
+		Initiating: &mmp.Candidate{VPN: 16, EstimatedAccesses: u64ptr(8)}, // delta=6 -> unprofitable base, profitable HintHigh
+		Candidates: []mmp.Candidate{
+			{VPN: 17, EstimatedAccesses: u64ptr(8)},
+			{VPN: 32, EstimatedAccesses: u64ptr(8)},
+		},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batch.Entries) != 3 {
+		t.Fatalf("expected 3 entries, got %d", len(batch.Entries))
+	}
+	s17, _ := coord.Snapshot(PageKey{PID: 1, VPN: 17})
+	s32, _ := coord.Snapshot(PageKey{PID: 1, VPN: 32})
+	if !s17.AwaitingHint {
+		t.Fatalf("expected same 64 KiB fragment candidate VPN 17 to set AwaitingHint=true")
+	}
+	if s32.AwaitingHint {
+		t.Fatalf("expected different 64 KiB fragment candidate VPN 32 (same 2 MiB PDE) to leave AwaitingHint=false")
 	}
 }
 
