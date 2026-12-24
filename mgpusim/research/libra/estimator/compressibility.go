@@ -36,7 +36,7 @@ type CompressibilityStats struct {
 
 // RecordPageCompressibilityHint records a causal 2-bit compressibility hint
 // observed by the inline SDMA filter (on migration or passive RDMA egress tap).
-// Updates both the 4 KiB PTE 2-bit field and the enclosing 2 MiB PDE 2-bit prior.
+// Updates both the 4 KiB PTE 2-bit field and the enclosing 64 KiB fragment (VPN >> 4) 2-bit prior.
 func (e *Estimator) RecordPageCompressibilityHint(pid, vpn uint64, hint uint8) {
 	if pid == 0 || hint > CompressHintHigh {
 		return
@@ -64,7 +64,7 @@ func (e *Estimator) RecordPageCompressibilityHint(pid, vpn uint64, hint uint8) {
 }
 
 // PageCompressibilityHint returns the causal 2-bit PTE compressibility hint for
-// (pid, vpn), falling back to the 2-bit 2 MiB PDE prior when the PTE is still 00.
+// (pid, vpn), falling back to the 2-bit 64 KiB fragment (VPN >> 4) prior when the PTE is still 00.
 func (e *Estimator) PageCompressibilityHint(pid, vpn uint64) uint8 {
 	e.mu.Lock()
 	defer e.mu.Unlock()

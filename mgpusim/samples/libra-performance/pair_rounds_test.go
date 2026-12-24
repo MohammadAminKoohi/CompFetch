@@ -36,7 +36,7 @@ func testIndependentPairAdmission(t *testing.T, ordered bool) {
 	for i := range input {
 		input[i] = float32(i%127 - 63)
 	}
-	plan := prepareSharedFour(d, c, input, false)
+	plan := prepareSharedFour(d, c, input, false, 4, false)
 	m := watch(p, c.ProcessID())
 	flushes := map[string]bool{}
 	d.GetPortByName("GPU").AcceptHook(&hook{func(h sim.HookCtx) {

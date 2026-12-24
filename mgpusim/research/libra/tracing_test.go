@@ -246,12 +246,14 @@ func p3Run(t *testing.T, scenario string, enabled bool) p3Outcome {
 		if l2 != counts["page_walk"] {
 			t.Errorf("L2 misses %d != walks %d", l2, counts["page_walk"])
 		}
+		// After shootdown TLB invalidation, the replayed post-migration demand
+		// incurs an extra L2 TLB miss (migration: 1->2, invalidation: 3->4).
 		want := 1
-		if scenario == "separate" || scenario == "multiple_pages" || scenario == "invalidation" {
+		if scenario == "separate" || scenario == "multiple_pages" || scenario == "migration" {
 			want = 2
 		}
 		if scenario == "invalidation" {
-			want = 3
+			want = 4
 		}
 		if l2 != want {
 			t.Errorf("expected %d last-level misses, got %d", want, l2)

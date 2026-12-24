@@ -526,7 +526,27 @@ func (f *fixture) validateMigration(from int, expected []byte, demand *operation
 		}
 	}
 	before("drain_acks", "shootdown")
-	before("cache_flush_acks", "tlb_invalidation")
+	// Check cache flush completion before TLB invalidation per GPU: independent
+	// GPUs complete their shootdown cache flushes asynchronously relative to each other.
+	flushAckMax := map[string]float64{}
+	for _, e := range get("*cache.FlushRsp", "retrieve") {
+		gpu := strings.SplitN(e.Port, ".", 2)[0]
+		if cur, ok := flushAckMax[gpu]; !ok || e.NS > cur {
+			flushAckMax[gpu] = e.NS
+		}
+	}
+	tlbInvMin := map[string]float64{}
+	for _, e := range get("*tlb.FlushReq", "send") {
+		gpu := strings.SplitN(e.Port, ".", 2)[0]
+		if cur, ok := tlbInvMin[gpu]; !ok || e.NS < cur {
+			tlbInvMin[gpu] = e.NS
+		}
+	}
+	for gpu, maxAck := range flushAckMax {
+		if minInv, ok := tlbInvMin[gpu]; ok {
+			f.check(maxAck < minInv, gpu+" cache_flush_acks completes before tlb_invalidation")
+		}
+	}
 	before("shootdown_complete", "copy_command")
 	before("pmc_complete", "gpu_restart")
 	pmcDone := get("*pagemigrationcontroller.PageMigrationRspFromPMC", "send")

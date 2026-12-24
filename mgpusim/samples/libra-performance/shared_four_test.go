@@ -24,7 +24,7 @@ func TestP9FFourPairPlan(t *testing.T) {
 	for _, size := range []int{32768, 65536} {
 		p := runner.MakeR9NanoBuilder().WithNumGPU(4).WithLog2PageSize(12).Build()
 		c := p.Driver.Init()
-		plan := prepareSharedFour(p.Driver, c, make([]float32, size), false)
+		plan := prepareSharedFour(p.Driver, c, make([]float32, size), false, 4, false)
 		if len(plan.Queues) != 4 || len(plan.Regions) != 2 || len(plan.Parked) != 18*size/1024 {
 			t.Fatal("missing real commands", size, len(plan.Parked))
 		}

@@ -237,3 +237,41 @@ func TestPMCDeferredCodecLatencyTiming(t *testing.T) {
 	}
 }
 
+func TestPMCCongestionGateSlidingWindowDecay(t *testing.T) {
+	engine := sim.NewSerialEngine()
+	finder := new(mem.SingleLowModuleFinder)
+	pmc := NewPageMigrationController("CongestionPMC", engine, finder, nil)
+	pmc.SetTransferBlockBytes(4096)
+	pmc.CongestionWindowNS = 100000 // 100 us
+	pmc.CongestionMinPages = 4
+
+	// Historical remote port stalls must not permanently latch the gate open.
+	pmc.TotalRemotePortStalls = 100
+	if pmc.isCongested(1e-6) {
+		t.Fatalf("expected congestion gate closed without in-window page burst")
+	}
+
+	// Four page arrivals within the 100 us window open the gate.
+	for i := 0; i < 4; i++ {
+		pmc.recordMigrationTime(sim.VTimeInSec(float64(i) * 1e-6))
+	}
+	if !pmc.isCongested(10e-6) {
+		t.Fatalf("expected congestion gate open after reaching minPages in window")
+	}
+
+	// Once traffic stops beyond CongestionWindowNS, timestamps prune and gate closes.
+	if pmc.isCongested(110e-6) {
+		t.Fatalf("expected congestion gate to close after sliding window decay")
+	}
+	if len(pmc.recentMigrationTimes) != 0 {
+		t.Fatalf("expected stale timestamps pruned, got %d", len(pmc.recentMigrationTimes))
+	}
+
+	// recordMigrationTime must also prune stale timestamps.
+	pmc.recordMigrationTime(200e-6)
+	pmc.recordMigrationTime(400e-6)
+	if len(pmc.recentMigrationTimes) != 1 {
+		t.Fatalf("expected recordMigrationTime to prune stale entry, got %d", len(pmc.recentMigrationTimes))
+	}
+}
+
