@@ -624,15 +624,16 @@ func TestPPC_CoupledCongestionGateBlocksLightBurstsAndUnlocksSustained(t *testin
 }
 
 func TestPPC_CoupledCongestionGateOpensOnBandwidthStarvedStream(t *testing.T) {
-	// Simulates 4 GB/s Cross-RC arrival spacing (~50 us/page): a narrow 100 us window
-	// would starve at 2 pages, whereas the 1 ms window with minPages=8 cleanly keeps
-	// <=7-page light bursts gated OFF and unlocks sustained 8+-page streams.
+	// Simulates 4 GB/s Cross-RC arrival spacing (~50 us/page): explicitly configures
+	// a 1 ms window with minPages=8 so <=7-page light bursts stay gated OFF and
+	// sustained 8+-page streams unlock.
 	cfg := DefaultConfig()
 	cfg.GPUs = []int{1, 2}
 	cfg.Costs = Tier1DiagnosticCosts()
 	cfg.Compressibility = DefaultCompressibilityConfig()
 	cfg.Compressibility.CongestionGateEnabled = true
-	// Rely on defaults: CongestionMinPages=8, CongestionWindowS=1e-3 (1 ms).
+	cfg.Compressibility.CongestionMinPages = 8
+	cfg.Compressibility.CongestionWindowS = 1e-3
 
 	coord, err := New(cfg)
 	if err != nil {
@@ -986,5 +987,559 @@ func TestPPC_CompressedPoolConcurrentMixedFragmentBeforeIncompProbe(t *testing.T
 	snap, _ := coord.PoolSnapshot(2)
 	if snap.PeakTotalExtents > snap.BudgetExtents {
 		t.Fatalf("Equal-Total-VRAM violated under concurrent mixed-fragment admissions: peak=%d > budget=%d extents", snap.PeakTotalExtents, snap.BudgetExtents)
+	}
+}
+
+func TestPPC_UnifiedCongestionGateDefault100us4Pages(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts()
+	cfg.Compressibility = CompressibilityConfig{
+		Enabled:               true,
+		CongestionGateEnabled: true,
+	}
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if coord.cfg.Compressibility.CongestionMinPages != 4 {
+		t.Fatalf("expected unified default CongestionMinPages=4, got %d", coord.cfg.Compressibility.CongestionMinPages)
+	}
+	if coord.cfg.Compressibility.CongestionWindowS != 100e-6 {
+		t.Fatalf("expected unified default CongestionWindowS=100us, got %g", coord.cfg.Compressibility.CongestionWindowS)
+	}
+}
+
+func TestPPC_NoDupFEqualsUPlusPAndMinActiveWindow(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts()
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	cfg.CompressedPool = DefaultCompressedPoolConfig()
+	if cfg.CompressedPool.StagingFrames != 1 || cfg.CompressedPool.MinActiveFrames != 16 || !cfg.CompressedPool.NoDup {
+		t.Fatalf("unexpected NoDup pool defaults: %+v", cfg.CompressedPool)
+	}
+
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = coord.SetCapacity(Capacity{GPU: 1, FreePages: u64ptr(200), CanMap: boolptr(true), Cause: mmp.Cause{ID: "nd-1", Sequence: 1}, Evidence: "test"})
+	_ = coord.SetCapacity(Capacity{GPU: 2, FreePages: u64ptr(64), CanMap: boolptr(true), Cause: mmp.Cause{ID: "nd-2", Sequence: 1}, Evidence: "test"})
+
+	seq := uint64(2)
+	pinnedPage := PageKey{PID: 1, VPN: 1000}
+	admitted := 0
+	for i := 0; i < 96; i++ {
+		p := PageKey{PID: 1, VPN: uint64(1000 + i)}
+		_ = coord.RecordOwner(Ownership{Page: p, Owner: intptr(1), Cause: mmp.Cause{ID: "ndo-" + string(rune(i+1)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		coord.RecordCompressibilityHint(p, HintHigh)
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "ndr-" + string(rune(i+1)), VPN: p.VPN},
+			Initiating: &mmp.Candidate{VPN: p.VPN, EstimatedAccesses: u64ptr(64)},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if b.Entries[0].Action != Migrate {
+			continue
+		}
+		if _, err := coord.Resolve(Outcome{
+			DecisionID:      b.Entries[0].ID,
+			Page:            p,
+			Cause:           mmp.Cause{ID: "ndres-" + b.Entries[0].ID, Sequence: seq, TimeS: float64(seq) * 1e-6},
+			Status:          "success",
+			From:            1,
+			To:              2,
+			Evidence:        "test",
+			SourceReleased:  true,
+			CompressedBytes: 1900, // 1900+16 -> 4 extents (0.5 frame)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		admitted++
+		if i == 0 {
+			coord.SetPagePinned(2, pinnedPage, true)
+		}
+	}
+	if admitted <= 64 {
+		t.Fatalf("expected strict NoDup pool to hold >64 compressible pages in 64 frames, got %d", admitted)
+	}
+	snap, ok := coord.PoolSnapshot(2)
+	if !ok {
+		t.Fatal("missing pool snapshot")
+	}
+	if !snap.NoDup || snap.SwapFrames != 1 {
+		t.Fatalf("expected NoDup=true and SwapFrames=1, got %+v", snap)
+	}
+	if snap.ActiveFrames < 16 {
+		t.Fatalf("expected U >= MinActiveFrames (16), got %d", snap.ActiveFrames)
+	}
+	if snap.PeakCombinedFrames > snap.BudgetFrames {
+		t.Fatalf("F = U + P violated: peakCombined=%d > budget=%d", snap.PeakCombinedFrames, snap.BudgetFrames)
+	}
+	if snap.PeakTotalExtents > snap.BudgetExtents {
+		t.Fatalf("extent budget violated: peak=%d > budget=%d", snap.PeakTotalExtents, snap.BudgetExtents)
+	}
+	if coord.IsPoolResident(2, pinnedPage) {
+		t.Fatalf("pinned active-wave page must NEVER be compacted into P")
+	}
+	// Verify strict NoDup: active + compressed == admitted (no clean-victim double-storage).
+	if snap.UncompressedPages+snap.CompressedPages != uint64(admitted) {
+		t.Fatalf("NoDup violated: active(%d) + comp(%d) != admitted(%d)", snap.UncompressedPages, snap.CompressedPages, admitted)
+	}
+}
+
+func TestPPC_MMPStrideAsyncLocalUnpackSpeculativeCap(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts()
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	cfg.CompressedPool = DefaultCompressedPoolConfig()
+
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = coord.SetCapacity(Capacity{GPU: 1, FreePages: u64ptr(200), CanMap: boolptr(true), Cause: mmp.Cause{ID: "sp-1", Sequence: 1}, Evidence: "test"})
+	_ = coord.SetCapacity(Capacity{GPU: 2, FreePages: u64ptr(24), CanMap: boolptr(true), Cause: mmp.Cause{ID: "sp-2", Sequence: 1}, Evidence: "test"})
+
+	seq := uint64(2)
+	for i := 0; i < 32; i++ {
+		p := PageKey{PID: 1, VPN: uint64(2000 + i)}
+		_ = coord.RecordOwner(Ownership{Page: p, Owner: intptr(1), Cause: mmp.Cause{ID: "spo-" + string(rune(i+1)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		coord.RecordCompressibilityHint(p, HintHigh)
+		b, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "spr-" + string(rune(i+1)), VPN: p.VPN},
+			Initiating: &mmp.Candidate{VPN: p.VPN, EstimatedAccesses: u64ptr(64)},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if b.Entries[0].Action == Migrate {
+			_, err = coord.Resolve(Outcome{
+				DecisionID:      b.Entries[0].ID,
+				Page:            p,
+				Cause:           mmp.Cause{ID: "spres-" + b.Entries[0].ID, Sequence: seq, TimeS: float64(seq) * 1e-6},
+				Status:          "success",
+				From:            1,
+				To:              2,
+				Evidence:        "test",
+				SourceReleased:  true,
+				CompressedBytes: 900,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			seq++
+		}
+	}
+	poolPages := coord.CompressedPoolPages(2)
+	if len(poolPages) < 4 {
+		t.Fatalf("expected >=4 PoolResident pages for unpack test, got %d", len(poolPages))
+	}
+
+	// Submit MMP prediction with anchor (already active) + 3 speculative PoolResident candidates.
+	// Only 2 speculative PromoteLocalPool ops may be in-flight simultaneously!
+	anchor := PageKey{PID: 1, VPN: 2031}
+	cands := []mmp.Candidate{
+		{VPN: poolPages[0].Page.VPN},
+		{VPN: poolPages[1].Page.VPN},
+		{VPN: poolPages[2].Page.VPN},
+	}
+	bSpec, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "spec-unpack", VPN: anchor.VPN},
+		Initiating: &mmp.Candidate{VPN: anchor.VPN},
+		Candidates: cands,
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq++
+	if bSpec.Entries[1].Action != PromoteLocalPool || bSpec.Entries[1].PromoteKind != PromoteSpeculative {
+		t.Fatalf("expected spec candidate 0 to emit PromoteLocalPool(Speculative), got %+v", bSpec.Entries[1])
+	}
+	if bSpec.Entries[2].Action != PromoteLocalPool || bSpec.Entries[2].PromoteKind != PromoteSpeculative {
+		t.Fatalf("expected spec candidate 1 to emit PromoteLocalPool(Speculative), got %+v", bSpec.Entries[2])
+	}
+	if bSpec.Entries[3].Action != NoOp || bSpec.Entries[3].Reason != "pool_speculative_cap_reached" {
+		t.Fatalf("expected spec candidate 2 to hit <=2 cap, got %+v", bSpec.Entries[3])
+	}
+	if got := coord.SpeculativePromoteInFlight(2); got != 2 {
+		t.Fatalf("expected 2 speculative promotes in-flight, got %d", got)
+	}
+
+	// Demand miss on poolPages[3] MUST proceed even while 2 speculative unpacks are in-flight.
+	bDem, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "dem-unpack", VPN: poolPages[3].Page.VPN},
+		Initiating: &mmp.Candidate{VPN: poolPages[3].Page.VPN},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq++
+	if bDem.Entries[0].Action != PromoteLocalPool || bDem.Entries[0].PromoteKind != PromoteDemand {
+		t.Fatalf("expected demand miss on PoolResident page to emit PromoteLocalPool(Demand), got %+v", bDem.Entries[0])
+	}
+
+	// Resolve all 3 promotions cleanly.
+	for _, d := range []Decision{bSpec.Entries[1], bSpec.Entries[2], bDem.Entries[0]} {
+		if _, err := coord.Resolve(Outcome{
+			DecisionID: d.ID,
+			Page:       d.Request.Page,
+			Cause:      mmp.Cause{ID: "upres-" + d.ID, Sequence: seq, TimeS: float64(seq) * 1e-6},
+			Status:     "success",
+			From:       2,
+			To:         2,
+			Evidence:   "local_sdma_unpack",
+		}); err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if coord.IsPoolResident(2, d.Request.Page) {
+			t.Fatalf("promoted page %v must no longer be PoolResident", d.Request.Page)
+		}
+	}
+	snap, _ := coord.PoolSnapshot(2)
+	if snap.PromotionsSpeculative != 2 || snap.PromotionsDemand != 1 || snap.SpeculativeCapped != 1 || snap.SpeculativeInFlight != 0 {
+		t.Fatalf("unexpected promote stats: %+v", snap)
+	}
+	if snap.PeakCombinedFrames > snap.BudgetFrames {
+		t.Fatalf("F = U + P violated after promote/demote: %+v", snap)
+	}
+}
+
+func TestPPC_FairBaselineEvictionT2AndGRIT(t *testing.T) {
+	t.Run("T2_CostAwareEviction", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.GPUs = []int{1, 2}
+		cfg.Costs = Tier1DiagnosticCosts() // C_rem=370, C_mig=4648
+		cfg.Eviction = DefaultEvictionConfig()
+		coord, err := New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = coord.SetCapacity(Capacity{GPU: 1, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "e1", Sequence: 1}, Evidence: "test"})
+		_ = coord.SetCapacity(Capacity{GPU: 2, FreePages: u64ptr(0), CanMap: boolptr(true), Cause: mmp.Cause{ID: "e2", Sequence: 1}, Evidence: "test"})
+
+		seq := uint64(2)
+		// Fill GPU 2 with hot page (VPN 10, N=20) and cold page (VPN 11, N=2).
+		for _, it := range []struct {
+			vpn uint64
+			dem uint64
+		}{{10, 20}, {11, 2}} {
+			p := PageKey{PID: 1, VPN: it.vpn}
+			_ = coord.RecordOwner(Ownership{Page: p, Owner: intptr(2), Cause: mmp.Cause{ID: "eo-" + string(rune(it.vpn)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+			seq++
+			_, _ = coord.SubmitPrediction(mmp.Prediction{
+				Kind:       mmp.Synthetic,
+				Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "ed-" + string(rune(it.vpn)), VPN: it.vpn},
+				Initiating: &mmp.Candidate{VPN: it.vpn, EstimatedAccesses: u64ptr(it.dem)},
+			}, "synthetic_ppc_fixture")
+			seq++
+		}
+		if err := coord.Maintenance(1, mmp.Cause{ID: "em1", Sequence: seq, TimeS: float64(seq) * 1e-6}); err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		// Re-populate demands after Maintenance decay (hot=20, cold=2).
+		coord.pages[PageKey{PID: 1, VPN: 10}].Demands[2] = Estimate{Value: u64ptr(20), Evidence: "test"}
+		coord.pages[PageKey{PID: 1, VPN: 11}].Demands[2] = Estimate{Value: u64ptr(2), Evidence: "test"}
+
+		// Incoming low-benefit page (N=10): (10-2)*370=2960 <= 4648+4648 -> MUST NOT evict!
+		pLow := PageKey{PID: 1, VPN: 12}
+		_ = coord.RecordOwner(Ownership{Page: pLow, Owner: intptr(1), Cause: mmp.Cause{ID: "eo-12", Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		bLow, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "el-12", VPN: 12},
+			Initiating: &mmp.Candidate{VPN: 12, EstimatedAccesses: u64ptr(10)},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if bLow.Entries[0].Action != MapRemotePTEOnly {
+			t.Fatalf("expected low-benefit page not to evict, got %+v", bLow.Entries[0])
+		}
+
+		// Incoming high-benefit page (N=30): (30-2)*370=10360 > 4648+4648 -> EVICTS cold VPN 11!
+		pHi := PageKey{PID: 1, VPN: 13}
+		_ = coord.RecordOwner(Ownership{Page: pHi, Owner: intptr(1), Cause: mmp.Cause{ID: "eo-13", Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		bHi, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "eh-13", VPN: 13},
+			Initiating: &mmp.Candidate{VPN: 13, EstimatedAccesses: u64ptr(30)},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if bHi.Entries[0].Action != Migrate || bHi.Entries[0].EvictVictim == nil || bHi.Entries[0].EvictVictim.VPN != 11 {
+			t.Fatalf("expected high-benefit page to evict cold VPN 11, got %+v", bHi.Entries[0])
+		}
+		if _, err := coord.Resolve(Outcome{
+			DecisionID:     bHi.Entries[0].ID,
+			Page:           pHi,
+			Cause:          mmp.Cause{ID: "eres-13", Sequence: seq, TimeS: float64(seq) * 1e-6},
+			Status:         "success",
+			From:           1,
+			To:             2,
+			Evidence:       "test",
+			SourceReleased: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if *coord.pages[PageKey{PID: 1, VPN: 10}].Owner != 2 {
+			t.Fatalf("hot VPN 10 should remain on GPU 2")
+		}
+		if *coord.pages[PageKey{PID: 1, VPN: 11}].Owner == 2 {
+			t.Fatalf("evicted VPN 11 should no longer be owned by GPU 2")
+		}
+		cap2, _, _ := coord.CapacitySnapshot(2)
+		if *cap2.FreePages != 0 {
+			t.Fatalf("swap eviction must preserve FreePages=0, got %d", *cap2.FreePages)
+		}
+	})
+
+	t.Run("GRIT_BimodalCLOCK_ScanResistanceAndPhaseShift", func(t *testing.T) {
+		cfg := DefaultConfig()
+		cfg.GPUs = []int{1, 2}
+		cfg.Policy = "grit"
+		cfg.GRIT = DefaultGRITConfig()
+		cfg.Eviction = DefaultEvictionConfig()
+		coord, err := New(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = coord.SetCapacity(Capacity{GPU: 1, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "g1", Sequence: 1}, Evidence: "test"})
+		_ = coord.SetCapacity(Capacity{GPU: 2, FreePages: u64ptr(0), CanMap: boolptr(true), Cause: mmp.Cause{ID: "g2", Sequence: 1}, Evidence: "test"})
+		seq := uint64(2)
+		// Place 2 hot pages on GPU 2 (VPN 40, 41).
+		for _, vpn := range []uint64{40, 41} {
+			p := PageKey{PID: 1, VPN: vpn}
+			_ = coord.RecordOwner(Ownership{Page: p, Owner: intptr(2), Cause: mmp.Cause{ID: "go-" + string(rune(vpn)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+			seq++
+			coord.TouchLocalPage(2, p)
+		}
+		// Advance epoch once to clear RecentMigration (keep HotBit & RecentUse via re-touch).
+		_ = coord.Maintenance(1, mmp.Cause{ID: "gm1", Sequence: seq, TimeS: float64(seq) * 1e-6})
+		seq++
+		coord.TouchLocalPage(2, PageKey{PID: 1, VPN: 40})
+		coord.TouchLocalPage(2, PageKey{PID: 1, VPN: 41})
+
+		// New page (VPN 48, different 8-page group) reaches 4 faults while both resident pages are hot.
+		// Bimodal-CLOCK MUST protect hot resident pages on first sweep (no Belady thrashing!).
+		pScan := PageKey{PID: 1, VPN: 48}
+		_ = coord.RecordOwner(Ownership{Page: pScan, Owner: intptr(1), Cause: mmp.Cause{ID: "go-48", Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		var last Decision
+		for f := 0; f < 4; f++ {
+			b, err := coord.SubmitPrediction(mmp.Prediction{
+				Kind:       mmp.Synthetic,
+				Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "gs-" + string(rune('0'+f)), VPN: 48},
+				Initiating: &mmp.Candidate{VPN: 48},
+			}, "synthetic_ppc_fixture")
+			if err != nil {
+				t.Fatal(err)
+			}
+			seq++
+			last = b.Entries[0]
+			if f == 0 && last.Action == MapRemotePTEOnly {
+				_, _ = coord.Resolve(Outcome{DecisionID: last.ID, Page: pScan, Cause: mmp.Cause{ID: "gsr-0", Sequence: seq, TimeS: float64(seq) * 1e-6}, Status: "success", From: 1, To: 1, Evidence: "test"})
+				seq++
+			}
+		}
+		if last.Action == Migrate {
+			t.Fatalf("Bimodal-CLOCK should protect hot working set on first scan sweep, got %+v", last)
+		}
+		if *coord.pages[PageKey{PID: 1, VPN: 40}].Owner != 2 || *coord.pages[PageKey{PID: 1, VPN: 41}].Owner != 2 {
+			t.Fatalf("hot working set pages must remain owned by GPU 2")
+		}
+
+		// Phase shift: old pages go unreferenced across Maintenance(2) -> cold!
+		_ = coord.Maintenance(2, mmp.Cause{ID: "gm2", Sequence: seq, TimeS: float64(seq) * 1e-6})
+		seq++
+		bEvict, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "gphase-evict", VPN: 48},
+			Initiating: &mmp.Candidate{VPN: 48},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bEvict.Entries[0].Action != Migrate || bEvict.Entries[0].Reason != "grit_evict_migrate" || bEvict.Entries[0].EvictVictim == nil {
+			t.Fatalf("expected phased shift to reclaim cold victim in GRIT Bimodal-CLOCK, got %+v", bEvict.Entries[0])
+		}
+	})
+}
+
+func TestPPC_WireBudgetedFragmentBatching(t *testing.T) {
+	// 1) GRIT always B=1.
+	gCfg := DefaultConfig()
+	gCfg.Policy = "grit"
+	gCfg.Batch = DefaultBatchConfig()
+	gc, _ := New(gCfg)
+	if b := gc.MaxBatchSizeForPage(PageKey{PID: 1, VPN: 16}); b != 1 {
+		t.Fatalf("expected GRIT B=1, got %d", b)
+	}
+
+	// 2) Fair T2+Batch (UncompressedOnly): B<=4 at W_max=16 KiB.
+	t2Cfg := DefaultConfig()
+	t2Cfg.Batch = BatchConfig{Enabled: true, WireBudgetBytes: DefaultWireBudgetBytes, MaxBatchPages: 16, UncompressedOnly: true}
+	t2c, _ := New(t2Cfg)
+	if b := t2c.MaxBatchSizeForPage(PageKey{PID: 1, VPN: 16}); b != 4 {
+		t.Fatalf("expected T2+Batch B=4, got %d", b)
+	}
+
+	// 3) T3 scaled by 2-bit fragment hint and measured extent count.
+	t3Cfg := DefaultConfig()
+	t3Cfg.Costs = Tier1DiagnosticCosts()
+	t3Cfg.Compressibility = DefaultCompressibilityConfig()
+	t3Cfg.Batch = DefaultBatchConfig()
+	t3c, _ := New(t3Cfg)
+
+	p := PageKey{PID: 1, VPN: 16}
+	if b := t3c.MaxBatchSizeForPage(p); b != 4 {
+		t.Fatalf("expected T3 HintUntested B=4, got %d", b)
+	}
+	t3c.RecordCompressibilityHint(p, HintModerate)
+	if b := t3c.MaxBatchSizeForPage(p); b != 8 {
+		t.Fatalf("expected T3 HintModerate B=8, got %d", b)
+	}
+	t3c.RecordCompressibilityHint(p, HintHigh)
+	if b := t3c.MaxBatchSizeForPage(p); b != 16 {
+		t.Fatalf("expected T3 HintHigh B=16, got %d", b)
+	}
+	// Measured 4 extents (2048 B/pg) narrows B from 16 -> 8 under W_max = 16,384 B.
+	t3c.RecordFragmentExtents(p, 4)
+	if b := t3c.MaxBatchSizeForPage(p); b != 8 {
+		t.Fatalf("expected T3 measured 4-ext B=8, got %d", b)
+	}
+
+	// Verify FormFragmentBatches determinism & PageMask on 12 contiguous pages.
+	var decs []Decision
+	from := 1
+	for i := 0; i < 12; i++ {
+		decs = append(decs, Decision{
+			ID:      "d-" + string(rune('a'+i)),
+			Action:  Migrate,
+			From:    &from,
+			To:      2,
+			Request: Request{Page: PageKey{PID: 1, VPN: uint64(16 + i)}},
+		})
+	}
+	batches := t3c.FormFragmentBatches(decs)
+	if len(batches) != 2 || batches[0].BatchSize != 8 || batches[1].BatchSize != 4 {
+		t.Fatalf("expected [8, 4] batches for 12 pages at 2 KiB/pg, got %+v", batches)
+	}
+	if batches[0].PageMask != 0x00FF || batches[1].PageMask != 0x0F00 {
+		t.Fatalf("unexpected PageMasks: %04x, %04x", batches[0].PageMask, batches[1].PageMask)
+	}
+	if batches[0].EstimatedBytes != 16384 || batches[1].EstimatedBytes != 8192 {
+		t.Fatalf("unexpected EstimatedBytes: %d, %d", batches[0].EstimatedBytes, batches[1].EstimatedBytes)
+	}
+}
+
+func TestPPC_UnitFixedLinkBWGateAndImmediateHintWake(t *testing.T) {
+	// Verify unit-fixed C_rem(BW_eff) = 370 * (16 / BW_eff) ns/MMAT-count.
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts() // Remote=370 ns
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	cfg.Compressibility.LinkBWGateEnabled = true
+	cfg.Compressibility.ConcurrencyPairs = 2
+	cfg.Batch = DefaultBatchConfig()
+
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := *cfg.Costs
+	p := PageKey{PID: 1, VPN: 16}
+	coord.RecordCompressibilityHint(p, HintHigh)
+	coord.RecordFragmentExtents(p, 2) // 1024 B/pg -> B=16
+
+	wantRem := map[float64]uint64{4: 1480, 8: 740, 16: 370, 32: 185}
+	for _, bw := range []float64{4, 8, 16, 32} {
+		coord.SetObservedLinkBW(2, bw)
+		eff, bypassed := coord.effectiveCostsForLinkAndHint(base, p, 2, HintHigh, true)
+		if bypassed {
+			t.Fatalf("expected congested HintHigh not bypassed at %g GB/s", bw)
+		}
+		if eff.Remote.Value != wantRem[bw] {
+			t.Fatalf("BW=%g GB/s: expected C_rem=%d ns/count, got %d", bw, wantRem[bw], eff.Remote.Value)
+		}
+		if eff.Migration.Value >= base.Migration.Value {
+			t.Fatalf("BW=%g GB/s: expected batched compressed C_mig < base(%d), got %d", bw, base.Migration.Value, eff.Migration.Value)
+		}
+	}
+
+	// Verify static Eq. 2 is untouched when LinkBWGateEnabled == false.
+	staticCfg := DefaultConfig()
+	staticCfg.GPUs = []int{1, 2}
+	staticCfg.Costs = Tier1DiagnosticCosts()
+	staticCfg.Compressibility = DefaultCompressibilityConfig()
+	staticCfg.Compressibility.LinkBWGateEnabled = false
+	sc, _ := New(staticCfg)
+	sc.SetObservedLinkBW(2, 4.0)
+	sEff, _ := sc.effectiveCostsForLinkAndHint(base, p, 2, HintHigh, true)
+	if sEff.Remote.Value != 370 || sEff.Migration.Value != 1162 {
+		t.Fatalf("expected static Eq. 2 preserved when LinkBWGateEnabled=false, got %+v", sEff)
+	}
+
+	// Verify immediate wake of AwaitingHint siblings in same 64 KiB fragment (VPN >> 4).
+	wakeCfg := DefaultConfig()
+	wakeCfg.GPUs = []int{1, 2}
+	wakeCfg.Costs = Tier1DiagnosticCosts()
+	wakeCfg.Compressibility = DefaultCompressibilityConfig()
+	wc, _ := New(wakeCfg)
+	for _, g := range wakeCfg.GPUs {
+		_ = wc.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(50), CanMap: boolptr(true), Cause: mmp.Cause{ID: "wc-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	var woken []PageKey
+	wc.SetHintWakeHook(func(pk PageKey, hint uint8) {
+		woken = append(woken, pk)
+	})
+	for _, vpn := range []uint64{16, 17, 32} {
+		pk := PageKey{PID: 1, VPN: vpn}
+		_ = wc.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "wo-" + string(rune(vpn)), Sequence: 2}, Evidence: "test"})
+		wc.pages[pk].Demands[1] = Estimate{Value: u64ptr(2), Evidence: "test"}
+	}
+	b, err := wc.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: 3, TimeS: 1e-6, RequestID: "wake-frag", VPN: 16},
+		Initiating: &mmp.Candidate{VPN: 16, EstimatedAccesses: u64ptr(8)},
+		Candidates: []mmp.Candidate{{VPN: 17, EstimatedAccesses: u64ptr(8)}, {VPN: 32, EstimatedAccesses: u64ptr(8)}},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Resolve the initial MapRemotePTEOnly proposals so siblings have Pending==nil.
+	for i, d := range b.Entries {
+		if d.Action == MapRemotePTEOnly {
+			_, _ = wc.Resolve(Outcome{DecisionID: d.ID, Page: d.Request.Page, Cause: mmp.Cause{ID: "wres-" + string(rune('a'+i)), Sequence: uint64(4 + i), TimeS: float64(4+i) * 1e-6}, Status: "success", From: 1, To: 1, Evidence: "test"})
+		}
+	}
+	sibs := wc.AwaitingHintSiblings(PageKey{PID: 1, VPN: 16})
+	if len(sibs) != 2 || sibs[0].VPN != 16 || sibs[1].VPN != 17 {
+		t.Fatalf("expected [16,17] awaiting hint in fragment 1, got %+v", sibs)
+	}
+	wc.RecordCompressibilityHint(PageKey{PID: 1, VPN: 16}, HintHigh)
+	if len(woken) != 2 || woken[0].VPN != 16 || woken[1].VPN != 17 {
+		t.Fatalf("expected immediate wake of [16,17] upon first fragment probe, got %+v", woken)
+	}
+	if wc.HasPending(PageKey{PID: 1, VPN: 17}) {
+		t.Fatalf("expected sibling VPN 17 no longer parked after fragment hint resolution")
 	}
 }

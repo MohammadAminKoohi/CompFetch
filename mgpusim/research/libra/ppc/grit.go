@@ -310,7 +310,35 @@ func (c *Coordinator) decideGRIT(r *record, req Request, cause mmp.Cause, queue 
 			return finish(Defer, "unknown_capacity")
 		}
 		if *capacity.FreePages <= capacity.Reserved {
-			// Under VRAM oversubscription/capacity exhaustion, GRIT falls back to remote-map.
+			if c.cfg.Eviction.Enabled && owner != 0 && capacity.pool == nil {
+				thrashLimit := c.cfg.Eviction.ThrashLimit
+				if c.cfg.GRIT.ThrashLimit > 0 {
+					thrashLimit = c.cfg.GRIT.ThrashLimit
+				}
+				if thrashLimit == 0 {
+					thrashLimit = 2
+				}
+				if pa.MigrationCount >= thrashLimit {
+					return remoteMapFallback("grit_thrash_remote_map")
+				}
+				if vic := c.findGRITBimodalCLOCKVictimLocked(requester, r.Page); vic != nil {
+					if status := c.mappingStatus(requester); status != "" {
+						if status == "mapping_unsupported" {
+							return finish(Reject, status)
+						}
+						return finish(Defer, status)
+					}
+					vk := *vic
+					d.EvictVictim = &vk
+					pa.MigrationCount++
+					pa.Scheme = gritSchemeMigrate
+					c.propagateNeighborSchemeLocked(r.Page, gritSchemeMigrate)
+					c.stats.GRITReactiveMigrations++
+					c.stats.GRITEvictions++
+					return c.propose(r, d, Migrate, "grit_evict_migrate", finish)
+				}
+			}
+			// Under VRAM oversubscription/capacity exhaustion with no eligible victim, GRIT falls back to remote-map.
 			return remoteMapFallback("grit_capacity_remote_map")
 		}
 		if status := c.mappingStatus(requester); status != "" {
@@ -385,4 +413,67 @@ func (c *Coordinator) decideGRIT(r *record, req Request, cause mmp.Cause, queue 
 	// Untagged single-requester page (no R/W flag in mmp.Event / mmp.Cause):
 	// conservative fault-triggered reactive uncompressed 4 KiB migration.
 	return migratePage("grit_reactive_migrate")
+}
+
+// findGRITBimodalCLOCKVictimLocked selects a scan-resistant victim owned by gpu
+// using deterministic Bimodal-CLOCK:
+//   - Pass 0: immediately evict cold unreferenced pages (!RecentUse && !HotBit).
+//   - Pass 1: CLOCK second-chance — clear RecentUse on referenced pages, demote
+//     HotBit -> cold on unreferenced hot pages (prevents Belady thrashing on
+//     cyclic O1 scans while reclaiming cold old-phase pages on phased shifts).
+func (c *Coordinator) findGRITBimodalCLOCKVictimLocked(gpu int, incoming PageKey) *PageKey {
+	cap := c.capacities[gpu]
+	if cap == nil {
+		return nil
+	}
+	var cands []PageKey
+	for _, k := range c.sortedPages() {
+		if k == incoming {
+			continue
+		}
+		vr := c.pages[k]
+		if vr == nil || vr.Owner == nil || *vr.Owner != gpu || vr.Pending != nil || vr.RecentMigration {
+			continue
+		}
+		if cap.evictVictims != nil {
+			if _, taken := cap.evictVictims[k]; taken {
+				continue
+			}
+		}
+		cands = append(cands, k)
+	}
+	n := len(cands)
+	if n == 0 {
+		return nil
+	}
+	start := c.gritClockHand % n
+	// Pass 0: reclaim cold unreferenced pages immediately.
+	for i := 0; i < n; i++ {
+		idx := (start + i) % n
+		vr := c.pages[cands[idx]]
+		if !vr.RecentUse && !vr.HotBit {
+			c.gritClockHand = (idx + 1) % n
+			vk := cands[idx]
+			return &vk
+		}
+	}
+	// Pass 1: Bimodal-CLOCK aging sweep (demote HotBit -> cold WITHOUT clearing
+	// RecentUse, so Maintenance never prematurely deletes live owner records).
+	for i := 0; i < n; i++ {
+		idx := (start + i) % n
+		vr := c.pages[cands[idx]]
+		if vr.HotBit {
+			vr.HotBit = false
+			continue
+		}
+		if vr.RecentUse {
+			continue
+		}
+		c.gritClockHand = (idx + 1) % n
+		vk := cands[idx]
+		return &vk
+	}
+	// Second-pass check: do NOT blindly evict hot pages on cyclic scan.
+	c.gritClockHand = (start + 1) % n
+	return nil
 }

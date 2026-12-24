@@ -67,28 +67,92 @@ type CompressibilityConfig struct {
 	CongestionGateEnabled      bool    // couple 89-FF Congestion Gate to 2-bit PTE C_mig lowering
 	CongestionMinPages         uint64  // min distinct remote pages per requester GPU in sliding window (default 4)
 	CongestionWindowS          float64 // sliding window in seconds (default 100e-6 = 100 us)
+	LinkBWGateEnabled          bool    // causal BW_eff scaling of C_rem(BW) and C_mig(BW,B,hint) (default false for faithful ISCA '26 T2)
+	ReferenceLinkBWGBps        float64 // calibration link BW for C_rem (default 16.0 GB/s)
+	BaseCtrlLatencyNS          uint64  // amortized control/shootdown latency per batch (default 3000 ns)
+	BaseRTTNS                  uint64  // amortized RTT per batch (default 500 ns)
+	BaseLocalCopyNS            uint64  // per-page local HBM/DMA overhead (default 250 ns)
+	ConcurrencyPairs           int     // disjoint concurrent transfer pairs p (default 1)
 }
 
-// CompressedPoolConfig configures the Unified CompFetch-SDMA Local HBM
-// Compressed Victim Pool + Elastic Reclamation under strict Equal-Total-VRAM parity.
+// DefaultWireBudgetBytes is the W_max = 16 KiB HoL wire cap for 64 KiB-fragment batching.
+const DefaultWireBudgetBytes uint64 = 16384
+
+// BatchConfig configures wire-budgeted 64 KiB-fragment (VPN >> 4) super-migrations.
+type BatchConfig struct {
+	Enabled          bool
+	WireBudgetBytes  uint64 // W_max wire cap (default 16,384 B)
+	MaxBatchPages    int    // hard cap on pages per batch (default 16 for T3, 4 for T2+Batch, 1 for GRIT)
+	UncompressedOnly bool   // true for fair T2+Batch (always 4096 B/pg -> B <= 4 at W_max=16 KiB)
+}
+
+// DefaultBatchConfig returns wire-budgeted W_max = 16 KiB batching parameters for T3.
+func DefaultBatchConfig() BatchConfig {
+	return BatchConfig{
+		Enabled:         true,
+		WireBudgetBytes: DefaultWireBudgetBytes,
+		MaxBatchPages:   16,
+	}
+}
+
+// MigrationBatch represents a contiguous 64 KiB-fragment (VPN >> 4) batch
+// admitted under the W_max wire budget.
+type MigrationBatch struct {
+	PID            uint64
+	FragmentVPN    uint64 // VPN >> 4
+	PageMask       uint16 // 16-bit fragment mask matching native AMD GCN3 64 KiB PTE fragment
+	From           int
+	To             int
+	Pages          []PageKey
+	DecisionIDs    []string
+	EstimatedBytes uint64
+	Hint           uint8
+	BatchSize      int
+}
+
+// EvictionConfig configures fair scan-resistant baseline eviction when
+// FreePages == 0 and the compressed pool is disabled (T2 LIBRA and GRIT).
+type EvictionConfig struct {
+	Enabled     bool
+	EvictCostNS uint64 // C_evict in ns for T2 cost-aware eviction (default 4648 ns)
+	ThrashLimit uint64 // GRIT Bimodal-CLOCK thrash limit before remote-map pinning (default 2)
+}
+
+// DefaultEvictionConfig returns fair baseline eviction parameters.
+func DefaultEvictionConfig() EvictionConfig {
+	return EvictionConfig{
+		Enabled:     true,
+		EvictCostNS: 4648,
+		ThrashLimit: 2,
+	}
+}
+
+// CompressedPoolConfig configures the strict NoDup F = U + P Local HBM
+// Compressed Victim Pool + Elastic Reclamation under Equal-Total-VRAM parity.
 type CompressedPoolConfig struct {
-	Enabled              bool
-	ExtentBytes          uint64 // sub-page HBM extent granularity (default 512 B)
-	ExtentsPerFrame      uint64 // extents per 4 KiB physical HBM frame (default 8)
-	MinCompressedExtents uint64 // minimum extents for a compressed page (default 2 = 1 KiB = 0.25 frame)
-	StagingFrames        uint64 // double-buffered unpack staging frames deducted when pool active (default 2)
-	MetadataBytesPerPage uint64 // extent-directory metadata per compressed page (default 16 B)
+	Enabled               bool
+	NoDup                 bool   // strict disjoint F = U + P (no Clean-Victim Double-Storage; always enforced)
+	ExtentBytes           uint64 // sub-page HBM extent granularity (default 512 B)
+	ExtentsPerFrame       uint64 // extents per 4 KiB physical HBM frame (default 8)
+	MinCompressedExtents  uint64 // minimum extents for a compressed page (default 2 = 1 KiB = 0.25 frame)
+	StagingFrames         uint64 // swap/unpack staging frames deducted when pool active (default 1, <= 1 swap frame)
+	MetadataBytesPerPage  uint64 // extent-directory metadata per compressed page (default 16 B)
+	MinActiveFrames       uint64 // minimum active 4 KiB frames U when F > MinActiveFrames (default 16)
+	MaxSpeculativeUnpacks int    // max concurrent speculative PromoteLocalPool ops per GPU (default 2)
 }
 
-// DefaultCompressedPoolConfig returns calibrated 512 B extent pool parameters.
+// DefaultCompressedPoolConfig returns calibrated NoDup F = U + P 512 B extent pool parameters.
 func DefaultCompressedPoolConfig() CompressedPoolConfig {
 	return CompressedPoolConfig{
-		Enabled:              true,
-		ExtentBytes:          512,
-		ExtentsPerFrame:      8,
-		MinCompressedExtents: 2,
-		StagingFrames:        2,
-		MetadataBytesPerPage: 16,
+		Enabled:               true,
+		NoDup:                 true,
+		ExtentBytes:           512,
+		ExtentsPerFrame:       8,
+		MinCompressedExtents:  2,
+		StagingFrames:         1,
+		MetadataBytesPerPage:  16,
+		MinActiveFrames:       16,
+		MaxSpeculativeUnpacks: 2,
 	}
 }
 
@@ -101,6 +165,13 @@ func DefaultCompressibilityConfig() CompressibilityConfig {
 		IncompressibleScaleNum:     200,
 		ScaleDen:                   100,
 		BypassIncompressibleToRDMA: true,
+		CongestionMinPages:         4,
+		CongestionWindowS:          100e-6,
+		ReferenceLinkBWGBps:        16.0,
+		BaseCtrlLatencyNS:          3000,
+		BaseRTTNS:                  500,
+		BaseLocalCopyNS:            250,
+		ConcurrencyPairs:           1,
 	}
 }
 
@@ -136,11 +207,13 @@ type Config struct {
 	Policy                            string // "" or "libra" (default), or "grit" (HPCA '24 baseline)
 	Compressibility                   CompressibilityConfig
 	CompressedPool                    CompressedPoolConfig
+	Batch                             BatchConfig
+	Eviction                          EvictionConfig
 	GRIT                              GRITConfig
 }
 
 func DefaultConfig() Config {
-	return Config{GPUs: []int{1, 2}, CUs: 64, MaxVPN: (1 << 36) - 1, CountMax: 255, MaxPages: 4096, MaxRequests: 100000, MaxActions: 100000, DecayShift: 1}
+	return Config{GPUs: []int{1, 2}, CUs: 64, MaxVPN: (1 << 36) - 1, CountMax: 255, MaxPages: 4096, MaxRequests: 100000, MaxActions: 100000, DecayShift: 1, Eviction: DefaultEvictionConfig()}
 }
 func (c Config) validate() error {
 	if len(c.GPUs) == 0 || len(c.GPUs) > 8 || c.CUs < 1 || c.CountMax == 0 || c.MaxPages < 1 || c.MaxRequests < 1 || c.MaxActions < 1 || c.DecayShift > 63 {
@@ -185,8 +258,10 @@ type Capacity struct {
 }
 type capacityState struct {
 	Capacity
-	Reserved uint64
-	pool     *poolState
+	Reserved      uint64
+	evictReserved map[string]PageKey // decision ID -> victim page reserved for baseline eviction
+	evictVictims  map[PageKey]string // victim page -> decision ID
+	pool          *poolState
 }
 
 // Estimate keeps unknown distinct from known zero and preserves its provenance.
@@ -220,29 +295,45 @@ type Action string
 const (
 	Migrate          Action = "migrate"
 	MapRemotePTEOnly Action = "map_remote_pte_only"
+	PromoteLocalPool Action = "promote_local_pool"
+	DemoteLocalPool  Action = "demote_local_pool"
 	NoOp             Action = "noop"
 	Defer            Action = "defer"
 	Reject           Action = "reject"
 )
 
+// PromoteKind distinguishes demand vs speculative local pool unpack proposals.
+type PromoteKind string
+
+const (
+	PromoteDemand      PromoteKind = "demand"
+	PromoteSpeculative PromoteKind = "speculative"
+)
+
 // Decision preserves original triggering identity plus processing cause.
 type Decision struct {
-	ID                    string
-	Request               Request
-	Cause                 mmp.Cause
-	Action                Action
-	Reason                string
-	From                  *int
-	To                    int
-	Benefit               string
-	CostUnit              string
-	NeedsRequesterMapping bool
-	RelatedPending        string
+	ID                     string
+	Request                Request
+	Cause                  mmp.Cause
+	Action                 Action
+	Reason                 string
+	From                   *int
+	To                     int
+	Benefit                string
+	CostUnit               string
+	NeedsRequesterMapping  bool
+	RelatedPending         string
 	UsedRequesterEstimate  *uint64
-	UsedSourceEvidence     *Estimate `json:"used_source_evidence,omitempty"`
-	CompressibilityHint    uint8     `json:"compressibility_hint,omitempty"`
-	EffectiveMigrationCost uint64    `json:"effective_migration_cost,omitempty"`
-	ReservedExtents        uint64    `json:"reserved_extents,omitempty"`
+	UsedSourceEvidence     *Estimate   `json:"used_source_evidence,omitempty"`
+	CompressibilityHint    uint8       `json:"compressibility_hint,omitempty"`
+	EffectiveMigrationCost uint64      `json:"effective_migration_cost,omitempty"`
+	ReservedExtents        uint64      `json:"reserved_extents,omitempty"`
+	PromoteKind            PromoteKind `json:"promote_kind,omitempty"`
+	CompressedBytes        int         `json:"compressed_bytes,omitempty"`
+	DemoteVictim           *PageKey    `json:"demote_victim,omitempty"`
+	EvictVictim            *PageKey    `json:"evict_victim,omitempty"`
+	BatchSize              int         `json:"batch_size,omitempty"`
+	FragmentMask           uint16      `json:"fragment_mask,omitempty"`
 }
 
 // Batch is the exact multi-page handoff result, with duplicate requests explicit.
@@ -252,6 +343,7 @@ type Batch struct {
 	RequestID             string
 	Duplicate, Suppressed bool
 	Entries               []Decision
+	MigrationBatches      []MigrationBatch `json:"migration_batches,omitempty"`
 }
 
 // Outcome confirms only logical/offline state unless its external evidence
@@ -278,6 +370,7 @@ type OutcomeResult struct {
 type PageState struct {
 	Page                       PageKey
 	Owner                      *int
+	HomeOwner                  *int `json:"home_owner,omitempty"`
 	OwnerEvidence              string
 	Revision                   uint64
 	Demands                    map[int]Estimate
@@ -290,10 +383,12 @@ type PageState struct {
 	AwaitingHint               bool   `json:"awaiting_hint,omitempty"`
 	AwaitingCapacity           bool   `json:"awaiting_capacity,omitempty"`
 	AwaitingCapacityGPU        int    `json:"awaiting_capacity_gpu,omitempty"`
+	PoolResident               bool   `json:"pool_resident,omitempty"`
+	HotBit                     bool   `json:"hot_bit,omitempty"`
 }
 
 // Stats permits conservation checks without treating proposals as migrations.
-type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting, HintUnlockedMigrations, IncompressibleRDMABypass, PTECostGateBypassed, GRITReactiveMigrations, GRITDuplicateDecisions, GRITRemoteMapThrash, PoolVictimsCompacted, PoolElasticUncompFallbacks uint64 }
+type Stats struct{ Batches, SuppressedBatches, DuplicateBatches, RejectedBatches, InputPages, DuplicatePages, Evaluations, Proposals, MigrationProposals, MappingProposals, NoOps, Defers, Rejects, Confirmed, Failed, TimedOut, Cancelled, DuplicateOutcomes, StaleOutcomes, Resumed, Pending, Waiting, HintUnlockedMigrations, IncompressibleRDMABypass, PTECostGateBypassed, GRITReactiveMigrations, GRITDuplicateDecisions, GRITRemoteMapThrash, PoolVictimsCompacted, PoolElasticUncompFallbacks, PoolPromotionsDemand, PoolPromotionsSpeculative, PoolSpeculativeCapped, PoolDemotions, T2Evictions, GRITEvictions uint64 }
 type record struct{ PageState }
 type requestRecord struct {
 	Fingerprint string
