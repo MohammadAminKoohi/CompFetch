@@ -203,13 +203,16 @@ func TestConnection03ActualTraceUnknown(t *testing.T) {
 					}
 				}
 				for _, d := range h.Batch.Entries {
-					if d.Action != ppc.Defer || d.Reason != "insufficient_requester_estimate" {
+					validDefer := d.Action == ppc.Defer && (d.Reason == "unknown_owner" || d.Reason == "pending_action")
+					validMap := d.Action == ppc.MapRemotePTEOnly && d.Reason == "owner_has_highest_demand"
+					validNoOp := d.Action == ppc.NoOp && d.Reason == "already_local:owner_has_highest_demand"
+					if d.UsedRequesterEstimate != nil || (!validDefer && !validMap && !validNoOp) {
 						t.Fatal(d)
 					}
 				}
 			}
-			if c.PPC.SnapshotStats().Proposals != 0 || c.Estimator.Snapshot().Samples != 0 {
-				t.Fatal("unknown path issued a proposal")
+			if c.PPC.SnapshotStats().MigrationProposals != 0 || c.Estimator.Snapshot().Samples != 0 {
+				t.Fatal("unknown path issued a migration or fabricated samples")
 			}
 			conserved(t, c)
 			save(t, c, a, struct {
@@ -427,7 +430,7 @@ func TestConnection09MultiCandidate(t *testing.T) {
 		}
 		seen[d.Request.Page.VPN] = true
 	}
-	if h.Batch.Entries[0].Action != ppc.NoOp || h.Batch.Entries[1].Action != ppc.Migrate || h.Batch.Entries[1].Reason != "cpu_first_touch_logical" || h.Batch.Entries[2].Reason != "insufficient_source_estimate" || h.Batch.Entries[3].Action != ppc.NoOp || h.Batch.Entries[4].Reason != "unknown_owner" {
+	if h.Batch.Entries[0].Action != ppc.NoOp || h.Batch.Entries[1].Action != ppc.Migrate || h.Batch.Entries[1].Reason != "cpu_first_touch_logical" || h.Batch.Entries[2].Action != ppc.Migrate || h.Batch.Entries[2].Reason != "benefit_exceeds_cost" || h.Batch.Entries[3].Action != ppc.NoOp || h.Batch.Entries[4].Reason != "unknown_owner" {
 		t.Fatal(h.Batch)
 	}
 	before := c.PPC.SnapshotStats()

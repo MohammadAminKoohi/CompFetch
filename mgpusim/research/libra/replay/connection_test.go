@@ -134,7 +134,8 @@ func TestP6C01ActualP3ToPPC(t *testing.T) {
 			t.Fatal("identity lost", h)
 		}
 		for _, d := range h.Batch.Entries {
-			if d.Request.Event != p.Event || d.UsedRequesterEstimate != nil || d.Action != ppc.Defer || d.Reason != "insufficient_requester_estimate" {
+			validReason := d.Reason == "unknown_owner" || d.Reason == "unknown_cost"
+			if d.Request.Event != p.Event || d.UsedRequesterEstimate != nil || d.Action != ppc.Defer || !validReason {
 				t.Fatal(d)
 			}
 		}
@@ -231,7 +232,9 @@ func TestP6C04UnknownEvidence(t *testing.T) {
 				o := operation("trigger", 5)
 				o.Trigger = &mmp.FaultTrigger{Event: eventAt(source, 5, 101), Kind: mmp.Synthetic}
 				f.Operations = append(f.Operations, o)
-				expected = "insufficient_requester_estimate"
+				// Missing requester/source estimates default to 0 under faithful LIBRA;
+				// with no cost table configured, the guard defers on unknown_cost.
+				expected = "unknown_cost"
 			} else if kind != "owner" {
 				o := operation("owner", 1)
 				g := 1

@@ -48,11 +48,14 @@ WORK_DIR = "/tmp/micro27_tracka_runs"
 OUT_DIR = os.path.join(REPO_DIR, "results", "micro27-tracka")
 
 LINKS = {
-    "L_G3_X4":  {"pcie_version": 3, "link_cycles": 16, "nominal_gbps": 4.0,  "calib_mig_ns": 11000},
-    "L_G3_X8":  {"pcie_version": 3, "link_cycles": 8,  "nominal_gbps": 8.0,  "calib_mig_ns": 9000},
-    "L_G3_X16": {"pcie_version": 3, "link_cycles": 4,  "nominal_gbps": 16.0, "calib_mig_ns": 4648},
-    "L_G4_X16": {"pcie_version": 4, "link_cycles": 2,  "nominal_gbps": 32.0, "calib_mig_ns": 4648},
+    "L_G3_X4":  {"pcie_version": 3, "link_cycles": 16, "nominal_gbps": 4.0},
+    "L_G3_X8":  {"pcie_version": 3, "link_cycles": 8,  "nominal_gbps": 8.0},
+    "L_G3_X16": {"pcie_version": 3, "link_cycles": 4,  "nominal_gbps": 16.0},
+    "L_G4_X16": {"pcie_version": 4, "link_cycles": 2,  "nominal_gbps": 32.0},
 }
+
+UNIFORM_MIG_NS = 4648
+MAINTENANCE_NS = 500000
 
 
 def build_binary():
@@ -73,16 +76,17 @@ def tier_flags(tier, codec="stateless", block_bytes=4096,
     if tier == "T1":
         return ["-mode", "visibility"]
     ps = ["-page-selective"] if page_selective else ["-restart-overlap"]
+    maint = ["-maintenance-ns", str(MAINTENANCE_NS)]
     if tier == "GRIT":
         return [
             "-mode", "grit", "-counter-lookups",
             "-transfer-block-bytes", str(block_bytes),
-        ] + ps
+        ] + maint + ps
     if tier == "T2":
         return [
             "-mode", "count-combined", "-counter-lookups",
             "-transfer-block-bytes", str(block_bytes),
-        ] + ps
+        ] + maint + ps
     if tier in ("T3_WireOnly", "T3_PTE", "T3_Unified", "T3"):
         use_pte = tier in ("T3_PTE", "T3_Unified", "T3")
         use_pool = tier in ("T3_Unified", "T3")
@@ -101,7 +105,7 @@ def tier_flags(tier, codec="stateless", block_bytes=4096,
             f"-pte-congestion-gate={'true' if use_pte else 'false'}",
             "-pte-incomp-scale", str(pte_incomp_scale),
             f"-compressed-hbm-pool={'true' if use_pool else 'false'}",
-        ] + ps
+        ] + maint + ps
     raise ValueError(f"unknown tier {tier}")
 
 
@@ -112,7 +116,7 @@ def build_jobs():
     def add(run_id, group, workload, tier, link, num_gpus, data_profile,
             base_flags, codec="stateless", block_bytes=4096,
             admission="congestion-gated", cong_min=8, page_selective=True,
-            mig_ns=None, pte_incomp_scale=200):
+            mig_ns=UNIFORM_MIG_NS, pte_incomp_scale=200):
         if run_id in seen:
             return
         seen.add(run_id)
@@ -219,11 +223,10 @@ def build_jobs():
         "-unified", "-epoch-visibility", "-libra-remote-uncacheable",
     ]
     for link in ["L_G3_X4", "L_G3_X8", "L_G3_X16", "L_G4_X16"]:
-        mig_ns = LINKS[link]["calib_mig_ns"]
         tiers = ["T0", "T1", "GRIT", "T2", "T3_Unified"] if link == "L_G3_X16" else ["T1", "GRIT", "T2", "T3_Unified"]
         for t in tiers:
             add(f"X1__XRC4_BF16_KV__{t}__{link}", "X1_xrc4", "XRC4_BF16_KV", t, link,
-                4, "bf16-kv-sparse", xrc_bf16_base, mig_ns=mig_ns)
+                4, "bf16-kv-sparse", xrc_bf16_base, mig_ns=UNIFORM_MIG_NS)
 
     # =========================================================================
     # A1: Clean 6-Tier Progressive Mechanism Ablation
@@ -237,8 +240,8 @@ def build_jobs():
         ("Oversub_Stencil2D",  2, "stencil-field", ov_sten_base, "L_G3_X16", 4648),
         ("Oversub_CSR_SpMV",   2, "block-sparse", ov_spmv_base, "L_G3_X16", 4648),
         ("Oversub_Mixed",      2, "mixed-oversub", ov_mix_base, "L_G3_X16", 4648),
-        ("XRC4_BF16_KV",       4, "bf16-kv-sparse", xrc_bf16_base, "L_G3_X8", LINKS["L_G3_X8"]["calib_mig_ns"]),
-        ("XRC4_BF16_KV",       4, "bf16-kv-sparse", xrc_bf16_base, "L_G3_X4", LINKS["L_G3_X4"]["calib_mig_ns"]),
+        ("XRC4_BF16_KV",       4, "bf16-kv-sparse", xrc_bf16_base, "L_G3_X8", UNIFORM_MIG_NS),
+        ("XRC4_BF16_KV",       4, "bf16-kv-sparse", xrc_bf16_base, "L_G3_X4", UNIFORM_MIG_NS),
     ]
     for wname, ng, prof, bflags, link, mns in ablation_targets:
         for t in ["T3_WireOnly", "T3_PTE"]:
@@ -260,7 +263,7 @@ def build_jobs():
     for wname, ng, wflags in classic_w:
         for t in ["T0", "T1", "GRIT", "T2", "T3_Unified"]:
             add(f"M1_classic__{wname}__{t}__L_G3_X16", "M1_classic_w1_w7", wname, t, "L_G3_X16",
-                ng, "block-sparse", wflags, page_selective=False)
+                ng, "block-sparse", wflags, page_selective=True, mig_ns=UNIFORM_MIG_NS)
 
     # =========================================================================
     # M3: Stateless 0-SRAM BF16/FP16/FP32 Exponent-Byte-Shuffle Codec Ablation
@@ -282,18 +285,19 @@ def build_jobs():
     n1_flags = ["-length", "32768", "-shared-handoff", "-owner-continues", "-unified", "-epoch-visibility"]
     for t in ["T0", "T1", "GRIT", "T2", "T3_Unified"]:
         add(f"M4__N1_owner_continues__{t}__L_G3_X16", "M4_neg_controls", "N1_owner_continues", t, "L_G3_X16",
-            4, "block-sparse", n1_flags, page_selective=False)
+            4, "block-sparse", n1_flags, page_selective=True, mig_ns=UNIFORM_MIG_NS)
 
+    # Non-unified partitioned stationary control: main.go requires -unified for -page-selective.
     n3_flags = ["-fir-partitioned", "-length", "4096"]
     for t in ["T0", "T1", "GRIT", "T2", "T3_Unified"]:
         add(f"M4__N3_partitioned_stationary__{t}__L_G3_X16", "M4_neg_controls", "N3_partitioned_stationary", t, "L_G3_X16",
-            4, "default", n3_flags, page_selective=False)
+            4, "default", n3_flags, page_selective=False, mig_ns=UNIFORM_MIG_NS)
 
     w1_flags = ["-length", "32768", "-shared-handoff", "-unified", "-epoch-visibility"]
     for link in ["L_G3_X8", "L_G3_X16"]:
         for t in ["T2", "T3_WireOnly", "T3_Unified"]:
             add(f"M4__N2_adversarial_W1__{t}__{link}", "M4_neg_controls", "N2_adversarial_W1", t, link,
-                2, "adversarial", w1_flags, page_selective=False)
+                2, "adversarial", w1_flags, page_selective=True, mig_ns=UNIFORM_MIG_NS)
 
     n2_kv_base = [
         "-llm-kv", "-length", "32768", "-train-passes", "4", "-consumer-passes", "4",
@@ -412,6 +416,8 @@ def execute_job(job, timeout_sec=1800):
         "est_pte_updates": int(est_c.get("Updates", 0)),
         "est_pte_hits": int(est_c.get("PTEHits", 0)),
         "est_pde_prior_hits": int(est_c.get("PDEPriorHits", 0)),
+        "backing_slots_functional_only": bool(d.get("backing_slots_functional_only", False)),
+        "backing_slots_pages": int(d.get("backing_slots_pages", 0)),
         "cu_replayed_attempts": int(d.get("cu_replayed_attempts", 0)),
         "local_owner_demands": int(d.get("completed_local_owner_data_demands", 0)),
         "remote_owner_demands": int(d.get("completed_remote_owner_data_demands", 0)),
@@ -441,7 +447,8 @@ def write_report(results):
         "# MICRO 2027 Track A Evaluation Report: Unified CompFetch-SDMA vs. GRIT & LIBRA",
         "",
         f"- **Total Verified Runs**: {len(ok_res)} / {len(results)} (`all_correct={all_correct}`, `equal_total_vram_parity={vram_ok}`, IEEE 802.3 CRC32 verified)",
-        "- **Unified Hardware Architecture**: Stateless inline 0-SRAM SDMA filter (`Zero-Mask + BDI + BF16/FP16/FP32 Exponent-Byte-Shuffle`, `15 ns / 32 GB/s`, `4,096 B` coalescing, `FlitAwareGate`) + Coupled 89-FF Congestion Gate (`min_pages = 4`) + Closed-Loop 2-Bit PTE/64 KiB-fragment LIBRA feedback + Local HBM Compressed Victim Pool (`512 B` extents, `16 B`/page metadata + `2`-frame staging charged inside Equal-Total-VRAM quota, real HBM+SDMA local unpack timing, Elastic Reclamation)",
+        "- **Unified Hardware Architecture**: Stateless inline 0-SRAM SDMA filter (`Zero-Mask + BDI + BF16/FP16/FP32 Exponent-Byte-Shuffle`, `15 ns / 32 GB/s`, `4,096 B` coalescing, `FlitAwareGate`) + Coupled 89-FF Congestion Gate (`min_pages = 8` in a `1 ms` sliding window on remote candidate evaluations) + Closed-Loop 2-Bit PTE/64 KiB-fragment LIBRA feedback + Local HBM Compressed Victim Pool (`512 B` extents, `16 B`/page metadata + `2`-frame staging charged inside Equal-Total-VRAM quota, real HBM+SDMA local unpack timing, Elastic Reclamation)",
+        f"- **Uniform Fair Methodology**: `migration_ns = {UNIFORM_MIG_NS}` across ALL workloads and links, `page_selective = True` across ALL `GRIT`/`T2`/`T3*` runs (including `W1–W7` and `M4`), and periodic maintenance `-maintenance-ns {MAINTENANCE_NS}` (`500 us`) enabled on ALL `GRIT`, `T2`, and `T3*` runs.",
         "- **Interconnects**: Realistic PCIe Gen 3 x4 (`4 GB/s`), Gen 3 x8 (`8 GB/s`), Gen 3 x16 (`16 GB/s`), Gen 4 x16 (`32 GB/s`)",
         "",
         "## 0. Headline Geomean Speedups (Unified `CompFetch-SDMA` across Oversubscribed + Cross-RC Suites)",
@@ -482,9 +489,28 @@ def write_report(results):
     for link in ["L_G3_X8", "L_G3_X16", "L_G4_X16"]:
         add_gm_row("**All O1+X1 Combined (7 workloads)**", ov_workloads + xrc_workloads, link)
 
+    # Highlight X1 @ 32 GB/s explicitly next to headline summaries.
+    x1_32_notes = []
+    for w in xrc_workloads:
+        r1 = idx.get((w, "L_G4_X16", "T1"))
+        rg = idx.get((w, "L_G4_X16", "GRIT"))
+        r2 = idx.get((w, "L_G4_X16", "T2"))
+        r3 = idx.get((w, "L_G4_X16", "T3_Unified"))
+        if r1 and rg and r2 and r3:
+            x1_32_notes.append(
+                f"`{w}`: vs T1 **{r1['work_ns']/r3['work_ns']:.3f}x**, vs GRIT **{rg['work_ns']/r3['work_ns']:.3f}x**, vs T2 **{r2['work_ns']/r3['work_ns']:.3f}x**"
+            )
+    if x1_32_notes:
+        lines += [
+            "",
+            "> **X1 @ 32 GB/s (PCIe Gen 4 x16) Note**: On fast 32 GB/s links with small/moderate contention, direct RDMA (`T1`) can outperform migration-based policies (`T2`/`GRIT`/`T3`). Per-workload ratios — " + "; ".join(x1_32_notes) + ".",
+        ]
+
     lines += [
         "",
         "## 1. O1: Oversubscribed Multi-GPU Suite (`200%–239%` VRAM Oversubscription, Equal-Total-VRAM Parity)",
+        "",
+        "> **Backing-Slots Note (`backing_slots_functional_only`)**: For `O1` `T3_Unified` runs, unmodified MGPUSim CU/L1/L2/MMU/TLB address decompressed virtual pages directly, so the simulator retains up to `4x` functional backing slots solely for functional correctness (NOT modeled as free extra DRAM). PPC strictly enforces `PeakDataBytes + PeakMetaBytes + PeakStagingBytes <= dest_free_pages * 4096` and reports `backing_slots_functional_only: true` in `run.json` / `results.csv`.",
         "",
         "| Workload | Link | `T1` RDMA (`ns`) | `GRIT` (`ns`) | `T2` LIBRA (`ns`) | **`T3-Unified` (`ns`)** | **`T3` vs `T1`** | **`T3` vs `GRIT`** | **`T3` vs `T2`** | Mig (`GRIT`/`T2`/`T3`) | Pool (`c`/`u`, Peak/Budget B) | Local Unpacks | Wire Saved |",
         "| :--- | :---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -563,10 +589,10 @@ def write_report(results):
 
     lines += [
         "",
-        "## 4. M1 Classic `W1–W7` (16 GB/s PCIe Gen 3 x16, Coupled Congestion Gate Verified on `W4a_filterbank_16k`)",
+        "## 4. M1 Classic `W1–W7` (16 GB/s PCIe Gen 3 x16, `page_selective=True`, Coupled Congestion Gate)",
         "",
-        "| Workload | `T0` UVM (`ns`) | `T1` RDMA (`ns`) | `GRIT` (`ns`) | `T2` LIBRA (`ns`) | **`T3-Unified` (`ns`)** | `T3` vs `T2` | Mig (`GRIT`/`T2`/`T3`) | Wire (`T2 -> T3`) | Wire Saved |",
-        "| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: |",
+        "| Workload | `T0` UVM (`ns`) | `T1` RDMA (`ns`) | `GRIT` (`ns`) | `T2` LIBRA (`ns`) | **`T3-Unified` (`ns`)** | **`T3` vs `T1`** | `T3` vs `GRIT` | `T3` vs `T2` | Mig (`GRIT`/`T2`/`T3`) | Wire (`T2 -> T3`) | Wire Saved |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for w in ["W1_shared_2gpu", "W2_shared_4gpu_pair", "W3_shared_coord_changing", "W4a_filterbank_16k", "W5_cascade_fir_32k", "W6_conv2d_126", "W7_transpose_512_dist"]:
         r0 = idx.get((w, "L_G3_X16", "T0"))
@@ -580,7 +606,7 @@ def write_report(results):
         w_save = (1.0 - r3["pmc_wire_traffic_bytes"] / ref_w) * 100.0 if ref_w > 0 else 0.0
         lines.append(
             f"| `{w}` | {r0['work_ns']:,.0f} | {r1['work_ns']:,.0f} | {rg['work_ns']:,.0f} | {r2['work_ns']:,.0f} | "
-            f"**{r3['work_ns']:,.0f}** | **{r2['work_ns']/r3['work_ns']:.3f}x** | "
+            f"**{r3['work_ns']:,.0f}** | **{r1['work_ns']/r3['work_ns']:.3f}x** | {rg['work_ns']/r3['work_ns']:.3f}x | **{r2['work_ns']/r3['work_ns']:.3f}x** | "
             f"{rg['migrations']}/{r2['migrations']}/{r3['migrations']} | {ref_w:,} -> {r3['pmc_wire_traffic_bytes']:,} | {w_save:.1f}% |"
         )
 

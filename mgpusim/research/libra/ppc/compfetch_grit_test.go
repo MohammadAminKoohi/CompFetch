@@ -910,3 +910,81 @@ func TestPPC_CompressedPoolMixedFragmentNoOverrun(t *testing.T) {
 		t.Fatalf("Equal-Total-VRAM violated on mixed fragment: peak=%d > budget=%d extents", snap.PeakTotalExtents, snap.BudgetExtents)
 	}
 }
+
+func TestPPC_CompressedPoolConcurrentMixedFragmentBeforeIncompProbe(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2}
+	cfg.Costs = Tier1DiagnosticCosts()
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	cfg.CompressedPool = DefaultCompressedPoolConfig()
+
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = coord.SetCapacity(Capacity{GPU: 1, FreePages: u64ptr(100), CanMap: boolptr(true), Cause: mmp.Cause{ID: "cm-1", Sequence: 1}, Evidence: "test"})
+	_ = coord.SetCapacity(Capacity{GPU: 2, FreePages: u64ptr(8), CanMap: boolptr(true), Cause: mmp.Cause{ID: "cm-2", Sequence: 1}, Evidence: "test"})
+
+	// Probe ONLY a compressible page first (HintHigh, fragExt=2), then admit
+	// 16 concurrent pages in the SAME 64 KiB fragment BEFORE any incompressible
+	// probe completes. Half turn out incompressible (4096 B) at Resolve time.
+	// Worst-case full-frame reservations must prevent any budget overflow.
+	seq := uint64(2)
+	type pend struct {
+		id  string
+		pk  PageKey
+		cmp int
+	}
+	var pending []pend
+	for i := 0; i < 16; i++ {
+		vpn := uint64(32 + i)
+		p := PageKey{PID: 1, VPN: vpn}
+		_ = coord.RecordOwner(Ownership{Page: p, Owner: intptr(1), Cause: mmp.Cause{ID: "cmo-" + string(rune('a'+i)), Sequence: seq, TimeS: float64(seq) * 1e-6}, Evidence: "test"})
+		seq++
+		_, _ = coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 1, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "cmod-" + string(rune('a'+i)), VPN: vpn},
+			Initiating: &mmp.Candidate{VPN: vpn, EstimatedAccesses: u64ptr(1)},
+		}, "synthetic_ppc_fixture")
+		seq++
+		coord.RecordCompressibilityHint(p, HintHigh)
+		coord.RecordFragmentExtents(p, 2)
+		batch, err := coord.SubmitPrediction(mmp.Prediction{
+			Kind:       mmp.Synthetic,
+			Event:      mmp.Event{Source: mmp.Source{GPU: 2, CU: 0, PID: 1}, Sequence: seq, TimeS: float64(seq) * 1e-6, RequestID: "cmr-" + string(rune('a'+i)), VPN: vpn},
+			Initiating: &mmp.Candidate{VPN: vpn, EstimatedAccesses: u64ptr(64)},
+		}, "synthetic_ppc_fixture")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+		if batch.Entries[0].Action == Migrate {
+			compBytes := 4096
+			if i%2 == 0 {
+				compBytes = 512
+			}
+			pending = append(pending, pend{batch.Entries[0].ID, p, compBytes})
+		}
+	}
+	for _, it := range pending {
+		_, err := coord.Resolve(Outcome{
+			DecisionID:      it.id,
+			Page:            it.pk,
+			Cause:           mmp.Cause{ID: "cmres-" + it.id, Sequence: seq, TimeS: float64(seq) * 1e-6},
+			Status:          "success",
+			From:            1,
+			To:              2,
+			Evidence:        "test",
+			SourceReleased:  true,
+			CompressedBytes: it.cmp,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		seq++
+	}
+	snap, _ := coord.PoolSnapshot(2)
+	if snap.PeakTotalExtents > snap.BudgetExtents {
+		t.Fatalf("Equal-Total-VRAM violated under concurrent mixed-fragment admissions: peak=%d > budget=%d extents", snap.PeakTotalExtents, snap.BudgetExtents)
+	}
+}

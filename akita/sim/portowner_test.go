@@ -30,4 +30,20 @@ var _ = Describe("Port Owner", func() {
 
 		Expect(po.GetPortByName("LocalPort")).To(BeIdenticalTo(port))
 	})
+
+	It("should return ports sorted by name", func() {
+		portC := NewLimitNumMsgPort(nil, 10, "PortC")
+		portA := NewLimitNumMsgPort(nil, 10, "PortA")
+		portB := NewLimitNumMsgPort(nil, 10, "PortB")
+
+		po.AddPort("c", portC)
+		po.AddPort("a", portA)
+		po.AddPort("b", portB)
+
+		ports := po.Ports()
+		Expect(ports).To(HaveLen(3))
+		Expect(ports[0].Name()).To(Equal("PortA"))
+		Expect(ports[1].Name()).To(Equal("PortB"))
+		Expect(ports[2].Name()).To(Equal("PortC"))
+	})
 })

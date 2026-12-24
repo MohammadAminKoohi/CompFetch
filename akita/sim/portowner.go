@@ -3,6 +3,7 @@ package sim
 import (
 	"fmt"
 	"os"
+	"sort"
 )
 
 // A PortOwner is an element that can communicate with others through ports.
@@ -52,13 +53,17 @@ func (po PortOwnerBase) GetPortByName(name string) Port {
 	return port
 }
 
-// Ports returns a slices of all the ports owned by the PortOwner.
+// Ports returns a sorted slice of all the ports owned by the PortOwner.
 func (po PortOwnerBase) Ports() []Port {
 	list := make([]Port, 0, len(po.ports))
 
 	for _, p := range po.ports {
 		list = append(list, p)
 	}
+
+	sort.Slice(list, func(i, j int) bool {
+		return list[i].Name() < list[j].Name()
+	})
 
 	return list
 }

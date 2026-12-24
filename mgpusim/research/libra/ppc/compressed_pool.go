@@ -170,14 +170,12 @@ func (p *poolState) extentsForBytes(compBytes int) uint64 {
 	return ext
 }
 
-// reserveExtentsForPage returns the extent reservation for a page using the
-// causal 64 KiB fragment observed extent count when available, falling back to
-// the canonical 2-bit PTE compressibility hint.
+// reserveExtentsForPage always reserves a worst-case full frame (ExtentsPerFrame)
+// for an in-flight migration whose true compressed size is unknown until DMA
+// completion, preventing mixed-compressibility fragments from overflowing the
+// GPU's strict Equal-Total-VRAM budget.
 func (p *poolState) reserveExtentsForPage(hint uint8, fragExt uint64) uint64 {
-	if fragExt >= p.cfg.MinCompressedExtents && fragExt <= p.cfg.ExtentsPerFrame {
-		return fragExt
-	}
-	return p.reserveExtentsForHint(hint)
+	return p.cfg.ExtentsPerFrame
 }
 
 // reserveExtentsForHint returns the conservative extent reservation based
@@ -211,29 +209,25 @@ func (p *poolState) reserveExtentsForHint(hint uint8) uint64 {
 // holds unconditionally across arbitrary mixed-compressibility workloads.
 func (p *poolState) canAdmit(reserveExtents uint64, hint uint8) bool {
 	fullFrame := p.cfg.ExtentsPerFrame
-	incComp := uint64(0)
-	if reserveExtents < fullFrame || hint == HintHigh || hint == HintModerate {
-		incComp = 1
-	}
 
 	projReserved := uint64(0)
-	projPendingComp := uint64(0)
 	for _, pr := range p.pending {
 		projReserved += pr.ReservedExt
-		if pr.ReservedExt < fullFrame {
-			projPendingComp++
-		}
 	}
+	nPending := uint64(len(p.pending))
 
 	// Fast path: fits directly without compacting any resident victim.
-	nCompFast := p.numCompressed + projPendingComp + incComp
-	if p.usedDataExtents+projReserved+reserveExtents+p.metaExtents(nCompFast)+p.stagingExtents(nCompFast) <= p.totalExtents {
+	fastMeta := uint64(0)
+	if p.numCompressed > 0 {
+		fastMeta = p.metaExtents(p.numCompressed + nPending + 1)
+	}
+	if p.usedDataExtents+projReserved+reserveExtents+fastMeta+p.stagingExtents(p.numCompressed) <= p.totalExtents {
 		return true
 	}
 
 	// Simulate compacting compressible uncompressed victims (oldest first).
 	simData := p.usedDataExtents
-	simComp := p.numCompressed + projPendingComp
+	simComp := p.numCompressed
 	for _, k := range p.uncompOrder {
 		e := p.entries[k]
 		if e == nil || e.StoredExtents < fullFrame || e.CompExtents >= fullFrame {
@@ -241,7 +235,7 @@ func (p *poolState) canAdmit(reserveExtents uint64, hint uint8) bool {
 		}
 		simData -= (fullFrame - e.CompExtents)
 		simComp++
-		if simData+projReserved+reserveExtents+p.metaExtents(simComp+incComp)+p.stagingExtents(simComp+incComp) <= p.totalExtents {
+		if simData+projReserved+reserveExtents+p.metaExtents(simComp+nPending+1)+p.stagingExtents(simComp) <= p.totalExtents {
 			return true
 		}
 	}
@@ -306,6 +300,14 @@ func (p *poolState) commitPage(page PageKey, compBytes int) (victims []Compresse
 			CompressedBytes: victim.CompressedBytes,
 			StoredExtents:   victim.StoredExtents,
 		})
+	}
+	if p.numCompressed == 0 && storedExt < fullFrame && p.usedDataExtents+fullFrame <= p.totalExtents {
+		// Avoid activating a 16-extent staging buffer when the pool is still empty
+		// and a full uncompressed frame fits within totalExtents.
+		storedExt = fullFrame
+		incComp = 0
+		p.elasticUncompPages++
+		elasticFallback = true
 	}
 
 	entry := &poolPageEntry{

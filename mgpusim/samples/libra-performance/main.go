@@ -345,7 +345,7 @@ func main() {
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && (*quota == 0 || isMicro27)), "four-GPU profiles require full capacity and dependency-preserving admission")
 	require(*bankBranches >= 0 && *bankBranches <= 2, "invalid bank branch count")
-	require(*bankBranches == 0 || *numGPUs == 4 && !*dmaOrdering && !*cascade && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 65536 && *bankBranches == 2) && *maintenanceNS == 0, "invalid declared FIR bank profile")
+	require(*bankBranches == 0 || *numGPUs == 4 && !*dmaOrdering && !*cascade && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 65536 && *bankBranches == 2), "invalid declared FIR bank profile")
 	require(!*cascade || *numGPUs == 4 && !*shared && !*partitionedFIR && !*streaming && *unified && *epochVisibility && *transposeWidth == 0 && *convWidth == 0 && !*stageSubmit && !*pairSubmit && (*size == 16384 || *size == 32768), "invalid fixed FIR cascade")
 	require(!*pairSubmit || *numGPUs == 4 && *shared && !*coordination && !*stageSubmit, "pair rounds require the four-GPU independent-pair profile")
 	require(!*distributedTranspose || *numGPUs == 4 && *transposeWidth != 0 && *unified && *epochVisibility, "distributed-unified requires four-GPU unified epoch-aware Transpose")
@@ -380,13 +380,13 @@ func main() {
 	if isMicro27 {
 		require(*unified && *epochVisibility, "MICRO 2027 workloads require -unified and -epoch-visibility")
 	} else if *convWidth != 0 {
-		require((*convWidth == 62 || *convWidth == 126) && *numGPUs == 4 && *transposeWidth == 0 && !*shared && !*streaming && (!*unified || *epochVisibility) && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed convolution profile")
+		require((*convWidth == 62 || *convWidth == 126) && *numGPUs == 4 && *transposeWidth == 0 && !*shared && !*streaming && (!*unified || *epochVisibility) && !*stageSubmit && !*ownerContinues, "invalid fixed convolution profile")
 		*size = (*convWidth + 2) * (*convWidth + 2)
 	} else if *transposeWidth != 0 {
-		require((*transposeWidth == 128 || *transposeWidth == 256 || *transposeWidth == 512) && (*numGPUs != 4 || *transposeWidth >= 256) && !*shared && !*streaming && !*stageSubmit && !*ownerContinues && *maintenanceNS == 0, "invalid fixed Transpose profile")
+		require((*transposeWidth == 128 || *transposeWidth == 256 || *transposeWidth == 512) && (*numGPUs != 4 || *transposeWidth >= 256) && !*shared && !*streaming && !*stageSubmit && !*ownerContinues, "invalid fixed Transpose profile")
 		*size = *transposeWidth * *transposeWidth
 	} else if *shared {
-		require((*size == 32768 || *numGPUs == 4 && *size == 65536) && *unified && *epochVisibility && !*streaming && *maintenanceNS == 0, "shared profile fixed parameters differ")
+		require((*size == 32768 || *numGPUs == 4 && *size == 65536) && *unified && *epochVisibility && !*streaming, "shared profile fixed parameters differ")
 	} else if !*cascade && *bankBranches == 0 {
 		require(!*ownerContinues && *size >= 256 && *size%256 == 0 && ((!*streaming && *size <= 4096) || (*streaming && *size == 65536 && !*unified)), "invalid pilot configuration")
 	}
