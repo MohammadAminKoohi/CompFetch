@@ -74,6 +74,9 @@ INLINE void stamp(__global uchar *p,ulong value) {store_async(p,(uint)value);sto
 #define POOL_RECLAIMED 60u
 #define POOL_LAST_ENT 61u
 #define VICTIM_LAST 62u
+#define SAVED_CODEC 63u
+#define SAVED_COMP_CYC 64u
+#define SAVED_DEC_CYC 65u
 
 #define POOL_MAX_ENTRIES 64u
 #define POOL_BITMAP_WORDS 128u
@@ -448,16 +451,59 @@ INLINE void wait_local_decode_pair(__global uchar *dest_root,__local uint *lstat
     }
 }
 
-// Adaptive admission with Elastic Pool-to-Frame Reclamation:
-// On CodecBypass (incompressible data), reclaim poolBuffer's 64 KiB pages into
-// active uncompressed frames (active_slots = base_slots + pool_extents/16) and
-// disable pool lookup/insert overhead until a future re-probe succeeds.
+INLINE uint read_max_decode_cyc(__global uchar *dest_root,uint page_seq,uint lane) {
+    uint base_ser=(page_seq<<2)&63u;
+    uint d=0u;
+    if(lane<4u){
+        uint off=0xf000u+(((base_ser+lane)&63u)<<6);
+        uint b0=load_async(dest_root+off);
+        uint b1=load_async(dest_root+off+4u);
+        uint e0=load_async(dest_root+off+8u);
+        uint e1=load_async(dest_root+off+12u);
+        b0=ready(b0);
+        __asm volatile("":"+v"(b1),"+v"(e0),"+v"(e1):"v"(b0));
+        if(e1>b1||(e1==b1&&e0>b0))d=e0-b0;
+    }
+    d=max(d,shuffle(d,lane^2u));
+    d=max(d,shuffle(d,lane^1u));
+    return scalar(d);
+}
+INLINE void adaptive_reclaim_pool(__global uchar *dest_root,__local uint *lstate,__local uint *ltags,
+    __local uint *pm_page,__local uint *lpool_bmp,
+    uint base_slots,uint orig_pool_extents,uint lane) {
+    if(orig_pool_extents>=16u&&lget(lstate,POOL_RECLAIMED)==0u){
+        for(uint k=0;k<4u;k++)wait_local_decode(dest_root,lstate,k,0u,lane);
+        pm_page[lane]=~0u;
+        lpool_bmp[lane]=0u;
+        lpool_bmp[lane+64u]=0u;
+        if(lane==0){
+            uint reclaimed=scalar(orig_pool_extents>>4u);
+            uint new_slots=scalar(base_slots+reclaimed);
+            if(new_slots>64u)new_slots=64u;
+            lstate[ACTIVE_SLOTS]=new_slots;
+            lstate[EFF_POOL_EXT]=0u;
+            lstate[POOL_RECLAIMED]=1u;
+            lstate[POOL_LAST_ENT]=~0u;
+            uint cur_v=lget(lstate,VICTIM);
+            if(cur_v<base_slots&&lget(ltags,cur_v)!=~0u)lstate[VICTIM]=base_slots;
+        }
+        lds_fence();
+    }
+}
+// Adaptive admission with s_memtime net-cycle profitability gate and Elastic
+// Pool-to-Frame Reclamation:
+// - Stages 0..2 probe Zero-Mask (1) -> BDI (2) -> FP-Plane (6) by compressed size.
+// - Stage 4 measures warm compressed RTT (s_memtime) and decode cycles (0xf000),
+//   then runs one raw Bypass (0) calibration transfer (Stage 5).
+// - Bypass + Elastic Reclamation triggers whenever compressed size exceeds the
+//   threshold OR measured T_comp > T_raw_bypass (net-cycle unprofitable).
 INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__local uint *ltags,__local uint *lpf,__local uint *lref,
     __local uint *pm_page,__local uint *lpool_bmp,
-    uint win_slot,uint base_slots,uint orig_pool_extents,uint adaptive,uint protect_slot,uint lane) {
+    uint win_slot,uint base_slots,uint orig_pool_extents,uint adaptive,uint protect_slot,
+    uint xfer_cyc,uint page_seq,uint lane) {
     if(!adaptive)return;
     uint stage=lget(lstate,ADAPT_STAGE);
-    if(stage>=3u){
+    if(stage==3u){
         if(lane==0){
             uint xfers=lget(lstate,TRANSFERS);
             if(lget(lstate,ACTIVE_CODEC)==0u&&xfers>=lget(lstate,ADAPT_NEXT_PROBE)){
@@ -467,6 +513,36 @@ INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__loc
             }
         }
         lds_fence();
+        return;
+    }
+    if(stage==4u){
+        if(xfer_cyc==0u)return;
+        uint dec_cyc=read_max_decode_cyc(dest_root,page_seq,lane);
+        if(lane==0){
+            lstate[SAVED_COMP_CYC]=xfer_cyc;
+            lstate[SAVED_DEC_CYC]=dec_cyc;
+            lstate[ACTIVE_CODEC]=0u;
+            lstate[ADAPT_STAGE]=5u;
+        }
+        lds_fence();
+        return;
+    }
+    if(stage==5u){
+        if(xfer_cyc==0u)return;
+        uint comp_cyc=lget(lstate,SAVED_COMP_CYC);
+        uint profitable=(comp_cyc<=xfer_cyc);
+        if(lane==0){
+            if(profitable){
+                lstate[ACTIVE_CODEC]=lget(lstate,SAVED_CODEC);
+                lstate[ADAPT_STAGE]=3u;
+            }else{
+                lstate[ACTIVE_CODEC]=0u;
+                lstate[ADAPT_STAGE]=3u;
+                lstate[ADAPT_NEXT_PROBE]=lget(lstate,TRANSFERS)+32u;
+            }
+        }
+        lds_fence();
+        if(!profitable)adaptive_reclaim_pool(dest_root,lstate,ltags,pm_page,lpool_bmp,base_slots,orig_pool_extents,lane);
         return;
     }
     uint total_sz=0;
@@ -503,7 +579,10 @@ INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__loc
                 lstate[VICTIM_LAST]=~0u;
             }
         }
-        if(lane==0)lstate[ADAPT_STAGE]=3u;
+        if(lane==0){
+            lstate[SAVED_CODEC]=lget(lstate,ACTIVE_CODEC);
+            lstate[ADAPT_STAGE]=4u;
+        }
         lds_fence();
     }else{
         uint next_stage=stage+1u;
@@ -517,24 +596,7 @@ INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__loc
             }
         }
         lds_fence();
-        if(next_stage>=3u&&orig_pool_extents>=16u&&lget(lstate,POOL_RECLAIMED)==0u){
-            for(uint k=0;k<4u;k++)wait_local_decode(dest_root,lstate,k,0u,lane);
-            pm_page[lane]=~0u;
-            lpool_bmp[lane]=0u;
-            lpool_bmp[lane+64u]=0u;
-            if(lane==0){
-                uint reclaimed=scalar(orig_pool_extents>>4u);
-                uint new_slots=scalar(base_slots+reclaimed);
-                if(new_slots>64u)new_slots=64u;
-                lstate[ACTIVE_SLOTS]=new_slots;
-                lstate[EFF_POOL_EXT]=0u;
-                lstate[POOL_RECLAIMED]=1u;
-                lstate[POOL_LAST_ENT]=~0u;
-                uint cur_v=lget(lstate,VICTIM);
-                if(cur_v<base_slots&&lget(ltags,cur_v)!=~0u)lstate[VICTIM]=base_slots;
-            }
-            lds_fence();
-        }
+        if(next_stage>=3u)adaptive_reclaim_pool(dest_root,lstate,ltags,pm_page,lpool_bmp,base_slots,orig_pool_extents,lane);
     }
 }
 
@@ -672,7 +734,7 @@ INLINE void retire_inflight(__global uchar *dest_root,__global uchar *dest_encod
             }
         }
         if(helpers){
-            adaptive_update(dest_root,lstate,ltags,lpf,lref,pm_page,lpool_bmp,win_slot,base_slots,orig_pool_extents,adaptive,protect_slot,lane);
+            adaptive_update(dest_root,lstate,ltags,lpf,lref,pm_page,lpool_bmp,win_slot,base_slots,orig_pool_extents,adaptive,protect_slot,0u,seq-1u,lane);
             uint eff_ext=lget(lstate,EFF_POOL_EXT);
             if(eff_ext>0u)pool_try_insert(dest_root,dest_encoded,pool_base,lstate,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,win_slot,eff_ext,pg,lane);
         }
@@ -698,7 +760,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
     const __global uchar *backing,__global uchar *frames,__global uint *results,
     __global uchar *profile,
     uint accesses,uint slots,uint rounds,uint config,uint pages,uint pool_extents) {
-    __local uint lstate[64];
+    __local uint lstate[68];
     __local uint ltags[64];
     __local uint lpf[64];
     __local uint lref[64];
@@ -824,13 +886,19 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
             wait_local_decode(dest_root,lstate,ocq_k,0u,lane);
         }else if(action==1u){
             uint active_codec=scalar(lstate[ACTIVE_CODEC]);
+            ulong miss_t0=0ul;
+            if(lane==0u)miss_t0=clock_cycles();
             uint sequence=enqueue_page(source_root,dest_root,backing,frames,pool_base,lstate,ltmpl,lsrc_pa_lo,lsrc_pa_hi,ldst_pa_lo,ldst_pa_hi,slots,page,slot,helpers,stream_window,1u,flags_mask,active_codec,lane);
             uint win_slot=mod_win(sequence-1u,stream_window);
             if(lane==0)wait_slot(dest_root,win_slot,sequence);
             if(helpers){
-                adaptive_update(dest_root,lstate,ltags,lpf,lref,pm_page,lpool_bmp,win_slot,slots,pool_extents,adaptive,slot,lane);
-                uint eff_after=scalar(lstate[EFF_POOL_EXT]);
-                if(eff_after>0u)pool_try_insert(dest_root,dest_encoded,pool_base,lstate,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,win_slot,eff_after,page,lane);
+                uint eff_before=scalar(lstate[EFF_POOL_EXT]);
+                if(eff_before>0u&&active_codec!=0u)pool_try_insert(dest_root,dest_encoded,pool_base,lstate,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,win_slot,eff_before,page,lane);
+                uint xfer_cyc=0u;
+                if(lane==0u)xfer_cyc=(uint)(clock_cycles()-miss_t0);
+                xfer_cyc=scalar(xfer_cyc);
+                if(xfer_cyc==0u)xfer_cyc=1u;
+                adaptive_update(dest_root,lstate,ltags,lpf,lref,pm_page,lpool_bmp,win_slot,slots,pool_extents,adaptive,slot,xfer_cyc,sequence-1u,lane);
             }
         }
         if(lane==0)stamp(record+8u,clock_cycles());

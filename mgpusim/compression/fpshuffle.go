@@ -1,94 +1,180 @@
-// Literature Provenance (FP-Shuffle Byte-Plane Codec):
+// Literature Provenance (BF16/FP32 Sign+Exponent-Plane Codec, id=6):
 //   - BPC (Kim et al., ISCA '16): byte/bit-plane transpose for floating-point deltas.
 //     Ref: docs/references/2016_ISCA_BPC_Kim.pdf
 //   - Falcon (Li et al., arXiv '25): floating-point exponent separation for GPU tensors.
 //     Ref: docs/references/2025_arXiv_Falcon_Li.pdf
 package compression
 
-import (
-	"fmt"
-	"math/bits"
-)
+import "fmt"
 
-func fpShuffle4(w [4]uint32) [4]uint32 {
-	var out [4]uint32
-	for k := 0; k < 4; k++ {
-		shift := uint(k * 8)
-		out[k] = ((w[0] >> shift) & 0xff) |
-			(((w[1] >> shift) & 0xff) << 8) |
-			(((w[2] >> shift) & 0xff) << 16) |
-			(((w[3] >> shift) & 0xff) << 24)
+func expBitsForRange(r uint32) uint32 {
+	switch {
+	case r == 0:
+		return 0
+	case r <= 1:
+		return 1
+	case r <= 3:
+		return 2
+	case r <= 7:
+		return 3
+	case r <= 15:
+		return 4
+	default:
+		return 8
 	}
-	return out
+}
+
+func fpPlaneHeader(words []uint32) uint32 {
+	allZero := true
+	for _, w := range words {
+		if w != 0 {
+			allZero = false
+			break
+		}
+	}
+	if allZero {
+		return 0
+	}
+	bMin, bMax := uint32(255), uint32(0)
+	fMin, fMax := uint32(255), uint32(0)
+	for _, w := range words {
+		e0 := (w >> 7) & 0xff
+		e1 := (w >> 23) & 0xff
+		if e0 < bMin {
+			bMin = e0
+		}
+		if e1 < bMin {
+			bMin = e1
+		}
+		if e0 > bMax {
+			bMax = e0
+		}
+		if e1 > bMax {
+			bMax = e1
+		}
+		if e1 < fMin {
+			fMin = e1
+		}
+		if e1 > fMax {
+			fMax = e1
+		}
+	}
+	if eb := expBitsForRange(bMax - bMin); eb <= 4 {
+		return 1 | (eb << 8) | (bMin << 16)
+	}
+	if eb := expBitsForRange(fMax - fMin); eb <= 4 {
+		return 3 | (eb << 8) | (fMin << 16)
+	}
+	return 2
+}
+
+func fpPlaneBlockSize(hdr uint32) int {
+	mode := hdr & 0xff
+	eb := int((hdr >> 8) & 0xff)
+	switch mode {
+	case 0:
+		return 0
+	case 1:
+		return (8 + eb) * 16
+	case 3:
+		return (24 + eb) * 8
+	default:
+		return 256
+	}
+}
+
+func appendBallot(dst []byte, m uint64) []byte {
+	var b [8]byte
+	le.PutUint32(b[0:], uint32(m))
+	le.PutUint32(b[4:], uint32(m>>32))
+	return append(dst, b[:]...)
 }
 
 func compressFPShuffleSubChunk(src []byte) []byte {
-	const headerBytes = 64 * 16
+	const headerBytes = 64 * 4
 	headers := make([]byte, headerBytes)
 	payload := make([]byte, 0, SubChunkSize)
+	var words [64]uint32
 	for step := 0; step < 64; step++ {
-		var t [64]uint32
-		for g := 0; g < 64; g += 4 {
-			var w [4]uint32
-			for k := 0; k < 4; k++ {
-				w[k] = le.Uint32(src[step*256+(g+k)*4:])
-			}
-			tr := fpShuffle4(w)
-			for k := 0; k < 4; k++ {
-				t[g+k] = tr[k]
-			}
+		for lane := 0; lane < 64; lane++ {
+			words[lane] = le.Uint32(src[step*256+lane*4:])
 		}
-		var nz uint64
-		var base uint32
-		hasBase := false
-		for i, v := range t {
-			if v != 0 {
-				nz |= 1 << i
-				if !hasBase {
-					base = v
-					hasBase = true
+		hdr := fpPlaneHeader(words[:])
+		le.PutUint32(headers[step*4:], hdr)
+		mode := hdr & 0xff
+		eb := (hdr >> 8) & 0xff
+		minE := (hdr >> 16) & 0xff
+		switch mode {
+		case 0:
+		case 1:
+			var s0, s1 uint64
+			for lane, w := range words {
+				if ((w >> 15) & 1) != 0 {
+					s0 |= 1 << uint(lane)
+				}
+				if ((w >> 31) & 1) != 0 {
+					s1 |= 1 << uint(lane)
 				}
 			}
-		}
-		width := uint32(1)
-		for i, v := range t {
-			if (nz & (1 << i)) == 0 {
-				continue
+			payload = appendBallot(payload, s0)
+			payload = appendBallot(payload, s1)
+			for k := uint32(0); k < eb; k++ {
+				var e0, e1 uint64
+				for lane, w := range words {
+					de0 := ((w >> 7) & 0xff) - minE
+					de1 := ((w >> 23) & 0xff) - minE
+					if ((de0 >> k) & 1) != 0 {
+						e0 |= 1 << uint(lane)
+					}
+					if ((de1 >> k) & 1) != 0 {
+						e1 |= 1 << uint(lane)
+					}
+				}
+				payload = appendBallot(payload, e0)
+				payload = appendBallot(payload, e1)
 			}
-			d := int64(int32(v)) - int64(int32(base))
-			if d < -32768 || d > 32767 {
-				width = 4
-				break
-			} else if (d < -128 || d > 127) && width < 2 {
-				width = 2
+			for k := uint32(0); k < 7; k++ {
+				var m0, m1 uint64
+				for lane, w := range words {
+					if (((w & 0x7f) >> k) & 1) != 0 {
+						m0 |= 1 << uint(lane)
+					}
+					if ((((w >> 16) & 0x7f) >> k) & 1) != 0 {
+						m1 |= 1 << uint(lane)
+					}
+				}
+				payload = appendBallot(payload, m0)
+				payload = appendBallot(payload, m1)
 			}
-		}
-		hOff := step * 16
-		le.PutUint32(headers[hOff+0:], base)
-		le.PutUint32(headers[hOff+4:], uint32(nz))
-		le.PutUint32(headers[hOff+8:], uint32(nz>>32))
-		le.PutUint32(headers[hOff+12:], width)
-
-		n := bits.OnesCount64(nz)
-		padded := (n*int(width) + 3) &^ 3
-		start := len(payload)
-		payload = append(payload, make([]byte, padded)...)
-		idx := 0
-		for i, v := range t {
-			if (nz & (1 << i)) == 0 {
-				continue
+		case 3:
+			var s uint64
+			for lane, w := range words {
+				if (w >> 31) != 0 {
+					s |= 1 << uint(lane)
+				}
 			}
-			delta := v - base
-			off := start + idx*int(width)
-			switch width {
-			case 1:
-				payload[off] = byte(delta)
-			case 2:
-				le.PutUint16(payload[off:], uint16(delta))
-			case 4:
-				le.PutUint32(payload[off:], delta)
+			payload = appendBallot(payload, s)
+			for k := uint32(0); k < eb; k++ {
+				var e uint64
+				for lane, w := range words {
+					de := ((w >> 23) & 0xff) - minE
+					if ((de >> k) & 1) != 0 {
+						e |= 1 << uint(lane)
+					}
+				}
+				payload = appendBallot(payload, e)
 			}
-			idx++
+			for k := uint32(0); k < 23; k++ {
+				var m uint64
+				for lane, w := range words {
+					if (((w & 0x7fffff) >> k) & 1) != 0 {
+						m |= 1 << uint(lane)
+					}
+				}
+				payload = appendBallot(payload, m)
+			}
+		default:
+			payload = append(payload, src[step*256:(step+1)*256]...)
 		}
 	}
 	out := make([]byte, 0, len(headers)+len(payload))
@@ -98,48 +184,73 @@ func compressFPShuffleSubChunk(src []byte) []byte {
 }
 
 func decompressFPShuffleSubChunk(r *reader, out []byte) error {
-	hdr, err := r.take(64 * 16)
+	hdrBytes, err := r.take(64 * 4)
 	if err != nil {
 		return err
 	}
 	for step := 0; step < 64; step++ {
-		hOff := step * 16
-		base := le.Uint32(hdr[hOff+0:])
-		nz := uint64(le.Uint32(hdr[hOff+4:])) | (uint64(le.Uint32(hdr[hOff+8:])) << 32)
-		width := le.Uint32(hdr[hOff+12:])
-		if width != 1 && width != 2 && width != 4 {
-			return fmt.Errorf("invalid fp-shuffle width %d", width)
+		hdr := le.Uint32(hdrBytes[step*4:])
+		mode := hdr & 0xff
+		eb := (hdr >> 8) & 0xff
+		minE := (hdr >> 16) & 0xff
+		if (mode == 1 || mode == 3) && eb > 4 {
+			return fmt.Errorf("invalid fp-plane ebits %d", eb)
 		}
-		n := bits.OnesCount64(nz)
-		padded := (n*int(width) + 3) &^ 3
-		pay, err := r.take(padded)
+		if mode > 3 {
+			return fmt.Errorf("invalid fp-plane mode %d", mode)
+		}
+		pay, err := r.take(fpPlaneBlockSize(hdr))
 		if err != nil {
 			return err
 		}
-		var t [64]uint32
-		idx := 0
-		for i := 0; i < 64; i++ {
-			if (nz & (1 << i)) == 0 {
-				continue
+		switch mode {
+		case 0:
+			dst := out[step*256 : (step+1)*256]
+			for i := range dst {
+				dst[i] = 0
 			}
-			off := idx * int(width)
-			var delta int32
-			switch width {
-			case 1:
-				delta = int32(int8(pay[off]))
-			case 2:
-				delta = int32(int16(le.Uint16(pay[off:])))
-			case 4:
-				delta = int32(le.Uint32(pay[off:]))
+		case 1:
+			s0 := le.Uint64(pay[0:])
+			s1 := le.Uint64(pay[8:])
+			for lane := 0; lane < 64; lane++ {
+				bit := uint(lane)
+				var de0, de1 uint32
+				off := 16
+				for k := uint32(0); k < eb; k++ {
+					de0 |= uint32((le.Uint64(pay[off:])>>bit)&1) << k
+					de1 |= uint32((le.Uint64(pay[off+8:])>>bit)&1) << k
+					off += 16
+				}
+				var m0, m1 uint32
+				for k := uint32(0); k < 7; k++ {
+					m0 |= uint32((le.Uint64(pay[off:])>>bit)&1) << k
+					m1 |= uint32((le.Uint64(pay[off+8:])>>bit)&1) << k
+					off += 16
+				}
+				b0 := (uint32((s0>>bit)&1) << 15) | ((minE + de0) << 7) | m0
+				b1 := (uint32((s1>>bit)&1) << 15) | ((minE + de1) << 7) | m1
+				le.PutUint32(out[step*256+lane*4:], b0|(b1<<16))
 			}
-			t[i] = base + uint32(delta)
-			idx++
-		}
-		for g := 0; g < 64; g += 4 {
-			w := fpShuffle4([4]uint32{t[g], t[g+1], t[g+2], t[g+3]})
-			for k := 0; k < 4; k++ {
-				le.PutUint32(out[step*256+(g+k)*4:], w[k])
+		case 3:
+			s := le.Uint64(pay[0:])
+			for lane := 0; lane < 64; lane++ {
+				bit := uint(lane)
+				var de uint32
+				off := 8
+				for k := uint32(0); k < eb; k++ {
+					de |= uint32((le.Uint64(pay[off:])>>bit)&1) << k
+					off += 8
+				}
+				var m uint32
+				for k := uint32(0); k < 23; k++ {
+					m |= uint32((le.Uint64(pay[off:])>>bit)&1) << k
+					off += 8
+				}
+				w := (uint32((s>>bit)&1) << 31) | ((minE + de) << 23) | m
+				le.PutUint32(out[step*256+lane*4:], w)
 			}
+		case 2:
+			copy(out[step*256:(step+1)*256], pay)
 		}
 	}
 	return nil

@@ -223,13 +223,224 @@ INLINE void bdi_v2_decode(const __global uchar *src,__global uchar *dst,uint lw,
     BARRIER();
 }
 
+INLINE uint wave_min_u32(uint v,uint lane) {
+    v=min(v,shuffle(v,lane^32u));
+    v=min(v,shuffle(v,lane^16u));
+    v=min(v,shuffle(v,lane^8u));
+    v=min(v,shuffle(v,lane^4u));
+    v=min(v,shuffle(v,lane^2u));
+    v=min(v,shuffle(v,lane^1u));
+    return scalar(v);
+}
+INLINE uint wave_max_u32(uint v,uint lane) {
+    v=max(v,shuffle(v,lane^32u));
+    v=max(v,shuffle(v,lane^16u));
+    v=max(v,shuffle(v,lane^8u));
+    v=max(v,shuffle(v,lane^4u));
+    v=max(v,shuffle(v,lane^2u));
+    v=max(v,shuffle(v,lane^1u));
+    return scalar(v);
+}
+INLINE uint exp_bits_for_range(uint range) {
+    if(range==0u)return 0u;
+    if(range<=1u)return 1u;
+    if(range<=3u)return 2u;
+    if(range<=7u)return 3u;
+    if(range<=15u)return 4u;
+    return 8u;
+}
+INLINE uint fp_plane_header(uint word,uint lane) {
+    if(ballot(word!=0u)==0ul)return 0u;
+    uint b0_e=(word>>7)&0xffu,b1_e=(word>>23)&0xffu;
+    uint b_min=wave_min_u32(min(b0_e,b1_e),lane);
+    uint b_max=wave_max_u32(max(b0_e,b1_e),lane);
+    uint b_eb=exp_bits_for_range(b_max-b_min);
+    if(b_eb<=4u)return 1u|(b_eb<<8)|(b_min<<16);
+    uint f_min=wave_min_u32(b1_e,lane),f_max=wave_max_u32(b1_e,lane);
+    uint f_eb=exp_bits_for_range(f_max-f_min);
+    if(f_eb<=4u)return 3u|(f_eb<<8)|(f_min<<16);
+    return 2u;
+}
+INLINE uint fp_plane_block_size(uint hdr) {
+    uint m=hdr&0xffu,eb=(hdr>>8)&0xffu;
+    uint mode;__asm("v_mov_b32 %0, %1":"=v"(mode):"v"(m));
+    uint sz=256u;
+    if(mode==0u)sz=0u;
+    else if(mode==1u)sz=(8u+eb)<<4;
+    else if(mode==3u)sz=(24u+eb)<<3;
+    return sz;
+}
+INLINE void store_ballot1(ulong m0,__global uchar *dst,uint ptr,uint lane) {
+    if(lane<2u)store_async(dst+ptr+lane*4u,lane==0u?(uint)m0:(uint)(m0>>32));
+}
+INLINE void store_ballot2(ulong m0,ulong m1,__global uchar *dst,uint ptr,uint lane) {
+    uint v=(lane==0u)?(uint)m0:((lane==1u)?(uint)(m0>>32):((lane==2u)?(uint)m1:(uint)(m1>>32)));
+    if(lane<4u)store_async(dst+ptr+lane*4u,v);
+}
+INLINE uint plane_bit(uint pvec,uint pair_idx,uint lane) {
+    uint dw=(lane>=32u)?(pair_idx*2u+1u):(pair_idx*2u);
+    uint m=shuffle(pvec,dw);
+    return (m>>(lane&31u))&1u;
+}
+// 0-LDS BF16/FP32 Sign+Exponent-Plane codec (id=6).
+// Header-first split layout: 64 x 4 B = 256 B headers at offset 0, followed by
+// packed bit-plane payload (1 coalesced store/load per 256 B step on gfx803).
+INLINE uint fp_plane_encode(const __global uchar *src,__global uchar *dst,__global uint *metrics,uint lw,uint lane,__local uint *desc,__local uint *lhdr) {
+    uint base=lw*16u,local_sz=0u;
+    for(uint step=base;step<base+16u;step++) {
+        uint w0=ready(load_src_async(src+step*256u+lane*4u));
+        if(lw==0u&&step==0u)sample_from_word(w0,metrics,lane);
+        uint h=scalar(fp_plane_header(w0,lane));
+        if(lane==0u)lhdr[step]=h;
+        local_sz+=fp_plane_block_size(h);
+    }
+    if(lane==0u)desc[34u+lw]=local_sz;
+    BARRIER();
+    uint total=256u+scalar(desc[34u])+scalar(desc[35u])+scalar(desc[36u])+scalar(desc[37u]);
+    if(total<=16384u-256u) {
+        uint ptr=256u+(lw>=1u?scalar(desc[34u]):0u)+(lw>=2u?scalar(desc[35u]):0u)+(lw>=3u?scalar(desc[36u]):0u);
+        for(uint step=base;step<base+16u;step++) {
+            uint word=ready(load_src_async(src+step*256u+lane*4u));
+            uint hdr=scalar(lhdr[step]);
+            if(lane==0u)store_async(dst+step*4u,hdr);
+            uint mode=scalar(hdr&0xffu),eb=scalar((hdr>>8)&0xffu),min_e=scalar((hdr>>16)&0xffu);
+            if(mode==1u) {
+                uint b0=word&0xffffu,b1=word>>16;
+                uint de0=((b0>>7)&0xffu)-min_e,de1=((b1>>7)&0xffu)-min_e;
+                uint m0=b0&0x7fu,m1=b1&0x7fu;
+                uint out_dw=0u,oi=0u;
+                ulong s0=ballot(b0>>15),s1=ballot(b1>>15);
+                if(lane==0u)out_dw=(uint)s0;
+                else if(lane==1u)out_dw=(uint)(s0>>32);
+                else if(lane==2u)out_dw=(uint)s1;
+                else if(lane==3u)out_dw=(uint)(s1>>32);
+                oi=4u;
+                for(uint k=0u;k<eb;k++) {
+                    ulong a0=ballot((de0>>k)&1u),a1=ballot((de1>>k)&1u);
+                    if(lane==oi)out_dw=(uint)a0;
+                    else if(lane==oi+1u)out_dw=(uint)(a0>>32);
+                    else if(lane==oi+2u)out_dw=(uint)a1;
+                    else if(lane==oi+3u)out_dw=(uint)(a1>>32);
+                    oi+=4u;
+                }
+                for(uint k=0u;k<7u;k++) {
+                    ulong a0=ballot((m0>>k)&1u),a1=ballot((m1>>k)&1u);
+                    if(lane==oi)out_dw=(uint)a0;
+                    else if(lane==oi+1u)out_dw=(uint)(a0>>32);
+                    else if(lane==oi+2u)out_dw=(uint)a1;
+                    else if(lane==oi+3u)out_dw=(uint)(a1>>32);
+                    oi+=4u;
+                }
+                if(lane<oi)store_async(dst+ptr+lane*4u,out_dw);
+                ptr+=oi<<2;
+            } else if(mode==3u) {
+                uint de=((word>>23)&0xffu)-min_e;
+                uint m=word&0x7fffffu;
+                uint out_dw=0u,oi=0u;
+                ulong s=ballot(word>>31);
+                if(lane==0u)out_dw=(uint)s;
+                else if(lane==1u)out_dw=(uint)(s>>32);
+                oi=2u;
+                for(uint k=0u;k<eb;k++) {
+                    ulong a=ballot((de>>k)&1u);
+                    if(lane==oi)out_dw=(uint)a;
+                    else if(lane==oi+1u)out_dw=(uint)(a>>32);
+                    oi+=2u;
+                }
+                for(uint k=0u;k<23u;k++) {
+                    ulong a=ballot((m>>k)&1u);
+                    if(lane==oi)out_dw=(uint)a;
+                    else if(lane==oi+1u)out_dw=(uint)(a>>32);
+                    oi+=2u;
+                }
+                if(lane<oi)store_async(dst+ptr+lane*4u,out_dw);
+                ptr+=oi<<2;
+            } else if(mode==2u) {
+                store_async(dst+ptr+lane*4u,word);
+                ptr+=256u;
+            }
+        }
+        drain();
+        BARRIER();
+    }
+    return total;
+}
+INLINE void fp_plane_decode(const __global uchar *src,__global uchar *dst,uint lw,uint lane,__local uint *desc) {
+    uint hdr=0u;
+    if(lane<16u)hdr=load_src_async(src+(lw*16u+lane)*4u);
+    hdr=ready(hdr);
+    uint sz=lane<16u?fp_plane_block_size(hdr):0u;
+    uint sum=sz;
+    for(uint stride=1u;stride<16u;stride<<=1u) {
+        uint prev=shuffle(sum,(lane-stride)&63u);
+        if(lane>=stride)sum+=prev;
+    }
+    uint blk_off=sum-sz;
+    if(lane==15u)desc[34u+lw]=sum;
+    BARRIER();
+    uint base_off=256u+(lw>=1u?scalar(desc[34u]):0u)+(lw>=2u?scalar(desc[35u]):0u)+(lw>=3u?scalar(desc[36u]):0u);
+    blk_off+=base_off;
+
+    uint step_base=lw*16u;
+    for(uint b=0u;b<16u;b++) {
+        uint h=scalar(shuffle(hdr,b));
+        uint off=scalar(shuffle(blk_off,b));
+        uint mode=scalar(h&0xffu),eb=scalar((h>>8)&0xffu),min_e=scalar((h>>16)&0xffu);
+        uint word=0u;
+        if(mode==0u) {
+            word=0u;
+        } else if(mode==1u) {
+            uint dw_count=(8u+eb)<<2;
+            uint pvec=0u;
+            if(lane<dw_count)pvec=ready(load_src_async(src+off+lane*4u));
+            uint s0=plane_bit(pvec,0u,lane),s1=plane_bit(pvec,1u,lane);
+            uint de0=0u,de1=0u,pidx=2u;
+            for(uint k=0u;k<eb;k++) {
+                de0|=plane_bit(pvec,pidx,lane)<<k;
+                de1|=plane_bit(pvec,pidx+1u,lane)<<k;
+                pidx+=2u;
+            }
+            uint m0=0u,m1=0u;
+            for(uint k=0u;k<7u;k++) {
+                m0|=plane_bit(pvec,pidx,lane)<<k;
+                m1|=plane_bit(pvec,pidx+1u,lane)<<k;
+                pidx+=2u;
+            }
+            uint b0=(s0<<15)|((min_e+de0)<<7)|m0;
+            uint b1=(s1<<15)|((min_e+de1)<<7)|m1;
+            word=b0|(b1<<16);
+        } else if(mode==3u) {
+            uint dw_count=(24u+eb)<<1;
+            uint pvec=0u;
+            if(lane<dw_count)pvec=ready(load_src_async(src+off+lane*4u));
+            uint s=plane_bit(pvec,0u,lane);
+            uint de=0u,pidx=1u;
+            for(uint k=0u;k<eb;k++) {
+                de|=plane_bit(pvec,pidx,lane)<<k;
+                pidx+=1u;
+            }
+            uint m=0u;
+            for(uint k=0u;k<23u;k++) {
+                m|=plane_bit(pvec,pidx,lane)<<k;
+                pidx+=1u;
+            }
+            word=(s<<31)|((min_e+de)<<23)|m;
+        } else {
+            word=ready(load_src_async(src+off+lane*4u));
+        }
+        store_async(dst+(step_base+b)*256u+lane*4u,word);
+    }
+    drain();
+    BARRIER();
+}
+
 // 4-SIMD workgroups (256 work-items = 4 wave64s) occupy actual CU registers and LDS.
 // Commands and head/tail counters are in allocated global memory. Each ring is
 // SPSC: one DMA queue producer and one owning workgroup (wave 0 polls/completes).
 __kernel __attribute__((reqd_work_group_size(256, 1, 1)))
 void persistent_codec(__global uchar *ocq,__global uchar *idq,
                       const __global uint *crc_table,uint depth) {
-    __local uint tables[1152];__local uchar workspace[6144];__local uint desc[40];
+    __local uint tables[1152];__local uchar workspace[6144];__local uint desc[40];__local uint lhdr[64];
     uint lid=(uint)get_local_id(0),lane=lid&63u,lw=scalar(lid>>6),worker=scalar((uint)get_group_id(0));
     for(uint i=lid;i<1152;i+=256)tables[i]=crc_table[i];
     drain();
@@ -274,7 +485,8 @@ void persistent_codec(__global uchar *ocq,__global uchar *idq,
         if(!error&&op==1) {
             if(id==0)size=16385;
             else if(id==1)size=zero_v2_encode(src,dst,metrics+worker*3,lw,lane,desc);
-            else if(id==2||id==6)size=bdi_v2_encode(src,dst,metrics+worker*3,lw,lane,id==6,desc);
+            else if(id==2)size=bdi_v2_encode(src,dst,metrics+worker*3,lw,lane,0,desc);
+            else if(id==6)size=fp_plane_encode(src,dst,metrics+worker*3,lw,lane,desc,lhdr);
             else {
                 if(lw==0) {
                     if(id==3) {
@@ -303,7 +515,8 @@ void persistent_codec(__global uchar *ocq,__global uchar *idq,
             if(n==0||n>16384)error=1;
             else if(!(flags&1))raw_copy(src,dst,lw,lane);
             else if(id==1)zero_v2_decode(src,dst,lw,lane,desc);
-            else if(id==2||id==6)bdi_v2_decode(src,dst,lw,lane,id==6,desc);
+            else if(id==2)bdi_v2_decode(src,dst,lw,lane,0,desc);
+            else if(id==6)fp_plane_decode(src,dst,lw,lane,desc);
             else {
                 if(lw==0) {
                     if(id==3)crc=device_bpc_fast_decompress(in,out,sizes,workspace,tables);
