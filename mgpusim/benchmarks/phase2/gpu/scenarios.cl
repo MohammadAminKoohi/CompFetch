@@ -73,6 +73,7 @@ INLINE void stamp(__global uchar *p,ulong value) {store_async(p,(uint)value);sto
 #define OCQ_INFLIGHT_SEQ 56u
 #define POOL_RECLAIMED 60u
 #define POOL_LAST_ENT 61u
+#define VICTIM_LAST 62u
 
 #define POOL_MAX_ENTRIES 64u
 #define POOL_BITMAP_WORDS 128u
@@ -123,7 +124,7 @@ INLINE uint find_ocq_slot(const __local uint *lstate,uint slot,uint lane) {
     return m?first(m):~0u;
 }
 INLINE ulong shr64_s(ulong mask,uint sh) {ulong out;__asm("s_lshr_b64 %0, %1, %2":"=s"(out):"s"(mask),"s"(scalar(sh)):"scc");return out;}
-INLINE uint victim_wave(__local uint *lstate,uint slots,uint protect,uint stream_window,uint lane) {
+INLINE uint victim_wave(__local uint *lstate,const __local uint *ltags,__local uint *lref,uint slots,uint protect,uint stream_window,uint lane) {
     uint start=lget(lstate,VICTIM);
     if(start>=slots)start=0u;
     uint wp=lane<stream_window?lstate[INFLIGHT_PAGE+lane]:~0u;
@@ -137,25 +138,89 @@ INLINE uint victim_wave(__local uint *lstate,uint slots,uint protect,uint stream
     uint c0=scalar(shuffle(c_busy,0u)),c1=scalar(shuffle(c_busy,1u));
     uint c2=scalar(shuffle(c_busy,2u)),c3=scalar(shuffle(c_busy,3u));
     uint busy=(lane==protect||lane==w0||lane==w1||lane==w2||lane==w3||lane==c0||lane==c1||lane==c2||lane==c3);
-    ulong free_mask=ballot(lane<slots&&!busy);
+    uint free_cand=(lane<slots&&!busy);
+    ulong free_mask=ballot(free_cand);
     uint slot=start;
+    uint used_bimodal=0u;
     if(free_mask!=0ul){
-        ulong hi=shr64_s(free_mask,start);
-        slot=hi!=0ul?(start+first(hi)):first(free_mask);
+        uint tag=lane<slots?ltags[lane]:~0u;
+        ulong empty_mask=ballot(free_cand&&tag==~0u);
+        if(empty_mask!=0ul){
+            ulong hi=shr64_s(empty_mask,start);
+            slot=hi!=0ul?(start+first(hi)):first(empty_mask);
+        }else{
+            // Scan-resistant Bimodal CLOCK matching pool_evict_one():
+            // during sequential scans (CONFIDENCE==2), evict the most recently
+            // inserted cold (ref==0) free slot 15/16 of the time.
+            uint last_s=lget(lstate,VICTIM_LAST);
+            uint evs=lget(lstate,EVICTIONS);
+            if(lget(lstate,CONFIDENCE)==2u&&((evs+1u)&15u)!=0u){
+                if(last_s<slots){
+                    ulong last_mask=ballot(lane==last_s&&free_cand);
+                    if(last_mask!=0ul&&lget(lref,last_s)==0u){
+                        slot=last_s;
+                        used_bimodal=1u;
+                    }
+                }
+                // If last_s is protected or in-flight (e.g., prefetch k=2 behind k=1),
+                // scan backward from start-1 to evict the MRU cold free slot instead
+                // of falling back to FIFO and thrashing pinned loop-reused pages.
+                if(!used_bimodal){
+                    uint fslot=0u,found=0u;
+                    if(lane==0){
+                        for(uint step=1u;step<=slots;step++){
+                            uint idx=(start>=step)?(start-step):(start+slots-step);
+                            uint is_busy=(idx==protect||idx==w0||idx==w1||idx==w2||idx==w3||idx==c0||idx==c1||idx==c2||idx==c3);
+                            if(!is_busy&&lref[idx]==0u){
+                                fslot=idx;
+                                found=1u;
+                                break;
+                            }
+                        }
+                    }
+                    if(scalar(found)!=0u){
+                        slot=scalar(fslot);
+                        used_bimodal=1u;
+                    }
+                }
+            }
+            if(!used_bimodal){
+                uint ref=lane<slots?lref[lane]:1u;
+                ulong cold_mask=ballot(free_cand&&ref==0u);
+                if(cold_mask!=0ul){
+                    ulong hi=shr64_s(cold_mask,start);
+                    slot=hi!=0ul?(start+first(hi)):first(cold_mask);
+                    uint s_slot=scalar(slot);
+                    uint dist_slot=scalar(s_slot>=start?(s_slot-start):(slots-start+s_slot));
+                    uint dist_lane=lane>=start?(lane-start):(slots-start+lane);
+                    if(free_cand&&dist_lane<dist_slot&&ref!=0u)lref[lane]=0u;
+                }else{
+                    if(free_cand&&ref!=0u)lref[lane]=0u;
+                    ulong hi=shr64_s(free_mask,start);
+                    slot=hi!=0ul?(start+first(hi)):first(free_mask);
+                }
+            }
+        }
     }else if(slot==protect){
         slot++;if(slot==slots)slot=0u;
     }
     if(lane==0){
-        uint next=slot+1u;if(next==slots)next=0u;
-        lstate[VICTIM]=next;
+        uint s_slot=scalar(slot);
+        if(lget(lstate,VICTIM_LAST)==s_slot)lstate[VICTIM_LAST]=~0u;
+        if(!used_bimodal){
+            uint next=s_slot+1u;if(next==slots)next=0u;
+            lstate[VICTIM]=next;
+        }
     }
     return scalar(slot);
 }
-INLINE void assign_frame(__local uint *lstate,__local uint *ltags,__local uint *lpf,uint slot,uint page,uint speculative) {
+INLINE void assign_frame(__local uint *lstate,__local uint *ltags,__local uint *lpf,__local uint *lref,uint slot,uint page,uint speculative) {
     if(lget(ltags,slot)!=~0u)lstate[EVICTIONS]=lget(lstate,EVICTIONS)+1u;
     if(lget(lpf,slot))lstate[UNUSED]=lget(lstate,UNUSED)+1u;
     ltags[slot]=page;
     lpf[slot]=speculative;
+    lref[slot]=scalar((lget(lstate,CONFIDENCE)==2u)?0u:1u);
+    lstate[VICTIM_LAST]=slot;
 }
 
 // 2-way stride predictor; returns stride delta if active_conf == 2, else 0.
@@ -234,7 +299,7 @@ INLINE uint pool_find_extents(const __local uint *lpool_bmp,uint pool_extents,ui
     return ~0u;
 }
 // Scan-resistant Bimodal CLOCK replacement: during sequential scans (conf==2),
-// prefer evicting the most recently inserted cold (ref==0) entry 7/8 of the time
+// prefer evicting the most recently inserted cold (ref==0) entry 15/16 of the time
 // so loop-reused working sets stay pinned in HBM instead of scan-thrashing.
 INLINE uint pool_evict_one(__local uint *lstate,__local uint *pm_page,__local uint *pm_start,
     __local uint *pm_cnt,__local uint *pm_meta,__local uint *lpool_bmp,uint need_ext) {
@@ -387,9 +452,9 @@ INLINE void wait_local_decode_pair(__global uchar *dest_root,__local uint *lstat
 // On CodecBypass (incompressible data), reclaim poolBuffer's 64 KiB pages into
 // active uncompressed frames (active_slots = base_slots + pool_extents/16) and
 // disable pool lookup/insert overhead until a future re-probe succeeds.
-INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__local uint *ltags,__local uint *lpf,
+INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__local uint *ltags,__local uint *lpf,__local uint *lref,
     __local uint *pm_page,__local uint *lpool_bmp,
-    uint win_slot,uint base_slots,uint orig_pool_extents,uint adaptive,uint lane) {
+    uint win_slot,uint base_slots,uint orig_pool_extents,uint adaptive,uint protect_slot,uint lane) {
     if(!adaptive)return;
     uint stage=lget(lstate,ADAPT_STAGE);
     if(stage>=3u){
@@ -409,16 +474,36 @@ INLINE void adaptive_update(__global uchar *dest_root,__local uint *lstate,__loc
     total_sz=scalar(total_sz);
     uint thresh=orig_pool_extents>0u?53248u+64u:47186u+64u;
     if(total_sz<=thresh){
-        if(lane==0)lstate[ADAPT_STAGE]=3u;
-        if(lget(lstate,POOL_RECLAIMED)!=0u){
-            if(lane>=base_slots&&lane<64u){ltags[lane]=~0u;lpf[lane]=0u;}
+        uint reclaimed_now=lget(lstate,POOL_RECLAIMED);
+        if(reclaimed_now!=0u&&scalar(protect_slot)>=base_slots){
+            // Defer un-reclaim until the active frame is no longer inside poolBuffer.
+            if(lane==0){lstate[ADAPT_STAGE]=0u;lstate[ACTIVE_CODEC]=1u;}
+            lds_fence();
+            return;
+        }
+        if(reclaimed_now!=0u){
+            if(lane==0){
+                for(uint w=0u;w<4u;w++){
+                    if(w==win_slot)continue;
+                    uint pg_w=lget(lstate,INFLIGHT_PAGE+w);
+                    uint sl_w=lget(lstate,INFLIGHT_SLOT+w);
+                    if(pg_w!=~0u&&sl_w>=base_slots){
+                        wait_slot(dest_root,w,lget(lstate,INFLIGHT_SEQ+w));
+                        lstate[INFLIGHT_PAGE+w]=~0u;
+                    }
+                }
+            }
+            lds_fence();
+            if(lane>=base_slots&&lane<64u){ltags[lane]=~0u;lpf[lane]=0u;lref[lane]=0u;}
             if(lane==0){
                 lstate[ACTIVE_SLOTS]=base_slots;
                 lstate[EFF_POOL_EXT]=orig_pool_extents;
                 lstate[POOL_RECLAIMED]=0u;
                 lstate[VICTIM]=0u;
+                lstate[VICTIM_LAST]=~0u;
             }
         }
+        if(lane==0)lstate[ADAPT_STAGE]=3u;
         lds_fence();
     }else{
         uint next_stage=stage+1u;
@@ -573,10 +658,10 @@ INLINE uint enqueue_page(__global uchar *source_root,__global uchar *dest_root,
 }
 
 INLINE void retire_inflight(__global uchar *dest_root,__global uchar *dest_encoded,__global uchar *pool_base,
-    __local uint *lstate,__local uint *ltags,__local uint *lpf,
+    __local uint *lstate,__local uint *ltags,__local uint *lpf,__local uint *lref,
     __local uint *pm_page,__local uint *pm_start,__local uint *pm_cnt,
     __local uint *pm_meta,__local uint *pm_sub01,__local uint *pm_sub23,__local uint *lpool_bmp,
-    uint win_slot,uint base_slots,uint orig_pool_extents,uint helpers,uint adaptive,uint count_late,uint lane) {
+    uint win_slot,uint base_slots,uint orig_pool_extents,uint helpers,uint adaptive,uint count_late,uint protect_slot,uint lane) {
     uint pg=lget(lstate,INFLIGHT_PAGE+win_slot);
     if(pg!=~0u){
         uint seq=lget(lstate,INFLIGHT_SEQ+win_slot);
@@ -587,7 +672,7 @@ INLINE void retire_inflight(__global uchar *dest_root,__global uchar *dest_encod
             }
         }
         if(helpers){
-            adaptive_update(dest_root,lstate,ltags,lpf,pm_page,lpool_bmp,win_slot,base_slots,orig_pool_extents,adaptive,lane);
+            adaptive_update(dest_root,lstate,ltags,lpf,lref,pm_page,lpool_bmp,win_slot,base_slots,orig_pool_extents,adaptive,protect_slot,lane);
             uint eff_ext=lget(lstate,EFF_POOL_EXT);
             if(eff_ext>0u)pool_try_insert(dest_root,dest_encoded,pool_base,lstate,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,win_slot,eff_ext,pg,lane);
         }
@@ -597,14 +682,14 @@ INLINE void retire_inflight(__global uchar *dest_root,__global uchar *dest_encod
 }
 
 INLINE void retire_inflight_pair(__global uchar *dest_root,__global uchar *dest_encoded,__global uchar *pool_base,
-    __local uint *lstate,__local uint *ltags,__local uint *lpf,
+    __local uint *lstate,__local uint *ltags,__local uint *lpf,__local uint *lref,
     __local uint *pm_page,__local uint *pm_start,__local uint *pm_cnt,
     __local uint *pm_meta,__local uint *pm_sub01,__local uint *pm_sub23,__local uint *lpool_bmp,
-    uint w0,uint w1,uint base_slots,uint orig_pool_extents,uint helpers,uint adaptive,uint late0,uint lane) {
+    uint w0,uint w1,uint base_slots,uint orig_pool_extents,uint helpers,uint adaptive,uint late0,uint protect_slot,uint lane) {
     for(uint i=0;i<2u;i++){
         uint w=i==0u?w0:w1;
         uint cl=i==0u?late0:0u;
-        if(w!=~0u&&(i==0u||w1!=w0))retire_inflight(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,w,base_slots,orig_pool_extents,helpers,adaptive,cl,lane);
+        if(w!=~0u&&(i==0u||w1!=w0))retire_inflight(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,lref,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,w,base_slots,orig_pool_extents,helpers,adaptive,cl,protect_slot,lane);
     }
 }
 
@@ -616,6 +701,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
     __local uint lstate[64];
     __local uint ltags[64];
     __local uint lpf[64];
+    __local uint lref[64];
     __local uint pm_page[64];
     __local uint pm_start[64];
     __local uint pm_cnt[64];
@@ -648,6 +734,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
     lstate[lane]=0u;
     ltags[lane]=~0u;
     lpf[lane]=0u;
+    lref[lane]=0u;
     pm_page[lane]=~0u;
     lpool_bmp[lane]=0u;
     lpool_bmp[lane+64u]=0u;
@@ -676,6 +763,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
         lstate[EFF_POOL_EXT]=pool_extents;
         lstate[POOL_RECLAIMED]=0u;
         lstate[POOL_LAST_ENT]=~0u;
+        lstate[VICTIM_LAST]=~0u;
         for(uint w=0;w<4u;w++){
             lstate[INFLIGHT_PAGE+w]=~0u;
             lstate[OCQ_INFLIGHT_PAGE+w]=~0u;
@@ -700,10 +788,13 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
                 lstate[HITS]=lget(lstate,HITS)+1u;
                 if(lget(lpf,slot)){
                     lstate[USEFUL]=lget(lstate,USEFUL)+1u;lpf[slot]=0u;
+                }else{
+                    // True reuse hit sets ref=1 (first consumption of a prefetch does not).
+                    lref[slot]=1u;
                 }
             }
         }else{
-            slot=victim_wave(lstate,cur_slots,~0u,stream_window,lane);
+            slot=victim_wave(lstate,ltags,lref,cur_slots,~0u,stream_window,lane);
             wait_w=find_inflight_slot(lstate,stream_window,slot,~0u,lane);
             ocq_wait=find_ocq_slot(lstate,slot,lane);
             if(lane==0){
@@ -711,14 +802,14 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
                 if(eff_ext>0u&&pool_idx!=~0u){
                     uint next_ocq_k=lget(lstate,OCQ_SEQ)&3u;
                     if(lget(lstate,OCQ_INFLIGHT_PAGE+next_ocq_k)!=~0u)ocq_retire=next_ocq_k;
-                    assign_frame(lstate,ltags,lpf,slot,page,0u);
+                    assign_frame(lstate,ltags,lpf,lref,slot,page,0u);
                     action=2u;
                 }else{
                     if(eff_ext>0u)lstate[POOL_MISSES]=lget(lstate,POOL_MISSES)+1u;
                     uint next_seq=lget(lstate,TRANSFERS)+1u;
                     uint win_slot=mod_win(next_seq-1u,stream_window);
                     if(lget(lstate,INFLIGHT_PAGE+win_slot)!=~0u)retire_w=win_slot;
-                    assign_frame(lstate,ltags,lpf,slot,page,0u);
+                    assign_frame(lstate,ltags,lpf,lref,slot,page,0u);
                     action=1u;
                 }
             }
@@ -726,7 +817,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
         lds_fence();
         slot=scalar(slot);action=scalar(action);pool_idx=scalar(pool_idx);is_hit=scalar(is_hit);
         wait_w=scalar(wait_w);retire_w=scalar(retire_w);ocq_wait=scalar(ocq_wait);ocq_retire=scalar(ocq_retire);
-        if(wait_w!=~0u||retire_w!=~0u)retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,wait_w,retire_w,slots,pool_extents,helpers,adaptive,is_hit,lane);
+        if(wait_w!=~0u||retire_w!=~0u)retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,lref,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,wait_w,retire_w,slots,pool_extents,helpers,adaptive,is_hit,slot,lane);
         if(ocq_wait!=~0u||ocq_retire!=~0u)wait_local_decode_pair(dest_root,lstate,ocq_wait,ocq_retire,is_hit,lane);
         if(action==2u){
             uint ocq_k=enqueue_local_decode(dest_root,frames,pool_base,lstate,pm_start,pm_meta,pm_sub01,pm_sub23,slots,pool_idx,slot,page,1u,lane);
@@ -737,18 +828,24 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
             uint win_slot=mod_win(sequence-1u,stream_window);
             if(lane==0)wait_slot(dest_root,win_slot,sequence);
             if(helpers){
-                adaptive_update(dest_root,lstate,ltags,lpf,pm_page,lpool_bmp,win_slot,slots,pool_extents,adaptive,lane);
+                adaptive_update(dest_root,lstate,ltags,lpf,lref,pm_page,lpool_bmp,win_slot,slots,pool_extents,adaptive,slot,lane);
                 uint eff_after=scalar(lstate[EFF_POOL_EXT]);
                 if(eff_after>0u)pool_try_insert(dest_root,dest_encoded,pool_base,lstate,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,win_slot,eff_after,page,lane);
             }
         }
         if(lane==0)stamp(record+8u,clock_cycles());
 
+        // Track stride confidence for both demand and prefetch so Raw-Demand,
+        // Raw-Prefetch, and CompFetch-SW share identical Bimodal CLOCK scan detection.
+        int stride_delta=0;
+        if(lane==0)stride_delta=stride_update(lstate,page);
+        lds_fence();
+        stride_delta=(int)scalar((uint)stride_delta);
+
         if(prefetch){
-            int delta=0;uint deg=0;
+            int delta=stride_delta;uint deg=0;
             cur_slots=scalar(lstate[ACTIVE_SLOTS]);
             if(lane==0){
-                delta=stride_update(lstate,page);
                 if(access>0&&(access&7u)==0u){
                     uint d_use=lget(lstate,USEFUL)-lget(lstate,PF_LAST_USEFUL);
                     uint d_unu=lget(lstate,UNUSED)-lget(lstate,PF_LAST_UNUSED);
@@ -781,14 +878,14 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
                     if(pf_hit!=~0u)continue;
                     uint pf_action=0,pf_slot=0,pf_pool=~0u,pf_wait=~0u,pf_retire=~0u,pf_ocq_wait=~0u,pf_ocq_retire=~0u;
                     if(eff_ext>0u)pf_pool=pool_lookup(pm_page,(uint)next_pg,lane);
-                    pf_slot=victim_wave(lstate,cur_slots,slot,stream_window,lane);
+                    pf_slot=victim_wave(lstate,ltags,lref,cur_slots,slot,stream_window,lane);
                     if(pf_pool!=~0u){
                         pf_wait=find_inflight_slot(lstate,stream_window,pf_slot,~0u,lane);
                         pf_ocq_wait=find_ocq_slot(lstate,pf_slot,lane);
                         if(lane==0){
                             uint next_ocq_k=lget(lstate,OCQ_SEQ)&3u;
                             if(lget(lstate,OCQ_INFLIGHT_PAGE+next_ocq_k)!=~0u)pf_ocq_retire=next_ocq_k;
-                            assign_frame(lstate,ltags,lpf,pf_slot,(uint)next_pg,1u);
+                            assign_frame(lstate,ltags,lpf,lref,pf_slot,(uint)next_pg,1u);
                             lstate[ISSUED]=lget(lstate,ISSUED)+1u;
                             pf_action=2u;
                         }
@@ -802,7 +899,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
                         pf_wait=find_inflight_slot(lstate,stream_window,pf_slot,pf_retire,lane);
                         pf_ocq_wait=find_ocq_slot(lstate,pf_slot,lane);
                         if(lane==0){
-                            assign_frame(lstate,ltags,lpf,pf_slot,(uint)next_pg,1u);
+                            assign_frame(lstate,ltags,lpf,lref,pf_slot,(uint)next_pg,1u);
                             lstate[ISSUED]=lget(lstate,ISSUED)+1u;
                             pf_action=1u;
                         }
@@ -810,7 +907,8 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
                     lds_fence();
                     pf_action=scalar(pf_action);pf_slot=scalar(pf_slot);pf_pool=scalar(pf_pool);
                     pf_wait=scalar(pf_wait);pf_retire=scalar(pf_retire);pf_ocq_wait=scalar(pf_ocq_wait);pf_ocq_retire=scalar(pf_ocq_retire);
-                    if(pf_wait!=~0u||pf_retire!=~0u)retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,pf_wait,pf_retire,slots,pool_extents,helpers,adaptive,0u,lane);
+                    uint pf_guard=scalar(slot>=slots?slot:pf_slot);
+                    if(pf_wait!=~0u||pf_retire!=~0u)retire_inflight_pair(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,lref,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,pf_wait,pf_retire,slots,pool_extents,helpers,adaptive,0u,pf_guard,lane);
                     if(pf_ocq_wait!=~0u||pf_ocq_retire!=~0u)wait_local_decode_pair(dest_root,lstate,pf_ocq_wait,pf_ocq_retire,0u,lane);
                     if(pf_action==2u){
                         enqueue_local_decode(dest_root,frames,pool_base,lstate,pm_start,pm_meta,pm_sub01,pm_sub23,slots,pf_pool,pf_slot,(uint)next_pg,0u,lane);
@@ -872,7 +970,7 @@ __kernel void paged_consumer(__global uchar *source_root,__global uchar *dest_ro
         if(lane==0)stamp(record+24u,clock_cycles());
     }
     for(uint w=0;w<stream_window;w++){
-        retire_inflight(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,w,slots,pool_extents,helpers,adaptive,0u,lane);
+        retire_inflight(dest_root,dest_encoded,pool_base,lstate,ltags,lpf,lref,pm_page,pm_start,pm_cnt,pm_meta,pm_sub01,pm_sub23,lpool_bmp,w,slots,pool_extents,helpers,adaptive,0u,slots,lane);
     }
     for(uint k=0;k<4u;k++){
         wait_local_decode(dest_root,lstate,k,0u,lane);

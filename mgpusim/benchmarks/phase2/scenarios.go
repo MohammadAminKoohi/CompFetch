@@ -287,7 +287,7 @@ func RunScenario(o ScenarioOptions, profile codec.DataProfile) (ScenarioResult, 
 	if o.CompressedPoolExtents > 0 {
 		poolBuffer = alloc(2, uint64(o.CompressedPoolExtents)*4096)
 	}
-	input := bytes.Repeat(profile.Page, o.WorkingPages)
+	input := generateWorkingSet(profile, o.WorkingPages)
 	for page := 0; page < o.WorkingPages; page++ {
 		for k := 0; k < 4; k++ {
 			binary.LittleEndian.PutUint32(input[page*65536+(k+1)*16384-4:], uint32(0xcafe0000+page*4+k))

@@ -2,6 +2,8 @@ package phase2
 
 import (
 	"bytes"
+	"encoding/binary"
+	"math"
 	"testing"
 
 	codec "github.com/sarchlab/mgpusim/v3/compression"
@@ -12,12 +14,15 @@ func TestWorkloadProfiles(t *testing.T) {
 		name      string
 		fn        func() codec.DataProfile
 		codecID   codec.CodecID
-		maxExtent int // 0 means expect incompressible
+		maxExtent int // 0 means expect incompressible / bypassed
 	}{
-		{"ProfileCSRSparse", ProfileCSRSparse, codec.CodecZeroMask, 2},
+		{"ProfileCSRSparse", ProfileCSRSparse, codec.CodecZeroMask, 3},
 		{"ProfileStencil2D", ProfileStencil2D, codec.CodecSIMTBDI, 3},
-		{"ProfileLLMKVCache", ProfileLLMKVCache, codec.CodecFPShuffle, 4},
+		// Realistic FP32 LLM KV-cache with non-zero pseudorandom 23-bit mantissas
+		// is incompressible under the single-base byte-plane CodecFPShuffle (honest finding).
+		{"ProfileLLMKVCache", ProfileLLMKVCache, codec.CodecFPShuffle, 0},
 		{"ProfileCryptoRandom", ProfileCryptoRandom, codec.CodecZeroMask, 0},
+		{"ProfileMixedPhase", ProfileMixedPhase, codec.CodecZeroMask, 0},
 	}
 
 	for _, tc := range profiles {
@@ -49,12 +54,42 @@ func TestWorkloadProfiles(t *testing.T) {
 			t.Fatalf("%s: expected incompressible, got %d bytes", tc.name, len(res))
 		}
 	}
+
+	// Verify ProfileLLMKVCache emits valid finite FP32 floats with non-zero lower 16 bits.
+	kv := ProfileLLMKVCache()
+	for i := 0; i < codec.PageSize; i += 4 {
+		w := binary.LittleEndian.Uint32(kv.Page[i:])
+		f := math.Float32frombits(w)
+		if math.IsNaN(float64(f)) || math.IsInf(float64(f), 0) || f == 0 {
+			t.Fatalf("ProfileLLMKVCache word %d invalid float: 0x%08x (%v)", i/4, w, f)
+		}
+		if (w & 0xffff) == 0 {
+			t.Fatalf("ProfileLLMKVCache word %d has zeroed lower 16 bits: 0x%08x", i/4, w)
+		}
+	}
+
+	// Verify generateWorkingSet produces distinct pages for every named profile.
+	for _, fn := range []func() codec.DataProfile{ProfileCSRSparse, ProfileLLMKVCache, ProfileStencil2D, ProfileCryptoRandom, ProfileMixedPhase} {
+		prof := fn()
+		ws := generateWorkingSet(prof, 40)
+		if len(ws) != 40*codec.PageSize {
+			t.Fatalf("%s: bad working set length %d", prof.Name, len(ws))
+		}
+		seen := map[string]bool{}
+		for p := 0; p < 40; p++ {
+			pg := ws[p*codec.PageSize : (p+1)*codec.PageSize]
+			if seen[string(pg)] {
+				t.Fatalf("%s: duplicate generated page at index %d", prof.Name, p)
+			}
+			seen[string(pg)] = true
+		}
+	}
 }
 
 func TestWorkloadsConfig(t *testing.T) {
 	cases := WorkloadCases()
-	if len(cases) != 11 {
-		t.Fatalf("expected 11 workload cases, got %d", len(cases))
+	if len(cases) != 13 {
+		t.Fatalf("expected 13 workload cases, got %d", len(cases))
 	}
 
 	regimes := map[string]int{}
@@ -76,7 +111,7 @@ func TestWorkloadsConfig(t *testing.T) {
 			t.Fatalf("%s: mismatched budget info raw=%+v comp=%+v", wc.Name, rawInfo, compInfo)
 		}
 
-		if wc.Regime == "oversubscription" || wc.Regime == "compute-overlap" || wc.Regime == "contended" {
+		if wc.Regime == "oversubscription" || wc.Regime == "compute-overlap" || wc.Regime == "contended" || wc.Regime == "mixed-phase" {
 			if rawInfo.RawFrames >= wc.Base.WorkingPages {
 				t.Fatalf("%s: expected rawFrames (%d) < WorkingPages (%d) for oversubscription",
 					wc.Name, rawInfo.RawFrames, wc.Base.WorkingPages)
@@ -106,7 +141,7 @@ func TestWorkloadsConfig(t *testing.T) {
 			wc.Name, wc.Regime, wc.Base.WorkingPages, rawInfo.RawFrames, compInfo.CompFrames, compInfo.PoolExtents, compInfo.EqualVRAMBudget)
 	}
 
-	for _, r := range []string{"oversubscription", "contended", "compute-overlap", "negative-control"} {
+	for _, r := range []string{"oversubscription", "contended", "compute-overlap", "negative-control", "mixed-phase"} {
 		if regimes[r] == 0 {
 			t.Fatalf("missing regime %q", r)
 		}

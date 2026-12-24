@@ -41,86 +41,157 @@ type WorkloadCase struct {
 	Base        ScenarioOptions
 }
 
-// ProfileCSRSparse returns a deterministic 64 KiB page modeling a CSR sparse
-// matrix / SpMV tile (~75% zero 64-byte blocks + structured row/col indices and
-// FP32 values), exercising Zero-Mask and BDI.
-func ProfileCSRSparse() codec.DataProfile {
+// csrSparsePage generates a deterministic 64 KiB CSR sparse matrix / SpMV tile
+// for the given page index with varying block sparsity (60%-95% zero 64-byte
+// cache lines) and distinct per-page row/col indices and FP32 values.
+func csrSparsePage(pageIdx int) []byte {
 	page := make([]byte, codec.PageSize)
-	rng := mathrand.New(mathrand.NewSource(2026121501))
-	// Each 256B step has four 64B cache lines: lines 0..2 are empty (75% zero),
-	// line 3 holds structured CSR metadata (rowPtr, colIdx0, colIdx1) and an FP32 value.
-	for step := 0; step < codec.PageSize/256; step++ {
-		off := step*256 + 192 // 4th 64-byte block
-		rowPtr := uint32(step * 4)
-		col0 := uint32((step*13 + rng.Intn(7)) & 0x3fff)
+	rng := mathrand.New(mathrand.NewSource(2026121501 + int64(pageIdx)*1000003))
+	// Vary block sparsity deterministically across 60%..95% zero 64B blocks.
+	sparsityPct := 60 + ((pageIdx*11 + rng.Intn(7)) % 36)
+	rowBase := uint32(pageIdx * 256)
+	for blk := 0; blk < codec.PageSize/64; blk++ {
+		if rng.Intn(100) < sparsityPct {
+			continue
+		}
+		off := blk * 64
+		rowPtr := rowBase + uint32(blk)
+		col0 := uint32((blk*13 + pageIdx*7 + rng.Intn(17)) & 0x3fff)
 		col1 := col0 + uint32(1+rng.Intn(5))
-		val := float32(0.25 + float64(rng.Intn(100))*0.01)
+		val0 := float32(0.125+float64(pageIdx%13)*0.03125+float64(rng.Intn(100))*0.01) * float32(1-2*(rng.Intn(2)))
+		val1 := float32(0.0625 + float64(rng.Intn(200))*0.005)
 		binary.LittleEndian.PutUint32(page[off+0:], rowPtr)
 		binary.LittleEndian.PutUint32(page[off+4:], col0)
 		binary.LittleEndian.PutUint32(page[off+8:], col1)
-		binary.LittleEndian.PutUint32(page[off+12:], math.Float32bits(val))
+		binary.LittleEndian.PutUint32(page[off+12:], math.Float32bits(val0))
+		binary.LittleEndian.PutUint32(page[off+16:], math.Float32bits(val1))
 	}
-	return codec.DataProfile{Name: "CSR_Sparse_Tile", Page: page}
+	return page
 }
 
-// ProfileLLMKVCache returns a deterministic 64 KiB page modeling a BF16/FP32
-// LLM KV-cache / activation tensor with clustered high exponent bytes and
-// non-zero mantissas, exercising FP-Shuffle.
-func ProfileLLMKVCache() codec.DataProfile {
+// ProfileCSRSparse returns page 0 of the diverse CSR sparse matrix / SpMV profile.
+func ProfileCSRSparse() codec.DataProfile {
+	return codec.DataProfile{Name: "CSR_Sparse_Tile", Page: csrSparsePage(0)}
+}
+
+// llmKVCachePage generates a deterministic 64 KiB page modeling realistic
+// finite FP32 LLM KV-cache / activation values with clustered IEEE-754
+// exponents (|x| in [0.0625, 1.0)) and non-zero pseudorandom 23-bit mantissas
+// (never zeroing the lower 16 bits or repeating constant 0x3e3e0000).
+func llmKVCachePage(pageIdx int) []byte {
 	page := make([]byte, codec.PageSize)
-	rng := mathrand.New(mathrand.NewSource(2026121502))
-	// BF16-promoted-to-FP32 activations: lower 16 bits are zero, upper 16 bits
-	// share a clustered exponent byte (0x3e..0x3f) with smooth mantissa variation
-	// on lane 0 of each 4-word group so FP-Shuffle transposes exponent/mantissa
-	// bytes into 1-byte BDI deltas.
-	for g := 0; g < codec.PageSize/16; g++ {
-		for k := 0; k < 4; k++ {
-			exp := uint32(0x3e)
-			m := uint32(0x3e)
-			if k == 0 {
-				exp = uint32(0x3e + (g & 1))
-				m = uint32(0x20 + rng.Intn(64))
-			}
-			word := (exp << 24) | (m << 16)
-			binary.LittleEndian.PutUint32(page[g*16+k*4:], word)
+	rng := mathrand.New(mathrand.NewSource(2026121502 + int64(pageIdx)*1000003))
+	// Per-page base exponent cluster in 0x7b..0x7e (finite normal FP32).
+	expBase := 0x7b + (pageIdx % 3)
+	for i := 0; i < codec.PageSize/4; i++ {
+		sign := uint32(rng.Intn(2))
+		exp := uint32(expBase + rng.Intn(3))
+		mant := uint32(1 + rng.Intn((1<<23)-1))
+		// Guarantee non-zero lower 16 bits on every element.
+		if (mant & 0xffff) == 0 {
+			mant |= uint32(1 + rng.Intn(0xfe))
 		}
+		word := (sign << 31) | (exp << 23) | mant
+		binary.LittleEndian.PutUint32(page[i*4:], word)
 	}
-	return codec.DataProfile{Name: "LLM_KVCache_Tensor", Page: page}
+	return page
 }
 
-// ProfileStencil2D returns a deterministic 64 KiB page modeling a 2D scientific
-// stencil grid with smooth spatial integer/FP32 deltas, exercising BDI.
-func ProfileStencil2D() codec.DataProfile {
+// ProfileLLMKVCache returns page 0 of the realistic FP32 LLM KV-cache profile.
+func ProfileLLMKVCache() codec.DataProfile {
+	return codec.DataProfile{Name: "LLM_KVCache_Tensor", Page: llmKVCachePage(0)}
+}
+
+// stencil2DPage generates a deterministic 64 KiB 128x128 2D stencil grid tile
+// with distinct per-page smooth base/gradient offsets and spatial wavefront phase.
+func stencil2DPage(pageIdx int) []byte {
 	page := make([]byte, codec.PageSize)
-	const base = uint32(100000)
-	// 128x128 2D grid (16384 uint32s): ~87.5% steady background at base,
-	// ~12.5% active stencil wavefront with small 1-byte spatial deltas.
+	rng := mathrand.New(mathrand.NewSource(2026121503 + int64(pageIdx)*1000003))
+	base := uint32(100000 + pageIdx*173 + rng.Intn(41))
+	xPhase := pageIdx % 8
+	yPhase := pageIdx % 4
+	gradStep := uint32(1 + (pageIdx % 5))
 	for y := 0; y < 128; y++ {
+		rowBase := base + uint32(y>>5)*gradStep
 		for x := 0; x < 128; x++ {
 			idx := y*128 + x
-			v := base
-			if (x%8) < 2 && (y%4) < 2 {
-				delta := uint32((x%8)*7 + (y%4)*5 + ((x + y) % 11))
-				v = base + delta
+			v := rowBase
+			if ((x + xPhase) % 8) < 2 && ((y + yPhase) % 4) < 2 {
+				delta := uint32(((x+xPhase)%8)*7 + ((y+yPhase)%4)*5 + ((x + y + pageIdx) % 11))
+				v = rowBase + delta
 			}
 			binary.LittleEndian.PutUint32(page[idx*4:], v)
 		}
 	}
-	return codec.DataProfile{Name: "Stencil2D_Grid", Page: page}
+	return page
 }
 
-// ProfileCryptoRandom returns a deterministic 64 KiB incompressible stream
-// generated via SHA-256 counter mode (negative control).
-func ProfileCryptoRandom() codec.DataProfile {
+// ProfileStencil2D returns page 0 of the diverse 2D Stencil grid profile.
+func ProfileStencil2D() codec.DataProfile {
+	return codec.DataProfile{Name: "Stencil2D_Grid", Page: stencil2DPage(0)}
+}
+
+// cryptoRandomPage generates a deterministic incompressible 64 KiB page via
+// SHA-256 counter mode keyed by pageIdx.
+func cryptoRandomPage(pageIdx int) []byte {
 	page := make([]byte, codec.PageSize)
 	var in [32]byte
-	copy(in[:], "compfetch-sw-crypto-random-v1")
+	copy(in[:], "compfetch-sw-cry")
+	binary.LittleEndian.PutUint64(in[16:], uint64(pageIdx))
 	for blk := 0; blk < codec.PageSize/32; blk++ {
 		binary.LittleEndian.PutUint64(in[24:], uint64(blk))
 		sum := sha256.Sum256(in[:])
 		copy(page[blk*32:], sum[:])
 	}
-	return codec.DataProfile{Name: "CryptoRandom_Stream", Page: page}
+	return page
+}
+
+// ProfileCryptoRandom returns page 0 of the incompressible crypto-random stream.
+func ProfileCryptoRandom() codec.DataProfile {
+	return codec.DataProfile{Name: "CryptoRandom_Stream", Page: cryptoRandomPage(0)}
+}
+
+// mixedPhasePage alternates incompressible crypto-random pages (0..31) with
+// compressible CSR sparse pages (32+) to genuinely exercise adaptive_update(),
+// Elastic Reclamation, and re-probe pool un-reclamation.
+func mixedPhasePage(pageIdx int) []byte {
+	if pageIdx < 32 {
+		return cryptoRandomPage(pageIdx)
+	}
+	return csrSparsePage(pageIdx)
+}
+
+// ProfileMixedPhase returns page 0 of the mixed-phase alternating profile.
+func ProfileMixedPhase() codec.DataProfile {
+	return codec.DataProfile{Name: "Mixed_Phase_Stream", Page: mixedPhasePage(0)}
+}
+
+// generateWorkingSet constructs a deterministic multi-page backing allocation
+// with distinct per-page contents for known workload profiles. Custom unit-test
+// profiles fall back to repeating profile.Page.
+func generateWorkingSet(profile codec.DataProfile, pages int) []byte {
+	var gen func(int) []byte
+	switch profile.Name {
+	case "CSR_Sparse_Tile":
+		gen = csrSparsePage
+	case "LLM_KVCache_Tensor":
+		gen = llmKVCachePage
+	case "Stencil2D_Grid":
+		gen = stencil2DPage
+	case "CryptoRandom_Stream":
+		gen = cryptoRandomPage
+	case "Mixed_Phase_Stream":
+		gen = mixedPhasePage
+	}
+	out := make([]byte, pages*codec.PageSize)
+	for p := 0; p < pages; p++ {
+		if gen != nil {
+			copy(out[p*codec.PageSize:], gen(p))
+		} else {
+			copy(out[p*codec.PageSize:], profile.Page)
+		}
+	}
+	return out
 }
 
 func seqTrace(ranges ...[2]int) []uint32 {
@@ -152,8 +223,8 @@ func irregularTrace(pages, length int, seed int64) []uint32 {
 	return out
 }
 
-// WorkloadCases returns all 11 paper evaluation cases across the 4 regimes
-// (8 core cases + 3 scaled high-oversubscription / switch-contended cases).
+// WorkloadCases returns all 13 paper evaluation cases across the 5 regimes
+// (11 core cases + 2 stress cases: mixed-phase-16g and oversub-spmv-3x-16g).
 func WorkloadCases() []WorkloadCase {
 	return []WorkloadCase{
 		// Regime 1: Realistic PCIe Gen 3 (16 GB/s) & Gen 4 (32 GB/s) VRAM Oversubscription with Reuse
@@ -297,6 +368,32 @@ func WorkloadCases() []WorkloadCase {
 				WorkingPages: 32, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
 				ConsumerRounds: 128, LinkGBps: 16, HBMBanks: 16,
 				Trace: irregularTrace(32, 48, 2026121599),
+			},
+		},
+
+		// Regime 5: Stress Cases (Mixed-Phase Adaptivity & 3x Capacity Crossover)
+		{
+			Name:        "mixed-phase-16g",
+			Regime:      "mixed-phase",
+			Description: "Alternating incompressible (pages 0-31) and sparse CSR (pages 32-47) phases exercising adaptive_update() bypass, Elastic Reclamation, and re-probe pool un-reclamation",
+			Profile:     ProfileMixedPhase,
+			Base: ScenarioOptions{
+				Name: "mixed-phase-16g", Mode: "adaptive", Pressure: "none",
+				WorkingPages: 48, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 96,
+				ConsumerRounds: 64, LinkGBps: 16, HBMBanks: 16,
+				Trace: seqTrace([2]int{0, 47}, [2]int{32, 47}, [2]int{32, 47}, [2]int{32, 47}),
+			},
+		},
+		{
+			Name:        "oversub-spmv-3x-16g",
+			Regime:      "oversubscription",
+			Description: "PCIe Gen3 16 GB/s ~300% VRAM oversubscription on diverse CSR SpMV tiles (48 working pages vs 16 raw frames, 4 reuse epochs)",
+			Profile:     ProfileCSRSparse,
+			Base: ScenarioOptions{
+				Name: "oversub-spmv-3x-16g", Mode: "adaptive", Pressure: "none",
+				WorkingPages: 48, Frames: 3, StreamWindow: 2, CompressedPoolExtents: 96,
+				ConsumerRounds: 64, LinkGBps: 16, HBMBanks: 16,
+				Trace: seqTrace([2]int{0, 47}, [2]int{0, 39}, [2]int{0, 39}, [2]int{0, 39}, [2]int{0, 39}),
 			},
 		},
 	}
