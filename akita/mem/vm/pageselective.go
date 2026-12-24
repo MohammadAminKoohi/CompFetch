@@ -34,15 +34,32 @@ var selectiveMigrationOrder = []string{"admitted", "reserved", "drained", "inval
 // foreign/aliased mapping before closing grants, rather than fencing just one VA
 // while another VA could still produce ordinary requests to its physical page.
 func (m *MigrationEpochs) uniqueSource(k MigrationToken) bool {
+	return m.uniqueSources(k, nil)
+}
+
+func (m *MigrationEpochs) uniqueSources(k MigrationToken, sources []Page) bool {
 	m.pt.Lock()
 	defer m.pt.Unlock()
 	for pid, table := range m.pt.tables {
 		table.Lock()
 		for item := table.entries.Front(); item != nil; item = item.Next() {
 			p := item.Value.(Page)
-			if p.Valid && k.OverlapsSource(p.PAddr, p.PageSize) && (pid != k.PID || p.VAddr != k.VAddr) {
-				table.Unlock()
-				return false
+			if !p.Valid {
+				continue
+			}
+			if len(sources) == 0 {
+				if k.OverlapsSource(p.PAddr, p.PageSize) && (pid != k.PID || !k.ContainsVAddr(p.VAddr)) {
+					table.Unlock()
+					return false
+				}
+				continue
+			}
+			for _, src := range sources {
+				if (p.PAddr >= src.PAddr && p.PAddr-src.PAddr < src.PageSize || p.PAddr < src.PAddr && src.PAddr-p.PAddr < p.PageSize) &&
+					(pid != k.PID || !k.ContainsVAddr(p.VAddr)) {
+					table.Unlock()
+					return false
+				}
 			}
 		}
 		table.Unlock()

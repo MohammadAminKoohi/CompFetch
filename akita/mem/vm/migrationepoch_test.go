@@ -13,7 +13,7 @@ func epochAuthority(t *testing.T, max int) (PageTable, *MigrationEpochs) {
 	p := NewPageTable(12)
 	p.Insert(epochPage(1))
 	p.Insert(epochPage(2))
-	m, e := NewMigrationEpochs(p, MigrationConfig{2, max})
+	m, e := NewMigrationEpochs(p, MigrationConfig{GPUs: 2, MaxOperations: max})
 	if e != nil {
 		t.Fatal(e)
 	}

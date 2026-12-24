@@ -53,7 +53,7 @@ func (s *controlStage) processPageFlush(now sim.VTimeInSec) bool {
 	c := s.cache
 	valid := c.pageEpochs != nil && k.Validate() == nil && !q.DiscardInflight && !q.PauseAfterFlushing && !q.InvalidateAllCachelines && !c.isPaused
 	if valid {
-		a := c.pageEpochs.Active()
+		a := c.pageEpochs.ActiveForToken(*k)
 		valid = a != nil && a.Token == *k && a.Stage == "drained"
 	}
 	r := cache.FlushRspBuilder{}.WithSrc(s.ctrlPort).WithDst(q.Src).WithRspTo(q.ID).WithSendTime(now).Build()

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
+
 	"github.com/sarchlab/akita/v3/mem/vm"
 	"github.com/sarchlab/akita/v3/sim"
 )
@@ -138,8 +140,33 @@ func (v *Validator) processEpoch(r Record) error {
 		v.epochs = map[uint64]Record{}
 	}
 	if r.Type == "migration_start" || s.ActionID != "" && r.Type == "migration_epoch" && s.Stage == "admitted" {
-		if s.Token.Epoch <= v.lastEpoch || len(v.epochs) != 0 {
+		maxConcurrent := v.maxConcurrent
+		if maxConcurrent <= 0 {
+			maxConcurrent = 2
+		}
+		if s.Token.Epoch <= v.lastEpoch || len(v.epochs) >= maxConcurrent {
 			return fmt.Errorf("duplicate, stale or conflicting native epoch")
+		}
+		if _, dup := v.epochs[s.Token.Epoch]; dup {
+			return fmt.Errorf("duplicate active native epoch %d", s.Token.Epoch)
+		}
+		// Validate strict disjointness of participant GPUs AND (PID, VAddr)
+		// ranges against every currently active epoch in deterministic order.
+		activeIDs := make([]uint64, 0, len(v.epochs))
+		for id := range v.epochs {
+			activeIDs = append(activeIDs, id)
+		}
+		sort.Slice(activeIDs, func(i, j int) bool { return activeIDs[i] < activeIDs[j] })
+		candGPUs := epochParticipantGPUs(s)
+		candVAs := epochTargetVAddrs(s)
+		for _, id := range activeIDs {
+			other := v.epochs[id].Migration
+			if epochGPUsOverlap(candGPUs, epochParticipantGPUs(other)) {
+				return fmt.Errorf("conflicting participant GPUs between epochs %d and %d", id, s.Token.Epoch)
+			}
+			if other.Token.OverlapsVAddrs(s.Token.PID, candVAs) {
+				return fmt.Errorf("conflicting (PID, VAddr) range between epochs %d and %d", id, s.Token.Epoch)
+			}
 		}
 		v.lastEpoch = s.Token.Epoch
 		v.epochs[s.Token.Epoch] = r
@@ -240,4 +267,31 @@ func requiredMigrationFields(fields map[string]json.RawMessage) error {
 		}
 	}
 	return nil
+}
+
+func epochParticipantGPUs(s *vm.MigrationSnapshot) []uint64 {
+	if len(s.Participants) > 0 {
+		return s.Participants
+	}
+	return []uint64{s.Token.SourceGPU, s.Token.DestinationGPU}
+}
+
+func epochTargetVAddrs(s *vm.MigrationSnapshot) []uint64 {
+	if len(s.BatchVAddrs) > 0 {
+		return s.BatchVAddrs
+	}
+	return s.Token.BatchVAddrs()
+}
+
+func epochGPUsOverlap(a, b []uint64) bool {
+	seen := make(map[uint64]bool, len(a))
+	for _, g := range a {
+		seen[g] = true
+	}
+	for _, g := range b {
+		if seen[g] {
+			return true
+		}
+	}
+	return false
 }

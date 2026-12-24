@@ -58,8 +58,15 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 		if m.pageHasActiveMigration(p) {
 			continue
 		}
-		if m.isDoingMigration && m.epochDestination(t.req) != p.DeviceID && !p.IsPinned {
+		if m.isDoingMigration && m.Epochs.MaxConcurrentEpochs() <= 1 && m.epochDestination(t.req) != p.DeviceID && !p.IsPinned {
 			continue
+		}
+		if m.isDoingMigration && m.Epochs.MaxConcurrentEpochs() > 1 {
+			vaddrs := m.epochVAddrs(t.req)
+			participants := m.epochParticipants(t.req, p.DeviceID, m.epochDestination(t.req), vaddrs)
+			if m.Epochs.CheckDisjoint(participants, t.req.PID, vaddrs) != nil {
+				continue
+			}
 		}
 		index = i
 		break
@@ -87,10 +94,12 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 		m.markPageAsNotMigratingIfNotInTheMigrationQueue(p)
 		return true
 	}
-	if m.isDoingMigration {
+	vaddrs := m.epochVAddrs(q)
+	participants := m.epochParticipants(q, p.DeviceID, destination, vaddrs)
+	if m.isDoingMigration && m.Epochs.MaxConcurrentEpochs() <= 1 {
 		return false
 	}
-	token, e := m.Epochs.Begin(q.PID, q.VAddr, destination, q.ID, float64(now))
+	token, e := m.Epochs.BeginBatch(q.PID, vaddrs, destination, q.ID, participants, float64(now))
 	if e != nil {
 		if !m.sendEpochFault(now, t, "migration_admission: "+e.Error()) {
 			return false
@@ -113,24 +122,55 @@ func (m *MMU) sendEpochMigration(now sim.VTimeInSec) bool {
 	}
 	r.Epoch = &token
 	r.PID = p.PID
-	r.PageSize = p.PageSize
+	r.PageSize = token.PageBytes
+	r.PageMask = token.PageMask
 	r.CurrPageHostGPU = p.DeviceID
-	r.MigrationInfo = &vm.PageMigrationInfo{GPUReqToVAddrMap: map[uint64][]uint64{destination: {q.VAddr}}}
+	r.MigrationInfo = &vm.PageMigrationInfo{GPUReqToVAddrMap: map[uint64][]uint64{destination: token.BatchVAddrs()}}
 	r.RespondToTop = true
-	// Every GPU participates: VA-only prior-owner history is not a holder list.
-	for g := uint64(1); g <= uint64(len(m.EpochGPUs)); g++ {
-		r.CurrAccessingGPUs = append(r.CurrAccessingGPUs, g)
+	if len(vaddrs) > 1 {
+		r.VAddrs = token.BatchVAddrs()
 	}
+	r.CurrAccessingGPUs = participants
+	r.Participants = participants
 	t.migration = r
+	if m.activeMigrations == nil {
+		m.activeMigrations = map[uint64]transaction{}
+	}
+	m.activeMigrations[token.Epoch] = t
 	m.currentOnDemandMigration = t
 	m.isDoingMigration = true
 	m.epochRequestPending = r
 	m.migrationQueue = append(m.migrationQueue[:index], m.migrationQueue[index+1:]...)
 	if m.NumHooks() > 0 && q.PolicyAction != "" {
-		m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: *m.Epochs.Active()})
+		if snap := m.Epochs.ActiveForToken(token); snap != nil {
+			m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: *snap})
+		}
 	}
 	m.tryEpochRequest(now)
 	return true
+}
+
+func (m *MMU) epochVAddrs(q *vm.TranslationReq) []uint64 {
+	if a := m.actions[q.PolicyAction]; a != nil && a.Kind == "migrate" && len(a.VAddrs) > 0 {
+		return a.TargetVAddrs()
+	}
+	return []uint64{q.VAddr}
+}
+
+func (m *MMU) epochParticipants(q *vm.TranslationReq, srcGPU, dstGPU uint64, vaddrs []uint64) []uint64 {
+	if a := m.actions[q.PolicyAction]; a != nil && a.Kind == "migrate" && len(a.Participants) > 0 {
+		return append([]uint64(nil), a.Participants...)
+	}
+	if m.Visibility != nil && m.Epochs.PageSelectiveEnabled() {
+		return m.Epochs.ScopedParticipants(srcGPU, dstGPU, q.PID, vaddrs)
+	}
+	// Every GPU participates on non-selective legacy epochs: VA-only prior-owner
+	// history is not a holder list.
+	all := make([]uint64, 0, len(m.EpochGPUs))
+	for g := uint64(1); g <= uint64(len(m.EpochGPUs)); g++ {
+		all = append(all, g)
+	}
+	return all
 }
 
 // The demand origin remains unchanged; only an admitted original policy action
@@ -165,13 +205,25 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 		return false
 	}
 	r, ok := item.(*vm.PageMigrationRspFromDriver)
-	t := m.currentOnDemandMigration
-	if !ok || !m.isDoingMigration || t.migration == nil || r.Src != m.MigrationServiceProvider || r.Dst != m.migrationPort || r.Epoch == nil || t.migration.Epoch == nil || *r.Epoch != *t.migration.Epoch || r.RespondTo != t.migration.ID {
+	if !ok || !m.isDoingMigration || r.Epoch == nil {
 		m.migrationPort.Retrieve(now)
 		m.RejectedEpochCompletions++
 		return true
 	}
-	a := m.Epochs.Active()
+	t := m.currentOnDemandMigration
+	matchedKey := uint64(0)
+	if m.activeMigrations != nil {
+		if cand, exists := m.activeMigrations[r.Epoch.Epoch]; exists {
+			t = cand
+			matchedKey = r.Epoch.Epoch
+		}
+	}
+	if t.migration == nil || r.Src != m.MigrationServiceProvider || r.Dst != m.migrationPort || t.migration.Epoch == nil || *r.Epoch != *t.migration.Epoch || r.RespondTo != t.migration.ID {
+		m.migrationPort.Retrieve(now)
+		m.RejectedEpochCompletions++
+		return true
+	}
+	a := m.Epochs.ActiveForToken(*r.Epoch)
 	if a == nil || a.Token != *r.Epoch || (a.Stage != "committed" && a.Stage != "aborted") || (a.Stage == "aborted" && r.Fault != a.Failure) || (a.Stage == "committed" && r.Fault != "") {
 		m.migrationPort.Retrieve(now)
 		m.RejectedEpochCompletions++
@@ -197,7 +249,7 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 			m.InvokeHook(sim.HookCtx{Domain: m, Pos: vm.HookMigrationEpoch, Item: s})
 		}
 		for i, x := range m.migrationQueue {
-			if x.req.PID == r.Epoch.PID && x.req.VAddr == r.Epoch.VAddr && x.binding.Allocation == r.Epoch.Allocation {
+			if x.req.PID == r.Epoch.PID && r.Epoch.ContainsVAddr(x.req.VAddr) && x.binding.Allocation == r.Epoch.Allocation {
 				m.migrationQueue[i].fault = r.Fault
 			}
 		}
@@ -212,8 +264,22 @@ func (m *MMU) processEpochReturn(now sim.VTimeInSec) bool {
 			m.migrationQueue = append(m.migrationQueue, t)
 		}
 	}
-	m.isDoingMigration = false
-	m.currentOnDemandMigration = transaction{}
+	if matchedKey != 0 {
+		delete(m.activeMigrations, matchedKey)
+	}
+	if len(m.activeMigrations) == 0 {
+		m.isDoingMigration = false
+		m.currentOnDemandMigration = transaction{}
+	} else {
+		var minEpoch uint64
+		for k := range m.activeMigrations {
+			if minEpoch == 0 || k < minEpoch {
+				minEpoch = k
+			}
+		}
+		m.currentOnDemandMigration = m.activeMigrations[minEpoch]
+		m.isDoingMigration = true
+	}
 	m.migrationPort.Retrieve(now)
 	return true
 }

@@ -137,6 +137,8 @@ type visibilityPage struct {
 	nextGeneration   uint64
 	completed        *MigrationSnapshot
 	coldRegistration *ColdRegistrationProof
+	poolState        string // "", "demoting", "pool_resident", "promoting"
+	poolExtent       uint64
 }
 
 // A shared timed service may retain an old demand through a native epoch.
@@ -171,6 +173,15 @@ type DemandVisibility struct {
 	waiters                                                  int
 	Faults, Grants, Completed, Failures, Retries, Duplicates uint64
 	ProactiveServices                                        uint64
+	onPoolPromoteDemand                                      func(pid PID, va uint64, requesterGPU uint64)
+}
+
+// SetPoolPromoteHandler registers an optional callback fired when a demand
+// translation misses a page held in "demoting" or "pool_resident" state.
+func (v *DemandVisibility) SetPoolPromoteHandler(fn func(pid PID, va uint64, requesterGPU uint64)) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.onPoolPromoteDemand = fn
 }
 
 func NewDemandVisibility(pt PageTable, cfg DemandVisibilityConfig) (*DemandVisibility, error) {
@@ -320,6 +331,12 @@ func (v *DemandVisibility) current(req *TranslationReq) (*visibilityPage, string
 		}
 		return r, "migration_pending"
 	}
+	if r.poolState != "" {
+		if binding.allocation != t.Allocation {
+			return nil, "stale_allocation"
+		}
+		return r, "pool_promote_pending"
+	}
 	if binding.allocation != t.Allocation || binding.version != t.Mapping {
 		return nil, "stale_or_unsupported_mapping"
 	}
@@ -332,68 +349,78 @@ func (v *DemandVisibility) current(req *TranslationReq) (*visibilityPage, string
 // Admit returns ready/pending/retry/failure/duplicate. Caller retains its walker
 // on retry. Only a newly admitted absent service returns a fault proof.
 func (v *DemandVisibility) Admit(req *TranslationReq) (string, *VisibilityProof) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	v.started = true
-	if v.inc[req.PID] > 0 {
-		v.sealed[req.PID] = true
-	}
-	if v.done[req.ID] {
-		v.Duplicates++
-		return "duplicate", nil
-	}
-	r, why := v.current(req)
-	if why != "" && why != "migration_pending" {
-		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: why}
-	}
-	if len(v.done)+v.waiters >= v.cfg.MaxRequests {
-		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "request_ledger_bound"}
-	}
-	t := r.token
-	if why == "" && r.ready[req.DeviceID] {
-		return "ready", &VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, Status: "ready", ColdRegistration: r.coldProof()}
-	}
-	k := visibilityKey{req.PID, req.VAddr, req.DeviceID}
-	for _, s := range v.queue {
-		if s.key != k {
-			continue
+	var promoteCB func(pid PID, va uint64, requesterGPU uint64)
+	state, proof := func() (string, *VisibilityProof) {
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		v.started = true
+		if v.inc[req.PID] > 0 {
+			v.sealed[req.PID] = true
 		}
-		for _, q := range s.req {
-			if q.request.ID == req.ID {
-				return "pending", nil
+		if v.done[req.ID] {
+			v.Duplicates++
+			return "duplicate", nil
+		}
+		r, why := v.current(req)
+		if why != "" && why != "migration_pending" && why != "pool_promote_pending" {
+			return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: why}
+		}
+		if len(v.done)+v.waiters >= v.cfg.MaxRequests {
+			return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "request_ledger_bound"}
+		}
+		t := r.token
+		if why == "" && r.ready[req.DeviceID] {
+			return "ready", &VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, Status: "ready", ColdRegistration: r.coldProof()}
+		}
+		if why == "pool_promote_pending" && v.onPoolPromoteDemand != nil && req.PolicyAction == "" {
+			promoteCB = v.onPoolPromoteDemand
+		}
+		k := visibilityKey{req.PID, req.VAddr, req.DeviceID}
+		for _, s := range v.queue {
+			if s.key != k {
+				continue
 			}
+			for _, q := range s.req {
+				if q.request.ID == req.ID {
+					return "pending", nil
+				}
+			}
+			if v.waiters >= v.cfg.MaxWaiters {
+				v.Retries++
+				return "retry", nil
+			}
+			proof := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: s.proof.ServiceID, Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
+			s.addWaiter(req, proof)
+			v.waiters++
+			return "pending", nil
 		}
-		if v.waiters >= v.cfg.MaxWaiters {
+		if len(v.queue) >= v.cfg.MaxServices || v.waiters >= v.cfg.MaxWaiters {
 			v.Retries++
 			return "retry", nil
 		}
-		proof := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: s.proof.ServiceID, Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
-		s.addWaiter(req, proof)
+		if v.serial == math.MaxUint64 {
+			return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "generation_exhausted"}
+		}
+		v.serial++
+		p := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: fmt.Sprintf("visibility-%d", v.serial), Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
+		pending := &visibilityPending{key: k, proof: p, remaining: v.cfg.LatencyCycles, faultObserved: why == "" && req.PolicyAction == ""}
+		pending.addWaiter(req, p)
+		v.queue = append(v.queue, pending)
 		v.waiters++
-		return "pending", nil
+		if why == "migration_pending" || why == "pool_promote_pending" {
+			return "pending", nil
+		}
+		if req.PolicyAction == "" {
+			v.Faults++
+		} else {
+			v.ProactiveServices++
+		}
+		return "pending", &p
+	}()
+	if promoteCB != nil {
+		promoteCB(req.PID, req.VAddr, req.DeviceID)
 	}
-	if len(v.queue) >= v.cfg.MaxServices || v.waiters >= v.cfg.MaxWaiters {
-		v.Retries++
-		return "retry", nil
-	}
-	if v.serial == math.MaxUint64 {
-		return "failure", &VisibilityProof{Requester: req.DeviceID, RequestID: req.ID, Status: "generation_exhausted"}
-	}
-	v.serial++
-	p := VisibilityProof{Token: &t, Requester: req.DeviceID, RequestID: req.ID, ServiceID: fmt.Sprintf("visibility-%d", v.serial), Status: "absent_admitted", Missing: true, Migration: r.completed, ColdRegistration: r.coldProof()}
-	pending := &visibilityPending{key: k, proof: p, remaining: v.cfg.LatencyCycles, faultObserved: why == "" && req.PolicyAction == ""}
-	pending.addWaiter(req, p)
-	v.queue = append(v.queue, pending)
-	v.waiters++
-	if why == "migration_pending" {
-		return "pending", nil
-	}
-	if req.PolicyAction == "" {
-		v.Faults++
-	} else {
-		v.ProactiveServices++
-	}
-	return "pending", &p
+	return state, proof
 }
 
 // Tick advances only inside actual MMU ticks; no wall time or fabricated time.
@@ -402,7 +429,7 @@ func (v *DemandVisibility) Tick() bool {
 	defer v.mu.Unlock()
 	progress := false
 	for _, s := range v.queue {
-		if p := v.pages[visibilityKey{s.key.pid, s.key.va, 0}]; p != nil && p.closing != nil {
+		if p := v.pages[visibilityKey{s.key.pid, s.key.va, 0}]; p != nil && (p.closing != nil || p.poolState != "") {
 			continue
 		}
 		if s.remaining > 0 {
@@ -425,7 +452,7 @@ func (v *DemandVisibility) Next() (*TranslationReq, VisibilityProof, bool) {
 		waiter := s.req[0]
 		q := waiter.request
 		r, why := v.current(q)
-		if why == "migration_pending" {
+		if why == "migration_pending" || why == "pool_promote_pending" {
 			continue
 		}
 		p := s.proof

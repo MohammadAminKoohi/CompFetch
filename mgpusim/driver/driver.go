@@ -23,6 +23,9 @@ type Driver struct {
 	dmaOrdering           *dmaOrdering
 	MigrationEpochs       *vm.MigrationEpochs
 	epochState            *epochDriverState
+	epochStates           map[uint64]*epochDriverState
+	epochOrder            []uint64
+	localPoolHook         LocalPoolCompletionHook
 	MigrationError        error
 	RejectedMigrationACKs uint64
 	*sim.TickingComponent
@@ -261,6 +264,9 @@ func (d *Driver) processReturnReq(now sim.VTimeInSec) bool {
 	case *protocol.GPURestartRsp:
 		d.gpuPort.Retrieve(now)
 		return d.handleGPURestartRsp(now, req)
+	case *protocol.LocalPoolFlushRsp:
+		d.gpuPort.Retrieve(now)
+		return d.HandleLocalPoolFlushRsp(now, req)
 	}
 
 	return false
@@ -649,7 +655,7 @@ func (d *Driver) parseFromMMU(now sim.VTimeInSec) bool {
 	if d.dmaControlBusy() {
 		return false
 	}
-	if d.isCurrentlyHandlingMigrationReq {
+	if d.isCurrentlyHandlingMigrationReq && (d.MigrationEpochs == nil || d.MigrationEpochs.MaxConcurrentEpochs() <= 1 || len(d.epochOrder) >= d.MigrationEpochs.MaxConcurrentEpochs()) {
 		return false
 	}
 
@@ -777,7 +783,8 @@ func (d *Driver) processShootdownCompleteRsp(
 				migrationInfo.GPUReqToVAddrMap[requestingGPUs[i]+1]
 		}
 
-		for gpuID, vAddrs := range pageVaddrs {
+		for _, gpuID := range requestingGPUs {
+			vAddrs := pageVaddrs[gpuID]
 			for i := 0; i < len(vAddrs); i++ {
 				vAddr := vAddrs[i]
 				page, oldPAddr :=
@@ -926,7 +933,8 @@ func (d *Driver) preparePageMigrationRspToMMU(now sim.VTimeInSec) {
 	req := vm.NewPageMigrationRspFromDriver(now, d.mmuPort,
 		d.currentPageMigrationReq.Src)
 
-	for _, vAddrs := range pageVaddrs {
+	for _, gpuID := range requestingGPUs {
+		vAddrs := pageVaddrs[gpuID]
 		for j := 0; j < len(vAddrs); j++ {
 			req.VAddr = append(req.VAddr, vAddrs[j])
 		}

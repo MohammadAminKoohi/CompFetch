@@ -176,7 +176,19 @@ func (p *Platform) EnablePageSelective() error {
 		return true
 	}
 	clean := func(k vm.MigrationToken) bool {
-		for _, g := range p.GPUs {
+		// Check only participating GPUs when scoped participants are present,
+		// so disjoint concurrent pairs do not block on each other's CP state.
+		var checkGPUs []*GPU
+		if snap := m.ActiveForToken(k); snap != nil && len(snap.Participants) > 0 {
+			for _, id := range snap.Participants {
+				if id >= 1 && id <= uint64(len(p.GPUs)) {
+					checkGPUs = append(checkGPUs, p.GPUs[id-1])
+				}
+			}
+		} else {
+			checkGPUs = p.GPUs
+		}
+		for _, g := range checkGPUs {
 			if !g.CommandProcessor.PageControlsComplete(k) || !g.PMC.SourcePhysicalIdle() {
 				return false
 			}

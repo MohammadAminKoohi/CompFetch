@@ -33,6 +33,7 @@ type MMU struct {
 	RejectedEpochCompletions uint64
 	epochRequestPending      *vm.PageMigrationReqToDriver
 	epochTranslationObserved bool
+	activeMigrations         map[uint64]transaction
 	sim.TickingComponent
 
 	topPort       sim.Port
@@ -156,7 +157,7 @@ func (mmu *MMU) finalizePageWalk(
 	req := mmu.walkingTranslations[walkingIndex].req
 	if mmu.Visibility != nil {
 		p, _, ok := vm.LookupPageBinding(mmu.pageTable, req.PID, req.VAddr)
-		if mmu.Epochs == nil || !ok || !p.Unified || mmu.Visibility.HandlesUnified(req.PID, req.VAddr) {
+		if mmu.Epochs == nil || !ok || !p.Unified || mmu.Visibility.HandlesUnified(req.PID, req.VAddr) || mmu.Visibility.IsPoolHeld(req.PID, req.VAddr) {
 			return mmu.finalizeVisibility(now, walkingIndex, req)
 		}
 	}

@@ -9,6 +9,18 @@ import (
 	"github.com/sarchlab/mgpusim/v3/timing/cu"
 )
 
+// EnableConcurrentMigrationEpochs is a cold-setup helper that enables up to
+// cfg.MaxConcurrent (1 or 2) strictly disjoint concurrent migration epochs.
+func (p *Platform) EnableConcurrentMigrationEpochs(cfg vm.MigrationConfig) error {
+	if cfg.MaxConcurrent < 1 || cfg.MaxConcurrent > 2 {
+		return fmt.Errorf("concurrent epoch limit %d must be 1 or 2", cfg.MaxConcurrent)
+	}
+	if err := p.EnableMigrationEpochs(cfg); err != nil {
+		return err
+	}
+	return nil
+}
+
 // EnableMigrationEpochs is independent, default-OFF cold setup. When combined,
 // enable/register stationary visibility first; unified pages then use the demand
 // migration path explicitly, not a fabricated stationary visibility grant.
