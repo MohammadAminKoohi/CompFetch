@@ -116,7 +116,12 @@ func (x *LocalCounter) Process(r lt.Record) error {
 			}
 		}
 	}
-	sort.Slice(tokens, func(i, j int) bool { return tokens[i].Generation < tokens[j].Generation })
+	sort.Slice(tokens, func(i, j int) bool {
+		if tokens[i].Generation != tokens[j].Generation {
+			return tokens[i].Generation < tokens[j].Generation
+		}
+		return monitorTokenLess(tokens[i], tokens[j])
+	})
 	for _, t := range tokens {
 		lease := x.leases[t]
 		p, b, ok := x.current(t.PID, t.VPN)
@@ -191,12 +196,44 @@ func (x *LocalCounter) Process(r lt.Record) error {
 	return x.countCompleted(r, hit)
 }
 
+func monitorTokenLess(a, b mmp.MonitorToken) bool {
+	if a.GPU != b.GPU {
+		return a.GPU < b.GPU
+	}
+	if a.CU != b.CU {
+		return a.CU < b.CU
+	}
+	if a.PID != b.PID {
+		return a.PID < b.PID
+	}
+	if a.Way != b.Way {
+		return a.Way < b.Way
+	}
+	if a.VPN != b.VPN {
+		return a.VPN < b.VPN
+	}
+	if a.Generation != b.Generation {
+		return a.Generation < b.Generation
+	}
+	if a.Allocation != b.Allocation {
+		return a.Allocation < b.Allocation
+	}
+	return a.Mapping < b.Mapping
+}
+
 func (x *LocalCounter) selectMonitor(r lt.Record, p vm.Page, b vm.MappingIdentity) (int, *mmp.MonitorToken, error) {
 	source := mmp.Source{GPU: r.GPU, CU: r.CU, PID: uint64(r.PID)}
 	way := x.c.MMP.MatchObservedWay(source, r.VPN)
+	// Sort lease tokens into a deterministic total order before scanning so Go
+	// map iteration randomization cannot change which resident monitor is picked.
+	keys := make([]mmp.MonitorToken, 0, len(x.leases))
+	for t := range x.leases {
+		keys = append(keys, t)
+	}
+	sort.Slice(keys, func(i, j int) bool { return monitorTokenLess(keys[i], keys[j]) })
 	// The distance threshold governs acquisition, not a resident monitor's
 	// lifetime as its learned sequential stream moves beyond that threshold.
-	for t := range x.leases {
+	for _, t := range keys {
 		if t.Source == source && t.VPN == r.VPN && x.c.MMP.MonitorValid(t) {
 			way = t.Way
 			break
@@ -206,7 +243,7 @@ func (x *LocalCounter) selectMonitor(r lt.Record, p vm.Page, b vm.MappingIdentit
 		return -1, nil, nil
 	}
 	var retained *mmp.MonitorToken
-	for t := range x.leases {
+	for _, t := range keys {
 		if t.Source == source && t.Way == way && x.c.MMP.MonitorValid(t) {
 			v := t
 			retained = &v

@@ -866,18 +866,7 @@ func (e *PageMigrationController) SetTransferBlockBytes(n uint64) {
 	e.onDemandPagingDataTransferSize = n
 }
 
-func (e *PageMigrationController) recordMigrationTime(now sim.VTimeInSec) {
-	e.recentMigrationTimes = append(e.recentMigrationTimes, now)
-}
-
-func (e *PageMigrationController) recordSourceBlockTime(now sim.VTimeInSec) {
-	// Track source transfer volume in 4KB-page equivalents by counting blocks.
-	blocksPerPage := int(4096 / e.onDemandPagingDataTransferSize)
-	if blocksPerPage <= 0 {
-		blocksPerPage = 1
-	}
-	e.recentMigrationTimes = append(e.recentMigrationTimes, now)
-	// Prune stale timestamps outside the sliding window.
+func (e *PageMigrationController) pruneRecentMigrationTimes(now sim.VTimeInSec) {
 	winNS := e.CongestionWindowNS
 	if winNS <= 0 {
 		winNS = 100000 // 100 us default sliding window
@@ -892,6 +881,17 @@ func (e *PageMigrationController) recordSourceBlockTime(now sim.VTimeInSec) {
 	}
 }
 
+func (e *PageMigrationController) recordMigrationTime(now sim.VTimeInSec) {
+	e.recentMigrationTimes = append(e.recentMigrationTimes, now)
+	e.pruneRecentMigrationTimes(now)
+}
+
+func (e *PageMigrationController) recordSourceBlockTime(now sim.VTimeInSec) {
+	// Track source transfer volume in 4KB-page equivalents by counting blocks.
+	e.recentMigrationTimes = append(e.recentMigrationTimes, now)
+	e.pruneRecentMigrationTimes(now)
+}
+
 func (e *PageMigrationController) isCongested(now sim.VTimeInSec) bool {
 	minPages := e.CongestionMinPages
 	if minPages <= 0 {
@@ -901,11 +901,9 @@ func (e *PageMigrationController) isCongested(now sim.VTimeInSec) bool {
 	if blocksPerPage <= 0 {
 		blocksPerPage = 1
 	}
-	// Engage compression if remote port has active backpressure stalls OR
-	// sustained migration burst reaches >= minPages within the sliding window.
-	if e.TotalRemotePortStalls >= uint64(minPages) {
-		return true
-	}
+	// Pure sliding-window page-rate gate matching 0-SRAM RTL sdma_congestion_gate.v:
+	// prune stale timestamps so the gate closes cleanly once traffic subsides.
+	e.pruneRecentMigrationTimes(now)
 	return len(e.recentMigrationTimes) >= minPages*blocksPerPage
 }
 

@@ -34,7 +34,7 @@ func TestP10IRepeatedHostReadAfterCompletedFlush(t *testing.T) {
 	for i := range input {
 		input[i] = float32(i%127 - 63)
 	}
-	plan := prepareSharedFour(d, c, input, false)
+	plan := prepareSharedFour(d, c, input, false, 4, false)
 	flushes, acks := 0, 0
 	pending := map[string]sim.Port{}
 	d.GetPortByName("GPU").AcceptHook(&hook{func(h sim.HookCtx) {

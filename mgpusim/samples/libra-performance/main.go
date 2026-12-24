@@ -648,6 +648,7 @@ func main() {
 	triggered := map[string]bool{}
 	pageCompBytes := map[ppc.PageKey]int{}
 	stagingPAddr := map[int][]uint64{}
+	var backingSlotsPages uint64
 	type pendingCompactItem struct {
 		page      ppc.PageKey
 		compBytes int
@@ -799,8 +800,9 @@ func main() {
 			if *compressedHBMPool && !gritMode && isConsumerGPU {
 				// Allocate the real double-buffered HBM unpack staging frames on this GPU
 				// so LocalUnpack/LocalCompact issue authentic mem.WriteReq packets to local HBM.
-				// These staging frames are also strictly deducted inside PPC's Equal-Total-VRAM
-				// budget (TotalExtents = capPages * 8) whenever the compressed pool is active.
+				// These staging frames are unread by unmodified CUs (reported as
+				// staging_frames_unread: true) and are strictly deducted inside PPC's
+				// Equal-Total-VRAM budget (TotalExtents = capPages * 8).
 				d.SelectGPU(c, gpu)
 				sf := *poolStagingFrames
 				if sf == 0 {
@@ -823,13 +825,16 @@ func main() {
 			if *destFreePageCap > 0 && isConsumerGPU && n > *destFreePageCap {
 				d.SelectGPU(c, gpu)
 				if *compressedHBMPool && !gritMode {
-					// Backing virtual-to-DRAM slots for unmodified CU/L1/L2/MMU/TLB addressing
-					// of up to 4x-packed compressed pages; PPC strictly enforces
-					// PeakDataBytes + PeakMetaBytes + PeakStagingBytes <= *destFreePageCap * 4096.
+					// Unmodified-CU functional-correctness backing artifact (NOT free extra DRAM):
+					// unmodified CU/L1/L2/MMU/TLB address decompressed virtual pages directly, so
+					// the simulator retains up to 4x backing slots for 4x-packed compressed pages.
+					// PPC strictly enforces PeakDataBytes + PeakMetaBytes + PeakStagingBytes <=
+					// *destFreePageCap * 4096; reported as backing_slots_functional_only: true.
 					backingSlots := *destFreePageCap * 4
 					if backingSlots > n {
 						backingSlots = n
 					}
+					backingSlotsPages += backingSlots
 					if n > backingSlots {
 						_ = d.AllocateMemory(c, (n-backingSlots)*4096)
 					}
@@ -1122,7 +1127,13 @@ func main() {
 				return
 			}
 			any := false
-			for gpu, items := range pendingCompactions {
+			compactGPUs := make([]int, 0, len(pendingCompactions))
+			for gpu := range pendingCompactions {
+				compactGPUs = append(compactGPUs, gpu)
+			}
+			sort.Ints(compactGPUs)
+			for _, gpu := range compactGPUs {
+				items := pendingCompactions[gpu]
 				if len(items) == 0 || len(stagingPAddr[gpu]) == 0 {
 					continue
 				}
@@ -1866,6 +1877,11 @@ func main() {
 	report["pte_hint_feedback"] = *pteHintFeedback
 	report["pte_congestion_gate"] = *pteCongestionGate
 	report["compressed_hbm_pool"] = *compressedHBMPool
+	if *compressedHBMPool && !gritMode && *destFreePageCap > 0 {
+		report["backing_slots_functional_only"] = true
+		report["backing_slots_pages"] = backingSlotsPages
+		report["staging_frames_unread"] = true
+	}
 	report["llm_kv"] = *llmKV
 	report["csr_spmv"] = *csrSpMV
 	report["stencil_2d"] = *stencil2D
@@ -1918,5 +1934,5 @@ func main() {
 	write(*out, "run.json", report)
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))
-	fmt.Printf("Passed real GPU kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d pmc_compressed_chunks=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic, pmcCompressedChunks)
+	fmt.Printf("Passed real GPU kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d pmc_compressed_chunks=%d pmc_remote_port_stalls=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic, pmcCompressedChunks, pmcRemoteStalls)
 }

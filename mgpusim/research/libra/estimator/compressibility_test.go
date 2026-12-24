@@ -21,12 +21,12 @@ func TestEstimator_TwoBitPTEAndPDEPriorFeedback(t *testing.T) {
 		t.Fatalf("expected Untested (00), got %d", got)
 	}
 
-	// Record High (11) on VPN 0x100 -> updates PTE[0x100] and 2MiB PDE[0x100>>9]
+	// Record High (11) on VPN 0x100 -> updates PTE[0x100] and 64 KiB fragment (VPN >> 4) prior[0x100>>4]
 	est.RecordPageCompressibilityHint(1, 0x100, CompressHintHigh)
 	if got := est.PageCompressibilityHint(1, 0x100); got != CompressHintHigh {
 		t.Fatalf("expected PTE High (11), got %d", got)
 	}
-	// Neighbor VPN 0x105 in the same 2 MiB region inherits PDE prior (11)
+	// Neighbor VPN 0x105 in the same 64 KiB fragment (VPN >> 4) inherits prior (11)
 	if got := est.PageCompressibilityHint(1, 0x105); got != CompressHintHigh {
 		t.Fatalf("expected PDE prior High (11) for neighbor VPN, got %d", got)
 	}
