@@ -202,6 +202,8 @@ Verified directly against [`results/micro27-tracka/results.csv`](results/micro27
 
 ## 5. Exact Verification & Reproduction Commands
 
+For the full executable audit protocol (including automated Tier 2 CSV/JSON assertions, Tier 3 RTL/Yosys checks, non-clobbering Tier 4 live determinism spot-checks, and a structured report template), follow [`VERIFICATION_CHECKLIST.md`](VERIFICATION_CHECKLIST.md).
+
 ```sh
 # 1. Fast unit tests (Akita + Track A/B Go packages)
 go -C akita test ./...
