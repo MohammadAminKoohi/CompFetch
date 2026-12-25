@@ -64,7 +64,7 @@ type CommandProcessor struct {
 	localPoolFlushExpected map[string]string
 	localPoolTLBAck        uint64
 	localPoolCacheAck      uint64
-	localPoolPhase         int // 0=none, 1=TLB+L1, 2=L2 page-scoped writeback+inv
+	localPoolPhase         int // 0=none, 1=TLB, 2=AT drain, 3=L1V/L1S page-inv, 4=L2 writeback+inv
 
 	numTLBs                      uint64
 	numCUAck                     uint64
@@ -106,6 +106,7 @@ func (p *CommandProcessor) Tick(now sim.VTimeInSec) bool {
 	madeProgress = p.tickDispatchers(now) || madeProgress
 	madeProgress = p.processReqFromDriver(now) || madeProgress
 	madeProgress = p.processRspFromInternal(now) || madeProgress
+	madeProgress = p.tickLocalPoolDrain(now) || madeProgress
 
 	return madeProgress
 }
@@ -904,39 +905,75 @@ func (p *CommandProcessor) processLocalPoolFlushReq(
 		p.toTLBsSender.Send(r)
 		p.localPoolTLBAck++
 	}
-	// On demote, invalidate the demoted physical frame in physically-tagged
-	// L1V/L1S caches first (page-scoped, zero hardResetCache). Phase 2 (after TLB+L1
-	// complete) flushes dirty writeback L2 lines back to HBM before PMC reads
-	// mem.Storage for authentic compression (100% bit-exact across all U:P ratios).
-	if q.Op == "demote" && q.OldPAddr != 0 {
-		for _, group := range [][]sim.Port{p.L1VCaches, p.L1SCaches} {
-			for _, port := range group {
-				r := cache.FlushReqBuilder{}.WithSrc(p.ToCaches).WithDst(port).WithSendTime(now).Build()
-				r.LocalInvalidatePAddr = q.OldPAddr
-				r.LocalInvalidatePageBytes = 4096
-				p.localPoolFlushExpected[r.ID] = "local_cache"
-				p.toCachesSender.Send(r)
-				p.localPoolCacheAck++
-			}
-		}
-	}
-	if p.localPoolTLBAck == 0 && p.localPoolCacheAck == 0 {
-		if q.Op == "demote" && q.OldPAddr != 0 && len(p.L2Caches) > 0 {
-			p.startLocalPoolL2Phase(now, q)
-		} else {
-			if !p.FinishLocalPoolFlush(now, q, "") {
-				return false
-			}
-			p.currLocalPoolFlushReq = nil
-			p.localPoolPhase = 0
-		}
+	// Strict phased local demote isolation (zero mocked delays, zero hardResetCache):
+	// Phase 1: invalidate VA in all TLBs first (no new translations can yield OldPAddr).
+	// Phase 2: wait for every AT to drain all accepted physical references to OldPAddr.
+	// Phase 3: invalidate OldPAddr lines in physically-tagged L1V/L1S caches.
+	// Phase 4: flush dirty writeback L2 lines back to HBM before PMC compresses OldPAddr.
+	if p.localPoolTLBAck == 0 {
+		p.advanceLocalPoolFlush(now, "")
 	}
 	p.ToDriver.Retrieve(now)
 	return true
 }
 
+type localPoolPagePhysicalIdler interface {
+	PagePhysicalIdle(vm.MigrationToken) bool
+}
+
+func (p *CommandProcessor) localPoolATsIdle(oldPAddr uint64) bool {
+	scope := vm.MigrationToken{SourcePA: oldPAddr, PageBytes: 4096}
+	for _, port := range p.AddressTranslators {
+		if port == nil {
+			continue
+		}
+		if at, ok := port.Component().(localPoolPagePhysicalIdler); ok {
+			if !at.PagePhysicalIdle(scope) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (p *CommandProcessor) tickLocalPoolDrain(now sim.VTimeInSec) bool {
+	if p.currLocalPoolFlushReq == nil || p.localPoolPhase != 2 {
+		return false
+	}
+	q := p.currLocalPoolFlushReq
+	if !p.localPoolATsIdle(q.OldPAddr) {
+		p.TickLater(now)
+		return false
+	}
+	p.startLocalPoolL1Phase(now, q)
+	return true
+}
+
+func (p *CommandProcessor) startLocalPoolL1Phase(now sim.VTimeInSec, q *protocol.LocalPoolFlushReq) {
+	p.localPoolPhase = 3
+	for _, group := range [][]sim.Port{p.L1VCaches, p.L1SCaches} {
+		for _, port := range group {
+			r := cache.FlushReqBuilder{}.WithSrc(p.ToCaches).WithDst(port).WithSendTime(now).Build()
+			r.LocalInvalidatePAddr = q.OldPAddr
+			r.LocalInvalidatePageBytes = 4096
+			p.localPoolFlushExpected[r.ID] = "local_cache"
+			p.toCachesSender.Send(r)
+			p.localPoolCacheAck++
+		}
+	}
+	if p.localPoolCacheAck == 0 {
+		p.startLocalPoolL2Phase(now, q)
+	}
+}
+
 func (p *CommandProcessor) startLocalPoolL2Phase(now sim.VTimeInSec, q *protocol.LocalPoolFlushReq) {
-	p.localPoolPhase = 2
+	if len(p.L2Caches) == 0 {
+		p.currLocalPoolFlushReq = nil
+		p.localPoolPhase = 0
+		p.FinishLocalPoolFlush(now, q, "")
+		return
+	}
+	p.localPoolPhase = 4
 	for _, port := range p.L2Caches {
 		r := cache.FlushReqBuilder{}.WithSrc(p.ToCaches).WithDst(port).WithSendTime(now).Build()
 		r.InvalidateAllCachelines = true
@@ -951,13 +988,27 @@ func (p *CommandProcessor) advanceLocalPoolFlush(now sim.VTimeInSec, failure str
 	if req == nil {
 		return
 	}
-	if failure != "" || p.localPoolPhase != 1 || req.Op != "demote" || req.OldPAddr == 0 || len(p.L2Caches) == 0 {
+	if failure != "" || req.Op != "demote" || req.OldPAddr == 0 {
 		p.currLocalPoolFlushReq = nil
 		p.localPoolPhase = 0
 		p.FinishLocalPoolFlush(now, req, failure)
 		return
 	}
-	p.startLocalPoolL2Phase(now, req)
+	switch p.localPoolPhase {
+	case 1:
+		p.localPoolPhase = 2
+		if !p.localPoolATsIdle(req.OldPAddr) {
+			p.TickLater(now)
+			return
+		}
+		p.startLocalPoolL1Phase(now, req)
+	case 3:
+		p.startLocalPoolL2Phase(now, req)
+	default:
+		p.currLocalPoolFlushReq = nil
+		p.localPoolPhase = 0
+		p.FinishLocalPoolFlush(now, req, "")
+	}
 }
 
 func (p *CommandProcessor) processLocalPoolTLBRsp(now sim.VTimeInSec, rsp *tlb.FlushRsp) bool {
@@ -1010,7 +1061,7 @@ func (p *CommandProcessor) processFlushReq(
 	now sim.VTimeInSec,
 	req *protocol.FlushReq,
 ) bool {
-	if p.numCacheACK > 0 {
+	if p.numCacheACK > 0 || p.currLocalPoolFlushReq != nil {
 		return false
 	}
 
@@ -1081,7 +1132,7 @@ func (p *CommandProcessor) processMemCopyReq(
 	now sim.VTimeInSec,
 	req sim.Msg,
 ) bool {
-	if p.numCacheACK > 0 {
+	if p.numCacheACK > 0 || p.currLocalPoolFlushReq != nil {
 		return false
 	}
 

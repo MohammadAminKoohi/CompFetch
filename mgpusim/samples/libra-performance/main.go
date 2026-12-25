@@ -2172,30 +2172,40 @@ type localPoolEntry struct {
 	state     string // "demoting", "pool_resident", "promoting"
 }
 
+type deferredPoolPromote struct {
+	gpu      uint64
+	pid      vm.PID
+	va       uint64
+	extent   uint64
+	dstPAddr uint64
+	done     func(err error)
+}
+
 type localPoolManager struct {
-	mu           sync.Mutex
-	p            *runner.Platform
-	ctx          *driver.Context
-	conn         *pipeline.Connection
-	pid          vm.PID
-	codec        string
-	pageBytes    map[ppc.PageKey]int
-	entries      map[ppc.PageKey]*localPoolEntry
-	wantPromote  map[ppc.PageKey]ppc.PromoteKind // deduped pending promote requests per page
-	freeExt      map[int][]poolExtentSlot
-	slabUsed     map[int]map[uint64]int // framePA -> occupied slot count (0..8)
-	slabPtrs     map[int]map[uint64]driver.Ptr
-	slabCount    map[int]int
-	wakeFns      map[int][]func()
-	demotingGPU    map[int]int // active in-flight demotions per GPU
-	promotingGPU   map[int]int // active in-flight promotions per GPU (each reserves 1 free frame in F)
-	incompTried    map[ppc.PageKey]bool
-	noSpaceGPU     map[int]bool // set when slab cannot grow inside F until a promote frees extents
-	promoteSeq     uint64
-	lastPromotedAt map[ppc.PageKey]uint64
-	promoteCount   map[ppc.PageKey]uint64
-	maxSlabs       int
-	executor       *active.Executor
+	mu               sync.Mutex
+	p                *runner.Platform
+	ctx              *driver.Context
+	conn             *pipeline.Connection
+	pid              vm.PID
+	codec            string
+	pageBytes        map[ppc.PageKey]int
+	entries          map[ppc.PageKey]*localPoolEntry
+	wantPromote      map[ppc.PageKey]ppc.PromoteKind // deduped pending promote requests per page
+	deferredPromotes []deferredPoolPromote
+	freeExt          map[int][]poolExtentSlot
+	slabUsed         map[int]map[uint64]int // framePA -> occupied slot count (0..8)
+	slabPtrs         map[int]map[uint64]driver.Ptr
+	slabCount        map[int]int
+	wakeFns          map[int][]func()
+	demotingGPU      map[int]int // active in-flight demotions per GPU
+	promotingGPU     map[int]int // active in-flight promotions per GPU (each reserves 1 free frame in F)
+	incompTried      map[ppc.PageKey]bool
+	noSpaceGPU       map[int]bool // set when slab cannot grow inside F until a promote frees extents
+	promoteSeq       uint64
+	lastPromotedAt   map[ppc.PageKey]uint64
+	promoteCount     map[ppc.PageKey]uint64
+	maxSlabs         int
+	executor         *active.Executor
 }
 
 func newLocalPoolManager(p *runner.Platform, ctx *driver.Context, conn *pipeline.Connection, pid vm.PID, codec string, pageBytes map[ppc.PageKey]int) *localPoolManager {
@@ -2238,7 +2248,25 @@ func (m *localPoolManager) notifyWake(gpu int) {
 			}{pk, kind})
 		}
 	}
+	var deferred []deferredPoolPromote
+	if len(m.deferredPromotes) > 0 {
+		remaining := m.deferredPromotes[:0]
+		for _, dp := range m.deferredPromotes {
+			if int(dp.gpu) == gpu {
+				deferred = append(deferred, dp)
+			} else {
+				remaining = append(remaining, dp)
+			}
+		}
+		m.deferredPromotes = remaining
+	}
 	m.mu.Unlock()
+	sort.Slice(deferred, func(i, j int) bool {
+		return deferred[i].va < deferred[j].va
+	})
+	for _, dp := range deferred {
+		m.OnLocalPoolPromoteReady(dp.gpu, dp.pid, dp.va, dp.extent, dp.dstPAddr, dp.done)
+	}
 	// Prioritize Demand promotes before Speculative promotes, deterministic by VPN.
 	sort.Slice(pendingProms, func(i, j int) bool {
 		if pendingProms[i].kind != pendingProms[j].kind {
@@ -2585,6 +2613,7 @@ func (m *localPoolManager) requestPromote(gpu int, page ppc.PageKey, kind ppc.Pr
 			m.promotingGPU[gpu]--
 		}
 		m.mu.Unlock()
+		m.notifyWake(gpu)
 		return
 	}
 	m.p.Driver.TickLater(now)
@@ -2648,8 +2677,14 @@ func (m *localPoolManager) freeExtentsLocked(gpu int, slots []poolExtentSlot) {
 		}
 		touched[s.framePA] = true
 	}
-	// Elastic Reclamation: release completely empty 4 KiB slab frames back to F.
+	// Elastic Reclamation: release completely empty 4 KiB slab frames back to F
+	// in deterministic ascending physical-address order.
+	touchedList := make([]uint64, 0, len(touched))
 	for pa := range touched {
+		touchedList = append(touchedList, pa)
+	}
+	sort.Slice(touchedList, func(i, j int) bool { return touchedList[i] < touchedList[j] })
+	for _, pa := range touchedList {
 		if m.slabUsed[gpu] != nil && m.slabUsed[gpu][pa] == 0 {
 			if _, ok := m.slabPtrs[gpu][pa]; ok {
 				filtered := m.freeExt[gpu][:0]
@@ -2678,7 +2713,6 @@ func (m *localPoolManager) OnLocalPoolDemoteFlushed(gpu uint64, pid vm.PID, va u
 	ent := m.entries[pk]
 	if ent == nil {
 		m.mu.Unlock()
-		done(0, nil)
 		return
 	}
 	extCount := pmc.CompressedExtentCount(ent.compBytes, 512, 2, 8)
@@ -2803,13 +2837,20 @@ func (m *localPoolManager) OnLocalPoolPromoteReady(gpu uint64, pid vm.PID, va ui
 		Priority:         prio,
 		OnComplete: func(res pmc.LocalUnpackResult) {
 			if res.Preempted {
+				// Keep dstPAddr reserved and poolState="promoting" (no CancelPoolPromote
+				// exists); re-submit deterministically once PMC queue space opens up.
 				m.mu.Lock()
-				ent.state = "pool_resident"
-				if m.promotingGPU[int(gpu)] > 0 {
-					m.promotingGPU[int(gpu)]--
-				}
+				ent.prio = pmc.LocalUnpackPriorityDemand
+				ent.kind = ppc.PromoteDemand
+				m.deferredPromotes = append(m.deferredPromotes, deferredPoolPromote{
+					gpu:      gpu,
+					pid:      pid,
+					va:       va,
+					extent:   extent,
+					dstPAddr: dstPAddr,
+					done:     done,
+				})
 				m.mu.Unlock()
-				m.notifyWake(int(gpu))
 				return
 			}
 			if res.Err != nil {
@@ -2819,6 +2860,9 @@ func (m *localPoolManager) OnLocalPoolPromoteReady(gpu uint64, pid vm.PID, va ui
 					m.promotingGPU[int(gpu)]--
 				}
 				m.mu.Unlock()
+				if dstPAddr != 0 {
+					_ = m.p.Driver.ReleaseLocalPoolFrame(int(gpu), dstPAddr)
+				}
 				done(res.Err)
 				m.notifyWake(int(gpu))
 				return
@@ -2869,6 +2913,9 @@ func (m *localPoolManager) OnLocalPoolPromoteReady(gpu uint64, pid vm.PID, va ui
 			m.promotingGPU[int(gpu)]--
 		}
 		m.mu.Unlock()
+		if dstPAddr != 0 {
+			_ = m.p.Driver.ReleaseLocalPoolFrame(int(gpu), dstPAddr)
+		}
 		done(err)
 		m.notifyWake(int(gpu))
 		return

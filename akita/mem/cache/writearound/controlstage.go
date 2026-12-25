@@ -64,9 +64,11 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 				}
 			}
 		}
-		for _, tr := range s.cache.transactions {
-			if cache.AddressInPage(tr.Address(), base, size) {
-				return false
+		for _, group := range [][]*transaction{s.cache.transactions, s.cache.postCoalesceTransactions} {
+			for _, tr := range group {
+				if cache.AddressInPage(tr.Address(), base, size) {
+					return false
+				}
 			}
 		}
 		for _, set := range s.cache.directory.GetSets() {

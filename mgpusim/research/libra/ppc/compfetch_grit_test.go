@@ -1543,3 +1543,100 @@ func TestPPC_UnitFixedLinkBWGateAndImmediateHintWake(t *testing.T) {
 		t.Fatalf("expected sibling VPN 17 no longer parked after fragment hint resolution")
 	}
 }
+
+func TestPPC_LinkBWGateNoPhantomBatchAmortization(t *testing.T) {
+	// Reproduces W7_transpose_512_dist @ 16 GB/s (4-GPU, ConcurrencyPairs=2):
+	// strided HintUntested pages (stride 2 within one 64 KiB fragment) with
+	// diff=8 (benefit=2960 ns) MUST NOT be falsely unlocked by assuming B=4
+	// and pairs=2 (old cMig=819 ns). Physical single-page B=1, pairs=1 cost
+	// is 3000+500+250+4096/16 = 4006 ns.
+	cfg := DefaultConfig()
+	cfg.GPUs = []int{1, 2, 3, 4}
+	cfg.Costs = Tier1DiagnosticCosts() // Remote=370 ns, Migration=4648 ns
+	cfg.Compressibility = DefaultCompressibilityConfig()
+	cfg.Compressibility.LinkBWGateEnabled = true
+	cfg.Compressibility.CongestionGateEnabled = true
+	cfg.Compressibility.ConcurrencyPairs = 2
+	cfg.Batch = DefaultBatchConfig()
+
+	coord, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range cfg.GPUs {
+		_ = coord.SetCapacity(Capacity{GPU: g, FreePages: u64ptr(256), CanMap: boolptr(true), Cause: mmp.Cause{ID: "nb-cap-" + string(rune('0'+g)), Sequence: 1}, Evidence: "test"})
+	}
+	coord.SetObservedLinkBW(4, 16.0)
+
+	stridedVPNs := []uint64{313, 315, 317, 319} // same 64 KiB fragment (19), stride 2
+	for i, vpn := range stridedVPNs {
+		pk := PageKey{PID: 1, VPN: vpn}
+		_ = coord.RecordOwner(Ownership{Page: pk, Owner: intptr(1), Cause: mmp.Cause{ID: "nb-own-" + string(rune('a'+i)), Sequence: 2, TimeS: 1e-6}, Evidence: "test"})
+	}
+	bStrided, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 4, CU: 0, PID: 1}, Sequence: 3, TimeS: 2e-6, RequestID: "w7-strided", VPN: 313},
+		Initiating: &mmp.Candidate{VPN: 313, EstimatedAccesses: u64ptr(8)},
+		Candidates: []mmp.Candidate{
+			{VPN: 315, EstimatedAccesses: u64ptr(8)},
+			{VPN: 317, EstimatedAccesses: u64ptr(8)},
+			{VPN: 319, EstimatedAccesses: u64ptr(8)},
+		},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range bStrided.Entries {
+		if d.Action == Migrate {
+			t.Fatalf("strided HintUntested diff=8 page VPN %d must not migrate under B=1 cost 4006 ns, got %+v", d.Request.Page.VPN, d)
+		}
+		if d.EffectiveMigrationCost != 4006 {
+			t.Fatalf("expected HintUntested effective cost 4006 ns at 16 GB/s, got %d", d.EffectiveMigrationCost)
+		}
+	}
+
+	// HintUntested with diff=12 (benefit=4440 ns > 4006 ns) MUST still migrate
+	// immediately (preserves XRC4_BF16_KV @ 4G early admission before first BW sample).
+	pHighDiff := PageKey{PID: 1, VPN: 70}
+	_ = coord.RecordOwner(Ownership{Page: pHighDiff, Owner: intptr(1), Cause: mmp.Cause{ID: "nb-own-70", Sequence: 4, TimeS: 3e-6}, Evidence: "test"})
+	bHighDiff, err := coord.SubmitPrediction(mmp.Prediction{
+		Kind:       mmp.Synthetic,
+		Event:      mmp.Event{Source: mmp.Source{GPU: 4, CU: 0, PID: 1}, Sequence: 5, TimeS: 4e-6, RequestID: "kv-diff12", VPN: 70},
+		Initiating: &mmp.Candidate{VPN: 70, EstimatedAccesses: u64ptr(12)},
+	}, "synthetic_ppc_fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(bHighDiff.Entries) != 1 || bHighDiff.Entries[0].Action != Migrate {
+		t.Fatalf("expected HintUntested diff=12 (4440 > 4006 ns) to migrate, got %+v", bHighDiff.Entries)
+	}
+
+	// HintHigh MUST only amortize (tCtrl+tRTT) over actual ready contiguous siblings,
+	// never over unmaterialized maxBatch=16.
+	pFrag := PageKey{PID: 1, VPN: 16}
+	coord.RecordCompressibilityHint(pFrag, HintHigh)
+	coord.RecordFragmentExtents(pFrag, 2) // 1024 B/pg -> maxB=16
+	base := *cfg.Costs
+	c1, _ := coord.effectiveCostsForLinkHintAndBatch(base, pFrag, 4, HintHigh, true, 1)
+	c4, _ := coord.effectiveCostsForLinkHintAndBatch(base, pFrag, 4, HintHigh, true, 4)
+	c16, _ := coord.effectiveCostsForLinkHintAndBatch(base, pFrag, 4, HintHigh, true, 16)
+	// Expected at 16 GB/s, pairs=2, wireNS=1024/16=64, tLocal/2=125:
+	//   effB=1  -> 3500/2  + 125 + 64 = 1939
+	//   effB=4  -> 3500/8  + 125 + 64 = 627
+	//   effB=16 -> 3500/32 + 125 + 64 = 298
+	if c1.Migration.Value != 1939 || c4.Migration.Value != 627 || c16.Migration.Value != 298 {
+		t.Fatalf("unexpected HintHigh readyBatch costs: B1=%d B4=%d B16=%d (want 1939, 627, 298)", c1.Migration.Value, c4.Migration.Value, c16.Migration.Value)
+	}
+
+	// Verify contiguousReadyRun handles duplicates, unsorted input, strides, and 64 KiB fragment boundaries.
+	cands := []mmp.Candidate{{VPN: 17}, {VPN: 15}, {VPN: 16}, {VPN: 17}, {VPN: 18}, {VPN: 20}}
+	if got := contiguousReadyRun(cands, PageKey{PID: 1, VPN: 16}); got != 3 {
+		t.Fatalf("expected run length 3 for [16,17,18] excluding frag-0 VPN 15 and strided VPN 20, got %d", got)
+	}
+	if got := contiguousReadyRun(cands, PageKey{PID: 1, VPN: 15}); got != 1 {
+		t.Fatalf("expected run length 1 across fragment boundary for VPN 15, got %d", got)
+	}
+	if got := contiguousReadyRun(cands, PageKey{PID: 1, VPN: 20}); got != 1 {
+		t.Fatalf("expected run length 1 for isolated strided VPN 20, got %d", got)
+	}
+}
