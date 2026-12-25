@@ -908,6 +908,9 @@ func main() {
 			}
 			executor, e = active.Attach(p, conn, activeCfg)
 			must(e)
+			if poolMgr != nil {
+				poolMgr.executor = executor
+			}
 		}
 		for gpu := 1; gpu <= *numGPUs; gpu++ {
 			n, known := d.AvailablePages(gpu)
@@ -1892,8 +1895,11 @@ func main() {
 			for va := uint64(region.Address); va < uint64(region.Address)+region.Bytes; va += 4096 {
 				page, b, ok := d.InspectBinding(pid, va)
 				require(ok && page.Valid && !page.IsMigrating && (region.allowsOwner(page.DeviceID) || *bankBranches > 0 && page.DeviceID >= 1 && page.DeviceID <= 4), "shared page escaped its producer/consumer pair")
-				require(!physical[page.PAddr], "final shared allocations alias a physical frame")
-				physical[page.PAddr] = true
+				poolHeld := poolMgr != nil && p.DemandVisibility != nil && p.DemandVisibility.IsPoolHeld(pid, va)
+				if !poolHeld {
+					require(!physical[page.PAddr], "final shared allocations alias a physical frame")
+					physical[page.PAddr] = true
+				}
 				var old vm.MappingIdentity
 				for _, entry := range initial {
 					if entry.Page.VAddr == va {
@@ -2189,6 +2195,7 @@ type localPoolManager struct {
 	lastPromotedAt map[ppc.PageKey]uint64
 	promoteCount   map[ppc.PageKey]uint64
 	maxSlabs       int
+	executor       *active.Executor
 }
 
 func newLocalPoolManager(p *runner.Platform, ctx *driver.Context, conn *pipeline.Connection, pid vm.PID, codec string, pageBytes map[ppc.PageKey]int) *localPoolManager {
@@ -2272,6 +2279,8 @@ func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demote
 	reservedForPromote := uint64(m.promotingGPU[gpu])
 	inFlightDemotes := m.demotingGPU[gpu]
 	noSpace := m.noSpaceGPU[gpu] && len(m.freeExt[gpu]) == 0
+	isPromote := m.entries[incoming] != nil && m.entries[incoming].state == "pool_resident"
+	exec := m.executor
 	m.mu.Unlock()
 	if ok && avail >= needed+reservedForPromote {
 		return true
@@ -2287,14 +2296,23 @@ func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demote
 			return false
 		}
 	}
-	if noSpace && ok && avail <= 1 {
+	if noSpace && !isPromote && ok && avail <= 1 {
 		// No pool slab space remains and final swap frame is reserved for promotions;
 		// return true so executor.go fails this remote migration cleanly to RDMA
 		// instead of stranding waitingForFrame forever.
 		return true
 	}
-	if noSpace {
+	if noSpace && !isPromote {
 		return true
+	}
+	if noSpace && isPromote && ok && avail == 0 && inFlightDemotes == 0 && exec != nil {
+		// All pool slab extents are full and no active frame is free: evict one cold
+		// unpinned active U page (including incompressible pages) back to HomeOwner
+		// via a real timed migration so this pool_resident promote can complete and
+		// release its compressed extents (zero phantom DRAM).
+		if m.evictColdActiveForPromote(gpu, incoming, exec) {
+			return false
+		}
 	}
 	if inFlightDemotes > 0 {
 		if wake != nil {
@@ -2327,9 +2345,11 @@ func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demote
 			cb       int
 		}
 		var cands []cand
+		var fitCands []cand
 		var fallback []cand
 		m.mu.Lock()
 		freeExt := uint64(len(m.freeExt[gpu]))
+		canGrowSlab := (m.maxSlabs == 0 || m.slabCount[gpu] < m.maxSlabs) && ok && avail > uint64(m.promotingGPU[gpu])+m.unreservedIncomingFrames(gpu)
 		for pk, cb := range m.pageBytes {
 			if pk == incoming || cb <= 0 || cb >= 4096 || m.incompTried[pk] {
 				continue
@@ -2352,16 +2372,26 @@ func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demote
 			if st.Demands[gpu].Value != nil {
 				dem = *st.Demands[gpu].Value
 			}
+			extNeed := pmc.CompressedExtentCount(cb, 512, 2, 8)
+			fits := freeExt >= extNeed
 			c := cand{k: pk, recent: st.RecentUse, demand: dem, promAt: m.lastPromotedAt[pk], cb: cb}
 			if st.Pending != nil {
-				if avail == 0 && st.Pending.Action != ppc.Migrate && freeExt >= pmc.CompressedExtentCount(cb, 512, 2, 8) {
+				if avail == 0 && st.Pending.Action != ppc.Migrate && fits {
 					fallback = append(fallback, c)
 				}
 				continue
 			}
-			cands = append(cands, c)
+			if fits {
+				fitCands = append(fitCands, c)
+			}
+			if canGrowSlab || fits {
+				cands = append(cands, c)
+			}
 		}
 		m.mu.Unlock()
+		if len(fitCands) > 0 && !canGrowSlab {
+			cands = fitCands
+		}
 		if len(cands) == 0 && len(fallback) > 0 {
 			cands = fallback
 		}
@@ -2387,6 +2417,11 @@ func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demote
 		}
 	}
 	if !found {
+		if isPromote && ok && avail == 0 && inFlightDemotes == 0 && exec != nil {
+			if m.evictColdActiveForPromote(gpu, incoming, exec) {
+				return false
+			}
+		}
 		return true
 	}
 	if wake != nil {
@@ -2396,6 +2431,69 @@ func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demote
 	}
 	m.requestDemote(gpu, vic, m.pageBytes[vic])
 	return false
+}
+
+func (m *localPoolManager) evictColdActiveForPromote(gpu int, incoming ppc.PageKey, exec *active.Executor) bool {
+	type evCand struct {
+		k      ppc.PageKey
+		home   uint64
+		incomp bool
+		recent bool
+		demand uint64
+		promAt uint64
+	}
+	var cands []evCand
+	m.mu.Lock()
+	for pk, cb := range m.pageBytes {
+		if pk == incoming {
+			continue
+		}
+		if _, busy := m.entries[pk]; busy {
+			continue
+		}
+		pg, _, ok := m.p.Driver.InspectBinding(vm.PID(pk.PID), pk.VPN*4096)
+		if !ok || !pg.Valid || !pg.Unified || pg.IsMigrating || pg.IsPinned || pg.DeviceID != uint64(gpu) {
+			continue
+		}
+		if m.p.DemandVisibility != nil && (m.p.DemandVisibility.IsPoolHeld(vm.PID(pk.PID), pk.VPN*4096) || m.p.DemandVisibility.HasPendingWaiter(vm.PID(pk.PID), pk.VPN*4096)) {
+			continue
+		}
+		st, sok := m.conn.PPC.Snapshot(pk)
+		if !sok || st.Pending != nil || st.HomeOwner == nil || uint64(*st.HomeOwner) == uint64(gpu) {
+			continue
+		}
+		var dem uint64
+		if st.Demands[gpu].Value != nil {
+			dem = *st.Demands[gpu].Value
+		}
+		incomp := cb <= 0 || cb >= 4096 || m.incompTried[pk]
+		cands = append(cands, evCand{k: pk, home: uint64(*st.HomeOwner), incomp: incomp, recent: st.RecentUse, demand: dem, promAt: m.lastPromotedAt[pk]})
+	}
+	m.mu.Unlock()
+	if len(cands) == 0 {
+		return false
+	}
+	sort.Slice(cands, func(i, j int) bool {
+		if cands[i].incomp != cands[j].incomp {
+			return cands[i].incomp
+		}
+		if (cands[i].promAt == 0) != (cands[j].promAt == 0) {
+			return cands[i].promAt == 0
+		}
+		if cands[i].promAt != cands[j].promAt {
+			return cands[i].promAt < cands[j].promAt
+		}
+		if cands[i].recent != cands[j].recent {
+			return !cands[i].recent
+		}
+		if cands[i].demand != cands[j].demand {
+			return cands[i].demand < cands[j].demand
+		}
+		return cands[i].k.VPN < cands[j].k.VPN
+	})
+	return exec.RequestPoolEvict(uint64(gpu), cands[0].k, cands[0].home, func() {
+		m.notifyWake(gpu)
+	})
 }
 
 func (m *localPoolManager) requestDemote(gpu int, page ppc.PageKey, compBytes int) {

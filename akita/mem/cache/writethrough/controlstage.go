@@ -50,9 +50,23 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 				return false
 			}
 		}
+		if s.cache.coalesceStage != nil {
+			for _, tr := range s.cache.coalesceStage.toCoalesce {
+				if cache.AddressInPage(tr.Address(), base, size) {
+					return false
+				}
+			}
+		}
+		if s.cache.mshr != nil {
+			for _, e := range s.cache.mshr.AllEntries() {
+				if cache.AddressInPage(e.Address, base, size) {
+					return false
+				}
+			}
+		}
 		for _, group := range [][]*transaction{s.cache.transactions, s.cache.postCoalesceTransactions} {
 			for _, tr := range group {
-				if tr.PID() == 0 && cache.AddressInPage(tr.Address(), base, size) {
+				if cache.AddressInPage(tr.Address(), base, size) {
 					return false
 				}
 			}

@@ -56,6 +56,7 @@ type operation struct {
 	requesterProof *mmp.MonitorEvidence
 	companions     []*operation // additional same-fragment decisions batched into this request
 	isEvict        bool         // real timed victim eviction back to HomeOwner inside F
+	onEvictDone    func()
 }
 
 // observedOrigin retains exactly the original source fields used at admission.
@@ -388,6 +389,9 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 		if r.Failure != "" {
 			if op.isEvict {
 				x.stats.Failed++
+				if op.onEvictDone != nil {
+					op.onEvictDone()
+				}
 			} else {
 				x.err = x.fail(op, r.Failure)
 			}
@@ -395,6 +399,9 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 			if r.Epoch != nil {
 				x.stats.Migrations += uint64(r.Epoch.Token.PageCount())
 				x.stats.MigrationBytes += r.Epoch.Bytes
+			}
+			if op.onEvictDone != nil {
+				op.onEvictDone()
 			}
 		} else {
 			x.err = x.complete(op, r)
@@ -588,6 +595,52 @@ func (x *Executor) checkOpMonitorAndBinding(op *operation) string {
 		return "stale_before_issue"
 	}
 	return ""
+}
+
+// RequestPoolEvict issues a real timed eviction of a cold active U page back
+// to its HomeOwner so a blocked pool_resident promote can reclaim 1 frame in U
+// without phantom DRAM. Returns true iff the eviction request was sent.
+func (x *Executor) RequestPoolEvict(gpu uint64, vic ppc.PageKey, home uint64, onDone func()) bool {
+	if x == nil || home == 0 || home == gpu || len(x.physicals) >= x.maxConcurrent() {
+		return false
+	}
+	vp, vb, vfound := x.p.Driver.InspectBinding(vm.PID(vic.PID), vic.VPN*4096)
+	if !vfound || !vp.Valid || !vp.Unified || vp.IsPinned || vp.IsMigrating || vp.DeviceID != gpu {
+		return false
+	}
+	if x.p.DemandVisibility != nil && (x.p.DemandVisibility.IsPoolHeld(vm.PID(vic.PID), vic.VPN*4096) || x.p.DemandVisibility.HasPendingWaiter(vm.PID(vic.PID), vic.VPN*4096)) {
+		return false
+	}
+	now := x.p.Engine.CurrentTime()
+	evReq := &vm.PageActionReq{
+		MsgMeta:     sim.MsgMeta{ID: sim.GetIDGenerator().Generate(), Src: x.port, Dst: x.service, SendTime: now},
+		DecisionID:  fmt.Sprintf("pool_evict_%d_%d", vic.PID, vic.VPN),
+		PID:         vm.PID(vic.PID),
+		VAddr:       vic.VPN * 4096,
+		Requester:   home,
+		Destination: home,
+		Owner:       gpu,
+		Expected:    vb,
+		Kind:        "migrate",
+	}
+	if x.port.Send(evReq) != nil {
+		return false
+	}
+	evOp := &operation{
+		decision:    ppc.Decision{ID: evReq.DecisionID, Request: ppc.Request{Page: vic}},
+		request:     evReq,
+		isEvict:     true,
+		onEvictDone: onDone,
+	}
+	if x.current == nil {
+		x.current = evOp
+	} else {
+		x.other = append(x.other, evOp)
+	}
+	x.physicals = append(x.physicals, evOp)
+	x.physical = x.physicals[0]
+	x.TickLater(now)
+	return true
 }
 
 func (x *Executor) coalesceFragmentBatch(anchor *operation) *operation {
