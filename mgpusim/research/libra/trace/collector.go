@@ -382,34 +382,41 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 		c.emit(n, kind, classification, nil, before, after, related, pa, mmu.Name(), o.Proof)
 	}})
 	if cfg.PolicyEpochs {
-		mmu.AcceptHook(&hook{func(h sim.HookCtx) {
-			if h.Pos != vm.HookPageAction {
-				return
-			}
-			o := h.Item.(vm.PageActionObservation)
-			if o.Stage != "admitted" || o.Request.Kind != "migrate" {
-				return
-			}
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			n, ok := c.resolve(o.Request.PredictionRequestID + "_req_out")
-			if !ok {
-				c.missing()
-				return
-			}
-			if uint64(n.origin.gpu) != o.Request.Requester || uint64(n.origin.cu) != o.Request.CU || vm.PID(n.origin.pid) != o.Request.PID {
-				c.missing()
-				return
-			}
-			n.va = o.Request.VAddr
-			n.request = o.Request.ID
-			c.link(o.Request.ID+"_req_out", n)
-		}})
+		mmu.AcceptHook(&hook{func(h sim.HookCtx) { c.observePageAction(h) }})
 	}
 	mmu.AcceptHook(&hook{func(h sim.HookCtx) { c.observeEpoch(h, mmu.Name()) }})
 	p.Driver.AcceptHook(&hook{func(h sim.HookCtx) { c.observeEpoch(h, p.Driver.Name()) }})
 	return c, nil
 }
+func (c *Collector) observePageAction(h sim.HookCtx) {
+	if h.Pos != vm.HookPageAction {
+		return
+	}
+	o := h.Item.(vm.PageActionObservation)
+	if o.Stage != "admitted" || o.Request.Kind != "migrate" {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n, ok := c.resolve(o.Request.PredictionRequestID + "_req_out")
+	if !ok {
+		c.missing()
+		return
+	}
+	// A victim eviction back to its HomeOwner (active/executor.go) carries
+	// Requester=Destination=home so MMU omits a spurious requester grant,
+	// while remaining causally anchored to the triggering demand's
+	// PredictionRequestID, CU, and PID.
+	isEvict := strings.HasSuffix(o.Request.DecisionID, ":evict") && o.Request.Requester == o.Request.Destination
+	if (!isEvict && uint64(n.origin.gpu) != o.Request.Requester) || uint64(n.origin.cu) != o.Request.CU || vm.PID(n.origin.pid) != o.Request.PID {
+		c.missing()
+		return
+	}
+	n.va = o.Request.VAddr
+	n.request = o.Request.ID
+	c.link(o.Request.ID+"_req_out", n)
+}
+
 func (c *Collector) attach(component tracing.NamedHookable) {
 	if c.attached[component] {
 		return
