@@ -25,6 +25,7 @@ type Driver struct {
 	epochState            *epochDriverState
 	epochStates           map[uint64]*epochDriverState
 	epochOrder            []uint64
+	epochTerminals        []*vm.PageMigrationRspFromDriver
 	localPoolHook         LocalPoolCompletionHook
 	MigrationError        error
 	RejectedMigrationACKs uint64
@@ -860,7 +861,7 @@ func (d *Driver) sendMigrationReqToCP(now sim.VTimeInSec) bool {
 		return false
 	}
 
-	if d.isCurrentlyMigratingOnePage {
+	if d.isCurrentlyMigratingOnePage && (d.MigrationEpochs == nil || d.MigrationEpochs.MaxConcurrentEpochs() <= 1) {
 		return false
 	}
 
@@ -1003,7 +1004,7 @@ func (d *Driver) sendToMMU(now sim.VTimeInSec) bool {
 	if err == nil {
 		d.toSendToMMU = nil
 		if d.MigrationEpochs != nil {
-			d.finishEpochSend()
+			d.finishEpochSend(req)
 		}
 		return true
 	}

@@ -12,8 +12,11 @@ type epochWrite struct {
 
 func (e *PageMigrationController) validEpochCopy() bool {
 	r := e.currentMigrationRequest
-	a := e.Epochs.Active()
-	if r == nil || r.Migration == nil || a == nil || a.Token != *r.Migration || a.Stage != "copy_started" || a.Pending == nil {
+	if r == nil || r.Migration == nil {
+		return false
+	}
+	a := e.Epochs.ActiveForToken(*r.Migration)
+	if a == nil || a.Token != *r.Migration || a.Stage != "copy_started" || a.Pending == nil {
 		return false
 	}
 	if r.PageCount > 1 || len(r.SourcePAddrs) > 0 {

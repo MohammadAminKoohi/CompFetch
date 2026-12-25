@@ -22,6 +22,24 @@ func (d *Driver) SetLocalPoolHook(h LocalPoolCompletionHook) {
 	d.localPoolHook = h
 }
 
+// AllocateLocalPoolFrame allocates one real 4 KiB physical HBM slab frame
+// strictly inside the GPU's F-frame budget while the engine is executing.
+func (d *Driver) AllocateLocalPoolFrame(gpu int) (uint64, error) {
+	if alloc, ok := d.memAllocator.(internal.LocalPoolAllocator); ok {
+		return alloc.AllocateLocalPoolFrame(gpu)
+	}
+	return 0, fmt.Errorf("allocator does not support local pool frame allocation")
+}
+
+// ReleaseLocalPoolFrame returns an emptied 4 KiB local pool slab frame back to
+// the GPU's strict F-frame free list while the engine is executing.
+func (d *Driver) ReleaseLocalPoolFrame(gpu int, pAddr uint64) error {
+	if alloc, ok := d.memAllocator.(internal.LocalPoolAllocator); ok {
+		return alloc.ReleaseLocalPoolFrame(gpu, pAddr)
+	}
+	return fmt.Errorf("allocator does not support local pool frame release")
+}
+
 // StartLocalPoolDemote holds MMU walks for (pid, va) in DemandVisibility as
 // "demoting" (never setting page.Valid = false while walks could emit
 // "global_unallocated") and queues a single-GPU local TLB+L1/L2 flush with

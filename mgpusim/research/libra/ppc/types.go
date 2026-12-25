@@ -138,6 +138,7 @@ type CompressedPoolConfig struct {
 	StagingFrames         uint64 // swap/unpack staging frames deducted when pool active (default 1, <= 1 swap frame)
 	MetadataBytesPerPage  uint64 // extent-directory metadata per compressed page (default 16 B)
 	MinActiveFrames       uint64 // minimum active 4 KiB frames U when F > MinActiveFrames (default 16)
+	MaxPoolFrames         uint64 // optional cap on compressed pool slab frames P inside F (0=unlimited)
 	MaxSpeculativeUnpacks int    // max concurrent speculative PromoteLocalPool ops per GPU (default 2)
 }
 

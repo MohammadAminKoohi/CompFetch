@@ -524,10 +524,24 @@ func (d *Driver) queueEpochTerminalFor(now sim.VTimeInSec, s *epochDriverState) 
 	r.RspToTop = true
 	r.Fault = snap.Failure
 	s.terminal = r
-	d.toSendToMMU = r
+	if d.toSendToMMU == nil {
+		d.toSendToMMU = r
+	} else {
+		d.epochTerminals = append(d.epochTerminals, r)
+	}
 }
-func (d *Driver) finishEpochSend() {
-	if d.epochState != nil && d.epochState.terminal != nil {
+func (d *Driver) finishEpochSend(sent *vm.PageMigrationRspFromDriver) {
+	if sent != nil && sent.Epoch != nil {
+		id := sent.Epoch.Epoch
+		delete(d.epochStates, id)
+		next := d.epochOrder[:0]
+		for _, e := range d.epochOrder {
+			if e != id {
+				next = append(next, e)
+			}
+		}
+		d.epochOrder = next
+	} else if d.epochState != nil && d.epochState.terminal != nil {
 		id := d.epochState.token.Epoch
 		delete(d.epochStates, id)
 		next := d.epochOrder[:0]
@@ -537,6 +551,10 @@ func (d *Driver) finishEpochSend() {
 			}
 		}
 		d.epochOrder = next
+	}
+	if d.toSendToMMU == nil && len(d.epochTerminals) > 0 {
+		d.toSendToMMU = d.epochTerminals[0]
+		d.epochTerminals = d.epochTerminals[1:]
 	}
 	d.syncPrimaryEpochState()
 }

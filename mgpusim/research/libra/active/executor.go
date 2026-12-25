@@ -27,6 +27,10 @@ type Config struct {
 	MaxActions, MaxObservations int
 	Audit                       io.Writer
 	LookupPageCompBytes         func(pid vm.PID, vaddr uint64) int // optional actual lossless compressed bytes from PMC
+	EnableBatching              bool                               // coalesce ready queued Migrate ops within W_max 64 KiB fragment
+	WireBudgetBytes             uint64                             // W_max wire budget when EnableBatching is true (default 16384 B)
+	OnLocalPoolOp               func(d ppc.Decision) error         // optional handler for PromoteLocalPool / DemoteLocalPool
+	EnsureDestFrame             func(destGPU uint64, incoming ppc.PageKey, demoteVictim *ppc.PageKey, needed uint64, wake func()) bool
 }
 type Audit struct {
 	ObservedThrough   uint64 `json:",omitempty"` // last actual P3 record before this native audit
@@ -41,12 +45,17 @@ type Audit struct {
 	Failure           string
 	RequesterEvidence *mmp.MonitorEvidence `json:",omitempty"`
 }
-type Stats struct{ Offered, Deferred, NoAction, Rejected, Issued, Admitted, Completed, Failed, Duplicate, RejectedResponses, MapCompleted, Migrations, MigrationBytes, WaitingRetained, Resumed, RetiredWaiters uint64 }
+type Stats struct {
+	Offered, Deferred, NoAction, Rejected, Issued, Admitted, Completed, Failed, Duplicate, RejectedResponses, MapCompleted, Migrations, MigrationBytes, WaitingRetained, Resumed, RetiredWaiters uint64
+	BatchEpochs, LocalPoolOps, PeakConcurrentMigrations                                                                                                                                     uint64
+}
 type operation struct {
 	handoff        pipeline.Handoff
 	decision       ppc.Decision
 	request        *vm.PageActionReq
 	requesterProof *mmp.MonitorEvidence
+	companions     []*operation // additional same-fragment decisions batched into this request
+	isEvict        bool         // real timed victim eviction back to HomeOwner inside F
 }
 
 // observedOrigin retains exactly the original source fields used at admission.
@@ -64,11 +73,16 @@ type Executor struct {
 	cfg           Config
 	port, service sim.Port
 	queue         []*operation
-	queuedMaps    int        // readiness count for this same queue, not another scheduler
-	physical      *operation // at most one native migration awaiting its real outcome
+	queuedMaps    int          // readiness count for this same queue, not another scheduler
+	physical      *operation   // first in-flight native migration (kept in sync with physicals[0])
+	physicals     []*operation // up to MaxConcurrentEpochs (1 or 2) disjoint in-flight migrations
 	current       *operation
 	other         []*operation // bounded native in-flight correlation, not a policy queue
-	seen          map[string]observedOrigin
+	exactBlocked    bool // cached when fast-path pairMask says disjoint but ScopedParticipants overlaps
+	waitingForFrame bool // true while EnsureDestFrame is awaiting async local pool demote
+	hasLastResume   bool
+	lastResumeTime  sim.VTimeInSec
+	seen            map[string]observedOrigin
 	decisions     map[string]bool
 	waiting       map[waitingKey]deferredOrigin
 	last          lt.Record
@@ -114,8 +128,21 @@ func Attach(p *runner.Platform, c *pipeline.Connection, cfg Config) (*Executor, 
 	// Observation callbacks only enqueue. Scheduling occurs outside component
 	// and collector locks, after the enclosing real simulator event returns.
 	p.Engine.AcceptHook(&hook{func(h sim.HookCtx) {
-		if h.Pos == sim.HookPosAfterEvent && x.ready() && x.err == nil {
-			x.TickLater(p.Engine.CurrentTime())
+		if h.Pos == sim.HookPosAfterEvent && x.err == nil {
+			if x.canIssue() {
+				x.TickLater(p.Engine.CurrentTime())
+			} else if x.current == nil && len(x.waiting) > 0 {
+				now := p.Engine.CurrentTime()
+				if !x.hasLastResume || now != x.lastResumeTime {
+					if x.resumeReady() {
+						x.hasLastResume = false
+						x.TickLater(now)
+					} else {
+						x.hasLastResume = true
+						x.lastResumeTime = now
+					}
+				}
+			}
 		}
 	}})
 	m.AcceptHook(&hook{func(h sim.HookCtx) {
@@ -177,12 +204,23 @@ func (x *Executor) Observe(r lt.Record) error {
 	return nil
 }
 func (x *Executor) HoldObservedPage(r lt.Record) bool {
-	key := ppc.PageKey{PID: uint64(r.PID), VPN: r.VPN}
-	if x.current != nil && x.current.decision.Request.Page == key {
+	if x.current != nil && opCoversPage(x.current, uint64(r.PID), r.VPN) {
 		return true
 	}
 	for _, op := range x.other {
-		if op.decision.Request.Page == key {
+		if opCoversPage(op, uint64(r.PID), r.VPN) {
+			return true
+		}
+	}
+	return false
+}
+
+func opCoversPage(op *operation, pid, vpn uint64) bool {
+	if op.decision.Request.Page.PID == pid && op.decision.Request.Page.VPN == vpn {
+		return true
+	}
+	for _, comp := range op.companions {
+		if comp.decision.Request.Page.PID == pid && comp.decision.Request.Page.VPN == vpn {
 			return true
 		}
 	}
@@ -225,6 +263,18 @@ func (x *Executor) accept(frozen pipeline.Handoff, d ppc.Decision, original *vm.
 	if x.cfg.MigrationOnly && d.Action == ppc.MapRemotePTEOnly {
 		x.stats.NoAction++
 		x.log(Audit{Stage: "mode_withheld_mapping", Handoff: &frozen, Decision: &d})
+		return x.err
+	}
+	if d.Action == ppc.PromoteLocalPool || d.Action == ppc.DemoteLocalPool {
+		if x.cfg.OnLocalPoolOp != nil {
+			if err := x.cfg.OnLocalPoolOp(d); err != nil {
+				return err
+			}
+			x.stats.LocalPoolOps++
+		} else {
+			x.stats.NoAction++
+		}
+		x.log(Audit{Stage: "local_pool_op", Handoff: &frozen, Decision: &d})
 		return x.err
 	}
 	if d.Action != ppc.Migrate && d.Action != ppc.MapRemotePTEOnly {
@@ -291,6 +341,7 @@ func (x *Executor) accept(frozen pipeline.Handoff, d ppc.Decision, original *vm.
 		return x.err
 	}
 	x.queue = append(x.queue, op)
+	x.exactBlocked = false
 	if q.Kind == "map" {
 		x.queuedMaps++
 		if (state.AwaitingHint || state.AwaitingCapacity) && len(state.Waiting) > 0 {
@@ -307,12 +358,15 @@ func (x *Executor) cause(id string) mmp.Cause {
 	return mmp.Cause{ID: "native_action:" + id, Sequence: x.last.EventID, TimeS: float64(x.p.Engine.CurrentTime())}
 }
 func (x *Executor) fail(op *operation, why string) error {
-	_, e := x.c.Outcome(ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "failure", Cause: x.cause(op.decision.ID + ":failure"), Evidence: "native_precontrol_rejection:" + why})
-	if e != nil {
-		return e
+	all := append([]*operation{op}, op.companions...)
+	for _, member := range all {
+		_, e := x.c.Outcome(ppc.Outcome{DecisionID: member.decision.ID, Page: member.decision.Request.Page, From: *member.decision.From, To: member.decision.To, Status: "failure", Cause: x.cause(member.decision.ID + ":failure"), Evidence: "native_precontrol_rejection:" + why})
+		if e != nil {
+			return e
+		}
+		x.stats.Failed++
+		x.log(Audit{Stage: "rejected", Handoff: &member.handoff, Decision: &member.decision, Request: member.request, Failure: why})
 	}
-	x.stats.Failed++
-	x.log(Audit{Stage: "rejected", Handoff: &op.handoff, Decision: &op.decision, Request: op.request, Failure: why})
 	return x.err
 }
 
@@ -332,7 +386,16 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 			return true
 		}
 		if r.Failure != "" {
-			x.err = x.fail(op, r.Failure)
+			if op.isEvict {
+				x.stats.Failed++
+			} else {
+				x.err = x.fail(op, r.Failure)
+			}
+		} else if op.isEvict {
+			if r.Epoch != nil {
+				x.stats.Migrations += uint64(r.Epoch.Token.PageCount())
+				x.stats.MigrationBytes += r.Epoch.Bytes
+			}
 		} else {
 			x.err = x.complete(op, r)
 		}
@@ -352,16 +415,18 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 		return progressed
 	}
 	index := x.issueIndex()
+	if index < 0 {
+		x.exactBlocked = true
+		return progressed
+	}
+	x.exactBlocked = false
 	op := x.queue[index]
-	if x.current != nil && x.current.decision.Request.Page == op.decision.Request.Page {
+	if x.conflictsWithInFlight(op) {
 		x.err = fmt.Errorf("conflicting native operations for one logical page")
 		return false
 	}
-	for _, in := range x.other {
-		if in.decision.Request.Page == op.decision.Request.Page {
-			x.err = fmt.Errorf("conflicting native operations for one logical page")
-			return false
-		}
+	if !x.verifyOpPreflight(op) {
+		return true
 	}
 	logical, known := x.c.PPC.Snapshot(op.decision.Request.Page)
 	if !known || logical.Pending == nil || !reflect.DeepEqual(*logical.Pending, op.decision) {
@@ -372,6 +437,139 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 	}
 	// A new modeled local count carries its own native monitor lifetime. A
 	// current candidate binding cannot revive retired/changed monitor evidence.
+	if reason := x.checkOpMonitorAndBinding(op); reason != "" {
+		x.err = x.fail(op, reason)
+		x.removeQueued(index)
+		return true
+	}
+	x.removeQueued(index)
+	// Real timed eviction back to HomeOwner when destination GPU has 0 free frames
+	// (T2, T2+Batch, GRIT without compressed pool). Zero phantom DRAM!
+	if op.request.Kind == "migrate" && op.decision.EvictVictim != nil && !op.isEvict {
+		if avail, ok := x.p.Driver.AvailablePages(int(op.request.Destination)); ok && avail == 0 {
+			vic := *op.decision.EvictVictim
+			if vp, vb, vfound := x.p.Driver.InspectBinding(vm.PID(vic.PID), vic.VPN*4096); vfound && vp.Valid && vp.Unified && !vp.IsPinned && !vp.IsMigrating && vp.DeviceID == op.request.Destination {
+				if vstate, vsok := x.c.PPC.Snapshot(vic); vsok && vstate.HomeOwner != nil && uint64(*vstate.HomeOwner) != op.request.Destination {
+					home := uint64(*vstate.HomeOwner)
+					evReq := &vm.PageActionReq{
+						MsgMeta:             sim.MsgMeta{ID: sim.GetIDGenerator().Generate(), Src: x.port, Dst: x.service, SendTime: now},
+						DecisionID:          op.decision.ID + ":evict",
+						PredictionRequestID: op.request.PredictionRequestID,
+						EventID:             op.request.EventID,
+						PID:                 vm.PID(vic.PID),
+						VAddr:               vic.VPN * 4096,
+						Requester:           home,
+						CU:                  op.request.CU,
+						Destination:         home,
+						Owner:               op.request.Destination,
+						Expected:            vb,
+						Kind:                "migrate",
+					}
+					if x.port.Send(evReq) == nil {
+						evOp := &operation{
+							handoff:  op.handoff,
+							decision: ppc.Decision{ID: evReq.DecisionID, Request: ppc.Request{Page: vic}},
+							request:  evReq,
+							isEvict:  true,
+						}
+						if x.current == nil {
+							x.current = evOp
+						} else {
+							x.other = append(x.other, evOp)
+						}
+						x.physicals = append(x.physicals, evOp)
+						x.physical = x.physicals[0]
+						x.queue = append([]*operation{op}, x.queue...)
+						return true
+					}
+				}
+			}
+		}
+	}
+	// Ensure destination GPU has a free physical frame inside strict F-frame budget
+	// via real local pool demotion (T3-Unified) before issuing a migrate request.
+	// Keep 1 swap frame (needed=2) inside F so pool_resident pages can always promote.
+	if op.request.Kind == "migrate" && x.cfg.EnsureDestFrame != nil && !op.isEvict {
+		if !x.cfg.EnsureDestFrame(op.request.Destination, op.decision.Request.Page, op.decision.DemoteVictim, 2, func() {
+			x.waitingForFrame = false
+			x.TickLater(x.p.Engine.CurrentTime())
+		}) {
+			x.waitingForFrame = true
+			x.queue = append([]*operation{op}, x.queue...)
+			return false
+		}
+		x.waitingForFrame = false
+		if avail, ok := x.p.Driver.AvailablePages(int(op.request.Destination)); ok && avail <= 1 {
+			// No compressible victim remained in U; preserve the final swap frame
+			// inside F for local pool promotions and fall back cleanly to remote RDMA.
+			x.err = x.fail(op, "dest_swap_frame_reserved")
+			return true
+		}
+	}
+	// Wire-budgeted 64 KiB-fragment coalescing of already-queued Migrate decisions.
+	if x.cfg.EnableBatching && op.request.Kind == "migrate" && x.c.PPC != nil {
+		op = x.coalesceFragmentBatch(op)
+	}
+	if x.cfg.EnableBatching && op.request.Kind == "migrate" && x.p.MigrationEpochs != nil && len(op.request.Participants) == 0 {
+		op.request.Participants = x.p.MigrationEpochs.ScopedParticipants(op.request.Owner, op.request.Destination, op.request.PID, op.request.TargetVAddrs())
+	}
+	op.request.SendTime = now
+	if x.port.Send(op.request) != nil {
+		// Re-queue if the control link is momentarily full.
+		x.queue = append([]*operation{op}, x.queue...)
+		if op.decision.Action == ppc.MapRemotePTEOnly {
+			x.queuedMaps++
+		}
+		for _, comp := range op.companions {
+			x.queue = append(x.queue, comp)
+		}
+		op.companions = nil
+		op.request.VAddrs = nil
+		op.request.PageMask = 0
+		return false
+	}
+	if x.current == nil {
+		x.current = op
+	} else {
+		x.other = append(x.other, op)
+	}
+	if op.request.Kind == "migrate" {
+		x.physicals = append(x.physicals, op)
+		x.physical = x.physicals[0]
+		if uint64(len(x.physicals)) > x.stats.PeakConcurrentMigrations {
+			x.stats.PeakConcurrentMigrations = uint64(len(x.physicals))
+		}
+	}
+	x.stats.Issued++
+	// Send has accepted an irrevocable control message into the native link.
+	// A monitor may retire before the MMU next ticks; keep this exact proposal
+	// until its real rejection/completion instead of orphaning an in-flight request.
+	all := append([]*operation{op}, op.companions...)
+	for _, member := range all {
+		if err := x.c.PhysicalAdmission(member.decision.Request.Page, member.decision.ID, op.request.ID, *member.decision.From, member.decision.To, x.cause(member.decision.ID+":issued")); err != nil {
+			x.err = err
+			return false
+		}
+		x.log(Audit{Stage: "issued", RequesterEvidence: member.requesterProof, Handoff: &member.handoff, Decision: &member.decision, Request: op.request})
+	}
+	return true
+}
+
+func (x *Executor) verifyOpPreflight(op *operation) bool { return op != nil }
+
+func (x *Executor) conflictsWithInFlight(op *operation) bool {
+	if x.current != nil && opCoversPage(x.current, op.decision.Request.Page.PID, op.decision.Request.Page.VPN) {
+		return true
+	}
+	for _, in := range x.other {
+		if opCoversPage(in, op.decision.Request.Page.PID, op.decision.Request.Page.VPN) {
+			return true
+		}
+	}
+	return false
+}
+
+func (x *Executor) checkOpMonitorAndBinding(op *operation) string {
 	proofs := []*mmp.MonitorEvidence{op.requesterProof}
 	if op.decision.UsedSourceEvidence != nil {
 		proofs = append(proofs, op.decision.UsedSourceEvidence.Monitor)
@@ -381,41 +579,159 @@ func (x *Executor) Tick(now sim.VTimeInSec) bool {
 			t := proof.Token
 			page, identity, ok := x.p.Driver.InspectBinding(vm.PID(t.PID), t.VPN*4096)
 			if !x.c.MMP.MonitorValid(t) || !ok || !page.Valid || page.IsMigrating || page.DeviceID != uint64(t.GPU) || identity.Allocation != t.Allocation || identity.Version != t.Mapping {
-				x.err = x.fail(op, "stale_local_counter_monitor")
-				x.removeQueued(index)
-				return true
+				return "stale_local_counter_monitor"
 			}
 		}
 	}
 	p, b, found := x.p.Driver.InspectBinding(x.cfg.PID, op.request.VAddr)
 	if !found || b != op.request.Expected || p.DeviceID != op.request.Owner || p.IsMigrating {
-		x.err = x.fail(op, "stale_before_issue")
-		x.removeQueued(index)
-		return true
+		return "stale_before_issue"
 	}
-	op.request.SendTime = now
-	if x.port.Send(op.request) != nil {
-		return false
+	return ""
+}
+
+func (x *Executor) coalesceFragmentBatch(anchor *operation) *operation {
+	frag := anchor.decision.Request.Page.VPN >> 4
+	candIdx := map[ppc.PageKey]int{}
+	var cands []ppc.PageKey
+	for i, qop := range x.queue {
+		if qop.request.Kind != "migrate" {
+			continue
+		}
+		if qop.request.PID != anchor.request.PID ||
+			(qop.decision.Request.Page.VPN>>4) != frag ||
+			qop.request.Owner != anchor.request.Owner ||
+			qop.request.Destination != anchor.request.Destination ||
+			qop.request.Requester != anchor.request.Requester {
+			continue
+		}
+		if x.conflictsWithInFlight(qop) {
+			continue
+		}
+		logical, known := x.c.PPC.Snapshot(qop.decision.Request.Page)
+		if !known || logical.Pending == nil || !reflect.DeepEqual(*logical.Pending, qop.decision) {
+			continue
+		}
+		if reason := x.checkOpMonitorAndBinding(qop); reason != "" {
+			continue
+		}
+		pk := qop.decision.Request.Page
+		if _, dup := candIdx[pk]; dup || pk == anchor.decision.Request.Page {
+			continue
+		}
+		candIdx[pk] = i
+		cands = append(cands, pk)
 	}
-	x.removeQueued(index)
-	if x.current == nil {
-		x.current = op
-	} else {
-		x.other = append(x.other, op)
+	if len(cands) == 0 {
+		return anchor
 	}
-	if op.request.Kind == "migrate" {
-		x.physical = op
+	batch := x.c.PPC.PlanFragmentBatch(anchor.decision.Request.Page, cands)
+	if batch.BatchSize <= 1 || len(batch.Pages) <= 1 {
+		return anchor
 	}
-	x.stats.Issued++
-	// Send has accepted an irrevocable control message into the native link.
-	// A monitor may retire before the MMU next ticks; keep this exact proposal
-	// until its real rejection/completion instead of orphaning an in-flight request.
-	if err := x.c.PhysicalAdmission(op.decision.Request.Page, op.decision.ID, op.request.ID, *op.decision.From, op.decision.To, x.cause(op.decision.ID+":issued")); err != nil {
-		x.err = err
-		return false
+	selected := map[ppc.PageKey]bool{}
+	for _, pk := range batch.Pages {
+		selected[pk] = true
 	}
-	x.log(Audit{Stage: "issued", RequesterEvidence: op.requesterProof, Handoff: &op.handoff, Decision: &op.decision, Request: op.request})
-	return true
+	// Remove selected companions from x.queue in descending index order.
+	var members []*operation
+	members = append(members, anchor)
+	var removeIndices []int
+	for pk, idx := range candIdx {
+		if selected[pk] {
+			removeIndices = append(removeIndices, idx)
+			members = append(members, x.queue[idx])
+		}
+	}
+	// Sort descending to delete safely.
+	for i := 0; i < len(removeIndices); i++ {
+		for j := i + 1; j < len(removeIndices); j++ {
+			if removeIndices[j] > removeIndices[i] {
+				removeIndices[i], removeIndices[j] = removeIndices[j], removeIndices[i]
+			}
+		}
+	}
+	for _, idx := range removeIndices {
+		x.removeQueued(idx)
+	}
+	// Sort members ascending by VAddr so members[0] matches MigrationToken.VAddr == batchVAddrs[0].
+	for i := 0; i < len(members); i++ {
+		for j := i + 1; j < len(members); j++ {
+			if members[j].request.VAddr < members[i].request.VAddr {
+				members[i], members[j] = members[j], members[i]
+			}
+		}
+	}
+	// Require strictly contiguous VAddrs so physical/virtual page-fence range checks
+	// (SourcePA..SourcePA+PageBytes and VAddr..VAddr+PageBytes) remain 100% exact.
+	contiguous := true
+	for i := 1; i < len(members); i++ {
+		if members[i].request.VAddr != members[i-1].request.VAddr+4096 {
+			contiguous = false
+			break
+		}
+	}
+	if !contiguous {
+		for _, m := range members {
+			if m != anchor {
+				x.queue = append(x.queue, m)
+			}
+		}
+		return anchor
+	}
+	// When the compressed HBM pool is active inside strict F=U+P, never let a
+	// batch consume the final reserved swap frame needed for local promotions.
+	if x.cfg.EnsureDestFrame != nil {
+		if avail, ok := x.p.Driver.AvailablePages(int(anchor.request.Destination)); ok {
+			maxAllowed := 1
+			if avail > 2 {
+				maxAllowed = int(avail - 1)
+			}
+			if len(members) > maxAllowed {
+				for _, m := range members[maxAllowed:] {
+					if m != anchor {
+						x.queue = append(x.queue, m)
+					}
+				}
+				members = members[:maxAllowed]
+				anchorPresent := false
+				for _, m := range members {
+					if m == anchor {
+						anchorPresent = true
+						break
+					}
+				}
+				if !anchorPresent {
+					for _, m := range members {
+						x.queue = append(x.queue, m)
+					}
+					return anchor
+				}
+			}
+		}
+	}
+	vaddrs := make([]uint64, len(members))
+	for i, m := range members {
+		vaddrs[i] = m.request.VAddr
+	}
+	_, mask, err := vm.FragmentPageMask(vaddrs)
+	if err != nil {
+		// Fallback cleanly: put companions back in queue and issue anchor solo.
+		for _, m := range members {
+			if m != anchor {
+				x.queue = append(x.queue, m)
+			}
+		}
+		return anchor
+	}
+	head := members[0]
+	head.companions = members[1:]
+	head.request.VAddrs = vaddrs
+	head.request.PageMask = mask
+	if x.p.MigrationEpochs != nil {
+		head.request.Participants = x.p.MigrationEpochs.ScopedParticipants(head.request.Owner, head.request.Destination, head.request.PID, vaddrs)
+	}
+	return head
 }
 
 func (x *Executor) complete(op *operation, r *vm.PageActionRsp) error {
@@ -431,33 +747,48 @@ func (x *Executor) complete(op *operation, r *vm.PageActionRsp) error {
 		}
 	} else {
 		s := r.Epoch
-		if s == nil || s.ActionID != q.DecisionID || s.Token.RequestID != q.ID || s.Token.PID != q.PID || s.Token.VAddr != q.VAddr || s.Token.SourceGPU != q.Owner || s.Token.DestinationGPU != q.Destination || s.Token.Allocation != q.Expected.Allocation || s.Token.Mapping != q.Expected.Version || s.Stage != "complete" || s.Bytes != 4096 || s.Committed != p || p.DeviceID != q.Destination || (!x.cfg.LegacyProtocol && (!s.SourceReleased || !s.SourceRetired || s.SourceRetained || p.IsPinned)) || s.ValidateEvidence(float64(x.p.Engine.CurrentTime())) != nil {
+		wantBytes := uint64(len(q.TargetVAddrs())) * 4096
+		if s == nil || s.ActionID != q.DecisionID || s.Token.RequestID != q.ID || s.Token.PID != q.PID || s.Token.VAddr != q.VAddr || s.Token.SourceGPU != q.Owner || s.Token.DestinationGPU != q.Destination || s.Token.Allocation != q.Expected.Allocation || s.Token.Mapping != q.Expected.Version || s.Stage != "complete" || s.Bytes != wantBytes || s.Committed != p || p.DeviceID != q.Destination || (!x.cfg.LegacyProtocol && (!s.SourceReleased || !s.SourceRetired || s.SourceRetained || p.IsPinned)) || s.ValidateEvidence(float64(x.p.Engine.CurrentTime())) != nil {
 			return fmt.Errorf("fatal: unverified migration completion")
 		}
 		if q.Destination != q.Requester && (x.p.DemandVisibility == nil || !x.p.DemandVisibility.Validate(&vm.TranslationReq{PID: q.PID, VAddr: q.VAddr, DeviceID: q.Requester}, r.Visibility)) {
 			return fmt.Errorf("fatal: unverified coordinated requester mapping")
 		}
+		if len(op.companions) > 0 {
+			for _, comp := range op.companions {
+				cp, _, cfound := x.p.Driver.InspectBinding(comp.request.PID, comp.request.VAddr)
+				if !cfound || !cp.Valid || cp.DeviceID != q.Destination {
+					return fmt.Errorf("fatal: unverified batch companion migration completion")
+				}
+			}
+		}
 	}
-	o := ppc.Outcome{DecisionID: op.decision.ID, Page: op.decision.Request.Page, From: *op.decision.From, To: op.decision.To, Status: "success", Cause: x.cause(op.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: r.Epoch != nil && r.Epoch.SourceReleased, RequesterMapped: q.Kind == "map" || q.Requester != q.Destination}
-	if q.Kind == "migrate" && x.cfg.LookupPageCompBytes != nil {
-		o.CompressedBytes = x.cfg.LookupPageCompBytes(q.PID, q.VAddr)
+	all := append([]*operation{op}, op.companions...)
+	for _, member := range all {
+		o := ppc.Outcome{DecisionID: member.decision.ID, Page: member.decision.Request.Page, From: *member.decision.From, To: member.decision.To, Status: "success", Cause: x.cause(member.decision.ID + ":success"), Evidence: "timed_mgpusim_native_ack:" + r.ID, SourceReleased: r.Epoch != nil && r.Epoch.SourceReleased, RequesterMapped: q.Kind == "map" || q.Requester != q.Destination}
+		if q.Kind == "migrate" && x.cfg.LookupPageCompBytes != nil {
+			o.CompressedBytes = x.cfg.LookupPageCompBytes(member.request.PID, member.request.VAddr)
+		}
+		result, e := x.c.Outcome(o)
+		if e != nil {
+			return e
+		}
+		if result.Status != "success" {
+			return fmt.Errorf("fatal: physical outcome did not match pending PPC proposal")
+		}
+		x.stats.Completed++
+		if q.Kind == "map" {
+			x.stats.MapCompleted++
+		}
+		x.log(Audit{Stage: "confirmed", RequesterEvidence: member.requesterProof, Handoff: &member.handoff, Decision: &member.decision, Request: q, Response: r})
 	}
-
-	result, e := x.c.Outcome(o)
-	if e != nil {
-		return e
-	}
-	if result.Status != "success" {
-		return fmt.Errorf("fatal: physical outcome did not match pending PPC proposal")
-	}
-	x.stats.Completed++
-	if q.Kind == "map" {
-		x.stats.MapCompleted++
-	} else {
-		x.stats.Migrations++
+	if q.Kind == "migrate" {
+		x.stats.Migrations += uint64(r.Epoch.Token.PageCount())
 		x.stats.MigrationBytes += r.Epoch.Bytes
+		if r.Epoch.Token.PageCount() > 1 {
+			x.stats.BatchEpochs++
+		}
 	}
-	x.log(Audit{Stage: "confirmed", RequesterEvidence: op.requesterProof, Handoff: &op.handoff, Decision: &op.decision, Request: q, Response: r})
 	return x.err
 }
 func (x *Executor) Stats() Stats { return x.stats }
@@ -465,7 +796,7 @@ func (x *Executor) Check() error {
 	if x.err != nil {
 		return x.err
 	}
-	if x.current != nil || len(x.other) != 0 || x.physical != nil || len(x.queue) > 0 || x.queuedMaps != 0 {
+	if x.current != nil || len(x.other) != 0 || len(x.physicals) != 0 || x.physical != nil || len(x.queue) > 0 || x.queuedMaps != 0 {
 		return fmt.Errorf("fatal/incomplete active operation; no retry or reclamation")
 	}
 	if x.resumeReady() {
@@ -489,6 +820,86 @@ func (x *Executor) RunChecked() error {
 // resource is occupied. Select only by that existing native readiness: preserve
 // FIFO within mappings and within migrations, and PPC's per-page pending order.
 // No future use, benefit ranking, second queue or concurrent migration is added.
+func (x *Executor) maxConcurrent() int {
+	if x.p.MigrationEpochs != nil {
+		if m := x.p.MigrationEpochs.MaxConcurrentEpochs(); m > 0 {
+			return m
+		}
+	}
+	return 1
+}
+
+// pairMask is an O(1) zero-alloc bitmask for fast-path HookPosAfterEvent checks.
+// Exact ScopedParticipants disjointness is verified in Tick() before issuing.
+func opPairMask(op *operation) uint64 {
+	return (uint64(1) << op.request.Owner) | (uint64(1) << op.request.Destination)
+}
+
+func (x *Executor) inFlightMigrations() []*operation {
+	if len(x.physicals) > 0 {
+		return x.physicals
+	}
+	if x.physical != nil {
+		return []*operation{x.physical}
+	}
+	return nil
+}
+
+func (x *Executor) canIssueOpFast(op *operation, inFlight []*operation, maxConc int) bool {
+	if op.request.Kind == "map" {
+		return true
+	}
+	if len(inFlight) >= maxConc || x.exactBlocked {
+		return false
+	}
+	if len(inFlight) == 0 {
+		return true
+	}
+	candMask := opPairMask(op)
+	for _, in := range inFlight {
+		if candMask&opPairMask(in) != 0 {
+			return false
+		}
+		if in.request.PID == op.request.PID && in.request.VAddr == op.request.VAddr {
+			return false
+		}
+	}
+	return true
+}
+
+func (x *Executor) canIssueOpExact(op *operation, inFlight []*operation, maxConc int) bool {
+	if !x.canIssueOpFast(op, inFlight, maxConc) {
+		return false
+	}
+	if op.request.Kind == "map" || len(inFlight) == 0 {
+		return true
+	}
+	candParts := x.p.MigrationEpochs.ScopedParticipants(op.request.Owner, op.request.Destination, op.request.PID, op.request.TargetVAddrs())
+	for _, in := range inFlight {
+		inParts := in.request.Participants
+		if len(inParts) == 0 {
+			inParts = x.p.MigrationEpochs.ScopedParticipants(in.request.Owner, in.request.Destination, in.request.PID, in.request.TargetVAddrs())
+		}
+		for _, cp := range candParts {
+			for _, ip := range inParts {
+				if cp == ip {
+					return false
+				}
+			}
+		}
+		if in.request.PID == op.request.PID {
+			for _, cva := range op.request.TargetVAddrs() {
+				for _, iva := range in.request.TargetVAddrs() {
+					if cva == iva {
+						return false
+					}
+				}
+			}
+		}
+	}
+	return true
+}
+
 func (x *Executor) canIssue() bool {
 	if len(x.queue) == 0 {
 		return false
@@ -499,18 +910,39 @@ func (x *Executor) canIssue() bool {
 	if x.current != nil && len(x.other)+1 >= 16 {
 		return false
 	}
-	return x.physical == nil || x.queuedMaps > 0
+	if x.queuedMaps > 0 {
+		return true
+	}
+	if x.waitingForFrame {
+		return false
+	}
+	inFlight := x.inFlightMigrations()
+	maxConc := x.maxConcurrent()
+	if len(inFlight) == 0 {
+		return true
+	}
+	if len(inFlight) >= maxConc || x.exactBlocked {
+		return false
+	}
+	for _, op := range x.queue {
+		if x.canIssueOpFast(op, inFlight, maxConc) {
+			return true
+		}
+	}
+	return false
 }
 func (x *Executor) issueIndex() int {
-	if x.cfg.SerialActions || x.physical == nil {
+	inFlight := x.inFlightMigrations()
+	if x.cfg.SerialActions || len(inFlight) == 0 {
 		return 0
 	}
+	maxConc := x.maxConcurrent()
 	for i, op := range x.queue {
-		if op.request.Kind == "map" {
+		if x.canIssueOpExact(op, inFlight, maxConc) {
 			return i
 		}
 	}
-	panic("native readiness and existing queue disagree")
+	return -1
 }
 func (x *Executor) removeQueued(i int) {
 	// A native guard may reject a changed wire request at Send. Queue
@@ -541,7 +973,18 @@ func (x *Executor) findOperation(id string) *operation {
 	return nil
 }
 func (x *Executor) removeOperation(op *operation) {
-	if x.physical == op {
+	x.exactBlocked = false
+	x.waitingForFrame = false
+	x.hasLastResume = false
+	for i, p := range x.physicals {
+		if p == op {
+			x.physicals = append(x.physicals[:i], x.physicals[i+1:]...)
+			break
+		}
+	}
+	if len(x.physicals) > 0 {
+		x.physical = x.physicals[0]
+	} else {
 		x.physical = nil
 	}
 	if x.current == op {

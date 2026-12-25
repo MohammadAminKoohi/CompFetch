@@ -397,7 +397,7 @@ func (wb *writeBufferStage) processWriteDoneRsp(
 			)
 			wb.cache.bottomPort.Retrieve(now)
 			tracing.TraceReqFinalize(e.evictionWriteReq, wb.cache)
-			if e.flush != nil && e.flush.PageScope != nil {
+			if e.flush != nil && (e.flush.PageScope != nil || e.flush.LocalInvalidatePAddr != 0) {
 				wb.cache.flusher.finishPageEviction(e)
 			}
 

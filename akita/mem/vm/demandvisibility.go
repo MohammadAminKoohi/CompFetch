@@ -117,11 +117,41 @@ func (p VisibilityProof) ValidateEpochEvidence(now float64) error {
 		return nil
 	}
 	s := p.Migration
-	if !t.Unified || s == nil || s.Stage != "complete" || s.ValidateEvidence(now) != nil || s.Token.PID != t.PID || s.Token.VAddr != t.VAddr || s.Token.Allocation != t.Allocation || s.Token.Mapping+1 != t.Mapping || s.Token.Epoch != t.Epoch || s.Committed.PAddr != t.PAddr || s.Committed.DeviceID != t.Owner || s.Bytes != 4096 {
+	if !t.Unified || s == nil || s.Stage != "complete" || s.ValidateEvidence(now) != nil || s.Token.PID != t.PID || !s.Token.ContainsVAddr(t.VAddr) || s.Token.Epoch != t.Epoch || s.Bytes != s.Token.PageBytes {
 		return fmt.Errorf("invalid completed visibility epoch")
 	}
-	if old := p.Previous; old != nil && (!old.Unified || old.PID != t.PID || old.VAddr != t.VAddr || old.Allocation != t.Allocation || old.Mapping != s.Token.Mapping || old.Owner != s.Token.SourceGPU || old.PAddr != s.Token.SourcePA || old.Generation >= t.Generation || old.Incarnation != t.Incarnation) {
-		return fmt.Errorf("invalid previous visibility token")
+	if s.Token.IsBatch() {
+		matchedCommitted := false
+		for _, bp := range s.BatchPending {
+			if bp.VAddr == t.VAddr && bp.PAddr == t.PAddr && bp.DeviceID == t.Owner {
+				matchedCommitted = true
+				break
+			}
+		}
+		if !matchedCommitted && (s.Token.VAddr != t.VAddr || s.Committed.PAddr != t.PAddr || s.Committed.DeviceID != t.Owner) {
+			return fmt.Errorf("invalid completed visibility epoch")
+		}
+	} else if s.Token.VAddr != t.VAddr || s.Token.Allocation != t.Allocation || s.Token.Mapping+1 != t.Mapping || s.Committed.PAddr != t.PAddr || s.Committed.DeviceID != t.Owner || s.Bytes != 4096 {
+		return fmt.Errorf("invalid completed visibility epoch")
+	}
+	if old := p.Previous; old != nil {
+		if !old.Unified || old.PID != t.PID || old.VAddr != t.VAddr || old.Owner != s.Token.SourceGPU || old.Generation >= t.Generation || old.Incarnation != t.Incarnation {
+			return fmt.Errorf("invalid previous visibility token")
+		}
+		if s.Token.IsBatch() {
+			matchedSrc := false
+			for _, bs := range s.BatchSources {
+				if bs.VAddr == old.VAddr && bs.PAddr == old.PAddr {
+					matchedSrc = true
+					break
+				}
+			}
+			if !matchedSrc && (s.Token.VAddr != old.VAddr || s.Token.SourcePA != old.PAddr) {
+				return fmt.Errorf("invalid previous visibility token")
+			}
+		} else if old.Allocation != t.Allocation || old.Mapping != s.Token.Mapping || old.PAddr != s.Token.SourcePA {
+			return fmt.Errorf("invalid previous visibility token")
+		}
 	}
 	return nil
 }
@@ -139,6 +169,7 @@ type visibilityPage struct {
 	coldRegistration *ColdRegistrationProof
 	poolState        string // "", "demoting", "pool_resident", "promoting"
 	poolExtent       uint64
+	poolPromoted     bool
 }
 
 // A shared timed service may retain an old demand through a native epoch.
@@ -529,12 +560,27 @@ type VisibilitySnapshot struct {
 	Faults, Grants, Completed, Failures, Retries, Duplicates uint64
 	Tokens                                                   []VisibilityToken
 	Holders                                                  []string
+	PendingSample                                            []string
 }
 
 func (v *DemandVisibility) Snapshot() VisibilitySnapshot {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	s := VisibilitySnapshot{Pages: len(v.pages), Pending: len(v.queue), Waiters: v.waiters, Requests: len(v.done), Faults: v.Faults, Grants: v.Grants, Completed: v.Completed, Failures: v.Failures, Retries: v.Retries, Duplicates: v.Duplicates}
+	for i, q := range v.queue {
+		if i >= 6 {
+			break
+		}
+		ps := ""
+		if p := v.pages[visibilityKey{q.key.pid, q.key.va, 0}]; p != nil {
+			ps = p.poolState
+		}
+		pol := ""
+		if len(q.req) > 0 {
+			pol = q.req[0].request.PolicyAction
+		}
+		s.PendingSample = append(s.PendingSample, fmt.Sprintf("vpn%d(g=%d,rem=%d,ps=%s,pol=%s,w=%d)", q.key.va/4096, q.key.gpu, q.remaining, ps, pol, len(q.req)))
+	}
 	for _, p := range v.pages {
 		s.Tokens = append(s.Tokens, p.token)
 		for g := range p.holders {

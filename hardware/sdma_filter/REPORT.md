@@ -133,7 +133,18 @@ Cell weights (textbook CMOS NAND2-equivalents): `NOT = 0.5 GE`, `NAND/NOR = 1.0 
 *Yosys cell breakdown*: `6,524` `$_NAND_`, `265` `$_NOR_`, `261` `$_NOT_`, `3,358` `$_AND_`, `1,422` `$_OR_`, `333` `$_XOR_`, `191` `$_XNOR_`, `4,069` `$_MUX_`, `514` `$_DFF_PN0_`.
 
 *Logic-depth note*: Generic unmapped Yosys `ltp -noff` (no PDK timing library, no delay-aware retiming/CLA mapping) reports `95` 2-input gate levels for `sdma_filter_top` and `62` levels for `sdma_decoder_top`. Both fit well inside Track A's `15 ns` inline PMC latency budget when mapped to a standard 7 nm cell library or split across 3–6 pipeline stages at 1 GHz.
-*Comparison vs. earlier analytical estimate*: Yosys synthesis came in higher than our hand estimate (`42,486` vs. `25,298 GE` encoder; `28,399` vs. `11,723 GE` decoder) primarily because dynamic 32-byte compaction/scatter muxing inside `sdma_exp_plane_enc` (`19,092 GE`) and `sdma_exp_plane_dec` (`14,926 GE`) expands more heavily in unoptimized generic `abc` mapping — yet total bidirectional area remains **`< 0.0018%`** of a 7 nm GPU die even with a **2× SoC margin**!
+*Comparison vs. earlier analytical estimate*: Yosys synthesis came in higher than our hand estimate (`42,486` vs. `25,298 GE` encoder; `28,399` vs. `11,723 GE` decoder) primarily because dynamic 32-byte compaction/scatter muxing inside `sdma_exp_plane_enc` (`19,092 GE`) and `sdma_exp_plane_dec` (`14,926 GE`) expands more heavily in unoptimized generic `abc` mapping — yet total bidirectional area remains **`< 0.0019%`** of a 7 nm GPU die even with the `+136 FF` Stage 2 control registers and a **2× SoC margin**!
+
+### 4.3 Stage 2 Control Register Breakdown (`+136 FFs`, `0` SRAM — Analytical Allowance)
+
+> **Integrity Tier**: The base datapath (`42,486 GE` encoder, `28,399 GE` decoder, `1,595` FFs, `0` mem) is **Yosys-synthesized**. The `+136` control FFs below (`884 GE` at `6.5 GE/DFFE`, matching the cell weight table above) and the `3,176 GE` 256-bit CRC32 XOR tree are **analytical allowances** (not yet re-synthesized in Yosys).
+
+| Control Extension | Flip-Flops | Est. `GE` (`6.5 GE/FF`) | SRAM | Purpose |
+| :--- | :---: | :---: | :---: | :--- |
+| 4-entry 2-prio local unpack queue | **`+64 FFs`** | `416.0 GE` | `0` | `Demand > Speculative` async local unpack/compact arbitration (`<=2` spec. in flight), reusing `28.4 kGE` `sdma_decoder_top` |
+| 16-bit `64 KiB`-fragment batch mask | **`+24 FFs`** | `156.0 GE` | `0` | Native AMD GCN3 `64 KiB` PTE fragment `PageMask` + burst control per migration context (`W_max = 16 KiB`) |
+| Per-link BW telemetry registers | **`+48 FFs`** | `312.0 GE` | `0` | 16-bit flit counter + 16-bit stall counter + 16-bit Q8.8 EWMA `BW_eff` register (causal link-BW gate) |
+| **Total Stage 2 Control Registers** | **`+136 FFs`** | **`884.0 GE`** | **`0`** | Added to `70,885 GE` bidir + `3,176 GE` CRC32 = **`74,945 GE` (`~74.9 kGE`, `1,731` FFs, `0` SRAM)** |
 
 ---
 
@@ -170,15 +181,17 @@ Exact constants parsed directly from [`mgpusim/timing/compression/physical/contr
 | Track A Decoder only (`0` SRAM, Yosys) | `28,399 GE` | `0.00114–0.00170` | `1.22–4.94 mW` | `0.00022%–0.00033%` | `0.00015%–0.00023%` |
 | Track A Bidir (`Enc + Dec`, `0` SRAM, Yosys) | `70,885 GE` | `0.00284–0.00425` | `3.05–12.33 mW` | `0.00055%–0.00082%` | `0.00038%–0.00057%` |
 | Track A Bidir + 256-bit CRC32$^\ast$ (`0` SRAM) | `74,061 GE` | `0.00296–0.00444` | `3.18–12.89 mW` | `0.00057%–0.00085%` | `0.00039%–0.00059%` |
-| *Track A × 2× SoC Margin (DFT/skid/hdr)* | *`~148.1 kGE`* | *`0.00592–0.00889`* | *`6.37–25.77 mW`* | *`0.00114%–0.00171%`* | *`0.00079%–0.00118%`* |
+| **Track A Bidir + CRC32$^\ast$ + `+136 FFs`$^\dagger$ (`0` SRAM)** | **`74,945 GE`** | **`0.00300–0.00450`** | **`3.22–13.04 mW`** | **`0.00058%–0.00087%`** | **`0.00040%–0.00060%`** |
+| *Track A × 2× SoC Margin (DFT/skid/hdr)* | *`~149.9 kGE`* | *`0.00600–0.00900`* | *`6.45–26.08 mW`* | *`0.00115%–0.00173%`* | *`0.00080%–0.00120%`* |
 | Optional `4 KiB` whole-page staging SRAM | `4,096 B` | `0.00128–0.00184` | `0.01–0.03 mW` leak | `0.00025%–0.00035%` | `0.00017%–0.00025%` |
 | **Track B SDMA Ring SRAM (`Streaming=true`)** | **`33,120 B`** | **`0.01033–0.01484`** | **`0.08–0.25 mW` leak** | **`0.00199%–0.00285%`** | **`0.00138%–0.00198%`** |
-| **Combined Track B Ring + Track A Bidir + CRC32 + 4 KB** | `37.2 KB + 74.1 kGE` | **`0.01457–0.02112`** | **`~3.3–13.2 mW`** | **`0.00280%–0.00406%`** | **`0.00194%–0.00282%`** |
+| **Combined Track B Ring + Track A (`74.9 kGE`) + 4 KB** | `37.2 KB + 74.9 kGE` | **`0.01461–0.02118`** | **`~3.3–13.3 mW`** | **`0.00281%–0.00407%`** | **`0.00195%–0.00283%`** |
 
-*$^\ast$Includes a `3,176 GE` analytical allowance for a 256-bit parallel IEEE 802.3 CRC32 XOR tree.*
+*$^\ast$Includes a `3,176 GE` analytical allowance for a 256-bit parallel IEEE 802.3 CRC32 XOR tree.*  
+*$^\dagger$Includes an `884 GE` (`+136 FFs` × `6.5 GE/DFFE`) analytical allowance for Stage 2 control registers (`+64 FFs` 4-entry 2-prio local unpack queue, `+24 FFs` 16-bit fragment batch mask, `+48 FFs` per-link BW telemetry registers).*
 
 ### Key Takeaway for MICRO 2027
-1. Even **with** real **Yosys 0.72** gate-level synthesis and a conservative **2× SoC-integration margin** (DFT scan, header packing, elastic skid buffers, CDC), the Track A inline stateless SDMA filter remains **`<0.0018%` of a 520–750 mm² 7 nm GPU die** (substantiating the `<0.005%` bound with >2.7× margin!).
+1. Even **with** real **Yosys 0.72** gate-level synthesis, the **`+136 FFs`** Stage 2 control registers (`74.9 kGE`, `0` SRAM), and a conservative **2× SoC-integration margin** (DFT scan, header packing, elastic skid buffers, CDC), the Track A inline stateless SDMA filter remains **`<0.0019%` of a 520–750 mm² 7 nm GPU die** (substantiating the `<0.005%` bound with >2.6× margin!).
 2. Track B's **`33,120 B` SDMA descriptor ring** adds only **`0.010–0.015 mm²`** (`0.0014%–0.0029%` of die area); combined maximum including optional `4 KiB` rollback SRAM stays **`<0.0041%`**.
 3. In contrast, competing proposals add substantially larger hardware: e.g., custom NoC VC priority routers (`+2.36%` router area) + Gzip ASICs, or memory-controller buddy pools + dedicated BPC engines.
 4. **Honest caveat to state in paper**: Gate counts (`42,486 GE` enc, `28,399 GE` dec, `0` memory cells) are **real Yosys 0.72+post synthesized** generic gate-level netlists (`synth/synth.ys`); the 7 nm area/power ranges are **literature-grounded scaling estimates**, not signed-off PDK post-PnR silicon reports.

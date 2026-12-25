@@ -16,8 +16,11 @@ type sourcePull struct {
 }
 
 func (e *PageMigrationController) admitSourcePull(r *DataPullReq) bool {
-	a := e.Epochs.Active()
-	if a == nil || a.Stage != "copy_started" || a.Pending == nil || r.Migration == nil || *r.Migration != a.Token || r.ID == "" || r.Dst != e.remotePort || e.RemotePMCAddressTable == nil {
+	if r.Migration == nil {
+		return false
+	}
+	a := e.Epochs.ActiveForToken(*r.Migration)
+	if a == nil || a.Stage != "copy_started" || a.Pending == nil || *r.Migration != a.Token || r.ID == "" || r.Dst != e.remotePort || e.RemotePMCAddressTable == nil {
 		return false
 	}
 	t := a.Token
@@ -25,11 +28,22 @@ func (e *PageMigrationController) admitSourcePull(r *DataPullReq) bool {
 	if !ok || b.Allocation != t.Allocation || b.Version != t.Mapping || page.PAddr != t.SourcePA || page.DeviceID != t.SourceGPU || e.RemotePMCAddressTable.Find(t.SourcePA) != e.remotePort || e.RemotePMCAddressTable.Find(a.Pending.PAddr) != r.Src {
 		return false
 	}
-	if r.ToReadFromPhyAddress < t.SourcePA || r.DataTransferSize != e.onDemandPagingDataTransferSize {
+	if r.DataTransferSize != e.onDemandPagingDataTransferSize {
 		return false
 	}
-	off := r.ToReadFromPhyAddress - t.SourcePA
-	if off >= t.PageBytes || off%e.onDemandPagingDataTransferSize != 0 || r.DataTransferSize > t.PageBytes-off {
+	validAddr := false
+	if t.IsBatch() && len(a.BatchSources) > 0 {
+		for _, sp := range a.BatchSources {
+			if r.ToReadFromPhyAddress >= sp.PAddr && r.ToReadFromPhyAddress-sp.PAddr < 4096 && (r.ToReadFromPhyAddress-sp.PAddr)%e.onDemandPagingDataTransferSize == 0 {
+				validAddr = true
+				break
+			}
+		}
+	} else if r.ToReadFromPhyAddress >= t.SourcePA {
+		off := r.ToReadFromPhyAddress - t.SourcePA
+		validAddr = off < t.PageBytes && off%e.onDemandPagingDataTransferSize == 0 && r.DataTransferSize <= t.PageBytes-off
+	}
+	if !validAddr {
 		return false
 	}
 	if e.sourceToken == nil || *e.sourceToken != t {

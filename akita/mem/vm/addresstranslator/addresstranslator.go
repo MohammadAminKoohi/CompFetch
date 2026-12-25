@@ -164,7 +164,11 @@ func (t *AddressTranslator) translate(now sim.VTimeInSec) bool {
 			birth = b.Allocation
 		}
 		if a := t.migrationFence.ActiveForPage(req.GetPID(), vPageID); a != nil {
-			t.transactions = append(t.transactions, &transaction{incomingReqs: []mem.AccessReq{req}, fenceBirth: a.Token.Allocation, waitingForEpoch: true})
+			fb := birth
+			if fb == 0 {
+				fb = a.Token.Allocation
+			}
+			t.transactions = append(t.transactions, &transaction{incomingReqs: []mem.AccessReq{req}, fenceBirth: fb, waitingForEpoch: true})
 			t.topPort.Retrieve(now)
 			tracing.TraceReqReceive(req, t)
 			return true

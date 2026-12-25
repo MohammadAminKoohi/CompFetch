@@ -644,7 +644,7 @@ func (c *Coordinator) PlanFragmentBatch(anchor PageKey, candidates []PageKey) Mi
 			break
 		}
 		if len(mb.Pages) > 0 && k.VPN != mb.Pages[len(mb.Pages)-1].VPN+1 {
-			continue
+			break
 		}
 		mb.Pages = append(mb.Pages, k)
 		mb.PageMask |= uint16(1) << (k.VPN & 0xF)
@@ -945,6 +945,10 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 			if mb, ok := byID[out.Entries[i].ID]; ok {
 				out.Entries[i].BatchSize = mb.BatchSize
 				out.Entries[i].FragmentMask = mb.PageMask
+				if r := c.pages[out.Entries[i].Request.Page]; r != nil && r.Pending != nil && r.Pending.ID == out.Entries[i].ID {
+					r.Pending.BatchSize = mb.BatchSize
+					r.Pending.FragmentMask = mb.PageMask
+				}
 			}
 		}
 	}

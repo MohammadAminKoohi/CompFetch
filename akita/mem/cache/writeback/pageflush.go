@@ -98,25 +98,36 @@ func (f *flusher) startPageFlush(now sim.VTimeInSec, req *cache.FlushReq) bool {
 
 func (f *flusher) processPageFlush(now sim.VTimeInSec) bool {
 	q := f.processingFlush
-	if !f.cache.validPageScope(q.PageScope) {
-		// A failed/changed epoch cannot earn an isolation ACK. Accepted writes
-		// keep running in the normal pipeline; no descendant is removed.
-		return false
+	isLocal := q.PageScope == nil && q.LocalInvalidatePAddr != 0
+	var scope vm.MigrationToken
+	if isLocal {
+		size := q.LocalInvalidatePageBytes
+		if size == 0 {
+			size = 4096
+		}
+		scope = vm.MigrationToken{SourcePA: q.LocalInvalidatePAddr, PageBytes: size}
+	} else {
+		if !f.cache.validPageScope(q.PageScope) {
+			// A failed/changed epoch cannot earn an isolation ACK. Accepted writes
+			// keep running in the normal pipeline; no descendant is removed.
+			return false
+		}
+		scope = *q.PageScope
 	}
 	if !f.pagePrepared {
-		if !f.cache.PageTransactionsIdle(*q.PageScope) {
+		if !f.cache.PageTransactionsIdle(scope) {
 			return false
 		}
 		for _, set := range f.cache.directory.GetSets() {
 			for _, block := range set.Blocks {
-				if block.PID == 0 && pageOverlap(block.Tag, 1<<f.cache.log2BlockSize, *q.PageScope) && (block.IsLocked || block.ReadCount != 0) {
+				if block.PID == 0 && pageOverlap(block.Tag, 1<<f.cache.log2BlockSize, scope) && (block.IsLocked || block.ReadCount != 0) {
 					return false
 				}
 			}
 		}
 		for _, set := range f.cache.directory.GetSets() {
 			for _, block := range set.Blocks {
-				if block.PID != 0 || !pageOverlap(block.Tag, 1<<f.cache.log2BlockSize, *q.PageScope) {
+				if block.PID != 0 || !pageOverlap(block.Tag, 1<<f.cache.log2BlockSize, scope) {
 					continue
 				}
 				if block.IsValid && block.IsDirty {
@@ -133,12 +144,14 @@ func (f *flusher) processPageFlush(now sim.VTimeInSec) bool {
 	if len(f.blockToEvict) > 0 {
 		return f.processFlush(now)
 	}
-	if len(f.pageEvictions) != 0 || !f.cache.PageTransactionsIdle(*q.PageScope) || !cache.PageDataAbsent(f.cache.directory, 0, q.PageScope.SourcePA, q.PageScope.PageBytes) || !f.cache.controlPortSender.CanSend(1) {
+	if len(f.pageEvictions) != 0 || !f.cache.PageTransactionsIdle(scope) || (!isLocal && !cache.PageDataAbsent(f.cache.directory, 0, scope.SourcePA, scope.PageBytes)) || !f.cache.controlPortSender.CanSend(1) {
 		return false
 	}
 	r := cache.FlushRspBuilder{}.WithSendTime(now).WithSrc(f.cache.controlPort).WithDst(q.Src).WithRspTo(q.ID).Build()
-	k := *q.PageScope
-	r.PageScope = &k
+	if !isLocal {
+		k := *q.PageScope
+		r.PageScope = &k
+	}
 	f.cache.controlPortSender.Send(r)
 	tracing.TraceReqComplete(q, f.cache)
 	f.processingFlush = nil
@@ -147,6 +160,10 @@ func (f *flusher) processPageFlush(now sim.VTimeInSec) bool {
 }
 
 func (f *flusher) finishPageEviction(tr *transaction) {
+	if tr.flush != nil && tr.flush.LocalInvalidatePAddr != 0 && tr.block != nil {
+		tr.block.IsValid, tr.block.IsDirty, tr.block.IsLocked = false, false, false
+		tr.block.DirtyMask = nil
+	}
 	for i, pending := range f.pageEvictions {
 		if pending == tr {
 			f.pageEvictions = append(f.pageEvictions[:i], f.pageEvictions[i+1:]...)

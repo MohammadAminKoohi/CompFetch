@@ -9,7 +9,7 @@ func (c *Comp) drainPage(now sim.VTimeInSec) bool {
 	r.RespondTo = q.ID
 	valid := a != nil && a.PageSelectiveEnabled() && q.Correlate && q.Migration != nil
 	if valid {
-		s := a.Active()
+		s := a.ActiveForToken(*q.Migration)
 		valid = s != nil && s.Token == *q.Migration && s.Stage == "reserved"
 	}
 	if !valid {

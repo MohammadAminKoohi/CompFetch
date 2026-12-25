@@ -22,7 +22,17 @@ func (p *Platform) EnableMigrationLifecycle() error {
 		}
 	}
 	return p.MigrationEpochs.EnableLifecycle(func(t vm.MigrationToken) bool {
-		for _, g := range p.GPUs {
+		var checkGPUs []*GPU
+		if snap := p.MigrationEpochs.ActiveForToken(t); snap != nil && len(snap.Participants) > 0 {
+			for _, id := range snap.Participants {
+				if id >= 1 && id <= uint64(len(p.GPUs)) {
+					checkGPUs = append(checkGPUs, p.GPUs[id-1])
+				}
+			}
+		} else {
+			checkGPUs = p.GPUs
+		}
+		for _, g := range checkGPUs {
 			if !g.PMC.SourcePhysicalIdle() {
 				return false
 			}

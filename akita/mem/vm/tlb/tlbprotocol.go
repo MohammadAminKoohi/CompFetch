@@ -11,6 +11,9 @@ type FlushReq struct {
 	// PageScope invalidates one native lifetime without resetting unrelated
 	// MSHRs, responding state, ports or admission. Nil retains global semantics.
 	PageScope *vm.MigrationToken
+	// LocalInvalidateOnly invalidates only VAddr entries without pausing the
+	// TLB or resetting MSHRs (used by single-GPU on-die local pool swap).
+	LocalInvalidateOnly bool
 	sim.MsgMeta
 	VAddr []uint64
 	PID   vm.PID

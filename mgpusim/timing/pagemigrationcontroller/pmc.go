@@ -1038,7 +1038,15 @@ func (e *PageMigrationController) processDataPullRsp(
 		if len(e.reqIDToWriteAddressMap) == 0 && e.OnPageMigrationBytes != nil &&
 			e.currentMigrationRequest != nil && e.currentMigrationRequest.Migration != nil {
 			tok := e.currentMigrationRequest.Migration
-			e.OnPageMigrationBytes(tok.PID, tok.VAddr, e.pageCompBytesAccum, e.pageHadCompressedBlock)
+			if tok.IsBatch() {
+				vaddrs := tok.BatchVAddrs()
+				perPage := e.pageCompBytesAccum / len(vaddrs)
+				for _, va := range vaddrs {
+					e.OnPageMigrationBytes(tok.PID, va, perPage, e.pageHadCompressedBlock)
+				}
+			} else {
+				e.OnPageMigrationBytes(tok.PID, tok.VAddr, e.pageCompBytesAccum, e.pageHadCompressedBlock)
+			}
 		}
 	}
 

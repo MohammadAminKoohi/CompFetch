@@ -25,6 +25,28 @@ func (v *DemandVisibility) IsPoolHeld(pid PID, va uint64) bool {
 	return r != nil && r.poolState != ""
 }
 
+// IsPoolTransitioned reports whether (pid, va) is currently in the local pool
+// or was locally promoted (so an in-flight pre-demote TLB reply should re-walk).
+func (v *DemandVisibility) IsPoolTransitioned(pid PID, va uint64) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	r := v.pages[visibilityKey{pid, va, 0}]
+	return r != nil && (r.poolState != "" || r.poolPromoted)
+}
+
+// HasPendingWaiter reports whether any active MMU walk is currently queued
+// inside DemandVisibility waiting for (pid, va).
+func (v *DemandVisibility) HasPendingWaiter(pid PID, va uint64) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, s := range v.queue {
+		if s.key.pid == pid && s.key.va == va {
+			return true
+		}
+	}
+	return false
+}
+
 // PoolState returns the current on-die pool state ("", "demoting",
 // "pool_resident", or "promoting") and opaque extent handle for (pid, va).
 func (v *DemandVisibility) PoolState(pid PID, va uint64) (string, uint64, bool) {
@@ -170,8 +192,13 @@ func (v *DemandVisibility) CommitPoolPromote(pid PID, va uint64, newPAddr uint64
 	r.token.PAddr = newPAddr
 	r.token.Mapping = newMapping
 	r.token.Generation = v.serial
+	// Local pool promotion replaces the physical frame locally (same GPU & allocation);
+	// clear the prior remote migration epoch snapshot so ValidateEpochEvidence stays consistent.
+	r.token.Epoch = 0
+	r.completed = nil
 	r.poolState = ""
 	r.poolExtent = 0
+	r.poolPromoted = true
 	r.ready = map[uint64]bool{r.token.Owner: true}
 	r.holders = map[uint64]bool{}
 	for _, pending := range v.queue {

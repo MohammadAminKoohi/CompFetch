@@ -332,7 +332,9 @@ func (p *poolState) canAdmit(reserveExtents uint64, hint uint8) bool {
 
 	// Simulate compacting unpinned compressible active victims in deterministic CLOCK order.
 	minActive := p.effectiveMinActiveFrames()
+	maxPoolExt := p.cfg.MaxPoolFrames * fullFrame
 	simData := p.usedDataExtents
+	simPoolData := p.poolDataExtents
 	simComp := p.numCompressed
 	simActive := p.numActive
 	n := len(p.uncompOrder)
@@ -346,7 +348,11 @@ func (p *poolState) canAdmit(reserveExtents uint64, hint uint8) bool {
 		if e == nil || e.PoolResident || e.Pinned || e.StoredExtents < fullFrame || e.CompExtents >= fullFrame {
 			continue
 		}
+		if maxPoolExt > 0 && simPoolData+e.CompExtents > maxPoolExt {
+			continue
+		}
 		simData -= (fullFrame - e.CompExtents)
+		simPoolData += e.CompExtents
 		simComp++
 		simActive--
 		if simData+projReserved+reserveExtents+p.metaExtents(simComp+nPending+1)+p.stagingExtents(simComp) <= p.totalExtents {

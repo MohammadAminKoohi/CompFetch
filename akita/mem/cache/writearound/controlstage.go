@@ -5,6 +5,7 @@ import (
 	"reflect"
 
 	"github.com/sarchlab/akita/v3/mem/cache"
+	"github.com/sarchlab/akita/v3/mem/mem"
 	"github.com/sarchlab/akita/v3/sim"
 )
 
@@ -34,6 +35,58 @@ func (s *controlStage) processCurrentFlush(now sim.VTimeInSec) bool {
 	}
 	if s.currFlushReq.PageScope != nil {
 		return s.processPageFlush(now)
+	}
+	if s.currFlushReq.LocalInvalidatePAddr != 0 {
+		base := s.currFlushReq.LocalInvalidatePAddr
+		size := s.currFlushReq.LocalInvalidatePageBytes
+		if size == 0 {
+			size = 4096
+		}
+		if s.cache.dirBuf.Size() != 0 {
+			return false
+		}
+		for _, bb := range s.cache.bankBufs {
+			if bb.Size() != 0 {
+				return false
+			}
+		}
+		for _, tr := range s.cache.transactions {
+			if tr.PID() == 0 && cache.AddressInPage(tr.Address(), base, size) {
+				return false
+			}
+		}
+		for _, set := range s.cache.directory.GetSets() {
+			for _, b := range set.Blocks {
+				if cache.AddressInPage(b.Tag, base, size) && (b.IsLocked || b.ReadCount != 0) {
+					return false
+				}
+			}
+		}
+		match := func(msg sim.Msg) bool {
+			r, ok := msg.(mem.AccessReq)
+			return ok && cache.AddressInPage(r.GetAddress(), base, size)
+		}
+		if !sim.DirectPortMatchingIdle(s.cache.topPort, match) || !sim.DirectPortMatchingIdle(s.cache.bottomPort, match) {
+			return false
+		}
+		rsp := cache.FlushRspBuilder{}.
+			WithSendTime(now).
+			WithSrc(s.ctrlPort).
+			WithDst(s.currFlushReq.Src).
+			WithRspTo(s.currFlushReq.ID).
+			Build()
+		if s.ctrlPort.Send(rsp) != nil {
+			return false
+		}
+		for _, set := range s.cache.directory.GetSets() {
+			for _, b := range set.Blocks {
+				if cache.AddressInPage(b.Tag, base, size) {
+					b.IsValid = false
+				}
+			}
+		}
+		s.currFlushReq = nil
+		return true
 	}
 
 	if s.shouldWaitForInFlightTransactions() {

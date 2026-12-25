@@ -196,6 +196,171 @@ func prepareLLMKV(
 	return plan
 }
 
+// preparePhasedLLMKV builds an O1 phase-shifting LLM KV-cache workload over a
+// 128-page (131,072 float32) unified tensor on a 64-frame consumer GPU:
+//   - Stage 0: Producer prefill writes all 128 pages + consumer local warmup
+//   - Phase A (first 1/3 passes):  hot window pages 0..63
+//   - Phase B (middle 1/3 passes): hot window shifts to pages 64..127
+//   - Phase C (final 1/3 passes):  hot window shifts back to pages 0..63
+// Exercises genuine working-set turnover, fair baseline eviction, and async
+// local pool demote/promote under strict Equal-Total-VRAM parity.
+func preparePhasedLLMKV(
+	d *driver.Driver,
+	c *driver.Context,
+	input []float32,
+	numGPUs int,
+	crossRC bool,
+	trainPasses int,
+	consumerPasses int,
+	kvTaps int,
+) micro27Plan {
+	require(len(input) == 131072, "phased-llm-kv requires exactly 131072 floats (128 pages)")
+	if consumerPasses < 6 {
+		consumerPasses = 6
+	}
+	if trainPasses < 0 {
+		trainPasses = 2
+	}
+	if kvTaps <= 0 {
+		kvTaps = 1
+	}
+	require(kvTaps <= 16, "kv-taps must be in 1..16")
+
+	type pair struct{ prod, cons int }
+	var pairs []pair
+	if numGPUs == 2 {
+		pairs = []pair{{1, 2}}
+	} else if crossRC {
+		pairs = []pair{{1, 3}, {2, 4}}
+	} else {
+		pairs = []pair{{1, 2}, {3, 4}}
+	}
+
+	plan := micro27Plan{Name: "phased-llm-kv"}
+	initQ := d.CreateCommandQueue(c)
+	for g := 1; g <= numGPUs; g++ {
+		d.SelectGPU(c, g)
+		plan.Queues = append(plan.Queues, d.CreateCommandQueue(c))
+	}
+
+	co := kernels.LoadProgram("benchmarks/heteromark/fir/kernels.hsaco", "FIR")
+	require(co != nil, "missing FIR hsaco for phased-llm-kv")
+
+	fullBytes := uint64(len(input) * 4)
+	halfFloats := len(input) / 2 // 65536 floats = 64 pages
+	halfBytes := uint64(halfFloats * 4)
+	unitFilter := []float32{1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+
+	totalStages := 1 + consumerPasses
+	plan.StageCmds = make([][][]driver.Command, totalStages)
+	plan.StageGPUs = make([][]int, totalStages)
+
+	for pi, pr := range pairs {
+		d.SelectGPU(c, pr.prod)
+		seed := d.AllocateMemory(c, fullBytes)
+		var shared driver.Ptr
+		if pi == 0 && pr.prod == 1 {
+			shared = d.AllocateUnifiedMemory(c, fullBytes)
+		} else {
+			shared = d.AllocateUnifiedMemoryOnGPU(c, fullBytes, pr.prod)
+		}
+		if pi == 0 {
+			plan.Shared = shared
+		}
+		plan.Regions = append(plan.Regions, sharedRegion{
+			Address:  shared,
+			Bytes:    fullBytes,
+			Producer: pr.prod,
+			Consumer: pr.cons,
+		})
+		prodFilter := d.AllocateMemory(c, 64)
+		prodHist := d.AllocateMemory(c, 64)
+		d.EnqueueMemCopyH2D(initQ, seed, input)
+		d.EnqueueMemCopyH2D(initQ, shared, make([]float32, len(input)))
+		d.EnqueueMemCopyH2D(initQ, prodFilter, unitFilter)
+		d.EnqueueMemCopyH2D(initQ, prodHist, make([]float32, 16))
+
+		d.SelectGPU(c, pr.cons)
+		trainBuf := d.AllocateMemory(c, fullBytes)
+		consOutA := d.AllocateMemory(c, halfBytes)
+		consOutB := d.AllocateMemory(c, halfBytes)
+		consFilter := d.AllocateMemory(c, 64)
+		consHist := d.AllocateMemory(c, 64)
+		d.EnqueueMemCopyH2D(initQ, trainBuf, input)
+		d.EnqueueMemCopyH2D(initQ, consOutA, make([]float32, halfFloats))
+		d.EnqueueMemCopyH2D(initQ, consOutB, make([]float32, halfFloats))
+		d.EnqueueMemCopyH2D(initQ, consFilter, unitFilter)
+		d.EnqueueMemCopyH2D(initQ, consHist, make([]float32, 16))
+
+		// Stage 0: Producer prefill writes full 128-page tensor
+		d.SelectGPU(c, pr.prod)
+		pArgs := fir.KernelArgs{
+			Output:  shared,
+			Filter:  prodFilter,
+			Input:   seed,
+			History: prodHist,
+			NumTaps: 1,
+		}
+		d.EnqueueLaunchKernel(plan.Queues[pr.prod-1], co, [3]uint32{uint32(len(input)), 1, 1}, [3]uint16{256, 1, 1}, &pArgs)
+		plan.StageCmds[0] = append(plan.StageCmds[0], separateH2DAndKernel(plan.Queues[pr.prod-1], initQ, &plan.MaxVA))
+		plan.StageGPUs[0] = append(plan.StageGPUs[0], pr.prod)
+
+		// Stage 0: Consumer local warmup
+		d.SelectGPU(c, pr.cons)
+		for t := 0; t < trainPasses; t++ {
+			tArgs := fir.KernelArgs{
+				Output:  consOutA,
+				Filter:  consFilter,
+				Input:   trainBuf,
+				History: consHist,
+				NumTaps: 1,
+			}
+			d.EnqueueLaunchKernel(plan.Queues[pr.cons-1], co, [3]uint32{uint32(halfFloats), 1, 1}, [3]uint16{256, 1, 1}, &tArgs)
+			plan.StageCmds[0] = append(plan.StageCmds[0], separateH2DAndKernel(plan.Queues[pr.cons-1], initQ, &plan.MaxVA))
+			plan.StageGPUs[0] = append(plan.StageGPUs[0], pr.cons)
+		}
+
+		// Stages 1..consumerPasses: Phase A (0..63) -> Phase B (64..127) -> Phase C (0..63)
+		third := consumerPasses / 3
+		for pass := 0; pass < consumerPasses; pass++ {
+			inPtr := shared
+			outPtr := consOutA
+			if pass >= third && pass < 2*third {
+				inPtr = shared + driver.Ptr(halfBytes)
+				outPtr = consOutB
+			}
+			d.SelectGPU(c, pr.cons)
+			cArgs := fir.KernelArgs{
+				Output:  outPtr,
+				Filter:  consFilter,
+				Input:   inPtr,
+				History: consHist,
+				NumTaps: uint32(kvTaps),
+			}
+			d.EnqueueLaunchKernel(plan.Queues[pr.cons-1], co, [3]uint32{uint32(halfFloats), 1, 1}, [3]uint16{256, 1, 1}, &cArgs)
+			plan.StageCmds[1+pass] = append(plan.StageCmds[1+pass], separateH2DAndKernel(plan.Queues[pr.cons-1], initQ, &plan.MaxVA))
+			plan.StageGPUs[1+pass] = append(plan.StageGPUs[1+pass], pr.cons)
+		}
+
+		plan.VerifyOutputs = append(plan.VerifyOutputs,
+			micro27VerifyTarget{
+				GPU:      pr.cons,
+				Ptr:      consOutA,
+				Expected: input[:halfFloats],
+				Exact:    true,
+			},
+			micro27VerifyTarget{
+				GPU:      pr.cons,
+				Ptr:      consOutB,
+				Expected: input[halfFloats:],
+				Exact:    true,
+			},
+		)
+	}
+
+	return plan
+}
+
 // prepareCSRSpMV builds a multi-GPU iterative CSR-Sparse SpMV workload using the
 // real compiled SHOC spmv_csr_scalar_kernel (mgpusim/benchmarks/shoc/spmv/spmv.hsaco).
 // Producer GPU(s) host the unified CSR arrays (Values, Cols, RowDelimiters, Vec);

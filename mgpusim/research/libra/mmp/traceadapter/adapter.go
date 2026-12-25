@@ -171,7 +171,7 @@ func (x *Stream) Process(r lt.Record) (err error) {
 	if r.Type == "visibility_fault" {
 		s.VisibilityTriggerEvents++
 	}
-	miss := r.Type == "tlb_miss" && r.Level != nil && *r.Level == "L2"
+	miss := r.Type == "tlb_miss" && r.Level != nil && *r.Level == "L2" && r.Class != "pool-rewalk"
 	if miss {
 		s.L2Misses++
 		s.L2ByPath[r.Path]++

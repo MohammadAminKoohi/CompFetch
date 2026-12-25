@@ -24,8 +24,15 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 	if e := t.Validate(); e != nil {
 		return e
 	}
+	unitPageSize := t.PageBytes
+	if t.IsBatch() {
+		unitPageSize = 4096
+		if t.PageBytes != uint64(t.PageCount())*unitPageSize {
+			return fmt.Errorf("invalid batch epoch page bytes")
+		}
+	}
 	source := s.Source
-	if !source.Valid || !source.Unified || source.PID != t.PID || source.VAddr != t.VAddr || source.PAddr != t.SourcePA || source.DeviceID != t.SourceGPU || source.PageSize != t.PageBytes || s.SourceRetained == s.SourceReleased {
+	if !source.Valid || !source.Unified || source.PID != t.PID || source.VAddr != t.VAddr || source.PAddr != t.SourcePA || source.DeviceID != t.SourceGPU || source.PageSize != unitPageSize || s.SourceRetained == s.SourceReleased {
 		return fmt.Errorf("invalid epoch committed source")
 	}
 	order := s.StageOrder()
@@ -129,7 +136,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		return fmt.Errorf("reserved destination missing")
 	}
 	if p := s.Pending; p != nil {
-		if !p.Valid || !p.Unified || p.PID != t.PID || p.VAddr != t.VAddr || p.PAddr == 0 || p.PAddr%4096 != 0 || p.PAddr == t.SourcePA || p.DeviceID != t.DestinationGPU || p.PageSize != t.PageBytes {
+		if !p.Valid || !p.Unified || p.PID != t.PID || p.VAddr != t.VAddr || p.PAddr == 0 || p.PAddr%4096 != 0 || p.PAddr == t.SourcePA || p.DeviceID != t.DestinationGPU || p.PageSize != unitPageSize {
 			return fmt.Errorf("invalid pending frame")
 		}
 	}
@@ -137,7 +144,7 @@ func (s MigrationSnapshot) ValidateEvidence(now float64) error {
 		return fmt.Errorf("invalid copy accounting")
 	}
 	p := s.Committed
-	if !p.Valid || !p.Unified || p.PID != t.PID || p.VAddr != t.VAddr || p.PageSize != t.PageBytes || p.IsMigrating != (!failed && s.Stage != "complete") {
+	if !p.Valid || !p.Unified || p.PID != t.PID || p.VAddr != t.VAddr || p.PageSize != unitPageSize || p.IsMigrating != (!failed && s.Stage != "complete") {
 		return fmt.Errorf("invalid committed mapping")
 	}
 	if index >= commitIndex {

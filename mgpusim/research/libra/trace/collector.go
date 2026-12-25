@@ -226,6 +226,9 @@ func Attach(p *runner.Platform, cfg Config) (*Collector, error) {
 							return
 						}
 						o := h.Item.(vm.TLBObservation)
+						if o.Rewalk {
+							class = "pool-rewalk"
+						}
 						n, ok := c.resolve(o.Req.ID + "_req_out")
 						if !ok {
 							c.missing()

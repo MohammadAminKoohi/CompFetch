@@ -717,19 +717,31 @@ func (m *MigrationEpochs) isolationHoldsState(st *activeEpochState, t MigrationT
 // supporting up to 2 concurrent disjoint epochs.
 func (m *MigrationEpochs) CertifySourceIsolationForToken(t MigrationToken, now float64) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	st := m.stateForTokenLocked(t)
 	if !(m.earlyRestart || m.pageSelective) || st == nil || st.snapshot.Stage != "invalidated" || !st.controlsIssued || !m.currentSource(t) || st.isolationToken != nil {
+		m.mu.Unlock()
 		return fmt.Errorf("source isolation identity/stage not established")
 	}
-	if !m.cutTrafficIdle(t) {
+	cutTrafficIdle := m.cutTrafficIdle
+	cleanCut := m.cleanCut
+	isolated := m.isolated
+	m.mu.Unlock()
+	// Run external component callbacks outside m.mu so callbacks (e.g.
+	// EnablePageSelective's clean check calling ActiveForToken) cannot self-deadlock.
+	if !cutTrafficIdle(t) {
 		return fmt.Errorf("source physical references remain at isolation")
 	}
-	if !m.cleanCut(t) {
+	if !cleanCut(t) {
 		return fmt.Errorf("source cache/control cut not established")
 	}
-	if !m.isolated(t) {
+	if !isolated(t) {
 		return fmt.Errorf("source admission/cache protection not established")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st = m.stateForTokenLocked(t)
+	if st == nil || st.snapshot.Stage != "invalidated" || !st.controlsIssued || !m.currentSource(t) || st.isolationToken != nil {
+		return fmt.Errorf("source isolation identity/stage not established")
 	}
 	if err := m.advanceState(st, "isolated", now); err != nil {
 		return err
@@ -743,18 +755,46 @@ func (m *MigrationEpochs) CertifySourceIsolationForToken(t MigrationToken, now f
 // RetireSourceForToken retires source frames for one specific epoch (single or batch).
 func (m *MigrationEpochs) RetireSourceForToken(t MigrationToken, now float64) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	st := m.stateForTokenLocked(t)
 	if st == nil {
+		m.mu.Unlock()
 		return fmt.Errorf("source physical references not retired")
 	}
 	s := st.snapshot
-	ordinaryRetired := m.physicalIdle != nil && (!m.earlyRestart && !m.pageSelective && m.physicalIdle() || (m.earlyRestart || m.pageSelective) && m.isolationHoldsState(st, t) && (!m.pageSelective || m.pageIdle(t)))
-	if s.Stage != "copy_complete" || s.SourceRetired || !m.currentSource(t) || s.Bytes != t.PageBytes || m.sourceIdle == nil || !ordinaryRetired || !m.sourceIdle(t) || !validNativeTime(now) || now < s.Times["copy_complete"] {
+	early := m.earlyRestart
+	ps := m.pageSelective
+	physIdleFn := m.physicalIdle
+	pageIdleFn := m.pageIdle
+	sourceIdleFn := m.sourceIdle
+	curSrc := m.currentSource(t)
+	stageOK := s.Stage == "copy_complete" && !s.SourceRetired && curSrc && s.Bytes == t.PageBytes && sourceIdleFn != nil && physIdleFn != nil && validNativeTime(now) && now >= s.Times["copy_complete"]
+	m.mu.Unlock()
+
+	if !stageOK {
 		return fmt.Errorf("source physical references not retired")
 	}
-	s.SourceRetired = true
-	s.Times["source_retired"] = now
+	var ordinaryRetired bool
+	if !early && !ps {
+		ordinaryRetired = physIdleFn()
+	} else {
+		m.mu.Lock()
+		st2 := m.stateForTokenLocked(t)
+		isoOK := st2 != nil && st2.isolationToken != nil && *st2.isolationToken == t && m.isolated != nil && m.isolated(t)
+		m.mu.Unlock()
+		ordinaryRetired = isoOK && (!ps || (pageIdleFn != nil && pageIdleFn(t)))
+	}
+	if !ordinaryRetired || !sourceIdleFn(t) {
+		return fmt.Errorf("source physical references not retired")
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st = m.stateForTokenLocked(t)
+	if st == nil || st.snapshot.Stage != "copy_complete" || st.snapshot.SourceRetired || !m.currentSource(t) || st.snapshot.Bytes != t.PageBytes || !validNativeTime(now) || now < st.snapshot.Times["copy_complete"] {
+		return fmt.Errorf("source physical references not retired")
+	}
+	st.snapshot.SourceRetired = true
+	st.snapshot.Times["source_retired"] = now
 	m.syncPrimaryActiveLocked()
 	return nil
 }

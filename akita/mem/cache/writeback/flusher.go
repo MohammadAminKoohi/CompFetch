@@ -19,7 +19,7 @@ type flusher struct {
 }
 
 func (f *flusher) Tick(now sim.VTimeInSec) bool {
-	if f.processingFlush != nil && f.processingFlush.PageScope != nil {
+	if f.processingFlush != nil && (f.processingFlush.PageScope != nil || f.processingFlush.LocalInvalidatePAddr != 0) {
 		return f.processPageFlush(now)
 	}
 	if f.processingFlush != nil && f.cache.state == cacheStatePreFlushing {
@@ -89,7 +89,7 @@ func (f *flusher) processFlush(now sim.VTimeInSec) bool {
 		evictingAddr:      block.Tag,
 		evictingDirtyMask: block.DirtyMask,
 	}
-	if f.processingFlush.PageScope != nil {
+	if f.processingFlush.PageScope != nil || f.processingFlush.LocalInvalidatePAddr != 0 {
 		victim := *block
 		trans.victim = &victim
 		trans.block = block
@@ -127,6 +127,13 @@ func (f *flusher) startProcessingFlush(
 ) bool {
 	if req.PageScope != nil {
 		return f.startPageFlush(now, req)
+	}
+	if req.LocalInvalidatePAddr != 0 {
+		f.processingFlush = req
+		f.pagePrepared = false
+		f.cache.controlPort.Retrieve(now)
+		tracing.TraceReqReceive(req, f.cache)
+		return true
 	}
 	f.processingFlush = req
 	if req.DiscardInflight {

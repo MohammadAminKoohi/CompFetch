@@ -57,8 +57,14 @@ type CommandProcessor struct {
 	ToPMC                      sim.Port
 	toPMCSender                sim.BufferedSender
 
-	currShootdownRequest *protocol.ShootDownCommand
-	currFlushRequest     *protocol.FlushReq
+	currShootdownRequest  *protocol.ShootDownCommand
+	currFlushRequest      *protocol.FlushReq
+	currLocalPoolFlushReq *protocol.LocalPoolFlushReq
+
+	localPoolFlushExpected map[string]string
+	localPoolTLBAck        uint64
+	localPoolCacheAck      uint64
+	localPoolPhase         int // 0=none, 1=TLB+L1, 2=L2 page-scoped writeback+inv
 
 	numTLBs                      uint64
 	numCUAck                     uint64
@@ -167,6 +173,8 @@ func (p *CommandProcessor) processReqFromDriver(now sim.VTimeInSec) bool {
 		return p.processGPURestartReq(now, req)
 	case *protocol.PageMigrationReqToCP:
 		return p.processPageMigrationReq(now, req)
+	case *protocol.LocalPoolFlushReq:
+		return p.processLocalPoolFlushReq(now, req)
 	}
 
 	panic("never")
@@ -526,6 +534,11 @@ func (p *CommandProcessor) processCacheFlushRsp(
 	now sim.VTimeInSec,
 	rsp *cache.FlushRsp,
 ) bool {
+	if p.localPoolFlushExpected != nil {
+		if _, ok := p.localPoolFlushExpected[rsp.RspTo]; ok {
+			return p.processLocalPoolCacheRsp(now, rsp)
+		}
+	}
 	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() && p.shootDownInProcess {
 		return p.processPageCacheRsp(now, rsp)
 	}
@@ -592,6 +605,11 @@ func (p *CommandProcessor) processTLBFlushRsp(
 	now sim.VTimeInSec,
 	rsp *tlb.FlushRsp,
 ) bool {
+	if p.localPoolFlushExpected != nil {
+		if _, ok := p.localPoolFlushExpected[rsp.RespondTo]; ok {
+			return p.processLocalPoolTLBRsp(now, rsp)
+		}
+	}
 	if p.MigrationEpochs != nil && p.MigrationEpochs.PageSelectiveEnabled() {
 		return p.processPageTLBRsp(now, rsp)
 	}
@@ -833,20 +851,138 @@ func (p *CommandProcessor) processPageMigrationReq(
 	if !p.beginEpochCommand(now, "copy", cmd) {
 		return true
 	}
-	req := pagemigrationcontroller.PageMigrationReqToPMCBuilder{}.
+	builder := pagemigrationcontroller.PageMigrationReqToPMCBuilder{}.
 		WithSendTime(now).
 		WithSrc(p.ToPMC).
 		WithDst(p.PMC).
 		WithPageSize(cmd.PageSize).
 		WithPMCPortOfRemoteGPU(cmd.DestinationPMCPort).
 		WithReadFrom(cmd.ToReadFromPhysicalAddress).
-		WithWriteTo(cmd.ToWriteToPhysicalAddress).
-		Build()
+		WithWriteTo(cmd.ToWriteToPhysicalAddress)
+	if n := len(cmd.BatchVAddrs); n > 1 {
+		builder = builder.
+			WithPageCount(n).
+			WithSourcePAddrs(cmd.SourcePAddrs).
+			WithDestPAddrs(cmd.DestPAddrs).
+			WithWireBudgetBytes(cmd.WireBudgetBytes)
+	}
+	req := builder.Build()
 	p.trackEpochControl(req)
 	p.toPMCSender.Send(req)
 
 	p.ToDriver.Retrieve(now)
 
+	return true
+}
+
+func (p *CommandProcessor) processLocalPoolFlushReq(
+	now sim.VTimeInSec,
+	q *protocol.LocalPoolFlushReq,
+) bool {
+	if p.shootDownInProcess || p.currFlushRequest != nil || p.currLocalPoolFlushReq != nil || p.numCacheACK != 0 || p.numTLBAck != 0 {
+		return false
+	}
+	if q == nil || len(q.VAddr) == 0 {
+		if !p.FinishLocalPoolFlush(now, q, "empty_local_pool_flush") {
+			return false
+		}
+		p.ToDriver.Retrieve(now)
+		return true
+	}
+	if p.localPoolFlushExpected == nil {
+		p.localPoolFlushExpected = map[string]string{}
+	}
+	p.currLocalPoolFlushReq = q
+	p.localPoolTLBAck = 0
+	p.localPoolCacheAck = 0
+	p.localPoolPhase = 1
+	for _, port := range p.TLBs {
+		r := tlb.FlushReqBuilder{}.WithSrc(p.ToTLBs).WithDst(port).WithSendTime(now).WithPID(q.PID).WithVAddrs(q.VAddr).Build()
+		r.Correlate = true
+		r.LocalInvalidateOnly = true
+		p.localPoolFlushExpected[r.ID] = "local_tlb"
+		p.toTLBsSender.Send(r)
+		p.localPoolTLBAck++
+	}
+	// On demote, invalidate the demoted physical frame in physically-tagged
+	// L1V/L1S caches first (page-scoped, zero hardResetCache). Phase 2 (after TLB+L1
+	// complete) flushes dirty writeback L2 lines back to HBM before PMC reads
+	// mem.Storage for authentic compression (100% bit-exact across all U:P ratios).
+	if q.Op == "demote" && q.OldPAddr != 0 {
+		for _, group := range [][]sim.Port{p.L1VCaches, p.L1SCaches} {
+			for _, port := range group {
+				r := cache.FlushReqBuilder{}.WithSrc(p.ToCaches).WithDst(port).WithSendTime(now).Build()
+				r.LocalInvalidatePAddr = q.OldPAddr
+				r.LocalInvalidatePageBytes = 4096
+				p.localPoolFlushExpected[r.ID] = "local_cache"
+				p.toCachesSender.Send(r)
+				p.localPoolCacheAck++
+			}
+		}
+	}
+	if p.localPoolTLBAck == 0 && p.localPoolCacheAck == 0 {
+		if q.Op == "demote" && q.OldPAddr != 0 && len(p.L2Caches) > 0 {
+			p.startLocalPoolL2Phase(now, q)
+		} else {
+			if !p.FinishLocalPoolFlush(now, q, "") {
+				return false
+			}
+			p.currLocalPoolFlushReq = nil
+			p.localPoolPhase = 0
+		}
+	}
+	p.ToDriver.Retrieve(now)
+	return true
+}
+
+func (p *CommandProcessor) startLocalPoolL2Phase(now sim.VTimeInSec, q *protocol.LocalPoolFlushReq) {
+	p.localPoolPhase = 2
+	for _, port := range p.L2Caches {
+		r := cache.FlushReqBuilder{}.WithSrc(p.ToCaches).WithDst(port).WithSendTime(now).Build()
+		r.InvalidateAllCachelines = true
+		p.localPoolFlushExpected[r.ID] = "local_cache"
+		p.toCachesSender.Send(r)
+		p.localPoolCacheAck++
+	}
+}
+
+func (p *CommandProcessor) advanceLocalPoolFlush(now sim.VTimeInSec, failure string) {
+	req := p.currLocalPoolFlushReq
+	if req == nil {
+		return
+	}
+	if failure != "" || p.localPoolPhase != 1 || req.Op != "demote" || req.OldPAddr == 0 || len(p.L2Caches) == 0 {
+		p.currLocalPoolFlushReq = nil
+		p.localPoolPhase = 0
+		p.FinishLocalPoolFlush(now, req, failure)
+		return
+	}
+	p.startLocalPoolL2Phase(now, req)
+}
+
+func (p *CommandProcessor) processLocalPoolTLBRsp(now sim.VTimeInSec, rsp *tlb.FlushRsp) bool {
+	if p.localPoolTLBAck == 1 && p.localPoolCacheAck == 0 && !p.toDriverSender.CanSend(1) {
+		return false
+	}
+	delete(p.localPoolFlushExpected, rsp.RespondTo)
+	p.localPoolTLBAck--
+	p.ToTLBs.Retrieve(now)
+	if p.localPoolTLBAck == 0 && p.localPoolCacheAck == 0 && p.currLocalPoolFlushReq != nil {
+		p.advanceLocalPoolFlush(now, rsp.Failure)
+	}
+	return true
+}
+
+func (p *CommandProcessor) processLocalPoolCacheRsp(now sim.VTimeInSec, rsp *cache.FlushRsp) bool {
+	if p.localPoolCacheAck == 1 && p.localPoolTLBAck == 0 && !p.toDriverSender.CanSend(1) {
+		return false
+	}
+	delete(p.localPoolFlushExpected, rsp.RspTo)
+	p.localPoolCacheAck--
+	p.ToCaches.Retrieve(now)
+	if p.localPoolTLBAck == 0 && p.localPoolCacheAck == 0 && p.currLocalPoolFlushReq != nil {
+		p.advanceLocalPoolFlush(now, rsp.Failure)
+	}
 	return true
 }
 

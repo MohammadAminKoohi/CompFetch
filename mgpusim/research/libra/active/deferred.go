@@ -43,6 +43,9 @@ func (x *Executor) retain(h pipeline.Handoff, d ppc.Decision) error {
 	return nil
 }
 func (x *Executor) resumeReady() bool {
+	if len(x.waiting) == 0 {
+		return false
+	}
 	seen := map[ppc.PageKey]bool{}
 	for k := range x.waiting {
 		if seen[k.Page] {
@@ -64,7 +67,7 @@ func (x *Executor) validDeferredBinding(k ppc.PageKey, old, current vm.MappingId
 	}
 	version := old.Version
 	for _, s := range x.p.MigrationEpochs.History() {
-		if s.Stage == "complete" && uint64(s.Token.PID) == k.PID && s.Token.VAddr/4096 == k.VPN && s.Token.Allocation == old.Allocation && s.Token.Mapping == version {
+		if s.Stage == "complete" && uint64(s.Token.PID) == k.PID && s.Token.ContainsVAddr(k.VPN*4096) && s.Token.Allocation == old.Allocation && s.Token.Mapping == version {
 			version++
 		}
 	}

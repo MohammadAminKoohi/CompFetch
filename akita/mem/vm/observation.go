@@ -16,7 +16,10 @@ var HookMigrationComplete = &sim.HookPos{Name: "VM migration complete"}
 
 // TLBObservation preserves the actual incoming-to-downstream relationship,
 // including the representative transaction shared by an MSHR population.
-type TLBObservation struct{ Req, BottomReq *TranslationReq }
+type TLBObservation struct {
+	Req, BottomReq *TranslationReq
+	Rewalk         bool
+}
 
 var HookTLBMiss = &sim.HookPos{Name: "VM TLB miss accepted"}
 var HookTLBMerge = &sim.HookPos{Name: "VM TLB MSHR merge"}

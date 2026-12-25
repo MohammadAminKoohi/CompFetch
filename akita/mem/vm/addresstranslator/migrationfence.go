@@ -26,7 +26,7 @@ func (t *AddressTranslator) CanBindMigrationFence(m *vm.MigrationEpochs) bool {
 
 func (t *AddressTranslator) WakeMigration(k vm.MigrationToken, now sim.VTimeInSec) {
 	for _, tr := range t.transactions {
-		if tr.waitingForEpoch && len(tr.incomingReqs) > 0 && tr.fenceBirth == k.Allocation && tr.incomingReqs[0].GetPID() == k.PID && k.ContainsVAddr(t.addrToPageID(tr.incomingReqs[0].GetAddress())) {
+		if tr.waitingForEpoch && len(tr.incomingReqs) > 0 && (tr.fenceBirth == k.Allocation || k.IsBatch()) && tr.incomingReqs[0].GetPID() == k.PID && k.ContainsVAddr(t.addrToPageID(tr.incomingReqs[0].GetAddress())) {
 			t.TickLater(now)
 			return
 		}

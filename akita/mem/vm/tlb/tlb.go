@@ -114,8 +114,42 @@ func (tlb *TLB) respondMSHREntry(now sim.VTimeInSec) bool {
 		rspToTop.Mapping = nil
 	}
 	if tlb.Visibility != nil && (!(tlb.Epochs != nil && page.Unified) || tlb.Visibility.HandlesUnified(page.PID, page.VAddr)) && mshrEntry.fault == "" && !tlb.Visibility.Validate(req, mshrEntry.visibility) {
+		isWritePerm := req.Write && mshrEntry.visibility != nil && !mshrEntry.visibility.Writable
+		if !isWritePerm && !tlb.isPaused && tlb.Visibility.IsPoolTransitioned(page.PID, page.VAddr) && mshrEntry.reqToBottom != nil {
+			if tlb.mshr.IsEntryPresent(req.PID, req.VAddr) {
+				existing := tlb.mshr.GetEntry(req.PID, req.VAddr)
+				existing.Requests = append(existing.Requests, mshrEntry.Requests...)
+				tlb.respondingMSHREntry = nil
+				return true
+			}
+			if tlb.mshr.IsFull() {
+				return false
+			}
+			orig := mshrEntry.reqToBottom
+			reFetch := vm.TranslationReqBuilder{}.
+				WithSendTime(now).
+				WithSrc(tlb.bottomPort).
+				WithDst(tlb.LowModule).
+				WithPID(orig.PID).
+				WithVAddr(orig.VAddr).
+				WithDeviceID(orig.DeviceID).
+				Build()
+			reFetch.Write = orig.Write
+			if err := tlb.bottomPort.Send(reFetch); err != nil {
+				return false
+			}
+			next := tlb.mshr.Add(req.PID, req.VAddr)
+			next.Requests = append([]*vm.TranslationReq(nil), mshrEntry.Requests...)
+			next.reqToBottom = reFetch
+			tlb.respondingMSHREntry = nil
+			tracing.TraceReqInitiate(reFetch, tlb, orig.ID+"_req_out")
+			if tlb.NumHooks() > 0 && len(next.Requests) > 0 {
+				tlb.InvokeHook(sim.HookCtx{Domain: tlb, Pos: vm.HookTLBMiss, Item: vm.TLBObservation{Req: next.Requests[0], BottomReq: reFetch, Rewalk: true}})
+			}
+			return true
+		}
 		rspToTop.Fault = "stale_or_permission"
-		if req.Write && mshrEntry.visibility != nil && !mshrEntry.visibility.Writable {
+		if isWritePerm {
 			rspToTop.Fault = "write_permission"
 		}
 		rspToTop.Visibility = nil
@@ -342,8 +376,33 @@ func (tlb *TLB) parseBottom(now sim.VTimeInSec) bool {
 		return true
 	}
 	if tlb.Visibility != nil && (!(tlb.Epochs != nil && page.Unified) || tlb.Visibility.HandlesUnified(page.PID, page.VAddr)) && rsp.Fault == "" && !tlb.Visibility.Validate(mshrEntry.reqToBottom, rsp.Visibility) {
+		if tlb.isPaused || !tlb.Visibility.IsPoolTransitioned(page.PID, page.VAddr) {
+			tlb.bottomPort.Retrieve(now)
+			return true // stale token cannot consume the legitimate outstanding miss.
+		}
+		// Local pool demote/promote superseded an in-flight reply whose ID matched
+		// mshrEntry.reqToBottom.ID; re-issue the translation walk cleanly so the
+		// MSHR cannot remain stranded forever.
+		orig := mshrEntry.reqToBottom
+		reFetch := vm.TranslationReqBuilder{}.
+			WithSendTime(now).
+			WithSrc(tlb.bottomPort).
+			WithDst(tlb.LowModule).
+			WithPID(orig.PID).
+			WithVAddr(orig.VAddr).
+			WithDeviceID(orig.DeviceID).
+			Build()
+		reFetch.Write = orig.Write
+		if err := tlb.bottomPort.Send(reFetch); err != nil {
+			return false
+		}
+		mshrEntry.reqToBottom = reFetch
 		tlb.bottomPort.Retrieve(now)
-		return true // stale token cannot consume the legitimate outstanding miss.
+		tracing.TraceReqInitiate(reFetch, tlb, orig.ID+"_req_out")
+		if tlb.NumHooks() > 0 && len(mshrEntry.Requests) > 0 {
+			tlb.InvokeHook(sim.HookCtx{Domain: tlb, Pos: vm.HookTLBMiss, Item: vm.TLBObservation{Req: mshrEntry.Requests[0], BottomReq: reFetch, Rewalk: true}})
+		}
+		return true
 	}
 	if rsp.Fault != "" {
 		tlb.respondingMSHREntry = mshrEntry
@@ -459,6 +518,9 @@ func (tlb *TLB) handleTLBFlush(now sim.VTimeInSec, req *FlushReq) bool {
 		set.Update(wayID, page)
 	}
 
+	if req.LocalInvalidateOnly {
+		return true
+	}
 	tlb.mshr.Reset()
 	tlb.respondingMSHREntry = nil
 	tlb.isPaused = true

@@ -14,10 +14,13 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/sarchlab/akita/v3/mem/mem"
 	"github.com/sarchlab/akita/v3/mem/vm"
+	"github.com/sarchlab/akita/v3/mem/vm/mmu"
+	"github.com/sarchlab/akita/v3/mem/vm/tlb"
 	"github.com/sarchlab/akita/v3/sim"
 	"github.com/sarchlab/mgpusim/v3/benchmarks/heteromark/fir"
 	"github.com/sarchlab/mgpusim/v3/driver"
@@ -321,6 +324,7 @@ func main() {
 	gritFaultThreshold := flag.Uint64("grit-fault-threshold", 1, "GRIT (HPCA '24) reactive remote fault threshold")
 	gritThrashLimit := flag.Uint64("grit-thrash-limit", 2, "GRIT (HPCA '24) ping-pong thrash limit before remote-map pinning")
 	llmKV := flag.Bool("llm-kv", false, "MICRO 2027 multi-round LLM KV-cache prefill->decode full-tensor benchmark (2-GPU or 4-GPU Cross-RC)")
+	phasedLLMKV := flag.Bool("phased-llm-kv", false, "O1 phase-shifting LLM KV-cache benchmark (hot window 0..63 -> 64..127 -> 0..63)")
 	kvTaps := flag.Int("kv-taps", 1, "Per-decode-pass KV attention reuse taps (1..16, unit-filter bit-exact)")
 	csrSpMV := flag.Bool("csr-spmv", false, "MICRO 2027 multi-GPU iterative CSR-Sparse SpMV benchmark (SHOC spmv.hsaco)")
 	spmvDim := flag.Int("spmv-dim", 4096, "Row dimension for -csr-spmv")
@@ -330,18 +334,28 @@ func main() {
 	stencilCols := flag.Int("stencil-cols", 258, "Grid cols for -stencil-2d ((cols-2) divisible by 64)")
 	trainPasses := flag.Int("train-passes", 2, "Consumer local warmup passes for MMAT stride training in MICRO 2027 benchmarks")
 	destFreePageCap := flag.Uint64("dest-free-pages", 0, "Optional native VRAM oversubscription cap on consumer GPU free pages (implemented via resident baseline buffer inside 32MiB quota; 0=unlimited)")
-	compressedHBMPool := flag.Bool("compressed-hbm-pool", false, "Enable Unified CompFetch-SDMA Local HBM Compressed Victim Pool + Elastic Reclamation under strict Equal-Total-VRAM parity")
-	pteCongestionGate := flag.Bool("pte-congestion-gate", false, "Couple 89-FF Congestion Gate (-congestion-min-pages) to 2-bit PTE migration-cost lowering")
-	poolStagingFrames := flag.Uint64("pool-staging-frames", 2, "Double-buffered HBM unpack staging frames deducted from GPU HBM quota when compressed pool is active")
+	compressedHBMPool := flag.Bool("compressed-hbm-pool", false, "Enable strict NoDup F=U+P Local HBM Compressed Victim Pool + Elastic Reclamation under strict Equal-Total-VRAM parity")
+	pteCongestionGate := flag.Bool("pte-congestion-gate", false, "Couple 89-FF Congestion Gate (-congestion-min-pages, 100us window) to 2-bit PTE migration-cost lowering")
+	poolStagingFrames := flag.Uint64("pool-staging-frames", 1, "Swap/unpack staging frame cap inside F*4096 B when compressed pool is active (<=1)")
+	poolMinActive := flag.Uint64("pool-min-active", 16, "minimum uncompressed active frames U inside F (F=U+P)")
+	poolEagerDemote := flag.Bool("pool-eager-demote", false, "let PPC victim hook trigger demotes even when avail > 1")
+	poolMaxSlabs := flag.Uint64("pool-max-slabs", 0, "optional cap on compressed pool slab frames P inside F (0=unlimited)")
+	batchEnabled := flag.Bool("batch-enabled", false, "Enable wire-budgeted 64 KiB-fragment migration batching (W_max=16 KiB)")
+	batchUncompressedOnly := flag.Bool("batch-uncompressed-only", false, "Fair T2+Batch mode: cap batch size assuming 4096 B/pg (B<=4 at W_max=16 KiB)")
+	batchMaxPages := flag.Int("batch-max-pages", 16, "Maximum pages per 64 KiB-fragment migration batch")
+	batchWireBudget := flag.Uint64("batch-wire-budget", 16384, "Wire budget W_max in bytes for 64 KiB-fragment batching")
+	concurrentEpochs := flag.Int("concurrent-epochs", 1, "Maximum disjoint concurrent migration epochs (1 or 2)")
+	linkBWGate := flag.Bool("link-bw-gate", false, "Enable causal 48-FF effective link-BW break-even gate (T3+LinkPTE / T3-Unified)")
+	evictionEnabled := flag.Bool("eviction", true, "Enable fair scan-resistant baseline eviction for T2 and GRIT")
 	flag.Parse()
 	flag.Visit(func(f *flag.Flag) {
-		require(f.Name == "kv-taps" || f.Name == "compressed-hbm-pool" || f.Name == "pte-congestion-gate" || f.Name == "pool-staging-frames" || f.Name == "dest-free-pages" || f.Name == "pte-hint-feedback" || f.Name == "pte-high-scale" || f.Name == "pte-mod-scale" || f.Name == "pte-incomp-scale" || f.Name == "pte-bypass-incomp" || f.Name == "grit-fault-threshold" || f.Name == "grit-thrash-limit" || f.Name == "llm-kv" || f.Name == "csr-spmv" || f.Name == "spmv-dim" || f.Name == "spmv-nnz-per-row" || f.Name == "stencil-2d" || f.Name == "stencil-rows" || f.Name == "stencil-cols" || f.Name == "train-passes" || f.Name == "transfer-block-bytes" || f.Name == "flit-aware-gate" || f.Name == "admission-policy" || f.Name == "congestion-min-pages" || f.Name == "consumer-passes" || f.Name == "cross-rc" || f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
+		require(f.Name == "pool-min-active" || f.Name == "pool-eager-demote" || f.Name == "pool-max-slabs" || f.Name == "phased-llm-kv" || f.Name == "batch-enabled" || f.Name == "batch-uncompressed-only" || f.Name == "batch-max-pages" || f.Name == "batch-wire-budget" || f.Name == "concurrent-epochs" || f.Name == "link-bw-gate" || f.Name == "eviction" || f.Name == "kv-taps" || f.Name == "compressed-hbm-pool" || f.Name == "pte-congestion-gate" || f.Name == "pool-staging-frames" || f.Name == "dest-free-pages" || f.Name == "pte-hint-feedback" || f.Name == "pte-high-scale" || f.Name == "pte-mod-scale" || f.Name == "pte-incomp-scale" || f.Name == "pte-bypass-incomp" || f.Name == "grit-fault-threshold" || f.Name == "grit-thrash-limit" || f.Name == "llm-kv" || f.Name == "csr-spmv" || f.Name == "spmv-dim" || f.Name == "spmv-nnz-per-row" || f.Name == "stencil-2d" || f.Name == "stencil-rows" || f.Name == "stencil-cols" || f.Name == "train-passes" || f.Name == "transfer-block-bytes" || f.Name == "flit-aware-gate" || f.Name == "admission-policy" || f.Name == "congestion-min-pages" || f.Name == "consumer-passes" || f.Name == "cross-rc" || f.Name == "codec-latency-ns" || f.Name == "codec-throughput-gbps" || f.Name == "charge-fallback-latency" || f.Name == "pcie-version" || f.Name == "data-profile" || f.Name == "compressibility-ratio" || f.Name == "compression" || f.Name == "compression-codec" || f.Name == "serial-actions" || f.Name == "gpu-page-counters" || f.Name == "libra-remote-uncacheable" || f.Name == "page-selective" || f.Name == "fir-bank" || f.Name == "dma-ordering" || f.Name == "fir-cascade" || f.Name == "pair-rounds" || f.Name == "memory-profile" || f.Name == "transpose-distributed-unified" || f.Name == "fir-partitioned" || f.Name == "convolution-width" || f.Name == "changing-handoff" || f.Name == "legacy-migration" || f.Name == "early-restart" || f.Name == "physical-quiescence" || f.Name == "shared-coordination" || f.Name == "num-gpus" || f.Name == "transpose-width" || f.Name == "stage-submit" || f.Name == "restart-overlap" || f.Name == "causal-audit" || f.Name == "counter-lookups" || f.Name == "gpu-quota-bytes" || f.Name == "link-cycles" || f.Name == "shared-handoff" || f.Name == "owner-continues" || f.Name == "maintenance-ns" || f.Name == "maintenance-scope" || f.Name == "epoch-visibility" || f.Name == "capture" || f.Name == "stream" || f.Name == "mode" || f.Name == "out" || f.Name == "length" || f.Name == "remote-ns" || f.Name == "migration-ns" || f.Name == "unified", "this pilot always uses timing, verification and serial engine; unsupported flag: "+f.Name)
 	})
 	allowed := map[string]bool{"off": true, "trace": true, "shadow": true, "visibility": true, "native": true, "proxy-shadow": true, "proxy-pte": true, "grit": true}
 	for _, name := range []string{"count-shadow", "count-pte", "counter-disabled", "prediction-disabled", "count-migrate", "count-combined"} {
 		allowed[name] = true
 	}
-	isMicro27 := *llmKV || *csrSpMV || *stencil2D
+	isMicro27 := *llmKV || *phasedLLMKV || *csrSpMV || *stencil2D
 	require(allowed[*mode] && *out != "", "invalid mode/output")
 	require((*numGPUs == 2 || *numGPUs == 4) && (*numGPUs != 4 || !*stageSubmit && (*quota == 0 || isMicro27)), "four-GPU profiles require full capacity and dependency-preserving admission")
 	require(*bankBranches >= 0 && *bankBranches <= 2, "invalid bank branch count")
@@ -444,7 +458,17 @@ func main() {
 	coeff := make([]float32, 16)
 	tileSize := *size
 	tiles := 1
-	if *llmKV {
+	if *phasedLLMKV {
+		m27Plan = preparePhasedLLMKV(d, c, input, *numGPUs, *crossRC, *trainPasses, *consumerPasses, *kvTaps)
+		in, queues, maxVA = m27Plan.Shared, m27Plan.Queues, m27Plan.MaxVA
+		sharedPlan.Regions = m27Plan.Regions
+		for s := range m27Plan.StageCmds {
+			for k := range m27Plan.StageCmds[s] {
+				parked = append(parked, m27Plan.StageCmds[s][k])
+				launchGPU = append(launchGPU, m27Plan.StageGPUs[s][k])
+			}
+		}
+	} else if *llmKV {
 		m27Plan = prepareLLMKV(d, c, input, *numGPUs, *crossRC, *trainPasses, *consumerPasses, *kvTaps)
 		in, queues, maxVA = m27Plan.Shared, m27Plan.Queues, m27Plan.MaxVA
 		sharedPlan.Regions = m27Plan.Regions
@@ -588,6 +612,22 @@ func main() {
 	proxy := *mode == "proxy-shadow" || *mode == "proxy-pte"
 	activeOn := gritMode || *mode == "count-migrate" || *mode == "count-combined" || *mode == "count-pte" || *mode == "counter-disabled" || *mode == "prediction-disabled" || *mode == "native" || *mode == "proxy-pte"
 	var registrations []vm.VisibilityToken
+	effConc := *concurrentEpochs
+	if effConc > 2 {
+		effConc = 2
+	}
+	if *numGPUs < 4 || effConc < 1 {
+		effConc = 1
+	}
+	enableEpochs := func() {
+		migCfg := vm.DefaultMigrationConfig(*numGPUs)
+		if effConc > 1 {
+			migCfg.MaxConcurrent = effConc
+			must(p.EnableConcurrentMigrationEpochs(migCfg))
+		} else {
+			must(p.EnableMigrationEpochs(migCfg))
+		}
+	}
 	if visibility {
 		visibilityConfig := vm.DefaultDemandVisibilityConfig(*numGPUs)
 		visibilityConfig.UnifiedEpochs = *epochVisibility
@@ -599,7 +639,7 @@ func main() {
 		}
 		must(p.EnableDemandVisibility(visibilityConfig))
 		if *epochVisibility {
-			must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(*numGPUs)))
+			enableEpochs()
 		}
 		for va := uint64(4096); va <= maxVA; va += 4096 {
 			page, binding, ok := d.InspectBinding(pid, va)
@@ -620,7 +660,7 @@ func main() {
 	// demand protocol, as the original shared OFF control does. Active modes still
 	// install P9J through the existing executor; no legacy active fallback.
 	if (visibility || *unified) && p.MigrationEpochs == nil && !((isMicro27 || *bankBranches > 0 || *cascade || *shared || *transposeWidth != 0 || *convWidth != 0) && *mode == "off") {
-		must(p.EnableMigrationEpochs(vm.DefaultMigrationConfig(*numGPUs)))
+		enableEpochs()
 	}
 	if *physicalQuiescence {
 		must(p.EnablePhysicalQuiescence())
@@ -647,13 +687,7 @@ func main() {
 	var handoffs []pipeline.Handoff
 	triggered := map[string]bool{}
 	pageCompBytes := map[ppc.PageKey]int{}
-	stagingPAddr := map[int][]uint64{}
-	var backingSlotsPages uint64
-	type pendingCompactItem struct {
-		page      ppc.PageKey
-		compBytes int
-	}
-	pendingCompactions := map[int][]pendingCompactItem{}
+	var poolMgr *localPoolManager
 	require(!*gpuCounters || countMode && *counterLookups, "GPU page counter profile requires original native count mode and lookup observations")
 	if policyOn {
 		predictor, e := mmp.New(mmp.DefaultConfig())
@@ -682,6 +716,23 @@ func main() {
 		}
 		pc.GPUs = gpuIDs
 		pc.Costs = &ppc.Costs{Remote: ppc.Duration{Value: *remote, Unit: "ns"}, Migration: ppc.Duration{Value: *migration, Unit: "ns"}, Evidence: "p08p_separate_calibration; sensitivity_parameters_not_paper"}
+		pc.Eviction = ppc.EvictionConfig{
+			Enabled:     *evictionEnabled,
+			EvictCostNS: *migration,
+			ThrashLimit: *gritThrashLimit,
+		}
+		if *batchEnabled {
+			maxB := *batchMaxPages
+			if *batchUncompressedOnly && maxB > 4 {
+				maxB = 4
+			}
+			pc.Batch = ppc.BatchConfig{
+				Enabled:          true,
+				WireBudgetBytes:  *batchWireBudget,
+				MaxBatchPages:    maxB,
+				UncompressedOnly: *batchUncompressedOnly,
+			}
+		}
 		if gritMode {
 			pc.Policy = "grit"
 			pc.GRIT = ppc.GRITConfig{
@@ -690,9 +741,9 @@ func main() {
 				PACacheEntries:   64,
 				AllowDuplicateRO: true,
 			}
-		} else if *pteHintFeedback {
+		} else if *pteHintFeedback || *linkBWGate {
 			pc.Compressibility = ppc.CompressibilityConfig{
-				Enabled:                    true,
+				Enabled:                    *pteHintFeedback,
 				HighScaleNum:               *pteHighScale,
 				ModerateScaleNum:           *pteModScale,
 				IncompressibleScaleNum:     *pteIncompScale,
@@ -700,17 +751,40 @@ func main() {
 				BypassIncompressibleToRDMA: *pteBypassIncomp,
 				CongestionGateEnabled:      *pteCongestionGate,
 				CongestionMinPages:         uint64(*congestionMinPages),
-				CongestionWindowS:          1e-3,
+				CongestionWindowS:          100e-6,
+				LinkBWGateEnabled:          *linkBWGate,
+				ReferenceLinkBWGBps:        16.0,
+				BaseCtrlLatencyNS:          3000,
+				BaseRTTNS:                  500,
+				BaseLocalCopyNS:            250,
+				ConcurrencyPairs:           effConc,
 			}
 		}
 		if *compressedHBMPool && !gritMode {
+			sf := *poolStagingFrames
+			if sf == 0 {
+				sf = 1
+			}
+			minAct := *poolMinActive
+			if *destFreePageCap > 0 && *poolMaxSlabs > 0 && *destFreePageCap > *poolMaxSlabs+1 {
+				if derived := *destFreePageCap - *poolMaxSlabs - 1; derived > minAct {
+					minAct = derived
+				}
+			}
+			if *destFreePageCap > 0 && minAct > *destFreePageCap-2 && *destFreePageCap > 2 {
+				minAct = *destFreePageCap - 2
+			}
 			pc.CompressedPool = ppc.CompressedPoolConfig{
-				Enabled:              true,
-				ExtentBytes:          512,
-				ExtentsPerFrame:      8,
-				MinCompressedExtents: 2,
-				StagingFrames:        *poolStagingFrames,
-				MetadataBytesPerPage: 16,
+				Enabled:               true,
+				NoDup:                 true,
+				ExtentBytes:           512,
+				ExtentsPerFrame:       8,
+				MinCompressedExtents:  2,
+				StagingFrames:         sf,
+				MetadataBytesPerPage:  16,
+				MinActiveFrames:       minAct,
+				MaxPoolFrames:         *poolMaxSlabs,
+				MaxSpeculativeUnpacks: 2,
 			}
 		}
 		if isMicro27 {
@@ -725,6 +799,14 @@ func main() {
 		conn, e = pipeline.New(predictor, pipeline.Config{Enabled: true, Monitoring: true, DemandProxy: proxy}, ec, pc, emitAudit)
 		must(e)
 		if *compressedHBMPool && !gritMode {
+			poolMgr = newLocalPoolManager(p, c, conn, pid, *compressionCodec, pageCompBytes)
+			poolMgr.maxSlabs = int(*poolMaxSlabs)
+			d.SetLocalPoolHook(poolMgr)
+			if p.DemandVisibility != nil {
+				p.DemandVisibility.SetPoolPromoteHandler(func(pID vm.PID, va uint64, requesterGPU uint64) {
+					poolMgr.requestPromote(int(requesterGPU), ppc.PageKey{PID: uint64(pID), VPN: va / 4096}, ppc.PromoteDemand)
+				})
+			}
 			p.ConfigurePMCPageBytesCallback(func(pID vm.PID, vaddr uint64, compBytes int, compressed bool) {
 				pk := ppc.PageKey{PID: uint64(pID), VPN: vaddr / 4096}
 				if compressed && compBytes > 0 && compBytes < 4096 {
@@ -736,7 +818,15 @@ func main() {
 				}
 			})
 			conn.PPC.SetVictimCompactionHook(func(gpu int, page ppc.PageKey, compBytes int) {
-				pendingCompactions[gpu] = append(pendingCompactions[gpu], pendingCompactItem{page: page, compBytes: compBytes})
+				if *poolEagerDemote {
+					poolMgr.requestDemote(gpu, page, compBytes)
+					return
+				}
+				// Demand-driven compaction: only compact U->P when free frames in F
+				// are actually tight (avail <= 1) so U never shrinks below the active wave.
+				if avail, ok := d.AvailablePages(gpu); ok && avail <= 1 {
+					poolMgr.requestDemote(gpu, page, compBytes)
+				}
 			})
 		}
 		if *pteHintFeedback && !gritMode {
@@ -783,10 +873,37 @@ func main() {
 			if isMicro27 || *bankBranches > 0 || *partitionedFIR || *transposeWidth != 0 || *convWidth != 0 {
 				actionLimit = vm.MaxPageActionHistory
 			}
-			activeCfg := active.Config{SerialActions: *serialActions, LegacyProtocol: *legacyMigration, Enabled: true, AllowMigration: gritMode || *mode == "count-migrate" || *mode == "count-combined", MigrationOnly: *mode == "count-migrate", PID: pid, MaxActions: actionLimit, MaxObservations: maxOrigins, Audit: act.z}
+			activeCfg := active.Config{
+				SerialActions:   *serialActions,
+				LegacyProtocol:  *legacyMigration,
+				Enabled:         true,
+				AllowMigration:  gritMode || *mode == "count-migrate" || *mode == "count-combined",
+				MigrationOnly:   *mode == "count-migrate",
+				PID:             pid,
+				MaxActions:      actionLimit,
+				MaxObservations: maxOrigins,
+				Audit:           act.z,
+				EnableBatching:  *batchEnabled,
+				WireBudgetBytes: *batchWireBudget,
+			}
 			if *compressedHBMPool && !gritMode {
 				activeCfg.LookupPageCompBytes = func(pID vm.PID, vaddr uint64) int {
 					return pageCompBytes[ppc.PageKey{PID: uint64(pID), VPN: vaddr / 4096}]
+				}
+				activeCfg.OnLocalPoolOp = func(dec ppc.Decision) error {
+					switch dec.Action {
+					case ppc.PromoteLocalPool:
+						if dec.DemoteVictim != nil {
+							poolMgr.requestDemote(dec.To, *dec.DemoteVictim, pageCompBytes[*dec.DemoteVictim])
+						}
+						poolMgr.requestPromote(dec.To, dec.Request.Page, dec.PromoteKind)
+					case ppc.DemoteLocalPool:
+						poolMgr.requestDemote(dec.To, dec.Request.Page, dec.CompressedBytes)
+					}
+					return nil
+				}
+				activeCfg.EnsureDestFrame = func(destGPU uint64, incoming ppc.PageKey, demoteVictim *ppc.PageKey, needed uint64, wake func()) bool {
+					return poolMgr.ensureDestFrame(int(destGPU), incoming, demoteVictim, needed, wake)
 				}
 			}
 			executor, e = active.Attach(p, conn, activeCfg)
@@ -797,55 +914,32 @@ func main() {
 			require(known, "unknown allocator capacity")
 			isConsumerGPU := (gpu == 2 && *numGPUs == 2) || (gpu >= 3 && *numGPUs == 4)
 			capPages := n
-			if *compressedHBMPool && !gritMode && isConsumerGPU {
-				// Allocate the real double-buffered HBM unpack staging frames on this GPU
-				// so LocalUnpack/LocalCompact issue authentic mem.WriteReq packets to local HBM.
-				// These staging frames are unread by unmodified CUs (reported as
-				// staging_frames_unread: true) and are strictly deducted inside PPC's
-				// Equal-Total-VRAM budget (TotalExtents = capPages * 8).
-				d.SelectGPU(c, gpu)
-				sf := *poolStagingFrames
-				if sf == 0 {
-					sf = 2
-				}
-				stPtr := d.AllocateMemory(c, sf*4096)
-				for k := uint64(0); k < sf; k++ {
-					sp, _, ok := d.InspectBinding(pid, uint64(stPtr)+k*4096)
-					require(ok, "missing staging frame physical address")
-					stagingPAddr[gpu] = append(stagingPAddr[gpu], sp.PAddr)
-				}
-				n, known = d.AvailablePages(gpu)
-				require(known, "unknown post-staging allocator capacity")
-				capPages = n
-			}
-			// Native VRAM oversubscription cap: reserve resident model-weight pages on consumer
-			// GPUs (GPU 2 on 2-GPU; GPU 3 & 4 on 4-GPU).
-			// Under strict Equal-Total-VRAM parity, PPC receives the EXACT same *destFreePageCap
-			// physical HBM quota for GRIT, T2 LIBRA, T3-WireOnly, T3+2BitPTE, AND T3-Unified.
+			// Strict Equal-Total-VRAM parity (ZERO phantom DRAM!):
+			// Every tier (T1, GRIT, T2, T2+Batch, T3-WireSuper, T3+LinkPTE, T3-Unified)
+			// receives the EXACT same *destFreePageCap physical HBM frames in d.memAllocator
+			// (no 4x backingSlots, no unread stagingPAddr).
 			if *destFreePageCap > 0 && isConsumerGPU && n > *destFreePageCap {
 				d.SelectGPU(c, gpu)
-				if *compressedHBMPool && !gritMode {
-					// Unmodified-CU functional-correctness backing artifact (NOT free extra DRAM):
-					// unmodified CU/L1/L2/MMU/TLB address decompressed virtual pages directly, so
-					// the simulator retains up to 4x backing slots for 4x-packed compressed pages.
-					// PPC strictly enforces PeakDataBytes + PeakMetaBytes + PeakStagingBytes <=
-					// *destFreePageCap * 4096; reported as backing_slots_functional_only: true.
-					backingSlots := *destFreePageCap * 4
-					if backingSlots > n {
-						backingSlots = n
+				fillerBytes := (n - *destFreePageCap) * 4096
+				_ = d.AllocateMemory(c, fillerBytes)
+				n, known = d.AvailablePages(gpu)
+				require(known, "unknown post-filler allocator capacity")
+				capPages = n
+			}
+			// Pre-seed 1 real 4 KiB slab frame STRICTLY INSIDE F (ZERO extra DRAM!) so
+			// the very first victim compaction U->P always has real mem.Storage sub-extents.
+			if *compressedHBMPool && !gritMode && isConsumerGPU && poolMgr != nil && capPages > 2 {
+				poolMgr.mu.Lock()
+				if pa, err := poolMgr.allocSlabFrame(gpu); err == nil {
+					if poolMgr.slabUsed[gpu] == nil {
+						poolMgr.slabUsed[gpu] = map[uint64]int{}
 					}
-					backingSlotsPages += backingSlots
-					if n > backingSlots {
-						_ = d.AllocateMemory(c, (n-backingSlots)*4096)
+					poolMgr.slabUsed[gpu][pa] = 0
+					for s := 0; s < 8; s++ {
+						poolMgr.freeExt[gpu] = append(poolMgr.freeExt[gpu], poolExtentSlot{framePA: pa, slot: s})
 					}
-					capPages = *destFreePageCap
-				} else {
-					fillerBytes := (n - *destFreePageCap) * 4096
-					_ = d.AllocateMemory(c, fillerBytes)
-					n, known = d.AvailablePages(gpu)
-					require(known, "unknown post-filler allocator capacity")
-					capPages = n
 				}
+				poolMgr.mu.Unlock()
 			}
 			can := visibility
 			must(conn.Capacity(ppc.Capacity{GPU: gpu, FreePages: &capPages, CanMap: &can, Cause: mmp.Cause{ID: fmt.Sprintf("setup_capacity_%d", gpu), Sequence: 1}, Evidence: "actual_cold_allocator_snapshot"}))
@@ -875,6 +969,13 @@ func main() {
 		options := pipeline.TraceOptions{}
 		if counter != nil {
 			options.BeforeRecord = func(r lt.Record) error {
+				if *linkBWGate && !gritMode {
+					for _, gID := range gpuIDs {
+						if bw := p.GPUs[gID-1].PMC.ObservedEffectiveBWGBps(); bw > 0 {
+							conn.SetObservedLinkBW(gID, bw)
+						}
+					}
+				}
 				if err := conn.MaintenanceAtObservation(r, *maintenanceNS, *maintenanceScope == "coupled"); err != nil {
 					return err
 				}
@@ -1090,9 +1191,31 @@ func main() {
 	write(*out, "maintenance.json", map[string]interface{}{"period_ns": *maintenanceNS, "scope": *maintenanceScope, "delivery": "before actual P3 record at or after deadline", "simulated_control_latency": false, "paper_period_known": false})
 	run := func() {
 		d.TickLater(p.Engine.CurrentTime())
-		must(p.RunChecked())
+		if err := p.RunChecked(); err != nil {
+			var activeEpochs []string
+			if p.MigrationEpochs != nil {
+				for _, s := range p.MigrationEpochs.ActiveEpochs() {
+					activeEpochs = append(activeEpochs, fmt.Sprintf("e%d(s=%s,src=%d,dst=%d,parts=%v,va=%#x,mask=%#x)", s.Token.Epoch, s.Stage, s.Token.SourceGPU, s.Token.DestinationGPU, s.Participants, s.Token.VAddr, s.Token.PageMask))
+				}
+			}
+			rej := make([]uint64, len(p.GPUs))
+			for gi, g := range p.GPUs {
+				rej[gi] = g.CommandProcessor.RejectedEpochControls
+			}
+			panic(fmt.Sprintf("%v | active=%v rejDriver=%d rejCP=%v", err, activeEpochs, d.RejectedMigrationACKs, rej))
+		}
 		if executor != nil {
-			must(executor.Check())
+			if err := executor.Check(); err != nil {
+				var activeEpochs []vm.MigrationSnapshot
+				if p.MigrationEpochs != nil {
+					activeEpochs = p.MigrationEpochs.ActiveEpochs()
+				}
+				rej := make([]uint64, len(p.GPUs))
+				for gi, g := range p.GPUs {
+					rej[gi] = g.CommandProcessor.RejectedEpochControls
+				}
+				panic(fmt.Sprintf("%v | activeEpochs=%d rejDriver=%d rejCP=%v", err, len(activeEpochs), d.RejectedMigrationACKs, rej))
+			}
 		}
 	}
 	run() // Ordinary timed initialization; no CU event has occurred yet.
@@ -1122,78 +1245,12 @@ func main() {
 	consumerStartNS := initNS
 	streamResults := [][]float32{make([]float32, *size), make([]float32, *size)}
 	if isMicro27 {
-		drainPendingCompactions := func() {
-			if !*compressedHBMPool || gritMode || conn == nil {
-				return
-			}
-			any := false
-			compactGPUs := make([]int, 0, len(pendingCompactions))
-			for gpu := range pendingCompactions {
-				compactGPUs = append(compactGPUs, gpu)
-			}
-			sort.Ints(compactGPUs)
-			for _, gpu := range compactGPUs {
-				items := pendingCompactions[gpu]
-				if len(items) == 0 || len(stagingPAddr[gpu]) == 0 {
-					continue
-				}
-				pmcCtrl := p.GPUs[gpu-1].PMC
-				stAddrs := stagingPAddr[gpu]
-				for idx, it := range items {
-					pg, _, ok := d.InspectBinding(pid, it.page.VPN*4096)
-					if !ok || pg.DeviceID != uint64(gpu) {
-						continue
-					}
-					pmcCtrl.EnqueueLocalCompact(pg.PAddr, stAddrs[idx%len(stAddrs)], it.compBytes)
-					any = true
-				}
-				pendingCompactions[gpu] = nil
-				if pmcCtrl.LocalUnpackPending() {
-					pmcCtrl.TickLater(p.Engine.CurrentTime())
-				}
-			}
-			if any {
-				run()
-			}
-		}
+		// No stop-the-world synchronous pre-stage unpack barrier! All local pool
+		// compact/unpack jobs run asynchronously through PMC's 4-entry 2-priority
+		// localMemPort queue (Demand > Speculative, authentic mem.Storage + CRC32).
 		for s := range m27Plan.StageCmds {
 			if s == 1 {
 				consumerStartNS = float64(p.Engine.CurrentTime()) * 1e9
-			}
-			// Real Modeled Local HBM Unpack Timing (ZERO free magic!):
-			// On consumer passes s >= 2, every page residing in a GPU's Local HBM
-			// Compressed Victim Pool must be unpacked through that GPU's PMC localMemPort
-			// (real HBM DRAM reads + 15 ns / 32 GB/s inline 0-SRAM SDMA decompress +
-			// real HBM staging writes, 0 PCIe bytes) on the critical path.
-			if s >= 2 && *compressedHBMPool && !gritMode && conn != nil {
-				seenGPU := map[int]bool{}
-				anyUnpack := false
-				for _, gpu := range m27Plan.StageGPUs[s] {
-					if seenGPU[gpu] || len(stagingPAddr[gpu]) == 0 {
-						continue
-					}
-					seenGPU[gpu] = true
-					compPages := conn.PPC.CompressedPoolPages(gpu)
-					if len(compPages) == 0 {
-						continue
-					}
-					pmcCtrl := p.GPUs[gpu-1].PMC
-					stAddrs := stagingPAddr[gpu]
-					for idx, cpInfo := range compPages {
-						pg, _, ok := d.InspectBinding(pid, cpInfo.Page.VPN*4096)
-						if !ok || pg.DeviceID != uint64(gpu) {
-							continue
-						}
-						pmcCtrl.EnqueueLocalUnpack(pg.PAddr, stAddrs[idx%len(stAddrs)], cpInfo.CompressedBytes)
-						anyUnpack = true
-					}
-					if pmcCtrl.LocalUnpackPending() {
-						pmcCtrl.TickLater(p.Engine.CurrentTime())
-					}
-				}
-				if anyUnpack {
-					run()
-				}
 			}
 			for k, cmds := range m27Plan.StageCmds[s] {
 				gpu := m27Plan.StageGPUs[s][k]
@@ -1202,10 +1259,105 @@ func main() {
 				}
 			}
 			run()
-			for _, q := range queues {
-				require(q.NumCommand() == 0, "micro27 stage kernel pending")
+			for qi, q := range queues {
+				if q.NumCommand() != 0 {
+					var exs active.Stats
+					if executor != nil {
+						exs = executor.Stats()
+					}
+					avail, _ := d.AvailablePages(qi + 1)
+					var poolLog string
+					if poolMgr != nil {
+						poolMgr.mu.Lock()
+						states := map[string]int{}
+						for _, e := range poolMgr.entries {
+							states[e.state]++
+						}
+						skips := map[string]int{}
+						for pk, cb := range poolMgr.pageBytes {
+							if cb <= 0 || cb >= 4096 {
+								skips["incomp"]++
+								continue
+							}
+							if poolMgr.incompTried[pk] {
+								skips["tried"]++
+								continue
+							}
+							if _, busy := poolMgr.entries[pk]; busy {
+								skips["busy"]++
+								continue
+							}
+							pg, _, ok := poolMgr.p.Driver.InspectBinding(vm.PID(pk.PID), pk.VPN*4096)
+							if !ok || !pg.Valid || pg.IsMigrating || pg.IsPinned || pg.DeviceID != uint64(qi+1) {
+								skips[fmt.Sprintf("pg(ok=%v,v=%v,m=%v,p=%v,g=%d)", ok, pg.Valid, pg.IsMigrating, pg.IsPinned, pg.DeviceID)]++
+								continue
+							}
+							if poolMgr.p.DemandVisibility != nil && poolMgr.p.DemandVisibility.IsPoolHeld(vm.PID(pk.PID), pk.VPN*4096) {
+								skips["held"]++
+								continue
+							}
+							st, sok := poolMgr.conn.PPC.Snapshot(pk)
+							if !sok || st.Pending != nil {
+								skips[fmt.Sprintf("st(ok=%v,pr=%v,pend=%v)", sok, st.PoolResident, st.Pending != nil)]++
+								continue
+							}
+							skips["CANDIDATE"]++
+						}
+						dvHeld := 0
+						dvMismatch := 0
+						for pk := range poolMgr.pageBytes {
+							held := poolMgr.p.DemandVisibility != nil && poolMgr.p.DemandVisibility.IsPoolHeld(vm.PID(pk.PID), pk.VPN*4096)
+							if held {
+								dvHeld++
+								if _, ok := poolMgr.entries[pk]; !ok {
+									dvMismatch++
+								}
+							}
+						}
+						poolLog = fmt.Sprintf(" entries=%d(%v) dvHeld=%d dvMis=%d slabs=%d freeExt=%d demoting=%d promoting=%d wantProm=%d noSpace=%v wakes=%d skips=%v", len(poolMgr.entries), states, dvHeld, dvMismatch, poolMgr.slabCount[qi+1], len(poolMgr.freeExt[qi+1]), poolMgr.demotingGPU[qi+1], poolMgr.promotingGPU[qi+1], len(poolMgr.wantPromote), poolMgr.noSpaceGPU[qi+1], len(poolMgr.wakeFns[qi+1]), skips)
+						poolMgr.mu.Unlock()
+					}
+					var actN int
+					if p.MigrationEpochs != nil {
+						actN = p.MigrationEpochs.ActiveCount()
+					}
+					var dvInfo string
+					if p.DemandVisibility != nil {
+						snap := p.DemandVisibility.Snapshot()
+						var stuck []string
+						for pk := range poolMgr.pageBytes {
+							if st, ext, ok := p.DemandVisibility.PoolState(vm.PID(pk.PID), pk.VPN*4096); ok && st != "" && len(stuck) < 4 {
+								_, inEnt := poolMgr.entries[pk]
+								stuck = append(stuck, fmt.Sprintf("vpn%d(%s,ext=%d,inEnt=%v)", pk.VPN, st, ext, inEnt))
+							}
+						}
+						dvInfo = fmt.Sprintf(" dv={Pages:%d Pending:%d Waiters:%d Req:%d Faults:%d Grants:%d Done:%d Fail:%d Retries:%d sample=%v stuck=%v}", snap.Pages, snap.Pending, snap.Waiters, snap.Requests, snap.Faults, snap.Grants, snap.Completed, snap.Failures, snap.Retries, snap.PendingSample, stuck)
+					}
+					pmcPending := p.GPUs[qi].PMC.LocalUnpackPending()
+					pmcQ := p.GPUs[qi].PMC.LocalUnpackQueueLen()
+					pmcA := p.GPUs[qi].PMC.LocalUnpackActiveLen()
+					var cuInfo string
+					totV, totS, totI, nonEmptyCUs := 0, 0, 0, 0
+					for ci, unit := range p.GPUs[qi].CUs {
+						if u, ok := unit.(*cu.ComputeUnit); ok {
+							vi := len(u.InFlightVectorMemAccess)
+							si := len(u.InFlightScalarMemAccess)
+							ii := len(u.InFlightInstFetch)
+							totV += vi
+							totS += si
+							totI += ii
+							if vi > 0 || si > 0 || ii > 0 || u.MemoryFault != nil {
+								nonEmptyCUs++
+								if nonEmptyCUs <= 3 {
+									cuInfo += fmt.Sprintf(" CU%d(v=%d,s=%d,i=%d,f=%v)", ci, vi, si, ii, u.MemoryFault)
+								}
+							}
+						}
+					}
+					cuInfo = fmt.Sprintf(" CUs(busy=%d,v=%d,s=%d,i=%d)%s", nonEmptyCUs, totV, totS, totI, cuInfo)
+					panic(fmt.Sprintf("micro27 stage kernel pending stage=%d gpu=%d numCmd=%d avail=%d actEpochs=%d migErr=%v ex=%+v pmcUnpk=%d pmcCmp=%d pmcErr=%d pmcQ=%d/%d(%v)%s%s%s", s, qi+1, q.NumCommand(), avail, actN, d.MigrationError, exs, p.GPUs[qi].PMC.TotalLocalUnpacks, p.GPUs[qi].PMC.TotalLocalCompactions, p.GPUs[qi].PMC.TotalLocalUnpackErrors, pmcQ, pmcA, pmcPending, poolLog, dvInfo, cuInfo))
+				}
 			}
-			drainPendingCompactions()
 		}
 	}
 	if *bankBranches > 0 {
@@ -1752,9 +1904,14 @@ func main() {
 				if p.MigrationEpochs != nil {
 					expectedVersion := old.Version
 					for _, s := range p.MigrationEpochs.History() {
-						if s.Stage == "complete" && s.Token.PID == pid && s.Token.VAddr == va && s.Token.Allocation == old.Allocation {
+						if s.Stage == "complete" && s.Token.PID == pid && s.Token.ContainsVAddr(va) && (s.Token.IsBatch() || s.Token.Allocation == old.Allocation) {
 							expectedVersion++
 						}
+					}
+					if poolMgr != nil {
+						poolMgr.mu.Lock()
+						expectedVersion += poolMgr.promoteCount[ppc.PageKey{PID: uint64(pid), VPN: va / 4096}]
+						poolMgr.mu.Unlock()
 					}
 					require(old.Allocation == b.Allocation && b.Version == expectedVersion, "shared allocation birth/native migration versions disagree")
 				} else {
@@ -1832,8 +1989,11 @@ func main() {
 	var pmcCompressedChunks, pmcUncompressedChunks, pmcCompressedBytes, pmcUncompressedBytes, pmcWireTrafficBytes uint64
 	var pmcWireFlits, pmcGatedBypass, pmcFlitBypass, pmcPTEHintBypass, pmcFPShuffleChunks, pmcRemoteStalls uint64
 	var pmcLocalUnpacks, pmcLocalCompactions, pmcLocalUnpackHBMBytes uint64
+	var pmcMultiPageMig, pmcPagesMig, pmcPeakWireBytes, pmcWireThrottles uint64
+	var pmcLocalErrors, pmcLocalCRCErrors, pmcLocalPreempts, pmcLocalRejected uint64
 	var pmcCodecQueueWaitNS, pmcCodecServiceNS, pmcTotalTransferNS, pmcLocalUnpackNS float64
-	for _, g := range p.GPUs {
+	observedBWByGPU := map[int]float64{}
+	for gi, g := range p.GPUs {
 		if g.PMC != nil {
 			pmcCompressedChunks += g.PMC.TotalCompressedChunks
 			pmcUncompressedChunks += g.PMC.TotalUncompressedChunks
@@ -1849,10 +2009,21 @@ func main() {
 			pmcLocalUnpacks += g.PMC.TotalLocalUnpacks
 			pmcLocalCompactions += g.PMC.TotalLocalCompactions
 			pmcLocalUnpackHBMBytes += g.PMC.TotalLocalUnpackHBMBytes
+			pmcMultiPageMig += g.PMC.TotalMultiPageMigrations
+			pmcPagesMig += g.PMC.TotalPagesMigrated
+			if g.PMC.PeakInFlightWireBytes > pmcPeakWireBytes {
+				pmcPeakWireBytes = g.PMC.PeakInFlightWireBytes
+			}
+			pmcWireThrottles += g.PMC.TotalWireBudgetThrottles
+			pmcLocalErrors += g.PMC.TotalLocalUnpackErrors
+			pmcLocalCRCErrors += g.PMC.TotalLocalUnpackCRCErrors
+			pmcLocalPreempts += g.PMC.TotalLocalUnpackPreemptions
+			pmcLocalRejected += g.PMC.TotalLocalUnpackRejected
 			pmcCodecQueueWaitNS += float64(g.PMC.TotalCodecQueueWaitTime) * 1e9
 			pmcCodecServiceNS += float64(g.PMC.TotalCodecServiceTime) * 1e9
 			pmcTotalTransferNS += float64(g.PMC.TotalDataTransferTime) * 1e9
 			pmcLocalUnpackNS += float64(g.PMC.TotalLocalUnpackTime) * 1e9
+			observedBWByGPU[gi+1] = g.PMC.ObservedEffectiveBWGBps()
 		}
 	}
 	report["pmc_compressed_chunks"] = pmcCompressedChunks
@@ -1873,16 +2044,31 @@ func main() {
 	report["pmc_local_compactions"] = pmcLocalCompactions
 	report["pmc_local_unpack_hbm_bytes"] = pmcLocalUnpackHBMBytes
 	report["pmc_local_unpack_ns"] = pmcLocalUnpackNS
+	report["pmc_total_multi_page_migrations"] = pmcMultiPageMig
+	report["pmc_total_pages_migrated"] = pmcPagesMig
+	report["pmc_peak_inflight_wire_bytes"] = pmcPeakWireBytes
+	report["pmc_wire_budget_throttles"] = pmcWireThrottles
+	report["pmc_local_unpack_errors"] = pmcLocalErrors
+	report["pmc_local_unpack_crc_errors"] = pmcLocalCRCErrors
+	report["pmc_local_unpack_preemptions"] = pmcLocalPreempts
+	report["pmc_local_unpack_rejected"] = pmcLocalRejected
+	report["observed_link_bw_gbps"] = observedBWByGPU
 	report["consumer_phase_ns"] = workNS - consumerStartNS
 	report["pte_hint_feedback"] = *pteHintFeedback
 	report["pte_congestion_gate"] = *pteCongestionGate
 	report["compressed_hbm_pool"] = *compressedHBMPool
-	if *compressedHBMPool && !gritMode && *destFreePageCap > 0 {
-		report["backing_slots_functional_only"] = true
-		report["backing_slots_pages"] = backingSlotsPages
-		report["staging_frames_unread"] = true
-	}
+	report["batch_enabled"] = *batchEnabled
+	report["batch_uncompressed_only"] = *batchUncompressedOnly
+	report["batch_max_pages"] = *batchMaxPages
+	report["batch_wire_budget"] = *batchWireBudget
+	report["concurrent_epochs"] = effConc
+	report["link_bw_gate"] = *linkBWGate
+	report["eviction_enabled"] = *evictionEnabled
+	report["backing_slots_functional_only"] = false
+	report["backing_slots_pages"] = uint64(0)
+	report["staging_frames_unread"] = false
 	report["llm_kv"] = *llmKV
+	report["phased_llm_kv"] = *phasedLLMKV
 	report["csr_spmv"] = *csrSpMV
 	report["stencil_2d"] = *stencil2D
 	if conn != nil && conn.Estimator != nil {
@@ -1898,12 +2084,20 @@ func main() {
 		report["ppc_grit_remote_map_thrash"] = ps.GRITRemoteMapThrash
 		report["ppc_pool_victims_compacted"] = ps.PoolVictimsCompacted
 		report["ppc_pool_elastic_uncomp_fallbacks"] = ps.PoolElasticUncompFallbacks
+		report["ppc_pool_promotions_demand"] = ps.PoolPromotionsDemand
+		report["ppc_pool_promotions_speculative"] = ps.PoolPromotionsSpeculative
+		report["ppc_pool_speculative_capped"] = ps.PoolSpeculativeCapped
+		report["ppc_pool_demotions"] = ps.PoolDemotions
+		report["ppc_t2_evictions"] = ps.T2Evictions
+		report["ppc_grit_evictions"] = ps.GRITEvictions
 		var poolCompressedPages, poolUncompPages, poolPeakDataBytes, poolPeakMetaBytes, poolPeakStagingBytes, poolPeakTotalBytes, poolBudgetBytes uint64
+		var poolPeakActiveFrames, poolPeakPoolFrames, poolPeakCombinedFrames uint64
 		for _, gpu := range gpuIDs {
 			isConsumerGPU := (gpu == 2 && *numGPUs == 2) || (gpu >= 3 && *numGPUs == 4)
 			if snap, ok := conn.PPC.PoolSnapshot(gpu); ok && isConsumerGPU {
 				if *destFreePageCap > 0 {
 					require(snap.PeakTotalExtents <= *destFreePageCap*8, fmt.Sprintf("Equal-Total-VRAM violation on GPU%d: peak=%d > budget=%d extents", gpu, snap.PeakTotalExtents, *destFreePageCap*8))
+					require(snap.PeakCombinedFrames <= *destFreePageCap, fmt.Sprintf("F=U+P violation on GPU%d: peak_combined=%d > budget=%d frames", gpu, snap.PeakCombinedFrames, *destFreePageCap))
 				}
 				poolCompressedPages += snap.CompressedPages
 				poolUncompPages += snap.UncompressedPages
@@ -1912,6 +2106,15 @@ func main() {
 				poolPeakStagingBytes += snap.PeakStagingExtents * snap.ExtentBytes
 				poolPeakTotalBytes += snap.PeakTotalBytes
 				poolBudgetBytes += snap.BudgetBytes
+				if snap.PeakActiveFrames > poolPeakActiveFrames {
+					poolPeakActiveFrames = snap.PeakActiveFrames
+				}
+				if snap.PeakPoolFrames > poolPeakPoolFrames {
+					poolPeakPoolFrames = snap.PeakPoolFrames
+				}
+				if snap.PeakCombinedFrames > poolPeakCombinedFrames {
+					poolPeakCombinedFrames = snap.PeakCombinedFrames
+				}
 			}
 		}
 		report["ppc_pool_compressed_pages"] = poolCompressedPages
@@ -1921,6 +2124,9 @@ func main() {
 		report["ppc_pool_peak_staging_bytes"] = poolPeakStagingBytes
 		report["ppc_pool_peak_total_bytes"] = poolPeakTotalBytes
 		report["ppc_pool_budget_bytes"] = poolBudgetBytes
+		report["ppc_pool_peak_active_frames"] = poolPeakActiveFrames
+		report["ppc_pool_peak_pool_frames"] = poolPeakPoolFrames
+		report["ppc_pool_peak_combined_frames"] = poolPeakCombinedFrames
 	}
 	report["codec_latency_ns"] = *codecLatencyNS
 	report["codec_throughput_gbps"] = *codecThroughputGBps
@@ -1935,4 +2141,639 @@ func main() {
 	require(len(unfinished) == 0, "missing CU completion; inspect unfinished IDs and epoch in run.json")
 	must(os.Remove(filepath.Join(*out, "INCOMPLETE")))
 	fmt.Printf("Passed real GPU kernels mode=%s work_ns=%.0f kernel_span_ns=%.0f synthetic_triggers=%d pmc_compressed_chunks=%d pmc_remote_port_stalls=%d\n", *mode, workNS, lastKernel.EndNS-m.Kernels[0].BeginNS, synthetic, pmcCompressedChunks, pmcRemoteStalls)
+}
+
+// localPoolManager manages authentic mem.Storage compact/unpack operations inside
+// each consumer GPU's strict F-frame physical HBM budget (ZERO extra backing slots,
+// ZERO unread staging frames). Every compressed 512 B sub-extent lives inside real
+// 4 KiB slab frames allocated from driver's LocalPoolAllocator free list.
+type poolExtentSlot struct {
+	framePA uint64
+	slot    int // 0..7 (512 B each)
+}
+
+func (s poolExtentSlot) paddr() uint64 { return s.framePA + uint64(s.slot*512) }
+
+type localPoolEntry struct {
+	page      ppc.PageKey
+	gpu       int
+	extents   []poolExtentSlot
+	compBytes int
+	isRaw     bool
+	checksum  uint32
+	prio      pmc.LocalUnpackPriority
+	kind      ppc.PromoteKind
+	state     string // "demoting", "pool_resident", "promoting"
+}
+
+type localPoolManager struct {
+	mu           sync.Mutex
+	p            *runner.Platform
+	ctx          *driver.Context
+	conn         *pipeline.Connection
+	pid          vm.PID
+	codec        string
+	pageBytes    map[ppc.PageKey]int
+	entries      map[ppc.PageKey]*localPoolEntry
+	wantPromote  map[ppc.PageKey]ppc.PromoteKind // deduped pending promote requests per page
+	freeExt      map[int][]poolExtentSlot
+	slabUsed     map[int]map[uint64]int // framePA -> occupied slot count (0..8)
+	slabPtrs     map[int]map[uint64]driver.Ptr
+	slabCount    map[int]int
+	wakeFns      map[int][]func()
+	demotingGPU    map[int]int // active in-flight demotions per GPU
+	promotingGPU   map[int]int // active in-flight promotions per GPU (each reserves 1 free frame in F)
+	incompTried    map[ppc.PageKey]bool
+	noSpaceGPU     map[int]bool // set when slab cannot grow inside F until a promote frees extents
+	promoteSeq     uint64
+	lastPromotedAt map[ppc.PageKey]uint64
+	promoteCount   map[ppc.PageKey]uint64
+	maxSlabs       int
+}
+
+func newLocalPoolManager(p *runner.Platform, ctx *driver.Context, conn *pipeline.Connection, pid vm.PID, codec string, pageBytes map[ppc.PageKey]int) *localPoolManager {
+	return &localPoolManager{
+		p:              p,
+		ctx:            ctx,
+		conn:           conn,
+		pid:            pid,
+		codec:          codec,
+		pageBytes:      pageBytes,
+		entries:        map[ppc.PageKey]*localPoolEntry{},
+		wantPromote:    map[ppc.PageKey]ppc.PromoteKind{},
+		freeExt:        map[int][]poolExtentSlot{},
+		slabUsed:       map[int]map[uint64]int{},
+		slabPtrs:       map[int]map[uint64]driver.Ptr{},
+		slabCount:      map[int]int{},
+		wakeFns:        map[int][]func(){},
+		demotingGPU:    map[int]int{},
+		promotingGPU:   map[int]int{},
+		incompTried:    map[ppc.PageKey]bool{},
+		noSpaceGPU:     map[int]bool{},
+		lastPromotedAt: map[ppc.PageKey]uint64{},
+		promoteCount:   map[ppc.PageKey]uint64{},
+	}
+}
+
+func (m *localPoolManager) notifyWake(gpu int) {
+	m.mu.Lock()
+	fns := m.wakeFns[gpu]
+	m.wakeFns[gpu] = nil
+	var pendingProms []struct {
+		page ppc.PageKey
+		kind ppc.PromoteKind
+	}
+	for pk, kind := range m.wantPromote {
+		if ent := m.entries[pk]; ent != nil && ent.gpu == gpu && ent.state == "pool_resident" {
+			pendingProms = append(pendingProms, struct {
+				page ppc.PageKey
+				kind ppc.PromoteKind
+			}{pk, kind})
+		}
+	}
+	m.mu.Unlock()
+	// Prioritize Demand promotes before Speculative promotes, deterministic by VPN.
+	sort.Slice(pendingProms, func(i, j int) bool {
+		if pendingProms[i].kind != pendingProms[j].kind {
+			return pendingProms[i].kind == ppc.PromoteDemand
+		}
+		return pendingProms[i].page.VPN < pendingProms[j].page.VPN
+	})
+	for _, pp := range pendingProms {
+		m.requestPromote(gpu, pp.page, pp.kind)
+	}
+	for _, fn := range fns {
+		if fn != nil {
+			fn()
+		}
+	}
+}
+
+func (m *localPoolManager) unreservedIncomingFrames(gpu int) uint64 {
+	if m.p.MigrationEpochs == nil {
+		return 0
+	}
+	var sum uint64
+	for _, s := range m.p.MigrationEpochs.ActiveEpochs() {
+		if s.Token.DestinationGPU == uint64(gpu) && (s.Stage == "admitted" || s.Pending == nil) {
+			sum += uint64(s.Token.PageCount())
+		}
+	}
+	return sum
+}
+
+// ensureDestFrame ensures dest GPU has >= needed free 4 KiB frame(s) inside its
+// strict F-frame physical HBM budget by asynchronously compacting a cold unpinned
+// compressible victim U -> P through PMC.SubmitLocalJob(IsCompact: true) before
+// issuing a migration into MMU. Returns false if a demotion is in progress.
+func (m *localPoolManager) ensureDestFrame(gpu int, incoming ppc.PageKey, demoteVictim *ppc.PageKey, needed uint64, wake func()) bool {
+	avail, ok := m.p.Driver.AvailablePages(gpu)
+	m.mu.Lock()
+	reservedForPromote := uint64(m.promotingGPU[gpu])
+	inFlightDemotes := m.demotingGPU[gpu]
+	noSpace := m.noSpaceGPU[gpu] && len(m.freeExt[gpu]) == 0
+	m.mu.Unlock()
+	if ok && avail >= needed+reservedForPromote {
+		return true
+	}
+	if reservedForPromote > 0 && ok && avail < needed+reservedForPromote {
+		// Wait for in-flight promotion(s) to finish before consuming their reserved frame(s).
+		if wake != nil {
+			m.mu.Lock()
+			m.wakeFns[gpu] = append(m.wakeFns[gpu], wake)
+			m.mu.Unlock()
+		}
+		if inFlightDemotes > 0 {
+			return false
+		}
+	}
+	if noSpace && ok && avail <= 1 {
+		// No pool slab space remains and final swap frame is reserved for promotions;
+		// return true so executor.go fails this remote migration cleanly to RDMA
+		// instead of stranding waitingForFrame forever.
+		return true
+	}
+	if noSpace {
+		return true
+	}
+	if inFlightDemotes > 0 {
+		if wake != nil {
+			m.mu.Lock()
+			m.wakeFns[gpu] = append(m.wakeFns[gpu], wake)
+			m.mu.Unlock()
+		}
+		return false
+	}
+	var vic ppc.PageKey
+	found := false
+	if demoteVictim != nil && *demoteVictim != incoming {
+		if cb := m.pageBytes[*demoteVictim]; cb > 0 && cb < 4096 {
+			m.mu.Lock()
+			_, busy := m.entries[*demoteVictim]
+			skip := m.incompTried[*demoteVictim]
+			m.mu.Unlock()
+			if !busy && !skip {
+				vic = *demoteVictim
+				found = true
+			}
+		}
+	}
+	if !found {
+		type cand struct {
+			k        ppc.PageKey
+			recent   bool
+			demand   uint64
+			promAt   uint64
+			cb       int
+		}
+		var cands []cand
+		var fallback []cand
+		m.mu.Lock()
+		freeExt := uint64(len(m.freeExt[gpu]))
+		for pk, cb := range m.pageBytes {
+			if pk == incoming || cb <= 0 || cb >= 4096 || m.incompTried[pk] {
+				continue
+			}
+			if _, busy := m.entries[pk]; busy {
+				continue
+			}
+			pg, _, ok := m.p.Driver.InspectBinding(vm.PID(pk.PID), pk.VPN*4096)
+			if !ok || !pg.Valid || pg.IsMigrating || pg.IsPinned || pg.DeviceID != uint64(gpu) {
+				continue
+			}
+			if m.p.DemandVisibility != nil && (m.p.DemandVisibility.IsPoolHeld(vm.PID(pk.PID), pk.VPN*4096) || m.p.DemandVisibility.HasPendingWaiter(vm.PID(pk.PID), pk.VPN*4096)) {
+				continue
+			}
+			st, sok := m.conn.PPC.Snapshot(pk)
+			if !sok {
+				continue
+			}
+			var dem uint64
+			if st.Demands[gpu].Value != nil {
+				dem = *st.Demands[gpu].Value
+			}
+			c := cand{k: pk, recent: st.RecentUse, demand: dem, promAt: m.lastPromotedAt[pk], cb: cb}
+			if st.Pending != nil {
+				if avail == 0 && st.Pending.Action != ppc.Migrate && freeExt >= pmc.CompressedExtentCount(cb, 512, 2, 8) {
+					fallback = append(fallback, c)
+				}
+				continue
+			}
+			cands = append(cands, c)
+		}
+		m.mu.Unlock()
+		if len(cands) == 0 && len(fallback) > 0 {
+			cands = fallback
+		}
+		if len(cands) > 0 {
+			sort.Slice(cands, func(i, j int) bool {
+				// Avoid ping-ponging a page that was just promoted back from P -> U.
+				if (cands[i].promAt == 0) != (cands[j].promAt == 0) {
+					return cands[i].promAt == 0
+				}
+				if cands[i].promAt != cands[j].promAt {
+					return cands[i].promAt < cands[j].promAt
+				}
+				if cands[i].recent != cands[j].recent {
+					return !cands[i].recent
+				}
+				if cands[i].demand != cands[j].demand {
+					return cands[i].demand < cands[j].demand
+				}
+				return cands[i].k.VPN < cands[j].k.VPN
+			})
+			vic = cands[0].k
+			found = true
+		}
+	}
+	if !found {
+		return true
+	}
+	if wake != nil {
+		m.mu.Lock()
+		m.wakeFns[gpu] = append(m.wakeFns[gpu], wake)
+		m.mu.Unlock()
+	}
+	m.requestDemote(gpu, vic, m.pageBytes[vic])
+	return false
+}
+
+func (m *localPoolManager) requestDemote(gpu int, page ppc.PageKey, compBytes int) {
+	m.mu.Lock()
+	if ent := m.entries[page]; ent != nil && ent.state != "" {
+		m.mu.Unlock()
+		return
+	}
+	ext := pmc.CompressedExtentCount(compBytes, 512, 2, 8)
+	m.entries[page] = &localPoolEntry{page: page, gpu: gpu, compBytes: compBytes, state: "demoting"}
+	m.demotingGPU[gpu]++
+	m.mu.Unlock()
+
+	now := m.p.Engine.CurrentTime()
+	if err := m.p.Driver.StartLocalPoolDemote(now, uint64(gpu), m.pid, page.VPN*4096, ext); err != nil {
+		m.mu.Lock()
+		delete(m.entries, page)
+		if m.demotingGPU[gpu] > 0 {
+			m.demotingGPU[gpu]--
+		}
+		m.mu.Unlock()
+		m.notifyWake(gpu)
+		return
+	}
+	m.p.Driver.TickLater(now)
+}
+
+func (m *localPoolManager) requestPromote(gpu int, page ppc.PageKey, kind ppc.PromoteKind) {
+	m.mu.Lock()
+	ent := m.entries[page]
+	if ent == nil {
+		delete(m.wantPromote, page)
+		m.mu.Unlock()
+		return
+	}
+	// Always remember the highest-priority promote intent (Demand > Speculative)
+	// so races against "demoting" or preemption never drop a DV waiter.
+	if prev, ok := m.wantPromote[page]; !ok || kind == ppc.PromoteDemand {
+		m.wantPromote[page] = kind
+	} else {
+		kind = prev
+	}
+	if ent.state != "pool_resident" {
+		m.mu.Unlock()
+		return
+	}
+	ent.state = "promoting"
+	ent.kind = kind
+	ent.prio = pmc.LocalUnpackPriorityDemand
+	if kind == ppc.PromoteSpeculative {
+		ent.prio = pmc.LocalUnpackPrioritySpeculative
+	}
+	extCount := uint64(len(ent.extents))
+	inFlightPromotes := uint64(m.promotingGPU[gpu])
+	m.mu.Unlock()
+
+	// Reserve 1 real free active frame inside F per in-flight promote (plus any
+	// admitted-but-not-yet-reserved remote migration frames) so AllocateLocalPoolFrame
+	// can never OOM on concurrent promotes or fragment batches.
+	avail, ok := m.p.Driver.AvailablePages(gpu)
+	incoming := m.unreservedIncomingFrames(gpu)
+	if !ok || avail <= inFlightPromotes+incoming {
+		m.mu.Lock()
+		ent.state = "pool_resident"
+		m.mu.Unlock()
+		m.ensureDestFrame(gpu, page, nil, inFlightPromotes+incoming+1, nil)
+		return
+	}
+	m.mu.Lock()
+	m.promotingGPU[gpu]++
+	m.mu.Unlock()
+
+	now := m.p.Engine.CurrentTime()
+	pg, _, found := m.p.Driver.InspectBinding(m.pid, page.VPN*4096)
+	if !found || pg.PAddr == 0 {
+		m.mu.Lock()
+		ent.state = "pool_resident"
+		if m.promotingGPU[gpu] > 0 {
+			m.promotingGPU[gpu]--
+		}
+		m.mu.Unlock()
+		m.notifyWake(gpu)
+		return
+	}
+	if err := m.p.Driver.StartLocalPoolPromote(now, uint64(gpu), m.pid, page.VPN*4096, extCount, pg.PAddr); err != nil {
+		m.mu.Lock()
+		ent.state = "pool_resident"
+		if m.promotingGPU[gpu] > 0 {
+			m.promotingGPU[gpu]--
+		}
+		m.mu.Unlock()
+		return
+	}
+	m.p.Driver.TickLater(now)
+}
+
+func (m *localPoolManager) allocExtents(gpu int, count uint64) ([]poolExtentSlot, bool) {
+	var out []poolExtentSlot
+	for uint64(len(out)) < count {
+		if len(m.freeExt[gpu]) == 0 {
+			pa, err := m.allocSlabFrame(gpu)
+			if err != nil {
+				m.freeExtentsLocked(gpu, out)
+				return nil, false
+			}
+			if m.slabUsed[gpu] == nil {
+				m.slabUsed[gpu] = map[uint64]int{}
+			}
+			m.slabUsed[gpu][pa] = 0
+			for s := 0; s < 8; s++ {
+				m.freeExt[gpu] = append(m.freeExt[gpu], poolExtentSlot{framePA: pa, slot: s})
+			}
+		}
+		last := len(m.freeExt[gpu]) - 1
+		slot := m.freeExt[gpu][last]
+		m.freeExt[gpu] = m.freeExt[gpu][:last]
+		m.slabUsed[gpu][slot.framePA]++
+		out = append(out, slot)
+	}
+	return out, true
+}
+
+func (m *localPoolManager) allocSlabFrame(gpu int) (uint64, error) {
+	// Strictly inside the GPU's F-frame budget: allocate real 4 KiB HBM slab frame
+	// from d.AllocateMemory ONLY if an unreserved free frame exists in F (never
+	// steal a frame reserved for an in-flight local pool promotion!).
+	if m.maxSlabs > 0 && m.slabCount[gpu] >= m.maxSlabs {
+		return 0, fmt.Errorf("pool slab cap reached on GPU %d (slabs=%d max=%d)", gpu, m.slabCount[gpu], m.maxSlabs)
+	}
+	avail, ok := m.p.Driver.AvailablePages(gpu)
+	if !ok || avail <= uint64(m.promotingGPU[gpu])+m.unreservedIncomingFrames(gpu) {
+		return 0, fmt.Errorf("no unreserved free frame in F for pool slab on GPU %d (avail=%d promoting=%d)", gpu, avail, m.promotingGPU[gpu])
+	}
+	pa, err := m.p.Driver.AllocateLocalPoolFrame(gpu)
+	if err != nil {
+		return 0, err
+	}
+	if m.slabPtrs[gpu] == nil {
+		m.slabPtrs[gpu] = map[uint64]driver.Ptr{}
+	}
+	m.slabPtrs[gpu][pa] = driver.Ptr(pa)
+	m.slabCount[gpu]++
+	return pa, nil
+}
+
+func (m *localPoolManager) freeExtentsLocked(gpu int, slots []poolExtentSlot) {
+	touched := map[uint64]bool{}
+	for _, s := range slots {
+		m.freeExt[gpu] = append(m.freeExt[gpu], s)
+		if m.slabUsed[gpu] != nil && m.slabUsed[gpu][s.framePA] > 0 {
+			m.slabUsed[gpu][s.framePA]--
+		}
+		touched[s.framePA] = true
+	}
+	// Elastic Reclamation: release completely empty 4 KiB slab frames back to F.
+	for pa := range touched {
+		if m.slabUsed[gpu] != nil && m.slabUsed[gpu][pa] == 0 {
+			if _, ok := m.slabPtrs[gpu][pa]; ok {
+				filtered := m.freeExt[gpu][:0]
+				for _, s := range m.freeExt[gpu] {
+					if s.framePA != pa {
+						filtered = append(filtered, s)
+					}
+				}
+				m.freeExt[gpu] = filtered
+				delete(m.slabUsed[gpu], pa)
+				delete(m.slabPtrs[gpu], pa)
+				if m.slabCount[gpu] > 0 {
+					m.slabCount[gpu]--
+				}
+				if err := m.p.Driver.ReleaseLocalPoolFrame(gpu, pa); err != nil {
+					panic(fmt.Sprintf("failed to release empty slab frame %#x on GPU %d: %v", pa, gpu, err))
+				}
+			}
+		}
+	}
+}
+
+func (m *localPoolManager) OnLocalPoolDemoteFlushed(gpu uint64, pid vm.PID, va uint64, srcPAddr uint64, done func(extent uint64, err error)) {
+	pk := ppc.PageKey{PID: uint64(pid), VPN: va / 4096}
+	m.mu.Lock()
+	ent := m.entries[pk]
+	if ent == nil {
+		m.mu.Unlock()
+		done(0, nil)
+		return
+	}
+	extCount := pmc.CompressedExtentCount(ent.compBytes, 512, 2, 8)
+	slots, ok := m.allocExtents(int(gpu), extCount)
+	m.mu.Unlock()
+	if !ok {
+		m.mu.Lock()
+		delete(m.entries, pk)
+		m.noSpaceGPU[int(gpu)] = true
+		if m.demotingGPU[int(gpu)] > 0 {
+			m.demotingGPU[int(gpu)]--
+		}
+		m.mu.Unlock()
+		if m.p.DemandVisibility != nil {
+			_ = m.p.DemandVisibility.CancelPoolDemote(pid, va)
+		}
+		m.notifyWake(int(gpu))
+		return
+	}
+	extAddrs := make([]uint64, len(slots))
+	for i, s := range slots {
+		extAddrs[i] = s.paddr()
+	}
+	pmcCtrl := m.p.GPUs[gpu-1].PMC
+	err := pmcCtrl.SubmitLocalJob(pmc.LocalUnpackJobRequest{
+		SrcPAddr:        srcPAddr,
+		ExtentPAddrs:    extAddrs,
+		CompressedBytes: ent.compBytes,
+		IsCompact:       true,
+		Codec:           m.codec,
+		Priority:        pmc.LocalUnpackPriorityDemand,
+		OnComplete: func(res pmc.LocalUnpackResult) {
+			if res.Err != nil || res.Preempted || !res.Compressed || res.ExtentCount >= 8 {
+				m.mu.Lock()
+				m.freeExtentsLocked(int(gpu), slots)
+				delete(m.entries, pk)
+				if !res.Compressed || res.ExtentCount >= 8 {
+					m.incompTried[pk] = true
+					m.pageBytes[pk] = 4096
+				}
+				if m.demotingGPU[int(gpu)] > 0 {
+					m.demotingGPU[int(gpu)]--
+				}
+				m.mu.Unlock()
+				if m.p.DemandVisibility != nil {
+					_ = m.p.DemandVisibility.CancelPoolDemote(pid, va)
+				}
+				m.notifyWake(int(gpu))
+				return
+			}
+			m.mu.Lock()
+			ent.extents = slots
+			ent.compBytes = res.CompressedBytes
+			ent.isRaw = !res.Compressed
+			ent.checksum = res.Checksum
+			ent.state = "pool_resident"
+			m.noSpaceGPU[int(gpu)] = false
+			if m.demotingGPU[int(gpu)] > 0 {
+				m.demotingGPU[int(gpu)]--
+			}
+			m.mu.Unlock()
+			m.conn.PPC.DemoteLocalPage(int(gpu), pk, res.CompressedBytes)
+			done(res.ExtentCount, nil)
+			if m.p.DemandVisibility != nil && m.p.DemandVisibility.HasPendingWaiter(pid, va) {
+				// An MMU walk entered DemandVisibility before demotion completed;
+				// immediately schedule a Demand promote instead of stranding it.
+				m.requestPromote(int(gpu), pk, ppc.PromoteDemand)
+			}
+			m.notifyWake(int(gpu))
+		},
+	})
+	if err != nil {
+		m.mu.Lock()
+		m.freeExtentsLocked(int(gpu), slots)
+		delete(m.entries, pk)
+		if m.demotingGPU[int(gpu)] > 0 {
+			m.demotingGPU[int(gpu)]--
+		}
+		m.mu.Unlock()
+		if m.p.DemandVisibility != nil {
+			_ = m.p.DemandVisibility.CancelPoolDemote(pid, va)
+		}
+		m.notifyWake(int(gpu))
+		return
+	}
+	pmcCtrl.TickLater(m.p.Engine.CurrentTime())
+}
+
+func (m *localPoolManager) OnLocalPoolPromoteReady(gpu uint64, pid vm.PID, va uint64, extent uint64, dstPAddr uint64, done func(err error)) {
+	pk := ppc.PageKey{PID: uint64(pid), VPN: va / 4096}
+	m.mu.Lock()
+	ent := m.entries[pk]
+	if ent == nil {
+		if m.promotingGPU[int(gpu)] > 0 {
+			m.promotingGPU[int(gpu)]--
+		}
+		m.mu.Unlock()
+		done(nil)
+		m.notifyWake(int(gpu))
+		return
+	}
+	extAddrs := make([]uint64, len(ent.extents))
+	for i, s := range ent.extents {
+		extAddrs[i] = s.paddr()
+	}
+	compBytes := ent.compBytes
+	isRaw := ent.isRaw
+	checksum := ent.checksum
+	prio := ent.prio
+	pKind := ent.kind
+	slots := ent.extents
+	m.mu.Unlock()
+
+	pmcCtrl := m.p.GPUs[gpu-1].PMC
+	err := pmcCtrl.SubmitLocalJob(pmc.LocalUnpackJobRequest{
+		DstPAddr:         dstPAddr,
+		ExtentPAddrs:     extAddrs,
+		CompressedBytes:  compBytes,
+		IsCompact:        false,
+		IsRaw:            isRaw,
+		ExpectedChecksum: checksum,
+		Priority:         prio,
+		OnComplete: func(res pmc.LocalUnpackResult) {
+			if res.Preempted {
+				m.mu.Lock()
+				ent.state = "pool_resident"
+				if m.promotingGPU[int(gpu)] > 0 {
+					m.promotingGPU[int(gpu)]--
+				}
+				m.mu.Unlock()
+				m.notifyWake(int(gpu))
+				return
+			}
+			if res.Err != nil {
+				m.mu.Lock()
+				delete(m.wantPromote, pk)
+				if m.promotingGPU[int(gpu)] > 0 {
+					m.promotingGPU[int(gpu)]--
+				}
+				m.mu.Unlock()
+				done(res.Err)
+				m.notifyWake(int(gpu))
+				return
+			}
+			m.mu.Lock()
+			m.freeExtentsLocked(int(gpu), slots)
+			m.noSpaceGPU[int(gpu)] = false
+			delete(m.entries, pk)
+			delete(m.wantPromote, pk)
+			m.promoteSeq++
+			m.lastPromotedAt[pk] = m.promoteSeq
+			m.promoteCount[pk]++
+			if m.promotingGPU[int(gpu)] > 0 {
+				m.promotingGPU[int(gpu)]--
+			}
+			hasResident := false
+			for _, e := range m.entries {
+				if e.gpu == int(gpu) && e.state == "pool_resident" {
+					hasResident = true
+					break
+				}
+			}
+			m.mu.Unlock()
+			m.conn.PPC.PromoteLocalPage(int(gpu), pk, pKind)
+			done(nil)
+			// Ensure the shared MMU wakes to tick any queued DemandVisibility
+			// or retried walkingTranslation for this promoted page.
+			if len(m.p.GPUs) > 0 && len(m.p.GPUs[0].L2TLBs) > 0 {
+				if l2, ok := m.p.GPUs[0].L2TLBs[0].(*tlb.TLB); ok {
+					if mm, ok := l2.LowModule.Component().(*mmu.MMU); ok {
+						mm.TickLater(m.p.Engine.CurrentTime())
+					}
+				}
+			}
+			if hasResident {
+				if avail, ok := m.p.Driver.AvailablePages(int(gpu)); ok && avail == 0 {
+					// Immediately restore the 1 swap frame inside F using freed extents
+					// so subsequent DV promote demands never deadlock on avail=0.
+					m.ensureDestFrame(int(gpu), pk, nil, 1, nil)
+				}
+			}
+			m.notifyWake(int(gpu))
+		},
+	})
+	if err != nil {
+		m.mu.Lock()
+		if m.promotingGPU[int(gpu)] > 0 {
+			m.promotingGPU[int(gpu)]--
+		}
+		m.mu.Unlock()
+		done(err)
+		m.notifyWake(int(gpu))
+		return
+	}
+	pmcCtrl.TickLater(m.p.Engine.CurrentTime())
 }

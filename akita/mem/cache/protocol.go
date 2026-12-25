@@ -13,10 +13,12 @@ type FlushReq struct {
 	// PageScope selects only the source physical page of a native epoch.
 	// It is incompatible with discard, whole-cache invalidation and pause.
 	// A local flush ACK alone is not a native retirement certificate.
-	PageScope               *vm.MigrationToken
-	InvalidateAllCachelines bool
-	DiscardInflight         bool
-	PauseAfterFlushing      bool
+	PageScope                *vm.MigrationToken
+	LocalInvalidatePAddr     uint64 // non-zero: invalidate only lines in [PA, PA+LocalInvalidatePageBytes) without resetting unrelated fetches
+	LocalInvalidatePageBytes uint64
+	InvalidateAllCachelines  bool
+	DiscardInflight          bool
+	PauseAfterFlushing       bool
 }
 
 // Meta returns the meta data associated with the message.
