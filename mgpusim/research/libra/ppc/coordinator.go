@@ -352,6 +352,10 @@ func (c *Coordinator) effectiveCostsForHint(base Costs, hint uint8, congested bo
 }
 
 func (c *Coordinator) effectiveCostsForLinkAndHint(base Costs, page PageKey, gpu int, hint uint8, congested bool) (Costs, bool) {
+	return c.effectiveCostsForLinkHintAndBatch(base, page, gpu, hint, congested, 1)
+}
+
+func (c *Coordinator) effectiveCostsForLinkHintAndBatch(base Costs, page PageKey, gpu int, hint uint8, congested bool, readyBatch int) (Costs, bool) {
 	if !c.cfg.Compressibility.LinkBWGateEnabled {
 		return c.effectiveCostsForHint(base, hint, congested)
 	}
@@ -389,6 +393,15 @@ func (c *Coordinator) effectiveCostsForLinkAndHint(base Costs, page PageKey, gpu
 	if batchB < 1 {
 		batchB = 1
 	}
+	// Never amortize per-batch control/RTT overhead over more pages than are
+	// actually ready and contiguous in this 64 KiB fragment.
+	effB := batchB
+	if readyBatch < 1 {
+		readyBatch = 1
+	}
+	if readyBatch < effB {
+		effB = readyBatch
+	}
 	tCtrl := float64(c.cfg.Compressibility.BaseCtrlLatencyNS)
 	if tCtrl == 0 {
 		tCtrl = 3000
@@ -419,7 +432,7 @@ func (c *Coordinator) effectiveCostsForLinkAndHint(base Costs, page PageKey, gpu
 			return eff, true
 		}
 		wireNS := float64(wireBytes) / bw
-		cMig := (tCtrl+tRTT)/(float64(batchB)*pairs) + tLocal/pairs + wireNS
+		cMig := (tCtrl+tRTT)/(float64(effB)*pairs) + tLocal/pairs + wireNS
 		if cMig < 1 {
 			cMig = 1
 		}
@@ -434,15 +447,57 @@ func (c *Coordinator) effectiveCostsForLinkAndHint(base Costs, page PageKey, gpu
 		}
 		eff.Migration.Value = uint64(math.Round(cMig))
 	default:
-		// HintUntested: scale uncompressed transfer cost by effective link BW and batch B.
-		wireNS := 4096.0 / bw
-		cMig := (tCtrl+tRTT)/(float64(batchB)*pairs) + tLocal/pairs + wireNS
+		// HintUntested: no compressibility evidence yet, so never assume batch
+		// amortization (B>1) or concurrency pair discounts.
+		cMig := tCtrl + tRTT + tLocal + rawWireNS
 		if cMig < 1 {
 			cMig = 1
 		}
 		eff.Migration.Value = uint64(math.Round(cMig))
 	}
 	return eff, false
+}
+
+// contiguousReadyRun returns the length of the contiguous VPN run containing
+// page within the same 64 KiB PTE fragment (VPN >> 4) among candidates that are
+// ready in the current submission.
+func contiguousReadyRun(entries []mmp.Candidate, page PageKey) int {
+	frag := page.VPN >> 4
+	var vpns []uint64
+	seen := false
+	for _, e := range entries {
+		if (e.VPN >> 4) != frag {
+			continue
+		}
+		if e.VPN == page.VPN {
+			seen = true
+		}
+		vpns = append(vpns, e.VPN)
+	}
+	if !seen || len(vpns) <= 1 {
+		return 1
+	}
+	sort.Slice(vpns, func(i, j int) bool { return vpns[i] < vpns[j] })
+	// Deduplicate in place.
+	u := vpns[:0]
+	for _, v := range vpns {
+		if len(u) == 0 || u[len(u)-1] != v {
+			u = append(u, v)
+		}
+	}
+	idx := sort.Search(len(u), func(i int) bool { return u[i] >= page.VPN })
+	if idx >= len(u) || u[idx] != page.VPN {
+		return 1
+	}
+	lo := idx
+	for lo > 0 && u[lo-1]+1 == u[lo] {
+		lo--
+	}
+	hi := idx
+	for hi+1 < len(u) && u[hi]+1 == u[hi+1] {
+		hi++
+	}
+	return hi - lo + 1
 }
 
 // maxBatchForFragmentLocked computes the wire-budgeted batch size B for page's
@@ -930,7 +985,7 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 		r.RecentUse = true
 		req := Request{Event: p.Event, Kind: p.Kind, Page: page, Speculative: entry.VPN != p.VPN, Reported: countCopy(entry.EstimatedAccesses)}
 		c.stats.InputPages++
-		d := c.decide(r, req, stamp, true)
+		d := c.decideWithReadyBatch(r, req, stamp, true, contiguousReadyRun(entries, page))
 		out.Entries = append(out.Entries, d)
 	}
 	if c.cfg.Batch.Enabled && len(out.Entries) > 0 {
@@ -957,6 +1012,10 @@ func (c *Coordinator) SubmitPrediction(p mmp.Prediction, fallback string) (Batch
 }
 
 func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool) Decision {
+	return c.decideWithReadyBatch(r, req, cause, queue, 1)
+}
+
+func (c *Coordinator) decideWithReadyBatch(r *record, req Request, cause mmp.Cause, queue bool, readyBatch int) Decision {
 	if c.cfg.Policy == "grit" {
 		return c.decideGRIT(r, req, cause, queue)
 	}
@@ -1059,7 +1118,7 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 		highestDemand = highest
 		hint := c.effectiveHintLocked(r.Page)
 		congested := c.isRequesterCongestedLocked(requester, cause.TimeS)
-		effectiveCosts, costGateBypassed := c.effectiveCostsForLinkAndHint(*c.cfg.Costs, r.Page, requester, hint, congested)
+		effectiveCosts, costGateBypassed := c.effectiveCostsForLinkHintAndBatch(*c.cfg.Costs, r.Page, requester, hint, congested, readyBatch)
 		effCosts = effectiveCosts
 		if costGateBypassed && destination != owner {
 			c.stats.PTECostGateBypassed++
@@ -1104,7 +1163,7 @@ func (c *Coordinator) decide(r *record, req Request, cause mmp.Cause, queue bool
 			// DataReadyRsp resolves the 2-bit hint (00 -> 01/10/11).
 			awaitHint := false
 			if c.cfg.Compressibility.Enabled && congested && queue && hint == HintUntested && destination != owner && !r.RecentMigration && (r.Page.VPN>>4) == (req.Event.VPN>>4) {
-				highCosts, _ := c.effectiveCostsForLinkAndHint(*c.cfg.Costs, r.Page, requester, HintHigh, true)
+				highCosts, _ := c.effectiveCostsForLinkHintAndBatch(*c.cfg.Costs, r.Page, requester, HintHigh, true, readyBatch)
 				if _, highProfitable, _ := Equation2(highCosts, ownerCount, highest); highProfitable {
 					awaitHint = true
 				}
