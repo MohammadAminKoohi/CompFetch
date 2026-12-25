@@ -41,6 +41,7 @@ Outputs:
 """
 
 import csv
+import glob
 import json
 import math
 import os
@@ -753,23 +754,127 @@ def write_report(results):
     print(f"[report] Wrote {report_path}", flush=True)
 
 
+SHARD_GROUP_WEIGHT = {
+    "OX1_xrc4_oversub": 0,
+    "O1_oversub": 1,
+    "A1_progressive": 2,
+    "X1_xrc4": 3,
+    "M4_neg_controls": 4,
+    "M1_classic_w1_w7": 5,
+    "M3_codec_ablation": 6,
+}
+
+
+def merge_shards(summary_path):
+    merged = {}
+    sources = []
+    if os.path.exists(summary_path):
+        sources.append(summary_path)
+    shard_paths = sorted(glob.glob(os.path.join(OUT_DIR, "shard_*_of_*.json")))
+    sources.extend(shard_paths)
+    if not sources:
+        print("[merge] No summary.json or shard_*_of_*.json files found.", flush=True)
+        sys.exit(1)
+    for src in sources:
+        with open(src) as f:
+            data = json.load(f)
+        for r in data.get("runs", []):
+            rid = r.get("run_id")
+            if not rid:
+                continue
+            prev = merged.get(rid)
+            if prev is None:
+                merged[rid] = r
+            elif r.get("ok") and not prev.get("ok"):
+                merged[rid] = r
+            elif r.get("ok") == prev.get("ok"):
+                merged[rid] = r
+    results = sorted(merged.values(), key=lambda r: r["run_id"])
+    ok_rows = [r for r in results if r.get("ok")]
+    failed_runs = len(results) - len(ok_rows)
+    with open(summary_path, "w") as f:
+        json.dump(
+            {
+                "schema_version": "micro27-tracka-stage2b-v3",
+                "total_runs": len(results),
+                "failed_runs": failed_runs,
+                "elapsed_wall_seconds": 0.0,
+                "runs": results,
+            },
+            f,
+            indent=2,
+        )
+    if ok_rows:
+        csv_path = os.path.join(OUT_DIR, "results.csv")
+        fieldnames = list(ok_rows[0].keys())
+        for r in ok_rows[1:]:
+            for k in r.keys():
+                if k not in fieldnames:
+                    fieldnames.append(k)
+        with open(csv_path, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fieldnames)
+            w.writeheader()
+            for r in ok_rows:
+                w.writerow(r)
+        write_report(results)
+    print(
+        f"[merge] Merged {len(sources)} files ({len(shard_paths)} shards) -> "
+        f"{len(results)} total runs ({len(ok_rows)} OK, {failed_runs} failed) -> {summary_path}",
+        flush=True,
+    )
+
+
 def main():
-    resume = "--resume" in sys.argv
     os.makedirs(WORK_DIR, exist_ok=True)
     os.makedirs(OUT_DIR, exist_ok=True)
-    build_binary()
+    summary_path = os.path.join(OUT_DIR, "summary.json")
+
+    if "--merge-shards" in sys.argv:
+        merge_shards(summary_path)
+        return
+
+    resume = "--resume" in sys.argv
+    dry_run = "--dry-run" in sys.argv
+    shard_k = None
+    shard_n = None
+    if "--shard" in sys.argv:
+        idx = sys.argv.index("--shard")
+        if idx + 1 >= len(sys.argv):
+            raise SystemExit("ERROR: --shard requires k/N (1-indexed, e.g. 1/5)")
+        raw = sys.argv[idx + 1]
+        try:
+            k_str, n_str = raw.split("/", 1)
+            shard_k = int(k_str)
+            shard_n = int(n_str)
+        except ValueError as exc:
+            raise SystemExit(f"ERROR: invalid --shard {raw!r}; expected k/N") from exc
+        if shard_n < 1 or shard_k < 1 or shard_k > shard_n:
+            raise SystemExit(f"ERROR: --shard {raw!r} out of range (require 1 <= k <= N)")
+
+    if not dry_run:
+        build_binary()
     jobs = build_jobs()
 
-    summary_path = os.path.join(OUT_DIR, "summary.json")
+    shard_path = None
+    if shard_k is not None:
+        shard_path = os.path.join(OUT_DIR, f"shard_{shard_k}_of_{shard_n}.json")
+    checkpoint_path = shard_path if shard_path is not None else summary_path
+
     prior_ok = {}
-    if resume and os.path.exists(summary_path):
-        with open(summary_path) as f:
-            prev = json.load(f)
-        for r in prev.get("runs", []):
-            if r.get("ok"):
-                prior_ok[r["run_id"]] = r
+    if resume:
+        load_paths = []
+        if os.path.exists(summary_path):
+            load_paths.append(summary_path)
+        if shard_path is not None and os.path.exists(shard_path):
+            load_paths.append(shard_path)
+        for lp in load_paths:
+            with open(lp) as f:
+                prev = json.load(f)
+            for r in prev.get("runs", []):
+                if r.get("ok"):
+                    prior_ok[r["run_id"]] = r
         jobs = [j for j in jobs if j["run_id"] not in prior_ok]
-        print(f"[resume] Keeping {len(prior_ok)} completed runs; running {len(jobs)} remaining...", flush=True)
+        print(f"[resume] Keeping {len(prior_ok)} completed runs; {len(jobs)} remaining before filtering/sharding...", flush=True)
 
     workers = 4
     if "--workers" in sys.argv:
@@ -803,16 +908,41 @@ def main():
         jobs = [j for j in jobs if j["group"] in ("O1_oversub", "X1_xrc4", "OX1_xrc4_oversub", "A1_progressive") or j["workload"] == "N2_Oversub_Adversarial"]
     elif suite == "light":
         jobs = [j for j in jobs if not (j["group"] in ("O1_oversub", "X1_xrc4", "OX1_xrc4_oversub", "A1_progressive") or j["workload"] == "N2_Oversub_Adversarial")]
-    print(f"[run] Executing {len(jobs)} Stage 2B Track A MICRO 2027 runs (suite={suite}) across {workers} workers (timeout={timeout_sec}s, GOGC=50)...", flush=True)
 
-    results = list(prior_ok.values())
+    if shard_k is not None:
+        jobs.sort(key=lambda j: (SHARD_GROUP_WEIGHT.get(j["group"], 99), j["run_id"]))
+        jobs = [j for i, j in enumerate(jobs) if (i % shard_n) == (shard_k - 1)]
+
+    if dry_run:
+        by_group = {}
+        for j in jobs:
+            by_group[j["group"]] = by_group.get(j["group"], 0) + 1
+        label = f"shard {shard_k}/{shard_n}" if shard_k is not None else "all"
+        print(f"[dry-run] {label} (suite={suite}): {len(jobs)} jobs -> {checkpoint_path}", flush=True)
+        for g in sorted(by_group, key=lambda g: (SHARD_GROUP_WEIGHT.get(g, 99), g)):
+            print(f"  {g:18s}: {by_group[g]:3d} runs", flush=True)
+        return
+
+    shard_tag = f", shard={shard_k}/{shard_n}" if shard_k is not None else ""
+    print(f"[run] Executing {len(jobs)} Stage 2B Track A MICRO 2027 runs (suite={suite}{shard_tag}) across {workers} workers (timeout={timeout_sec}s, GOGC=50)...", flush=True)
+
+    results = []
+    if shard_path is not None:
+        if resume and os.path.exists(shard_path):
+            with open(shard_path) as f:
+                prev_shard = json.load(f)
+            for r in prev_shard.get("runs", []):
+                if r.get("ok"):
+                    results.append(r)
+    else:
+        results = list(prior_ok.values())
     done = 0
     failed = 0
     t0 = time.time()
 
     def save_checkpoint():
         ordered = sorted(results, key=lambda r: r["run_id"])
-        with open(summary_path, "w") as f:
+        with open(checkpoint_path, "w") as f:
             json.dump(
                 {
                     "schema_version": "micro27-tracka-stage2b-v3",
@@ -848,17 +978,18 @@ def main():
     elapsed = time.time() - t0
     save_checkpoint()
 
-    ok_rows = [r for r in results if r.get("ok")]
-    if ok_rows:
-        csv_path = os.path.join(OUT_DIR, "results.csv")
-        with open(csv_path, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(ok_rows[0].keys()))
-            w.writeheader()
-            for r in ok_rows:
-                w.writerow(r)
-        write_report(results)
+    if shard_path is None:
+        ok_rows = [r for r in results if r.get("ok")]
+        if ok_rows:
+            csv_path = os.path.join(OUT_DIR, "results.csv")
+            with open(csv_path, "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(ok_rows[0].keys()))
+                w.writeheader()
+                for r in ok_rows:
+                    w.writerow(r)
+            write_report(results)
 
-    print(f"[done] {len(results)} runs ({failed} failed) in {elapsed:.1f}s -> {summary_path}", flush=True)
+    print(f"[done] {len(results)} runs ({failed} failed) in {elapsed:.1f}s -> {checkpoint_path}", flush=True)
     if failed > 0:
         sys.exit(1)
 
