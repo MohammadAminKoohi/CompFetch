@@ -4,7 +4,7 @@ import "github.com/sarchlab/akita/v3/sim"
 
 // MaxPageActionHistory bounds retained action identities, not concurrent native
 // services or hardware queue capacity. The ordinary pilot default is unchanged.
-const MaxPageActionHistory = 4096
+const MaxPageActionHistory = 32768
 
 // PageActionReq is an explicit CPU/MMU control operation, never a demand or
 // fabricated far fault. Expected names the committed native allocation/version.

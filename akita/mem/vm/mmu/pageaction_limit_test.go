@@ -9,7 +9,7 @@ import (
 // This limit is retained host-side operation identity storage. Increasing it
 // must not enlarge native ports/response queues or weaken cold setup guards.
 func TestP10AActionLedgerCapacity(t *testing.T) {
-	for _, limit := range []int{256, 4096, 4097} {
+	for _, limit := range []int{256, 4096, vm.MaxPageActionHistory, vm.MaxPageActionHistory + 1} {
 		pt := vm.NewPageTable(12)
 		m := MakeBuilder().WithEngine(sim.NewSerialEngine()).WithPageTable(pt).Build("BoundedActions")
 		e, err := vm.NewMigrationEpochs(pt, vm.DefaultMigrationConfig(4))
@@ -18,7 +18,7 @@ func TestP10AActionLedgerCapacity(t *testing.T) {
 		}
 		m.Epochs = e
 		err = m.EnablePageActions(1, limit)
-		if limit > 4096 {
+		if limit > vm.MaxPageActionHistory {
 			if err == nil {
 				t.Fatal("unbounded action history accepted")
 			}

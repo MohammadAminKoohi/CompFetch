@@ -8,6 +8,7 @@ import (
 	"math"
 	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/sarchlab/mgpusim/v3/research/libra/estimator"
 	"github.com/sarchlab/mgpusim/v3/research/libra/mmp"
@@ -475,7 +476,7 @@ func (c *Connection) NewTraceStream(cfg traceadapter.Config, options TraceOption
 func (c *Connection) traceHooks(options TraceOptions) traceadapter.Hooks {
 	hooks := traceadapter.Hooks{}
 	hooks.BeforeRecord = func(r lt.Record) error {
-		if s := r.Migration; s != nil && s.ActionID != "" && s.Stage == "admitted" {
+		if s := r.Migration; s != nil && s.ActionID != "" && s.Stage == "admitted" && !strings.HasSuffix(s.ActionID, ":evict") && !strings.HasPrefix(s.ActionID, "pool_evict_") {
 			cause := mmp.Cause{ID: "native_admission:" + s.ActionID, Sequence: r.EventID, TimeS: r.Time}
 			if err := c.PPC.RecordPhysicalAdmission(ppc.PageKey{PID: uint64(s.Token.PID), VPN: s.Token.VAddr / 4096}, s.ActionID, s.Token.RequestID, int(s.Token.SourceGPU), int(s.Token.DestinationGPU), cause); err != nil {
 				return err
