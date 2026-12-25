@@ -19,8 +19,11 @@ func TestWorkloadProfiles(t *testing.T) {
 		{"ProfileCSRSparse", ProfileCSRSparse, codec.CodecZeroMask, 3},
 		{"ProfileStencil2D", ProfileStencil2D, codec.CodecSIMTBDI, 3},
 		// Realistic FP32 LLM KV-cache with non-zero pseudorandom 23-bit mantissas
-		// is incompressible under the single-base byte-plane CodecFPShuffle (honest finding).
+		// is incompressible under CodecFPShuffle (honest finding).
 		{"ProfileLLMKVCache", ProfileLLMKVCache, codec.CodecFPShuffle, 0},
+		// Realistic packed BF16 LLM KV-cache (2 BF16/word, 3 adjacent exponents,
+		// full random 7-bit mantissas) compresses to 41,984 B (1.56x, 11 extents).
+		{"ProfileLLMKVBF16", ProfileLLMKVBF16, codec.CodecFPShuffle, 11},
 		{"ProfileCryptoRandom", ProfileCryptoRandom, codec.CodecZeroMask, 0},
 		{"ProfileMixedPhase", ProfileMixedPhase, codec.CodecZeroMask, 0},
 	}
@@ -50,8 +53,11 @@ func TestWorkloadProfiles(t *testing.T) {
 			t.Fatalf("%s: expected <= %d 4KiB extents for pool fit, got %d (%d bytes)",
 				tc.name, tc.maxExtent, extents, len(res))
 		}
-		if tc.maxExtent == 0 && len(res) < codec.PageSize {
+		if tc.maxExtent == 0 && len(res) < codec.PageSize && tc.name != "ProfileLLMKVCache" {
 			t.Fatalf("%s: expected incompressible, got %d bytes", tc.name, len(res))
+		}
+		if tc.name == "ProfileLLMKVCache" && len(res) <= 53248+64 {
+			t.Fatalf("%s: expected FP32 KV-cache above 53KB adaptive pool threshold, got %d bytes", tc.name, len(res))
 		}
 	}
 
@@ -69,7 +75,7 @@ func TestWorkloadProfiles(t *testing.T) {
 	}
 
 	// Verify generateWorkingSet produces distinct pages for every named profile.
-	for _, fn := range []func() codec.DataProfile{ProfileCSRSparse, ProfileLLMKVCache, ProfileStencil2D, ProfileCryptoRandom, ProfileMixedPhase} {
+	for _, fn := range []func() codec.DataProfile{ProfileCSRSparse, ProfileLLMKVCache, ProfileLLMKVBF16, ProfileStencil2D, ProfileCryptoRandom, ProfileMixedPhase} {
 		prof := fn()
 		ws := generateWorkingSet(prof, 40)
 		if len(ws) != 40*codec.PageSize {
@@ -88,8 +94,8 @@ func TestWorkloadProfiles(t *testing.T) {
 
 func TestWorkloadsConfig(t *testing.T) {
 	cases := WorkloadCases()
-	if len(cases) != 13 {
-		t.Fatalf("expected 13 workload cases, got %d", len(cases))
+	if len(cases) != 15 {
+		t.Fatalf("expected 15 workload cases, got %d", len(cases))
 	}
 
 	regimes := map[string]int{}

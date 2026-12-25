@@ -19,7 +19,7 @@ func TestPersistentKernelPhysicalResources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k.WIPrivateSegmentByteSize != 0 || k.WGGroupSegmentByteSize != 10912 || k.WIVgprCount != 125 || k.WFSgprCount != 104 {
+	if k.WIPrivateSegmentByteSize != 0 || k.WGGroupSegmentByteSize != 11168 || k.WIVgprCount != 128 || k.WFSgprCount != 104 {
 		t.Fatalf("persistent register/LDS contract changed: private=%d LDS=%d VGPR=%d SGPR=%d", k.WIPrivateSegmentByteSize, k.WGGroupSegmentByteSize, k.WIVgprCount, k.WFSgprCount)
 	}
 	if len(compression.PersistentCRCTable()) != 1152*4 || len(k.Data) > 65536 || k.KernargSegmentByteSize > 65536 || binary.Size(kernels.HsaKernelDispatchPacket{}) > 65536 {

@@ -102,6 +102,31 @@ func ProfileLLMKVCache() codec.DataProfile {
 	return codec.DataProfile{Name: "LLM_KVCache_Tensor", Page: llmKVCachePage(0)}
 }
 
+// llmKVBF16Page generates a deterministic 64 KiB page modeling realistic
+// packed BF16 LLM KV-cache tensors (2 BF16 values per uint32 word, 32,768
+// elements/page) with clustered IEEE-754 exponents (3 adjacent exponents per
+// page), random signs, and full pseudorandom 7-bit mantissas.
+func llmKVBF16Page(pageIdx int) []byte {
+	page := make([]byte, codec.PageSize)
+	rng := mathrand.New(mathrand.NewSource(2026121504 + int64(pageIdx)*1000003))
+	expBase := 0x7b + (pageIdx % 3)
+	for i := 0; i < codec.PageSize/4; i++ {
+		s0 := uint32(rng.Intn(2)) << 15
+		e0 := uint32(expBase+rng.Intn(3)) << 7
+		m0 := uint32(rng.Intn(128))
+		s1 := uint32(rng.Intn(2)) << 15
+		e1 := uint32(expBase+rng.Intn(3)) << 7
+		m1 := uint32(rng.Intn(128))
+		binary.LittleEndian.PutUint32(page[i*4:], (s0|e0|m0)|((s1|e1|m1)<<16))
+	}
+	return page
+}
+
+// ProfileLLMKVBF16 returns page 0 of the realistic packed BF16 LLM KV-cache profile.
+func ProfileLLMKVBF16() codec.DataProfile {
+	return codec.DataProfile{Name: "LLM_KV_BF16_Tensor", Page: llmKVBF16Page(0)}
+}
+
 // stencil2DPage generates a deterministic 64 KiB 128x128 2D stencil grid tile
 // with distinct per-page smooth base/gradient offsets and spatial wavefront phase.
 func stencil2DPage(pageIdx int) []byte {
@@ -176,6 +201,8 @@ func generateWorkingSet(profile codec.DataProfile, pages int) []byte {
 		gen = csrSparsePage
 	case "LLM_KVCache_Tensor":
 		gen = llmKVCachePage
+	case "LLM_KV_BF16_Tensor":
+		gen = llmKVBF16Page
 	case "Stencil2D_Grid":
 		gen = stencil2DPage
 	case "CryptoRandom_Stream":
@@ -223,8 +250,8 @@ func irregularTrace(pages, length int, seed int64) []uint32 {
 	return out
 }
 
-// WorkloadCases returns all 13 paper evaluation cases across the 5 regimes
-// (11 core cases + 2 stress cases: mixed-phase-16g and oversub-spmv-3x-16g).
+// WorkloadCases returns all 15 paper evaluation cases across the 5 regimes
+// (13 core cases + 2 stress cases: mixed-phase-16g and oversub-spmv-3x-16g).
 func WorkloadCases() []WorkloadCase {
 	return []WorkloadCase{
 		// Regime 1: Realistic PCIe Gen 3 (16 GB/s) & Gen 4 (32 GB/s) VRAM Oversubscription with Reuse
@@ -267,13 +294,25 @@ func WorkloadCases() []WorkloadCase {
 		{
 			Name:        "oversub-llm-32g",
 			Regime:      "oversubscription",
-			Description: "PCIe Gen4 32 GB/s VRAM oversubscription on multi-token LLM KV-cache tensor (40 working pages, 5 reuse epochs, FP-Shuffle)",
+			Description: "PCIe Gen4 32 GB/s VRAM oversubscription on multi-token FP32 LLM KV-cache tensor (40 working pages, 5 reuse epochs, adaptive)",
 			Profile:     ProfileLLMKVCache,
 			Base: ScenarioOptions{
-				Name: "oversub-llm-32g", Mode: "fpshuffle", Pressure: "none",
+				Name: "oversub-llm-32g", Mode: "adaptive", Pressure: "none",
 				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 160,
 				ConsumerRounds: 64, LinkGBps: 32, HBMBanks: 16,
 				Trace: seqTrace([2]int{0, 39}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}, [2]int{0, 23}),
+			},
+		},
+		{
+			Name:        "oversub-llm-bf16-8g",
+			Regime:      "oversubscription",
+			Description: "Contended 8 GB/s PCIe VRAM oversubscription on packed BF16 LLM KV-cache (32 working pages, 5 reuse epochs, adaptive sign/exp-plane)",
+			Profile:     ProfileLLMKVBF16,
+			Base: ScenarioOptions{
+				Name: "oversub-llm-bf16-8g", Mode: "adaptive", Pressure: "none",
+				WorkingPages: 32, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 160,
+				ConsumerRounds: 64, LinkGBps: 8, HBMBanks: 16,
+				Trace: seqTrace([2]int{0, 31}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}),
 			},
 		},
 
@@ -320,14 +359,27 @@ func WorkloadCases() []WorkloadCase {
 		{
 			Name:        "contended-llm-4g",
 			Regime:      "contended",
-			Description: "Contended 4 GB/s PCIe link (4-GPU switch share) with foreground HBM stream co-run on multi-token LLM KV-cache",
+			Description: "Contended 4 GB/s PCIe link (4-GPU switch share) with foreground HBM stream co-run on multi-token FP32 LLM KV-cache (adaptive)",
 			Profile:     ProfileLLMKVCache,
 			Base: ScenarioOptions{
-				Name: "contended-llm-4g", Mode: "fpshuffle", Pressure: "stream",
+				Name: "contended-llm-4g", Mode: "adaptive", Pressure: "stream",
 				WorkingPages: 40, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 128,
 				ConsumerRounds: 64, LinkGBps: 4, HBMBanks: 16,
 				PressureWaves: 16, PressureSteps: 32, PressureRounds: 16,
 				Trace: seqTrace([2]int{0, 39}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}),
+			},
+		},
+		{
+			Name:        "contended-llm-bf16-4g",
+			Regime:      "contended",
+			Description: "Contended 4 GB/s PCIe link with foreground HBM stream co-run on packed BF16 LLM KV-cache (adaptive sign/exp-plane)",
+			Profile:     ProfileLLMKVBF16,
+			Base: ScenarioOptions{
+				Name: "contended-llm-bf16-4g", Mode: "adaptive", Pressure: "stream",
+				WorkingPages: 32, Frames: 4, StreamWindow: 4, CompressedPoolExtents: 160,
+				ConsumerRounds: 64, LinkGBps: 4, HBMBanks: 16,
+				PressureWaves: 16, PressureSteps: 32, PressureRounds: 16,
+				Trace: seqTrace([2]int{0, 31}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}, [2]int{0, 19}),
 			},
 		},
 
